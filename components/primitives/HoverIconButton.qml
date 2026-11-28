@@ -14,6 +14,7 @@ Item {
     property string hoverMode: "none"
     property color hoverColor: Config.accent
     property string toolTipText: ""
+    property string accessibleName: ""
     property string iconFontFamily: Config.font
     property bool interactionEnabled: true
     property int cursorShape: Qt.PointingHandCursor
@@ -24,6 +25,21 @@ Item {
     implicitWidth: 22
     implicitHeight: 22
     readonly property bool hovered: surface.hovered
+
+    enabled: root.interactionEnabled
+    activeFocusOnTab: root.interactionEnabled && root.visible
+    Accessible.role: Accessible.Button
+    Accessible.name: root.accessibleName.trim() !== "" ? root.accessibleName : root.toolTipText
+
+    Keys.priority: Keys.BeforeItem
+    Keys.onPressed: function(event) {
+        if (!root.interactionEnabled)
+            return
+        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
+            event.accepted = true
+            root.clicked()
+        }
+    }
 
     Primitives.HoverButtonSurface {
         id: surface
@@ -38,6 +54,7 @@ Item {
         hoverBorderWidth: 1
         cornerRadius: root.cornerRadius
         interactionEnabled: root.interactionEnabled
+        keyboardFocused: root.activeFocus
         cursorShape: root.cursorShape
         toolTipText: root.toolTipText
         onClicked: root.clicked()

@@ -359,6 +359,9 @@ settingsSearchSubTabIndex: 0
                             width: 28
                             height: 30
                             indicatorOnly: true
+                            settingsSearchId: "player.backend." + String(model.backendId) + ".enabled"
+                            settingsSearchLabel: "Плеер — " + String(model.label)
+                            settingsSearchKeywords: "backend источник музыки воспроизведение порядок"
                             checked: model.enabled
                             onToggled: root.togglePlayerPriority(index, checked)
                         }

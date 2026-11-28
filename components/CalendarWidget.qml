@@ -234,6 +234,7 @@ Primitives.ModuleFrame {
                     width: 28
                     height: parent.height
                     iconText: Config.calendarPreviousIcon
+                    accessibleName: "Предыдущий месяц"
                     iconSize: Config.calendarPreviousSize
                     iconX: Config.calendarPreviousX
                     iconY: Config.calendarArrowY
@@ -261,6 +262,7 @@ Primitives.ModuleFrame {
                     width: 28
                     height: parent.height
                     iconText: Config.calendarNextIcon
+                    accessibleName: "Следующий месяц"
                     iconSize: Config.calendarNextSize
                     iconX: Config.calendarNextX
                     iconY: Config.calendarArrowY
@@ -539,6 +541,7 @@ Primitives.ModuleFrame {
                     width: 30
                     height: parent.height
                     iconText: "×"
+                    accessibleName: "Закрыть заметку"
                     iconSize: 20
                     baseColor: Config.text
                     iconFontFamily: "Sans Serif"
@@ -567,7 +570,7 @@ Primitives.ModuleFrame {
                     color: Config.settingsBackground
                     border.color: Config.baseColor
                     border.width: 1
-                    radius: 4
+                    radius: Config.scaledCornerRadius(4)
                 }
                 onTextChanged: {
                     if (root.noteOverlayMode === "edit")

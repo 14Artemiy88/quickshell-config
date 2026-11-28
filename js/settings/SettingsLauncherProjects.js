@@ -20,13 +20,28 @@ function singleLine(value, maxLength) {
         .slice(0, maxLength);
 }
 
+function uniqueId(preferred, used, fallbackIndex) {
+    var base = singleLine(preferred, 64).replace(/[^A-Za-z0-9_-]/g, "-");
+    if (!base) base = "project-" + String(fallbackIndex + 1);
+    var candidate = base;
+    var suffix = 2;
+    while (used["$" + candidate]) {
+        candidate = base + "-" + String(suffix);
+        suffix++;
+    }
+    used["$" + candidate] = true;
+    return candidate;
+}
+
 function normalize(source) {
     if (!(source instanceof Array)) return defaults();
     var result = [];
+    var used = ({});
     var limit = Math.min(source.length, 200);
     for (var i = 0; i < limit; ++i) {
         var item = source[i] && typeof source[i] === "object" ? source[i] : {};
         result.push({
+            id: uniqueId(item.id, used, i),
             icon: singleLine(item.icon, 32),
             name: singleLine(item.name, 128),
             path: singleLine(item.path, 4096),
@@ -51,7 +66,15 @@ function update(source, index, field, value) {
 function add(source) {
     var result = normalize(source);
     if (result.length < 200) {
-        result.push({ icon: "", name: "Новый проект", path: "", ide: "goland" });
+        var used = ({});
+        for (var i = 0; i < result.length; ++i) used["$" + result[i].id] = true;
+        result.push({
+            id: uniqueId("project-" + String(result.length + 1), used, result.length),
+            icon: "",
+            name: "Новый проект",
+            path: "",
+            ide: "goland"
+        });
     }
     return result;
 }

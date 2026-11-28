@@ -57,7 +57,7 @@ const apply = fs.readFileSync(path.join(root, 'js/settings/SettingsApplyCore.js'
 const schema = fs.readFileSync(path.join(root, 'js/settings/SettingsSchema.js'), 'utf8');
 const resets = fs.readFileSync(path.join(root, 'js/settings/SettingsResets.js'), 'utf8');
 const nav = fs.readFileSync(path.join(root, 'components/settings/SettingsNavigationController.qml'), 'utf8');
-const section = fs.readFileSync(path.join(root, 'components/settings/sections/SettingsNotificationsSection.qml'), 'utf8');
+const section = fs.readFileSync(path.join(root, 'components/settings/sections/SettingsNotificationsDndSection.qml'), 'utf8');
 const qml = fs.readFileSync(path.join(root, 'components/notifications/Notifications.qml'), 'utf8');
 const check = fs.readFileSync(path.join(root, 'CHECK.sh'), 'utf8');
 assert(config.includes('property string notificationsHistoryIgnoredApps: ""'), 'Config exposes the independent rule list');

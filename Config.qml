@@ -398,6 +398,11 @@ QtObject {
     // Network display tuning
     property bool networkShowUpload: true
     property bool networkShowDownload: true
+    property bool networkUploadFirst: true
+    property string networkUploadIcon: ""
+    property string networkDownloadIcon: ""
+    property int networkUploadIconOffsetY: 0
+    property int networkDownloadIconOffsetY: 0
     property bool networksAlwaysVisible: false
     property int networkSpacing: 2
     property int networkTopPadding: 5
@@ -774,7 +779,10 @@ QtObject {
     property string clockWeekdayColor: ""
     property int clockPaddingX: 2
     property int clockPaddingY: 0
+    // Retained as a compatibility layout value for existing profiles; no longer
+    // exposed as a user setting because the effect was unclear.
     property int clockColumnSpacing: 4
+    property int clockTimeOffsetY: 0
     property int clockDetailsRightPadding: 6
     property string playerFont: "HARDBOR"
     property string playerMetaFont: "Ubuntu Mono Nerd Font"

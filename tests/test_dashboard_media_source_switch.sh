@@ -37,12 +37,16 @@ for (const required of [
   'function togglePlaybackForBackend(backendValue)',
   'function seekToPercentForBackend(backendValue, percent, durationValue)',
   '"--all", "--priority"',
-  'root.dashboardActive && Settings.player',
+  'readonly property bool dashboardMediaActive: root.dashboardActive',
+  'Config.dashboardVisibleCards.indexOf("media") >= 0',
   'root.setDashboardPlayers(JSON.parse(this.text))'
 ]) assert(player.includes(required), `Player source selection includes ${required}`);
 
 assert(shell.includes('dashboardActive: Settings.dashboard && shell.dashboardVisible'),
   'all-source polling is enabled only while Dashboard is open');
+assert(player.includes('running: Settings.loaded && Settings.player && root.dashboardMediaActive')
+  && player.includes('onDashboardMediaActiveChanged:'),
+  'secondary polling only runs while the Dashboard Media card is visible and clears stale state when hidden');
 assert(dashboard.includes('function mediaBackendLabelFor(backendValue)'),
   'source options use readable backend labels');
 assert(dashboard.includes('readonly property var mediaAlternativePlayers'),

@@ -16,6 +16,7 @@ Item {
     property bool hoverBorderEnabled: false
     property real cornerRadius: 4
     property bool interactionEnabled: true
+    property bool keyboardFocused: false
     property int acceptedButtons: Qt.LeftButton
     property int cursorShape: Qt.PointingHandCursor
     property bool wheelEnabled: false
@@ -40,11 +41,11 @@ Item {
             radius: Config.scaledCornerRadius(root.cornerRadius)
             color: root.hovered && root.hoverBackgroundEnabled
                 ? root.hoverBackgroundColor : root.backgroundColor
-            border.width: Config.buttonBordersEnabled
+            border.width: root.keyboardFocused ? 2 : (Config.buttonBordersEnabled
                 ? (root.hovered && root.hoverBorderEnabled ? root.hoverBorderWidth : root.borderWidth)
-                : 0
-            border.color: root.hovered && root.hoverBorderEnabled
-                ? root.hoverBorderColor : root.borderColor
+                : 0)
+            border.color: root.keyboardFocused ? Config.accent : (root.hovered && root.hoverBorderEnabled
+                ? root.hoverBorderColor : root.borderColor)
         },
         Item {
             id: contentHost
@@ -74,6 +75,6 @@ Item {
         }
     ]
 
-    ToolTip.visible: root.toolTipText.length > 0 && root.hovered
+    ToolTip.visible: root.toolTipText.length > 0 && (root.hovered || root.keyboardFocused)
     ToolTip.text: root.toolTipText
 }

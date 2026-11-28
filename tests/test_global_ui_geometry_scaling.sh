@@ -51,8 +51,9 @@ assert.ok(dashboard.includes('width: Math.min(300 * root.drawerUiScale, dashboar
   'Dashboard history filter popup scales independently on the overlay surface');
 assert.ok(settingsCombo.includes('readonly property real popupUiScale: Config.settingsUiScaleFactor()')
   && settingsCombo.includes('width: parent.width * root.popupUiScale')
-  && settingsCombo.includes('height: Math.round(30 * root.popupUiScale)'),
-  'Settings ComboBox popup geometry follows the independent Settings UI scale');
+  && settingsCombo.includes('height: Math.round(30 * root.popupUiScale)')
+  && settingsCombo.includes('Math.round(Config.settingsUiSize(11) * root.popupUiScale)'),
+  'Settings ComboBox popup geometry and detached-overlay typography follow the independent Settings UI scale');
 assert.ok(host.includes('Math.round((Config.frameBorderWidth + 1) * root.surfaceScale)')
   && host.includes('Math.round(5 * root.surfaceScale)'),
   'WidgetWindow layout-edit border and label follow the rendered surface scale');
@@ -60,8 +61,8 @@ assert.ok(moduleLayoutEditor.includes('Config.moduleUiScale()')
   && layoutEditorProxy.includes('Config.moduleUiScale()')
   && layoutEditor.includes('Config.settingsUiScaleFactor()'),
   'layout-edit proxy decorations use the matching module or Settings scale');
-assert.ok(launcher.includes('(entranceReady ? 1.0 : 0.97) * root.launcherUiScale'),
-  'Launcher composes UI scale with its existing entrance animation');
+assert.ok(launcher.includes('(entranceReady ? 1.0 : 0.97) * root.launcherEffectiveUiScale'),
+  'Launcher composes the screen-fitted UI scale with its existing entrance animation');
 assert.ok(launcher.includes('Number(mouse.x) * root.layoutDragScale'), 'Launcher drag math is scale-aware');
 assert.ok(osd.includes('Config.moduleUiScale()'), 'OSD geometry follows module UI scale');
 assert.ok(shell.includes('id: timerOptionsScaleHost') && shell.includes('scale: Config.moduleUiScale()') && shell.includes('TimerOptions {\n                    id: timerOptionsPopup'),

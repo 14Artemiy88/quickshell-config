@@ -26,7 +26,10 @@ Item {
     property color headingBackgroundColor: root.backgroundColor.a > 0
         ? root.backgroundColor : Config.settingsBackground
     property color borderColor: Config.baseColor
-    property int borderWidth: 1
+    // Settings groups follow the shared frame-border thickness unless a caller
+    // deliberately supplies a local override. A zero global width disables the
+    // decorative outline while keyboard focus indicators remain independent.
+    property real borderWidth: Config.frameBorderWidth
     // Temporary drag target highlight can be shown even when global card
     // borders are disabled; it is only used by the settings page organizer.
     property bool forceFrameBorder: false

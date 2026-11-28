@@ -94,7 +94,7 @@ Item {
             ],
             "network": [
                 { keys: ["systemMonitorInterval"] },
-                { prefixes: ["network"], keys: ["networksAlwaysVisible"] },
+                { prefixes: ["network"], keys: ["networksAlwaysVisible"], nested: { colors: ["networkUpload", "networkDownload"] } },
                 { keys: ["animationNetworkVisibilityStyle", "animationNetworkVisibilityProfile", "animationNetworkVisibilityDuration", "animationNetworkMorphDuration", "animationNetworkMorphProfile"] }
             ],
             "volume": [

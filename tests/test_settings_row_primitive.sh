@@ -31,6 +31,7 @@ sections = [
     "SettingsCpuRamSection.qml",
     "SettingsCavaSection.qml",
     "SettingsNotificationsSection.qml",
+    "SettingsNotificationsDndSection.qml",
     "SettingsTimersSection.qml",
     "SettingsWeatherSection.qml",
     "SettingsPlayerSection.qml",
@@ -57,9 +58,9 @@ for filename in sections:
     assert old_labels == 0, f"{filename} still contains inline SettingsLabel nodes"
     row_total += rows
 
-assert row_total == 250, f"expected 250 shared settings rows including the new OSD page and global scaling controls, got {row_total}"
+assert row_total == 255, f"expected 255 shared settings rows including independent Network Upload/Download controls, got {row_total}"
 network = (root / "components/settings/sections/SettingsNetworkSection.qml").read_text()
-assert len(re.findall(r"\bSettingsRow\s*\{", network)) == 9, "expected nine shared Network rows, including the two conditional module-animation controls"
+assert len(re.findall(r"\bSettingsRow\s*\{", network)) == 14, "expected fourteen shared Network rows including independent Upload/Download controls"
 general = (root / "components/settings/sections/SettingsInterfaceSection.qml").read_text()
 for label_text in [
     "Основной шрифт интерфейса", "Базовый размер шрифта", "LED-шрифт",
@@ -223,7 +224,7 @@ for control_id in [
 ]:
     assert control_id in launcher, f"Launcher SettingsRow lost control {control_id}"
 assert 'fieldWidth: Math.max(80, Math.min(222, parent.width - 38))' in launcher, "Launcher font fields no longer account for the SettingsRow control slot"
-assert row_total == 250, f"expected 250 shared settings rows including the new Interface and OSD pages, got {row_total}"
+assert row_total == 255, f"expected 255 shared settings rows including Interface, OSD and Network Upload/Download controls, got {row_total}"
 print(f"SettingsRow primitive: {row_total} shared rows across {len(sections)} sections: OK")
 PY
 

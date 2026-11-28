@@ -11,7 +11,7 @@ persist = (root / 'js/settings/SettingsPersistence.js').read_text()
 apply = (root / 'js/settings/SettingsApplyCore.js').read_text()
 schema = (root / 'js/settings/SettingsSchema.js').read_text()
 resets = (root / 'js/settings/SettingsResets.js').read_text()
-section = (root / 'components/settings/sections/SettingsNotificationsSection.qml').read_text()
+section = (root / 'components/settings/sections/SettingsNotificationsDndSection.qml').read_text()
 nav = (root / 'components/settings/SettingsNavigationController.qml').read_text()
 assert 'property int notificationsHistoryLimit: 30' in config
 assert 'notificationsHistoryLimit: 30' in defaults

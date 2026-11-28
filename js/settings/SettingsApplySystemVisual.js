@@ -259,7 +259,8 @@ function apply(Config, o) {
         var networkNumberFields = [
             ["networkSpacing", 0, 20], ["networkTopPadding", 0, 40], ["networkIconSize", 8, 40],
             ["networkValueFontSize", 8, 32], ["networkRightPadding", 0, 40],
-            ["networkIconLeftPadding", 0, 40]
+            ["networkIconLeftPadding", 0, 40],
+            ["networkUploadIconOffsetY", -24, 24], ["networkDownloadIconOffsetY", -24, 24]
         ]
         for (var nf = 0; nf < networkNumberFields.length; ++nf) {
             var nname = networkNumberFields[nf][0]
@@ -270,6 +271,9 @@ function apply(Config, o) {
         }
         if (o.networkShowUpload !== undefined) Config.networkShowUpload = !!o.networkShowUpload
         if (o.networkShowDownload !== undefined) Config.networkShowDownload = !!o.networkShowDownload
+        if (o.networkUploadFirst !== undefined) Config.networkUploadFirst = !!o.networkUploadFirst
+        if (o.networkUploadIcon !== undefined) Config.networkUploadIcon = String(o.networkUploadIcon).replace(/[\r\n\t]/g, " ").slice(0, 32) || ""
+        if (o.networkDownloadIcon !== undefined) Config.networkDownloadIcon = String(o.networkDownloadIcon).replace(/[\r\n\t]/g, " ").slice(0, 32) || ""
         if (o.networksAlwaysVisible !== undefined) Config.networksAlwaysVisible = !!o.networksAlwaysVisible
 
         // Volume tuning

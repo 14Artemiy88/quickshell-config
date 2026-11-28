@@ -17,7 +17,7 @@ const groupQml = read('components/settings/primitives/SettingsGroup.qml');
 
 const frameHeading = windowQml.indexOf('heading: "Порядок рамок"');
 const pageHeading = windowQml.indexOf('text: "Вкладки панели настроек"');
-const nextSection = windowQml.indexOf('visible: host && host.currentPageId === "general" && host.currentPageSubTabIndex === 0', pageHeading);
+const nextSection = windowQml.indexOf('visible: host && host.currentPageId === "settingsWindow" && host.currentPageSubTabIndex === 1', pageHeading);
 assert(frameHeading >= 0 && pageHeading > frameHeading && nextSection > pageHeading,
   'frame order and per-group page editor sections are present in the expected order');
 const frameOrder = windowQml.slice(frameHeading, pageHeading);

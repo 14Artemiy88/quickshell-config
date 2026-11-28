@@ -42,7 +42,7 @@ settingsSearchSubTabIndex: 0
                                 color: "transparent"
                                 border.color: (token.activeFocus || token.pointerHovered) ? Config.accent : Config.baseColor
                                 border.width: (Config.inputBordersEnabled || token.activeFocus) ? 1 : 0
-                                radius: Config.radius
+                                radius: Config.scaledCornerRadius(Config.radius)
                             }
                             onEditingFinished: {
                                 settings.weatherToken = text

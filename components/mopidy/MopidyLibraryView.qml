@@ -80,6 +80,7 @@ Column {
             height: 30
             visible: (controller.libraryMode === "browse" && controller.browseStack.length > 0) || (controller.libraryMode === "playlistItems")
             iconText: "‹"
+            accessibleName: "Назад по медиатеке"
             iconSize: 22
             baseColor: (controller.browseBusy || controller.playlistsBusy) ? Config.textDisabled : Config.mopidyControlIconColor
             enabledState: !controller.browseBusy && !controller.playlistsBusy
@@ -147,6 +148,7 @@ Column {
                 width: 24
                 height: parent.height
                 iconText: "+"
+                accessibleName: "Создать плейлист"
                 iconSize: Config.mopidyAddIconSize
                 baseColor: Config.mopidyControlIconColor
                 enabledState: !controller.playlistsBusy && !controller.reorderInteractionLocked
@@ -165,7 +167,7 @@ Column {
             delegate: Rectangle {
                 width: parent ? parent.width : 0
                 height: controller.effectiveTrackRowHeight
-                radius: 4
+                radius: Config.scaledCornerRadius(4)
                 property bool addButtonVisible: Config.mopidyShowAddIcon
                 property bool switchButtonVisible: Config.mopidyShowSwitchPlaylistIcon
                 property int leftButtonCount: (addButtonVisible ? 1 : 0) + (switchButtonVisible ? 1 : 0)
@@ -178,7 +180,7 @@ Column {
                     y: 0
                     width: Math.max(0, parent.width - x)
                     height: parent.height
-                    radius: 4
+                    radius: Config.scaledCornerRadius(4)
                     color: controller.hoverBackgroundColor(playlistMouse.containsMouse)
                     border.width: controller.hoverBorderWidth(playlistMouse.containsMouse)
                     border.color: controller.hoverBorderColor(playlistMouse.containsMouse)
@@ -352,7 +354,7 @@ Column {
         color: controller.hoverBackgroundColor(emptyPlaylistHover.containsMouse)
         border.width: controller.hoverBorderWidth(emptyPlaylistHover.containsMouse)
         border.color: controller.hoverBorderColor(emptyPlaylistHover.containsMouse)
-        radius: 4
+        radius: Config.scaledCornerRadius(4)
 
         Text {
             anchors.fill: parent
@@ -407,6 +409,7 @@ Column {
                 width: 37
                 height: 30
                 iconText: controller.searchBusy ? "…" : Config.mopidyRefreshIcon
+                accessibleName: "Обновить поиск медиатеки"
                 iconSize: Config.mopidyRefreshIconSize
                 baseColor: controller.searchBusy ? Config.textMuted : Config.mopidyControlIconColor
                 enabledState: !controller.searchBusy
@@ -426,7 +429,7 @@ Column {
             delegate: Rectangle {
                 width: parent ? parent.width : 0
                 height: controller.effectiveTrackRowHeight
-                radius: 4
+                radius: Config.scaledCornerRadius(4)
                 color: controller.hoverBackgroundColor(resultMouse.containsMouse)
                 border.width: controller.hoverBorderWidth(resultMouse.containsMouse)
                 border.color: controller.hoverBorderColor(resultMouse.containsMouse)

@@ -51,6 +51,7 @@ const handlers = [...dashboard.matchAll(/MouseArea\s*\{[\s\S]*?\n\s*\}/g)].map(m
 assert.strictEqual(handlers.length, 2, 'both compact/expanded and wide-lead progress bars have a dedicated pointer hit area');
 for (const handler of handlers) {
   assert(handler.includes('anchors.fill: parent')
+    && handler.includes('enabled: root.mediaSeekSupported')
     && handler.includes('acceptedButtons: Qt.LeftButton')
     && handler.includes('hoverEnabled: true')
     && handler.includes('preventStealing: true')

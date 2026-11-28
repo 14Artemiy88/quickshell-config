@@ -70,6 +70,7 @@ Column {
             width: 24
             height: parent.height
             iconText: Config.mopidyAddIcon
+            accessibleName: "Добавить треки в плейлист"
             iconSize: Config.mopidyAddIconSize
             baseColor: Config.mopidyControlIconColor
             enabledState: !controller.playlistsBusy && !controller.playlistContentMoveBusy
@@ -82,6 +83,7 @@ Column {
             width: 24
             height: parent.height
             iconText: ""
+            accessibleName: "Переименовать плейлист"
             iconSize: Config.fontSize
             baseColor: Config.mopidyControlIconColor
             enabledState: !controller.playlistsBusy && !controller.playlistContentMoveBusy
@@ -94,6 +96,7 @@ Column {
             width: 24
             height: parent.height
             iconText: ""
+            accessibleName: "Удалить плейлист"
             iconSize: Config.fontSize
             baseColor: Config.mopidyControlIconColor
             enabledState: !controller.playlistsBusy && !controller.playlistContentMoveBusy
@@ -128,7 +131,7 @@ Column {
         delegate: Rectangle {
             width: parent ? parent.width : 0
             height: controller.effectiveTrackRowHeight
-            radius: 4
+            radius: Config.scaledCornerRadius(4)
             color: controller.hoverBackgroundColor(playlistItemMouse.containsMouse)
             border.width: controller.hoverBorderWidth(playlistItemMouse.containsMouse)
             border.color: controller.hoverBorderColor(playlistItemMouse.containsMouse)

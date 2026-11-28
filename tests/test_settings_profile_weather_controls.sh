@@ -5,13 +5,13 @@ python3 - "$ROOT" <<'PY'
 import sys
 from pathlib import Path
 root = Path(sys.argv[1])
-window = (root / "components/settings/sections/SettingsWindowSection.qml").read_text()
+general_profiles = (root / "components/settings/sections/SettingsGeneralSection.qml").read_text()
 button = (root / "components/settings/primitives/SettingsButton.qml").read_text()
 reset = (root / "components/settings/primitives/SettingsResetButton.qml").read_text()
 weather = (root / "components/settings/sections/SettingsWeatherSection.qml").read_text()
 general = (root / "components/settings/sections/SettingsInterfaceSection.qml").read_text()
 
-profile_area = window[window.index('text: "Активный профиль"'):window.index('id: profileActionFeedback')]
+profile_area = general_profiles[general_profiles.index('text: "Активный профиль"'):general_profiles.index('id: profileActionFeedback')]
 assert 'iconText: "\\uf019"' in profile_area, "Load profile button should use a Nerd Font download icon"
 assert 'SettingsResetButton {' in profile_area and 'tooltip: "Удалить выбранный профиль"' in profile_area, "Profile deletion should use the red reset/delete primitive"
 assert 'emphasizedHoverOnly: true' in profile_area and 'emphasizedColor: "#660000"' in profile_area and 'emphasizedHoverColor: "#aa0000"' in profile_area, "Profile deletion should use #660000 idle and #aa0000 on hover"

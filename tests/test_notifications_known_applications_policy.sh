@@ -3,7 +3,7 @@ set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 README="$ROOT/README.md"
 NOTIFICATIONS="$ROOT/components/notifications/Notifications.qml"
-SETTINGS="$ROOT/components/settings/sections/SettingsNotificationsSection.qml"
+SETTINGS="$ROOT/components/settings/sections/SettingsNotificationsDndSection.qml"
 CONFIG="$ROOT/Config.qml"
 PERSISTENCE="$ROOT/js/settings/SettingsPersistence.js"
 

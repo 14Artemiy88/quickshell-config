@@ -6,6 +6,7 @@ CONTROLLER="$ROOT/components/settings/SettingsProfileController.qml"
 HOST="$ROOT/components/settings/SettingsPageHost.qml"
 CONTENT="$ROOT/components/settings/SettingsPageContent.qml"
 WINDOW="$ROOT/components/settings/sections/SettingsWindowSection.qml"
+GENERAL="$ROOT/components/settings/sections/SettingsGeneralSection.qml"
 MODULES="$ROOT/components/settings/sections/SettingsModulesSection.qml"
 COLORS="$ROOT/components/settings/sections/SettingsColorsSection.qml"
 HEADING="$ROOT/components/settings/primitives/SettingsPageHeading.qml"
@@ -30,11 +31,12 @@ grep -Fq 'onProfilesRevisionChanged() { root.refreshProfileModel() }' "$CONTROLL
 grep -Fq 'SettingsPageHeading {' "$HOST"
 grep -Fq 'root.host.profileController.saveAll()' "$HEADING"
 grep -Fq 'root.host.profileController.saveScope(root.resolvedSaveScope)' "$HEADING"
-grep -Fq 'model: host && host.profileController ? host.profileController.profileModel : []' "$WINDOW"
-grep -Fq 'host.profileController.indexOfProfile' "$WINDOW"
-grep -Fq 'host.profileController.saveProfile(text)' "$WINDOW"
-grep -Fq 'host.profileController.loadProfile(profileCombo.currentText)' "$WINDOW"
-grep -Fq 'host.profileController.deleteProfile(deletingName)' "$WINDOW"
+grep -Fq 'model: host && host.profileController ? host.profileController.profileModel : []' "$GENERAL"
+grep -Fq 'root.host.profileController.indexOfProfile' "$GENERAL"
+grep -Fq 'host.profileController.saveProfile(text)' "$GENERAL"
+grep -Fq 'host.profileController.loadProfile(profileCombo.currentText)' "$GENERAL"
+grep -Fq 'host.profileController.deleteProfile(deletingName)' "$GENERAL"
+! grep -Eq 'profileCombo|profileNameField|profileController|activeProfile' "$WINDOW"
 grep -Fq 'saveScope: "modules"' "$MODULES"
 grep -Fq 'host.profileController.saveScope(moduleRow.moduleName === "dashboard" ? "dashboardModule" : "module", moduleRow.moduleName)' "$MODULES"
 grep -Fq 'saveScope: "themes"' "$COLORS"
@@ -47,7 +49,7 @@ grep -Fq 'return SettingsProfiles.saveProfile(root, name)' "$SETTINGS"
 grep -Fq 'function saveProfileScope(name, scope, argument)' "$SETTINGS"
 grep -Fq 'return SettingsProfiles.saveProfileScope(root, name, scope, argument)' "$SETTINGS"
 
-node - "$WIDGET" "$CONTROLLER" "$HOST" "$WINDOW" "$MODULES" "$COLORS" "$HEADING" <<'NODE'
+node - "$WIDGET" "$CONTROLLER" "$HOST" "$WINDOW" "$GENERAL" "$MODULES" "$COLORS" "$HEADING" <<'NODE'
 const assert = require('assert');
 const fs = require('fs');
 for (const file of process.argv.slice(2)) {

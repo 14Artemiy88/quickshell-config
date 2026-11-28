@@ -5,7 +5,7 @@ python3 - "$ROOT" <<'PY'
 from pathlib import Path
 import sys
 root = Path(sys.argv[1])
-profiles = (root / "components/settings/sections/SettingsWindowSection.qml").read_text(encoding="utf-8")
+profiles = (root / "components/settings/sections/SettingsGeneralSection.qml").read_text(encoding="utf-8")
 weather = (root / "components/settings/sections/SettingsWeatherSection.qml").read_text(encoding="utf-8")
 
 # Hide the entire reset-all row, not just its button, when nothing is overridden.

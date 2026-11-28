@@ -147,7 +147,7 @@ assert.strictEqual(mergedWithLegacyFragments.length, catalog.length,
 const notifications = fs.readFileSync(root + '/components/notifications/Notifications.qml', 'utf8');
 assert(notifications.includes('root.recordNotificationSender(notification)'), 'each incoming notification contributes its sender identity');
 assert(notifications.includes('DesktopEntries.byId(desktopEntryId)'), 'sender identity uses exact DesktopEntries.byId lookup');
-const settings = fs.readFileSync(root + '/components/settings/sections/SettingsNotificationsSection.qml', 'utf8');
+const settings = fs.readFileSync(root + '/components/settings/sections/SettingsNotificationsDndSection.qml', 'utf8');
 assert(settings.includes('Config.notificationsSeenSenders || []'), 'DND UI consumes runtime-only observed senders');
 assert(!settings.includes('DesktopEntries.applications.values'), 'DND no longer enumerates every installed app');
 const config = fs.readFileSync(root + '/Config.qml', 'utf8');

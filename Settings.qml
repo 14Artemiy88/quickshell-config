@@ -537,6 +537,8 @@ QtObject {
             settingsWindow: ["settingsGeometry", "settingsMonitorName", "settingsFont", "settingsFontSize", "settingsShowDescriptions", "settingsPadding", "settingsSpacing", "settingsNavigationOrder", "settingsTabLabels", "animationSettings", "settingsBackground", "settingsBorder"],
             clock: ["clock"]
         }
+        if (scope === "network" && (hasNested("colors", "networkUpload") || hasNested("colors", "networkDownload")))
+            return true
         if (scope === "settingsWindow") {
             if (hasNested("moduleBlurEnabled", "settings")) return true
             // These two settings live in the colors map in settings.json but
@@ -566,7 +568,7 @@ QtObject {
 
     function resetCpuSettings() { SettingsResets.resetCpuSettings(root, Config) }
 
-    function resetNetworkSettings() { SettingsResets.resetNetworkSettings(root, Config) }
+    function resetNetworkSettings() { SettingsResets.resetNetworkSettings(root, Config, SettingsThemes, colorNames) }
 
     function resetVolumeSettings() { SettingsResets.resetVolumeSettings(root, Config) }
     function resetOsdSettings() { SettingsResets.resetOsdSettings(root, Config) }

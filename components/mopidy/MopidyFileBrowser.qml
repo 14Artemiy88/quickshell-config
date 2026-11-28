@@ -164,7 +164,7 @@ Item {
                 id: browseRow
                 width: parent ? parent.width : 0
                 height: controller.effectiveTrackRowHeight
-                radius: 4
+                radius: Config.scaledCornerRadius(4)
                 property bool rowInViewport: y + height > browseListView.contentY && y < browseListView.contentY + browseListView.height
                 property bool coverWanted: fileBrowser.visible && !controller.browseBusy
                     && BrowseCoverMode.shouldLoad(Config.mopidyBrowseCoverMode, modelData.type, rowInViewport, browseMouse.containsMouse)
@@ -186,7 +186,7 @@ Item {
                     y: 0
                     width: Math.max(0, parent.width - x)
                     height: parent.height
-                    radius: 4
+                    radius: Config.scaledCornerRadius(4)
                     color: rowHovered && modelData.type !== "parent" ? controller.hoverBackgroundColor(true) : Config.transparent
                     border.width: rowHovered && modelData.type !== "parent" ? controller.hoverBorderWidth(true) : 0
                     border.color: controller.hoverBorderColor(rowHovered && modelData.type !== "parent")
@@ -245,7 +245,7 @@ Item {
                     y: 1
                     width: 30
                     height: parent.height - 2
-                    radius: 3
+                    radius: Config.scaledCornerRadius(3)
                     color: controller.hoverBackgroundColor(browseAddMouse.containsMouse)
                     border.width: controller.hoverBorderWidth(browseAddMouse.containsMouse)
                     border.color: controller.hoverBorderColor(browseAddMouse.containsMouse)

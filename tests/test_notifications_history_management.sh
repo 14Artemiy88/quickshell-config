@@ -26,7 +26,7 @@ assert.deepStrictEqual(Array.from(context.api.pruneEntries([], now, 7, 30)), [],
 const qml = fs.readFileSync(path.join(root, 'components/notifications/Notifications.qml'), 'utf8');
 const dash = fs.readFileSync(path.join(root, 'components/Dashboard.qml'), 'utf8');
 const shell = fs.readFileSync(path.join(root, 'shell.qml'), 'utf8');
-const settings = fs.readFileSync(path.join(root, 'components/settings/sections/SettingsNotificationsSection.qml'), 'utf8');
+const settings = fs.readFileSync(path.join(root, 'components/settings/sections/SettingsNotificationsDndSection.qml'), 'utf8');
 const config = fs.readFileSync(path.join(root, 'Config.qml'), 'utf8');
 const defaults = fs.readFileSync(path.join(root, 'js/settings/SettingsDefaults.js'), 'utf8');
 const persist = fs.readFileSync(path.join(root, 'js/settings/SettingsPersistence.js'), 'utf8');

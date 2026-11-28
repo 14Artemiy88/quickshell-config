@@ -178,6 +178,7 @@ Item {
             Widgets.MopidyHoverIcon {
                 x: topPanelRow.iconXFor("stop")
                 width: 22; height: parent.height
+                accessibleName: "Остановить воспроизведение"
                 iconText: Config.mopidyStopIcon; iconSize: Config.mopidyStopIconSize; iconX: Config.mopidyStopIconX; iconY: Config.mopidyStopIconY
                 visible: Config.mopidyShowStopIcon && controller.queueAvailable && controller.tracks.length > 0
                 baseColor: controller.queueAvailable && !controller.queueBusy ? Config.mopidyControlIconColor : Config.textDisabled
@@ -188,6 +189,7 @@ Item {
             Widgets.MopidyHoverIcon {
                 x: topPanelRow.iconXFor("shuffle")
                 width: 22; height: parent.height
+                accessibleName: "Переключить случайное воспроизведение"
                 iconText: Config.mopidyShuffleIcon; iconSize: Config.mopidyShuffleIconSize; iconX: Config.mopidyShuffleIconX; iconY: Config.mopidyShuffleIconY
                 visible: Config.mopidyShowShuffleIcon && controller.queueAvailable && controller.tracks.length > 0
                 baseColor: controller.mopidyRandom && controller.playbackPrefsAvailable ? Config.accent : (controller.playbackPrefsAvailable ? Config.mopidyControlIconColor : Config.textDisabled)
@@ -199,6 +201,7 @@ Item {
                 id: repeatIconButton
                 x: topPanelRow.iconXFor("repeat")
                 width: 22; height: parent.height
+                accessibleName: controller.mopidySingle ? "Повтор одного" : (controller.mopidyRepeat ? "Повтор всех" : "Повтор выключен")
                 iconText: Config.mopidyRepeatIcon; iconSize: Config.mopidyRepeatIconSize; iconX: Config.mopidyRepeatIconX; iconY: Config.mopidyRepeatIconY
                 visible: Config.mopidyShowRepeatIcon && controller.queueAvailable && controller.tracks.length > 0
                 baseColor: controller.mopidyRepeat && controller.playbackPrefsAvailable ? Config.accent : (controller.playbackPrefsAvailable ? Config.mopidyControlIconColor : Config.textDisabled)
@@ -221,7 +224,7 @@ Item {
                 Rectangle {
                     anchors.fill: parent
                     z: 0
-                    radius: 4
+                    radius: Config.scaledCornerRadius(4)
                     color: volumeControlMouse.containsMouse && Config.mopidyHoverMode === "background" ? Config.mopidyHoverColor : Config.transparent
                     border.width: volumeControlMouse.containsMouse && Config.mopidyHoverMode === "frame" ? 1 : 0
                     border.color: Config.mopidyHoverColor
@@ -279,6 +282,7 @@ Item {
             Widgets.MopidyHoverIcon {
                 x: topPanelRow.iconXFor("refresh")
                 width: 22; height: parent.height
+                accessibleName: "Обновить очередь"
                 iconText: Config.mopidyRefreshIcon; iconSize: Config.mopidyRefreshIconSize; iconX: Config.mopidyRefreshIconX; iconY: Config.mopidyRefreshIconY
                 visible: Config.mopidyShowRefreshIcon && controller.queueAvailable && controller.tracks.length > 0
                 baseColor: Config.mopidyControlIconColor
@@ -289,6 +293,7 @@ Item {
             Widgets.MopidyHoverIcon {
                 x: topPanelRow.iconXFor("openAdd")
                 width: 22; height: parent.height
+                accessibleName: "Открыть поиск треков"
                 iconText: Config.mopidyOpenAddIcon; iconSize: Config.mopidyOpenAddIconSize; iconX: Config.mopidyOpenAddIconX; iconY: Config.mopidyOpenAddIconY
                 visible: Config.mopidyShowOpenAddIcon && controller.queueAvailable
                 baseColor: controller.searchOpen ? Config.accent : Config.mopidyControlIconColor
@@ -299,6 +304,7 @@ Item {
             Widgets.MopidyHoverIcon {
                 x: topPanelRow.iconXFor("clear")
                 width: 22; height: parent.height
+                accessibleName: "Очистить очередь"
                 iconText: Config.mopidyClearIcon; iconSize: Config.mopidyClearIconSize; iconX: Config.mopidyClearIconX; iconY: Config.mopidyClearIconY
                 visible: Config.mopidyShowClearIcon && controller.queueAvailable && controller.tracks.length > 0
                 baseColor: controller.tracks.length && !controller.queueBusy ? Config.mopidyControlIconColor : Config.textDisabled

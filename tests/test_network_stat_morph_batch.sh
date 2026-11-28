@@ -13,10 +13,12 @@ for token in \
     'progress: Config.networkShowUpload ? 1 : 0' \
     'progress: Config.networkShowDownload ? 1 : 0' \
     'animationDuration: Config.animationDuration(180, "appearance")' \
-    'readonly property real networkStatRowHeight:' \
+    'readonly property real networkUploadRowHeight:' \
+    'readonly property real networkDownloadRowHeight:' \
     'readonly property real networkStatRowGap:' \
-    'y: uploadRowMorph.geometryHeight + root.networkStatRowGap' \
-    'root.effectiveNetworkSpacing * uploadRowMorph.geometryHeight / networkStatRowHeight' \
+    'y: Config.networkUploadFirst ? 0 : downloadRowMorph.geometryHeight + root.networkStatRowGap' \
+    'y: Config.networkUploadFirst ? uploadRowMorph.geometryHeight + root.networkStatRowGap : 0' \
+    'root.effectiveNetworkSpacing * root.firstRowGeometryHeight / root.firstRowTargetHeight' \
     'anchors.topMargin: root.effectiveTopPadding' \
     'anchors.bottomMargin: root.effectiveBottomPadding'; do
     grep -Fq "$token" "$QML" || fail "missing $token"
@@ -30,10 +32,13 @@ qml=(root/'components/NetworkStat.qml').read_text(encoding='utf-8')
 assert qml.count('Primitives.MorphGeometry {') == 2, 'expected independent morphs for upload and download rows'
 assert qml.count('NetworkStatRow {') == 2, 'shared row component must remain reused twice'
 assert 'visible: Config.networkShowUpload\n' not in qml and 'visible: Config.networkShowDownload\n' not in qml, 'instant visibility toggles must not remain on row contents'
-assert qml.index('id: uploadRowMorph') < qml.index('id: downloadRowMorph'), 'upload row must remain above download row'
-assert 'y: uploadRowMorph.geometryHeight + root.networkStatRowGap' in qml, 'download row must follow the animated upload geometry'
+assert qml.index('id: uploadRowMorph') < qml.index('id: downloadRowMorph'), 'morph declarations remain stable; rendered order is controlled independently'
+assert 'y: Config.networkUploadFirst ? uploadRowMorph.geometryHeight + root.networkStatRowGap : 0' in qml, 'download row must follow Upload only in Upload-first order'
+assert 'y: Config.networkUploadFirst ? 0 : downloadRowMorph.geometryHeight + root.networkStatRowGap' in qml, 'upload row must follow Download in Download-first order'
+assert 'root.networkUploadRowHeight' in qml and 'root.networkDownloadRowHeight' in qml, 'each direction must use its own icon-aware target height'
+assert 'height: Math.max(55, root.effectiveTopPadding' in qml, 'module frame must expand to reserve offset space'
 row=(root/'components/NetworkStatRow.qml').read_text(encoding='utf-8')
-assert 'height: Math.max(iconPixelSize, valuePixelSize) + root.effectiveNetworkSpacing * 2' in row, 'row height formula changed unexpectedly'
+assert 'height: Math.max(iconPixelSize, valuePixelSize) + root.effectiveIconOffsetPadding * 2' in row, 'row height must reserve per-icon Y offset space'
 check=(root/'CHECK.sh').read_text(encoding='utf-8')
 assert 'run_test "$ROOT/tests/test_network_stat_morph_batch.sh"' in check, 'batch test is not registered'
 # Basic delimiter validation for the edited QML file.

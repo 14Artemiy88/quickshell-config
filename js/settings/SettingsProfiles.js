@@ -648,6 +648,9 @@ function profileSavePathMatches(owner, scope, argument, path) {
         return root !== "notificationsCardWidth"
             && startsWithAny(root, ["notifications", "animationNotifications"])
             && !startsWithAny(root, ["notificationsDndOsd", "animationNotificationsDndOsd"])
+    if (scope === "network" && root === "colors")
+        return ["networkUpload", "networkDownload"].indexOf(child) >= 0
+
     var prefixesByScope = {
         timer: ["timer", "animationTimer"], weather: ["weather", "animationWeather"],
         cava: ["cava", "animationCava"], cpu: ["cpu", "cpuGraph", "topApps", "animationCpu"],

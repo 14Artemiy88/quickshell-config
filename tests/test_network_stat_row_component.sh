@@ -6,8 +6,10 @@ ROW="$ROOT/components/NetworkStatRow.qml"
 for file in "$PARENT" "$ROW"; do test -f "$file"; done
 
 grep -Fq 'NetworkStatRow {' "$PARENT"
-grep -Fq 'glyph: ""' "$PARENT"
-grep -Fq 'glyph: ""' "$PARENT"
+grep -Fq 'glyph: Config.networkUploadIcon' "$PARENT"
+grep -Fq 'glyph: Config.networkDownloadIcon' "$PARENT"
+grep -Fq 'iconOffsetY: Config.networkUploadIconOffsetY' "$PARENT"
+grep -Fq 'iconOffsetY: Config.networkDownloadIconOffsetY' "$PARENT"
 grep -Fq 'accentColor: Config.networkUpload' "$PARENT"
 grep -Fq 'accentColor: Config.networkDownload' "$PARENT"
 grep -Fq 'id: uploadRowMorph' "$PARENT"
@@ -17,14 +19,17 @@ grep -Fq 'progress: Config.networkShowDownload ? 1 : 0' "$PARENT"
 grep -Fq 'valueText: (root.monitor?.data?.net_stat?.speed_up ?? "0 B/s") + " / " + (root.monitor?.data?.net_stat?.up ?? "0 B")' "$PARENT"
 grep -Fq 'valueText: (root.monitor?.data?.net_stat?.speed_down ?? "0 B/s") + " / " + (root.monitor?.data?.net_stat?.down ?? "0 B")' "$PARENT"
 grep -Fq 'readonly property real networkStatRowGap:' "$PARENT"
-grep -Fq 'root.effectiveNetworkSpacing * uploadRowMorph.geometryHeight / networkStatRowHeight' "$PARENT"
+grep -Fq 'root.effectiveNetworkSpacing * root.firstRowGeometryHeight / root.firstRowTargetHeight' "$PARENT"
+grep -Fq 'root.networkUploadRowHeight' "$PARENT"
+grep -Fq 'root.networkDownloadRowHeight' "$PARENT"
 grep -Fq 'presentationMode: root.presentationMode' "$PARENT"
 grep -Fq 'readonly property int effectiveNetworkSpacing:' "$PARENT"
 grep -Fq 'root.widePresentation ? 1.05 : 1' "$PARENT"
 ! grep -Fq 'networkHorizontalPadding' "$PARENT"
 grep -Fq 'Config.networkIconLeftPadding' "$ROW"
 grep -Fq 'Config.networkRightPadding' "$ROW"
-grep -Fq 'root.effectiveNetworkSpacing * 2' "$ROW"
+grep -Fq 'root.effectiveIconOffsetPadding * 2' "$ROW"
+grep -Fq 'Math.max(root.effectiveNetworkSpacing, Math.abs(root.iconOffsetY))' "$ROW"
 grep -Fq 'root.presentationMode === "compact"' "$ROW"
 grep -Fq 'root.presentationMode === "wide"' "$ROW"
 grep -Fq 'Config.networkValueFontSize' "$ROW"
@@ -77,8 +82,8 @@ if row.count('Text {') != 5:
 for node in ['compactSpeedText', 'regularValueText', 'wideSpeedText', 'wideTotalText']:
     if f'id: {node}' not in row:
         raise SystemExit(f'NetworkStatRow missing presentation text node {node}')
-if 'height: Math.max(iconPixelSize, valuePixelSize) + root.effectiveNetworkSpacing * 2' not in row:
-    raise SystemExit('Adaptive network spacing must control row height and internal padding')
+if 'height: Math.max(iconPixelSize, valuePixelSize) + root.effectiveIconOffsetPadding * 2' not in row:
+    raise SystemExit('Per-direction icon offset padding must control row height and prevent glyph clipping')
 print('Network stat row keeps derived icon column, shared spacing, and configurable value typography: OK')
 PYCODE
 

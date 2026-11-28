@@ -92,7 +92,7 @@ const unobservedInstalledAppSearch = notificationsSearch.buildRows(observedSende
 assert.deepStrictEqual(Array.from(unobservedInstalledAppSearch, row => row.id), [],
   'DND does not show an installed app until it has actually sent a notification');
 
-const section = fs.readFileSync(root + '/components/settings/sections/SettingsNotificationsSection.qml', 'utf8');
+const section = fs.readFileSync(root + '/components/settings/sections/SettingsNotificationsDndSection.qml', 'utf8');
 assert(section.includes('NotificationAppSearch.buildRows('), 'DND list uses the notification row adapter');
 assert(section.includes('Config.launcherFuzzySearchApps !== false'), 'DND uses the Launcher fuzzy preference');
 assert(section.includes('LauncherAppPreferences.normalizeIds(Config.launcherFavoriteApps || [])'), 'DND shares Launcher favorite ranking');

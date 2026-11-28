@@ -141,7 +141,7 @@ function makeOwner() {
 }
 
 const controller = fs.readFileSync(path.join(root, 'components/settings/SettingsProfileController.qml'), 'utf8');
-const section = fs.readFileSync(path.join(root, 'components/settings/sections/SettingsWindowSection.qml'), 'utf8');
+const section = fs.readFileSync(path.join(root, 'components/settings/sections/SettingsGeneralSection.qml'), 'utf8');
 assert(controller.includes('Object.prototype.hasOwnProperty.call(settings.profiles, name)'), 'controller must require an own active-profile key');
 assert(controller.includes('function profileNameError(name)'), 'controller exposes validation feedback to the name field');
 assert(section.includes('pendingDeleteProfileName = profileCombo.currentText'), 'delete action must request confirmation first');

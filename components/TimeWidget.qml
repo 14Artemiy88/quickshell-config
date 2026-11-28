@@ -60,6 +60,7 @@ Primitives.ModuleFrame {
             id: timeText
             width: root.effectiveTimeWidth
             anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: Config.clockTimeOffsetY
             text: root.clock.time
             color: Config.clockTimeColor || Config.text
             font.family: Config.clockFont || Config.ledFont

@@ -2,6 +2,7 @@
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 SECTION="$ROOT/components/settings/sections/SettingsNotificationsSection.qml"
+DND_SECTION="$ROOT/components/settings/sections/SettingsNotificationsDndSection.qml"
 ANIMATION="$ROOT/components/settings/primitives/SettingsAnimationGroup.qml"
 CHECKBOX="$ROOT/components/settings/primitives/SettingsCheckBox.qml"
 TEXT_FIELD="$ROOT/components/settings/primitives/SettingsTextField.qml"
@@ -39,20 +40,20 @@ for id in \
     notifications-background-color \
     notifications-vertical-anchor \
     notifications-animation-visibility-style; do
-    grep -Fq "settingsSearchId: \"$id\"" "$SECTION" || fail "missing settings search entry $id"
+    grep -Fq "settingsSearchId: \"$id\"" "$SECTION" "$DND_SECTION" || fail "missing settings search entry $id"
 done
 
 for file in "$SECTION" "$ANIMATION"; do
     grep -Eq 'settingsSearch(Label|Keywords):' "$file" || fail "missing readable search metadata in $file"
 done
 
-grep -Fq 'settingsSearchId: "notifications-dnd-ignore-" + String(modelData.id || modelData.name || "sender")' "$SECTION" \
+grep -Fq 'settingsSearchId: "notifications-dnd-ignore-" + String(modelData.id || modelData.name || "sender")' "$DND_SECTION" \
     || fail 'per-sender Ignore DND controls are not searchable by sender identity'
-grep -Fq 'settingsSearchId: "notifications-dnd-disable-" + String(modelData.id || modelData.name || "sender")' "$SECTION" \
+grep -Fq 'settingsSearchId: "notifications-dnd-disable-" + String(modelData.id || modelData.name || "sender")' "$DND_SECTION" \
     || fail 'per-sender Disable controls are not searchable by sender identity'
-grep -Fq 'settingsSearchSubTabIndex: 0' "$SECTION" \
-    || fail 'Notifications/DND application controls have no subtab routing'
-grep -Fq 'settingsSearchSubTabIndex: 1' "$SECTION" \
+grep -Fq 'settingsSearchSubTabIndex: 0' "$DND_SECTION" \
+    || fail 'DND application controls have no subtab routing'
+grep -Fq 'settingsSearchSubTabIndex: 1' "$DND_SECTION" \
     || fail 'history controls have no subtab routing'
 grep -Fq 'settingsSearchSubTabIndex: 3' "$SECTION" \
     || fail 'animation controls have no subtab routing'
@@ -75,10 +76,10 @@ grep -Fq 'property int settingsSearchSubTabIndex: -1' "$ROW" \
 grep -Fq 'var current = item || null' "$CONTROLLER" \
     || fail 'settings search controller does not inspect the matched control itself for subtab metadata'
 
-node - "$SECTION" <<'NODE'
+node - "$SECTION" "$DND_SECTION" <<'NODE'
 const assert = require('assert');
 const fs = require('fs');
-const source = fs.readFileSync(process.argv[2], 'utf8');
+const source = fs.readFileSync(process.argv[2], 'utf8') + '\n' + fs.readFileSync(process.argv[3], 'utf8');
 const ids = [...source.matchAll(/settingsSearchId:\s*"([^"]+)"/g)].map(m => m[1]);
 const duplicates = ids.filter((id, i) => ids.indexOf(id) !== i);
 assert.deepStrictEqual(duplicates, [], 'static notification settings search IDs are unique');

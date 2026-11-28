@@ -41,7 +41,7 @@ assert.strictEqual(registry.OTHER_PAGE_DEFINITIONS.find(item => item.id === 'tim
   'clock page must use an isolated profile save scope');
 
 for (const source of [configQml, defaults]) {
-  for (const key of ['clockFont', 'clockDateFont', 'clockFontSize', 'clockDateFontSize', 'clockWeekdayFont', 'clockWeekdayFontSize', 'clockTimeColor', 'clockDateColor', 'clockWeekdayColor', 'clockPaddingX', 'clockPaddingY', 'clockColumnSpacing', 'clockDetailsRightPadding'])
+  for (const key of ['clockFont', 'clockDateFont', 'clockFontSize', 'clockDateFontSize', 'clockWeekdayFont', 'clockWeekdayFontSize', 'clockTimeColor', 'clockDateColor', 'clockWeekdayColor', 'clockPaddingX', 'clockPaddingY', 'clockTimeOffsetY', 'clockColumnSpacing', 'clockDetailsRightPadding'])
     assert.ok(source.includes(key), `${key} must have a persisted default`);
   assert.match(source, /modules: \[[^\]]*"time"/, 'default Modules navigation must include the clock page');
 }
@@ -49,7 +49,7 @@ assert.match(configQml, /time: "Часы"/, 'Config must provide the default pag
 assert.match(applyCoreSource, /var SETTINGS_TAB_IDS = \[[^\]]*"time"/, 'settings normalization must accept the clock page ID');
 assert.match(applyCoreSource, /time:"Часы"/, 'settings normalization must know the clock label');
 
-for (const key of ['clockFont', 'clockDateFont', 'clockFontSize', 'clockDateFontSize', 'clockWeekdayFont', 'clockWeekdayFontSize', 'clockTimeColor', 'clockDateColor', 'clockWeekdayColor', 'clockPaddingX', 'clockPaddingY', 'clockColumnSpacing', 'clockDetailsRightPadding']) {
+for (const key of ['clockFont', 'clockDateFont', 'clockFontSize', 'clockDateFontSize', 'clockWeekdayFont', 'clockWeekdayFontSize', 'clockTimeColor', 'clockDateColor', 'clockWeekdayColor', 'clockPaddingX', 'clockPaddingY', 'clockTimeOffsetY', 'clockColumnSpacing', 'clockDetailsRightPadding']) {
   assert.ok(persistenceSource.includes(`${key}: config.${key}`), `${key} must be included in profile snapshots`);
 }
 assert.ok(pageContent.includes('SettingsTimeSection'), 'the clock page section must be mounted');
@@ -90,14 +90,14 @@ const config = {
   clockFont: 'Custom Clock', clockDateFont: 'Custom Date', clockFontSize: 68, clockDateFontSize: 33,
   clockWeekdayFont: 'Custom Weekday', clockWeekdayFontSize: 22,
   clockTimeColor: '#ff0000', clockDateColor: '#00ff00', clockWeekdayColor: '#0000ff',
-  clockPaddingX: 10, clockPaddingY: 8, clockColumnSpacing: 12, clockDetailsRightPadding: 14,
+  clockPaddingX: 10, clockPaddingY: 8, clockTimeOffsetY: 12, clockColumnSpacing: 12, clockDetailsRightPadding: 14,
   timerFont: 'Timer Font'
 };
 const profileClock = {
   clockFont: '', clockDateFont: '', clockFontSize: 55, clockDateFontSize: 25,
   clockWeekdayFont: 'Ubuntu', clockWeekdayFontSize: 15,
   clockTimeColor: '', clockDateColor: '', clockWeekdayColor: '',
-  clockPaddingX: 2, clockPaddingY: 0, clockColumnSpacing: 4, clockDetailsRightPadding: 6
+  clockPaddingX: 2, clockPaddingY: 0, clockTimeOffsetY: -6, clockColumnSpacing: 4, clockDetailsRightPadding: 6
 };
 let saved = 0;
 const owner = {
@@ -108,8 +108,8 @@ const owner = {
 };
 resets.resetClockSettings(owner, config);
 assert.deepStrictEqual(
-  ['clockFont', 'clockDateFont', 'clockFontSize', 'clockDateFontSize', 'clockWeekdayFont', 'clockWeekdayFontSize', 'clockTimeColor', 'clockDateColor', 'clockWeekdayColor', 'clockPaddingX', 'clockPaddingY', 'clockColumnSpacing', 'clockDetailsRightPadding'].map(key => config[key]),
-  ['', '', 55, 25, 'Ubuntu', 15, '', '', '', 2, 0, 4, 6],
+  ['clockFont', 'clockDateFont', 'clockFontSize', 'clockDateFontSize', 'clockWeekdayFont', 'clockWeekdayFontSize', 'clockTimeColor', 'clockDateColor', 'clockWeekdayColor', 'clockPaddingX', 'clockPaddingY', 'clockTimeOffsetY', 'clockColumnSpacing', 'clockDetailsRightPadding'].map(key => config[key]),
+  ['', '', 55, 25, 'Ubuntu', 15, '', '', '', 2, 0, -6, 4, 6],
   'clock reset must restore all clock-specific profile values'
 );
 assert.strictEqual(config.timerFont, 'Timer Font', 'clock reset must not modify timer settings');
@@ -120,7 +120,7 @@ const moduleConfig = {
   clockFont: 'Module Font', clockDateFont: 'Module Date', clockFontSize: 70, clockDateFontSize: 33,
   clockWeekdayFont: 'Module Weekday', clockWeekdayFontSize: 20,
   clockTimeColor: '#aaaaaa', clockDateColor: '#bbbbbb', clockWeekdayColor: '#cccccc',
-  clockPaddingX: 20, clockPaddingY: 12, clockColumnSpacing: 18, clockDetailsRightPadding: 16
+  clockPaddingX: 20, clockPaddingY: 12, clockTimeOffsetY: 24, clockColumnSpacing: 18, clockDetailsRightPadding: 16
 };
 const moduleOwner = {
   activeProfile: 'Default', profiles: { Default: {} },
@@ -133,8 +133,8 @@ const moduleOwner = {
 };
 resets.resetModule(moduleOwner, moduleConfig, 'time');
 assert.deepStrictEqual(
-  ['clockFont', 'clockDateFont', 'clockFontSize', 'clockDateFontSize', 'clockWeekdayFont', 'clockWeekdayFontSize', 'clockTimeColor', 'clockDateColor', 'clockWeekdayColor', 'clockPaddingX', 'clockPaddingY', 'clockColumnSpacing', 'clockDetailsRightPadding'].map(key => moduleConfig[key]),
-  ['', '', 55, 25, 'Ubuntu', 15, '', '', '', 2, 0, 4, 6],
+  ['clockFont', 'clockDateFont', 'clockFontSize', 'clockDateFontSize', 'clockWeekdayFont', 'clockWeekdayFontSize', 'clockTimeColor', 'clockDateColor', 'clockWeekdayColor', 'clockPaddingX', 'clockPaddingY', 'clockTimeOffsetY', 'clockColumnSpacing', 'clockDetailsRightPadding'].map(key => moduleConfig[key]),
+  ['', '', 55, 25, 'Ubuntu', 15, '', '', '', 2, 0, -6, 4, 6],
   'module reset must restore all clock-specific appearance values'
 );
 
@@ -146,7 +146,7 @@ applyCore.apply({}, applyConfig, {
   clockFont: '  Clock\nFont  ', clockDateFont: '  Date\tFont ', clockFontSize: 999, clockDateFontSize: 1,
   clockWeekdayFont: '  Week\tFont ', clockWeekdayFontSize: 100,
   clockTimeColor: '#12ab34', clockDateColor: '', clockWeekdayColor: '#123456',
-  clockPaddingX: 99, clockPaddingY: -5, clockColumnSpacing: 999, clockDetailsRightPadding: 25
+  clockPaddingX: 99, clockPaddingY: -5, clockTimeOffsetY: 999, clockColumnSpacing: 999, clockDetailsRightPadding: 25
 });
 assert.strictEqual(applyConfig.clockFont, 'Clock Font');
 assert.strictEqual(applyConfig.clockDateFont, 'Date Font');
@@ -160,15 +160,20 @@ assert.strictEqual(applyConfig.clockWeekdayColor, '#123456');
 assert.strictEqual(applyConfig.clockPaddingX, 24);
 assert.strictEqual(applyConfig.clockPaddingY, 0);
 assert.strictEqual(applyConfig.clockColumnSpacing, 24);
+assert.strictEqual(applyConfig.clockTimeOffsetY, 30);
 assert.strictEqual(applyConfig.clockDetailsRightPadding, 24);
 assert.ok(timeWidget.includes('color: Config.clockTimeColor || Config.text'));
 assert.ok(timeWidget.includes('color: Config.clockDateColor || Config.text'));
 assert.ok(timeWidget.includes('color: Config.clockWeekdayColor || Config.text'));
 assert.ok(timeWidget.includes('anchors.leftMargin: Config.clockPaddingX'));
 assert.ok(timeWidget.includes('anchors.topMargin: Config.clockPaddingY'));
-assert.ok(timeWidget.includes('spacing: Config.clockColumnSpacing'));
+assert.ok(timeWidget.includes('spacing: Config.clockColumnSpacing'), 'legacy spacing remains applied for existing saved profiles');
+assert.ok(timeWidget.includes('anchors.verticalCenterOffset: Config.clockTimeOffsetY'), 'time text must support independent vertical adjustment');
 assert.ok(timeWidget.includes('rightPadding: Config.clockDetailsRightPadding'));
-for (const id of ['clock-time-color', 'clock-date-color', 'clock-weekday-color', 'clock-padding-x', 'clock-padding-y', 'clock-column-spacing', 'clock-details-right-padding'])
+assert.ok(timeSettings.includes('settingsSearchId: "clock-time-offset-y"'), 'time Y offset must be searchable');
+assert.ok(!timeSettings.includes('settingsSearchId: "clock-column-spacing"'), 'legacy inter-block spacing must no longer be exposed');
+assert.ok(!timeSettings.includes('label: "Расстояние между блоками"'), 'ambiguous spacing control must be removed');
+for (const id of ['clock-time-color', 'clock-date-color', 'clock-weekday-color', 'clock-padding-x', 'clock-padding-y', 'clock-details-right-padding'])
   assert.ok(timeSettings.includes(`settingsSearchId: "${id}"`), `${id} must be discoverable through Settings search`);
 
 assert.ok(check.includes('run_test "$ROOT/tests/test_clock_settings_integration.sh"'),

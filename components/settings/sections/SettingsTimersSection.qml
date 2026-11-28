@@ -144,6 +144,9 @@ settingsSearchSubTabIndex: 0
                             width: 100
                             height: 30
                             property int presetIndex: index
+                            settingsSearchId: "timers.preset." + String(presetIndex + 1)
+                            settingsSearchLabel: "Минуты кнопки таймера " + String(presetIndex + 1)
+                            settingsSearchKeywords: "таймер кнопка пресет минуты длительность быстрый запуск"
                             value: Number(Settings.timerPresetDefaults[presetIndex] === undefined ? 5 : Settings.timerPresetDefaults[presetIndex])
                             minimum: 0
                             maximum: Infinity
@@ -676,6 +679,9 @@ settingsSearchSubTabIndex: 2
                             width: 30
                             height: 30
                             indicatorOnly: true
+                            settingsSearchId: "timers.icon." + String(modelData) + ".enabled"
+                            settingsSearchLabel: (modelData === "timer" ? "Таймер" : "Будильник") + " — показывать иконку"
+                            settingsSearchKeywords: "таймер будильник иконка включить выключить"
                             checked: modelData === "timer" ? Config.timerIconEnabled : Config.timerAlarmIconEnabled
                             onToggled: {
                                 if (modelData === "timer") Config.timerIconEnabled = checked
@@ -688,6 +694,9 @@ settingsSearchSubTabIndex: 2
                             id: timerIconValueField
                             width: 58
                             height: 30
+                            settingsSearchId: "timers.icon." + String(modelData) + ".glyph"
+                            settingsSearchLabel: "Символ иконки " + (modelData === "timer" ? "таймера" : "будильника")
+                            settingsSearchKeywords: "таймер будильник иконка символ glyph"
                             text: modelData === "timer" ? Config.timerIcon : Config.timerAlarmIcon
                             color: Config.text
                             font.family: Config.settingsFontFamily
@@ -719,6 +728,9 @@ settingsSearchSubTabIndex: 2
                         SettingsNumberField {
                             width: 58
                             height: 30
+                            settingsSearchId: "timers.icon." + String(modelData) + ".size"
+                            settingsSearchLabel: "Размер иконки " + (modelData === "timer" ? "таймера" : "будильника")
+                            settingsSearchKeywords: "таймер будильник иконка размер"
                             value: modelData === "timer" ? Config.timerIconSize : Config.timerAlarmIconSize
                             minimum: 8
                             maximum: 64
@@ -1313,6 +1325,9 @@ settingsSearchSubTabIndex: 5
                     width: 30
                     height: 30
                     indicatorOnly: true
+                    settingsSearchId: "timers.options-icon." + String(modelData) + ".enabled"
+                    settingsSearchLabel: timerOptionsActionIconLabel(modelData) + " — показывать иконку"
+                    settingsSearchKeywords: "таймер параметры иконка включить выключить"
                     checked: Config[timerOptionsActionIconRow.keyPrefix + "IconEnabled"]
                     onToggled: {
                         Config[timerOptionsActionIconRow.keyPrefix + "IconEnabled"] = checked
@@ -1324,6 +1339,9 @@ settingsSearchSubTabIndex: 5
                     id: timerOptionsActionIconField
                     width: 58
                     height: 30
+                    settingsSearchId: "timers.options-icon." + String(modelData) + ".glyph"
+                    settingsSearchLabel: "Иконка действия «" + timerOptionsActionIconLabel(modelData) + "»"
+                    settingsSearchKeywords: "таймер параметры действие значок символ"
                     text: Config[timerOptionsActionIconRow.keyPrefix + "Icon"]
                     color: Config.text
                     font.family: Config.settingsFontFamily

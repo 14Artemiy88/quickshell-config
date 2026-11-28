@@ -32,7 +32,7 @@ const configuredOnly = { id: 'orphan.desktop', name: 'orphan.desktop', configure
 assert.deepStrictEqual(Array.from(api.removableRuleIds(configuredOnly, [firefox])), ['orphan.desktop'],
   'a previously configured orphan row removes its persisted identity');
 
-const section = fs.readFileSync(root + '/components/settings/sections/SettingsNotificationsSection.qml', 'utf8');
+const section = fs.readFileSync(root + '/components/settings/sections/SettingsNotificationsDndSection.qml', 'utf8');
 const removeFunction = section.slice(section.indexOf('function removeDndApplication'), section.indexOf('    // DND\'s catalog'));
 assert(removeFunction.includes('NotificationAppCatalog.removeSenderById'), 'DND remove action removes the runtime sender entry');
 assert(removeFunction.includes('NotificationAppCatalog.removableRuleIds'), 'DND remove action resolves safe aliases');

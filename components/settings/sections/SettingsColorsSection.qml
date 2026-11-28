@@ -100,7 +100,7 @@ Flickable {
                                 property string themeName: String(modelData)
                                 width: expandedThemeList.width
                                 height: 42
-                                radius: 5
+                                radius: Config.scaledCornerRadius(5)
                                 color: "transparent"
                                 border.color: themeName === settings.activeTheme ? Config.accent : Config.baseColor
                                 border.width: themeName === settings.activeTheme ? 2 : 1
@@ -185,7 +185,7 @@ Flickable {
                                 color: "transparent"
                                 border.color: (themeCombo.activeFocus || themeCombo.pointerHovered) ? Config.accent : Config.baseColor
                                 border.width: (Config.inputBordersEnabled || themeCombo.activeFocus) ? 1 : 0
-                                radius: Config.frameRadius
+                                radius: Config.scaledCornerRadius(Config.frameRadius)
                             }
                             contentItem: Text {
                                 leftPadding: 10
@@ -223,7 +223,7 @@ Flickable {
                                 color: "transparent"
                                 border.color: (themeNameField.activeFocus || themeNameField.pointerHovered) ? Config.accent : Config.tempWarm
                                 border.width: (Config.inputBordersEnabled || themeNameField.activeFocus) ? 1 : 0
-                                radius: Config.frameRadius
+                                radius: Config.scaledCornerRadius(Config.frameRadius)
                             }
                             function saveThemeFromField() {
                                 var name = text.trim()
@@ -336,7 +336,7 @@ Flickable {
                                         color: "transparent"
                                         border.color: (themeRenameField.activeFocus || themeRenameField.pointerHovered) ? Config.accent : Config.baseColor
                                         border.width: (Config.inputBordersEnabled || themeRenameField.activeFocus) ? 1 : 0
-                                        radius: Config.frameRadius
+                                        radius: Config.scaledCornerRadius(Config.frameRadius)
                                     }
                                     function renameCurrentTheme() {
                                         var name = themeRenameField.text.trim()

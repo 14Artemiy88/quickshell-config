@@ -97,6 +97,11 @@ Primitives.ModuleFrame {
     // The Dashboard can inspect every currently usable backend while it is
     // open and select one independently of the main Player widget's priority.
     property bool dashboardActive: false
+    // The secondary all-backends poll exists only for the Dashboard media card.
+    // Do not spawn it while the Dashboard is open with that card hidden.
+    readonly property bool dashboardMediaActive: root.dashboardActive
+        && Array.isArray(Config.dashboardVisibleCards)
+        && Config.dashboardVisibleCards.indexOf("media") >= 0
     property var dashboardPlayers: []
     property string dashboardSelectedBackend: ""
     property var dashboardSelectedSnapshot: null
@@ -268,7 +273,7 @@ Primitives.ModuleFrame {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    if (root.dashboardActive && Settings.player)
+                    if (root.dashboardMediaActive && Settings.player)
                         root.setDashboardPlayers(JSON.parse(this.text))
                 } catch (e) {
                     // Retain the previous usable snapshot if a backend emits
@@ -280,14 +285,14 @@ Primitives.ModuleFrame {
     }
     Timer {
         interval: Math.max(1600, Number(Config.playerUpdateInterval || 1000) * 2)
-        running: Settings.loaded && Settings.player && root.dashboardActive
+        running: Settings.loaded && Settings.player && root.dashboardMediaActive
         repeat: true
         triggeredOnStart: true
-        onTriggered: if (Settings.player && root.dashboardActive && !dashboardPlayersProc.running)
+        onTriggered: if (Settings.player && root.dashboardMediaActive && !dashboardPlayersProc.running)
                          dashboardPlayersProc.running = true
     }
-    onDashboardActiveChanged: {
-        if (!root.dashboardActive) {
+    onDashboardMediaActiveChanged: {
+        if (!root.dashboardMediaActive) {
             root.dashboardPlayers = []
             root.dashboardSelectedBackend = ""
             root.dashboardSelectedSnapshot = null
@@ -309,13 +314,13 @@ Primitives.ModuleFrame {
                 root.dashboardSelectedBackend = ""
                 root.dashboardSelectedSnapshot = null
                 root.dashboardSelectedMissingPolls = 0
-            } else if (root.dashboardActive && !dashboardPlayersProc.running) {
+            } else if (root.dashboardMediaActive && !dashboardPlayersProc.running) {
                 dashboardPlayersProc.running = true
             }
         }
         function onLoadedChanged() {
             if (Settings.loaded && Settings.player && !proc.running) proc.running = true
-            if (Settings.loaded && Settings.player && root.dashboardActive && !dashboardPlayersProc.running)
+            if (Settings.loaded && Settings.player && root.dashboardMediaActive && !dashboardPlayersProc.running)
                 dashboardPlayersProc.running = true
         }
     }
@@ -568,6 +573,7 @@ Primitives.ModuleFrame {
             scale: 0.96 + 0.04 * playerNextMorph.normalizedProgress
             transformOrigin: Item.Center
             iconText: Config.playerNextIcon
+            accessibleName: "Следующий трек"
             iconSize: root.effectivePlayerNextIconSize
             baseColor: Config.text
             iconFontFamily: Config.font

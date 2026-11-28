@@ -7,6 +7,7 @@ Item {
     id: root
 
     property string glyph: ""
+    property real iconOffsetY: 0
     property color accentColor: Config.networkUpload
     property string valueText: ""
     property string speedText: ""
@@ -28,17 +29,21 @@ Item {
         ? Math.max(1, Math.round(Config.networkSpacing * 0.75))
         : root.widePresentation ? Math.max(1, Math.round(Config.networkSpacing * 1.25))
         : Config.networkSpacing
+    // Keep the icon inside its clipping morph while allowing independent Y tuning.
+    // The extra vertical padding grows only when the user moves the icon.
+    readonly property real effectiveIconOffsetPadding: Math.max(root.effectiveNetworkSpacing, Math.abs(root.iconOffsetY))
     readonly property int iconColumnWidth: effectiveIconLeftPadding + iconPixelSize + 2
     readonly property string valueFontFamily: Config.resolveFontFamily(Config.networkFont)
 
     width: parent ? parent.width : 313
-    height: Math.max(iconPixelSize, valuePixelSize) + root.effectiveNetworkSpacing * 2
+    height: Math.max(iconPixelSize, valuePixelSize) + root.effectiveIconOffsetPadding * 2
 
     Text {
         id: iconText
         anchors.left: parent.left
         anchors.leftMargin: root.effectiveIconLeftPadding
-        anchors.top: parent.top
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: root.iconOffsetY
         width: root.iconPixelSize + 2
         text: root.glyph
         color: root.accentColor

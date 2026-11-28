@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import "../../.."
+import "../../../js/settings/SettingsAccessibility.js" as SettingsAccessibility
 
 CheckBox {
     id: root
@@ -20,6 +21,9 @@ CheckBox {
     property real labelFontSize: 11
     property real labelLeftPadding: 5
     property bool labelElide: true
+    property string accessibleLabel: ""
+    Accessible.name: SettingsAccessibility.controlName(
+        root, root.accessibleLabel || root.settingsSearchLabel || root.text, "")
 
     opacity: root.enabled ? 1 : 0.55
 

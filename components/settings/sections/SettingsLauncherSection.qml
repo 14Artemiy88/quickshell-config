@@ -515,6 +515,9 @@ Column {
                     width: 58
                     height: 30
                     indicatorOnly: true
+                    settingsSearchId: "launcher.builtin-tab." + String(modelData.id) + ".enabled"
+                    settingsSearchLabel: "Команда перехода — " + String(modelData.label)
+                    settingsSearchKeywords: "launcher вкладка команда переход переходы доступность"
                     checked: root.builtinActionEnabled(modelData.id)
                     onToggled: root.setBuiltinActionEnabled(modelData.id, checked)
                     Connections {
@@ -565,6 +568,9 @@ Column {
                     width: 58
                     height: 30
                     indicatorOnly: true
+                    settingsSearchId: "launcher.builtin-tool." + String(modelData.id) + ".enabled"
+                    settingsSearchLabel: "Инструмент — " + String(modelData.label)
+                    settingsSearchKeywords: "launcher инструмент команда доступность"
                     checked: root.builtinActionEnabled(modelData.id)
                     onToggled: root.setBuiltinActionEnabled(modelData.id, checked)
                     Connections {
@@ -1267,6 +1273,9 @@ Column {
                     width: 40
                     height: 30
                     indicatorOnly: true
+                    settingsSearchId: "launcher.tab." + String(launcherTabRow.modelData.id) + ".visible"
+                    settingsSearchLabel: "Показывать вкладку " + String(launcherTabRow.modelData.label)
+                    settingsSearchKeywords: "launcher вкладка видимость показать скрыть"
                     // Keep every checkbox interactive so a hidden final tab can
                     // always be restored. setTabVisible() still prevents hiding
                     // the last remaining visible tab.
@@ -1278,6 +1287,9 @@ Column {
                     id: launcherTabIconField
                     width: 78
                     height: 28
+                    settingsSearchId: "launcher.tab." + String(launcherTabRow.modelData.id) + ".icon"
+                    settingsSearchLabel: "Иконка вкладки " + String(launcherTabRow.modelData.label)
+                    settingsSearchKeywords: "launcher вкладка значок символ glyph"
                     text: launcherTabRow.modelData.icon
                     placeholderText: "Иконка"
                     color: Config.text
@@ -1365,6 +1377,9 @@ Column {
                         id: projectIconField
                         width: 48
                         height: 28
+                        settingsSearchId: "launcher.project." + String(projectSettingsCard.modelData.id) + ".icon"
+                        settingsSearchLabel: "Иконка проекта " + String(projectSettingsCard.modelData.name || (projectSettingsCard.index + 1))
+                        settingsSearchKeywords: "launcher проект значок символ"
                         text: root.projectValue(projectSettingsCard.index, "icon")
                         placeholderText: "Иконка"
                         color: Config.text
@@ -1378,6 +1393,9 @@ Column {
                         id: projectNameField
                         width: Math.max(100, parent.width - 48 - 26 - 50 - 3 * parent.spacing)
                         height: 28
+                        settingsSearchId: "launcher.project." + String(projectSettingsCard.modelData.id) + ".name"
+                        settingsSearchLabel: "Название проекта " + String(projectSettingsCard.modelData.name || (projectSettingsCard.index + 1))
+                        settingsSearchKeywords: "launcher проект имя название"
                         text: root.projectValue(projectSettingsCard.index, "name")
                         placeholderText: "Название"
                         color: Config.text
@@ -1415,6 +1433,9 @@ Column {
                 SettingsTextField {
                     width: parent.width
                     height: 28
+                    settingsSearchId: "launcher.project." + String(projectSettingsCard.modelData.id) + ".path"
+                    settingsSearchLabel: "Путь проекта " + String(projectSettingsCard.modelData.name || (projectSettingsCard.index + 1))
+                    settingsSearchKeywords: "launcher проект путь каталог директория"
                     text: root.projectValue(projectSettingsCard.index, "path")
                     placeholderText: "Путь к проекту (например ~/WORK/project)"
                     color: Config.text
@@ -1426,6 +1447,9 @@ Column {
                 SettingsTextField {
                     width: parent.width
                     height: 28
+                    settingsSearchId: "launcher.project." + String(projectSettingsCard.modelData.id) + ".ide"
+                    settingsSearchLabel: "IDE проекта " + String(projectSettingsCard.modelData.name || (projectSettingsCard.index + 1))
+                    settingsSearchKeywords: "launcher проект ide редактор интегрированная среда разработки"
                     text: root.projectValue(projectSettingsCard.index, "ide")
                     placeholderText: "IDE: полный путь к исполняемому файлу или команда"
                     color: Config.text
@@ -1531,6 +1555,9 @@ Column {
                         width: 34
                         height: 28
                         indicatorOnly: true
+                        settingsSearchId: "launcher.custom-action." + String(customActionCard.modelData.id) + ".enabled"
+                        settingsSearchLabel: "Включено — " + String(customActionCard.modelData.name || "пользовательское действие")
+                        settingsSearchKeywords: "launcher пользовательское действие включить выключить"
                         checked: customActionCard.modelData.enabled !== false
                         onToggled: customActionCard.saveAction(checked)
                     }
@@ -1539,6 +1566,9 @@ Column {
                         id: customActionIconField
                         width: 48
                         height: 28
+                        settingsSearchId: "launcher.custom-action." + String(customActionCard.modelData.id) + ".icon"
+                        settingsSearchLabel: "Иконка действия " + String(customActionCard.modelData.name || "без названия")
+                        settingsSearchKeywords: "launcher пользовательское действие значок символ"
                         text: String(customActionCard.modelData.icon || "󰌌")
                         placeholderText: "Иконка"
                         color: Config.text
@@ -1552,6 +1582,9 @@ Column {
                         id: customActionNameField
                         width: Math.max(90, parent.width - 34 - 48 - 26 - 54 - 4 * parent.spacing)
                         height: 28
+                        settingsSearchId: "launcher.custom-action." + String(customActionCard.modelData.id) + ".name"
+                        settingsSearchLabel: "Название пользовательского действия " + String(customActionCard.modelData.name || "без названия")
+                        settingsSearchKeywords: "launcher пользовательское действие имя название"
                         validationFailed: customActionCard.validationAttempted
                             && customActionCard.validationTargetEnabled && text.trim().length === 0
                         text: String(customActionCard.modelData.name || "")
@@ -1592,6 +1625,9 @@ Column {
                     id: customActionDescriptionField
                     width: parent.width
                     height: 28
+                    settingsSearchId: "launcher.custom-action." + String(customActionCard.modelData.id) + ".description"
+                    settingsSearchLabel: "Описание пользовательского действия " + String(customActionCard.modelData.name || "без названия")
+                    settingsSearchKeywords: "launcher пользовательское действие описание подсказка"
                     text: String(customActionCard.modelData.description || "")
                     placeholderText: "Краткое описание действия (необязательно)"
                     color: Config.text
@@ -1609,6 +1645,9 @@ Column {
                         id: customActionCommandField
                         width: Math.max(100, parent.width - 130)
                         height: 28
+                        settingsSearchId: "launcher.custom-action." + String(customActionCard.modelData.id) + ".command"
+                        settingsSearchLabel: "Команда пользовательского действия " + String(customActionCard.modelData.name || "без названия")
+                        settingsSearchKeywords: "launcher пользовательское действие команда shell запуск"
                         validationFailed: customActionCard.validationAttempted
                             && customActionCard.validationTargetEnabled && text.trim().length === 0
                         text: String(customActionCard.modelData.command || "")
@@ -1776,6 +1815,9 @@ Column {
                     width: 66
                     height: 30
                     indicatorOnly: true
+                    settingsSearchId: "launcher.application." + String(modelData.id) + ".favorite"
+                    settingsSearchLabel: "Избранное — " + String(modelData.name || modelData.id)
+                    settingsSearchKeywords: "launcher приложение избранное favorite"
                     checked: modelData.favorite
                     ToolTip.visible: pointerHovered
                     ToolTip.text: modelData.favorite ? "Убрать из избранного" : "Добавить в избранное"
@@ -1787,6 +1829,9 @@ Column {
                     width: 66
                     height: 30
                     indicatorOnly: true
+                    settingsSearchId: "launcher.application." + String(modelData.id) + ".hidden"
+                    settingsSearchLabel: "Скрыто — " + String(modelData.name || modelData.id)
+                    settingsSearchKeywords: "launcher приложение скрыть показать hidden"
                     checked: modelData.hidden
                     ToolTip.visible: pointerHovered
                     ToolTip.text: modelData.hidden ? "Показать в Launcher Apps" : "Скрыть из Launcher Apps"

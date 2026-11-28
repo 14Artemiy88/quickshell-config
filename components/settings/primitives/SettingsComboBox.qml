@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import "../../.."
+import "../../../js/settings/SettingsAccessibility.js" as SettingsAccessibility
 
 ComboBox {
     id: root
@@ -17,6 +18,11 @@ ComboBox {
     readonly property real popupUiScale: Config.settingsUiScaleFactor()
     property bool pointerHovered: comboHoverArea.containsMouse
     signal itemChosen(int index)
+
+    property string accessibleLabel: ""
+    readonly property string resolvedAccessibleName: SettingsAccessibility.controlName(
+        root, root.accessibleLabel || root.settingsSearchLabel, "")
+    Accessible.name: root.resolvedAccessibleName
 
     opacity: root.enabled ? 1 : 0.55
 
@@ -71,12 +77,16 @@ ComboBox {
                 height: Math.round(30 * root.popupUiScale)
                 text: ListView.view.comboBoxControl.textAt(index)
                 highlighted: ListView.view.comboBoxControl.currentIndex === index
+                Accessible.name: comboDelegate.text
 
                 contentItem: Text {
                     text: comboDelegate.text
                     color: comboDelegate.hovered || comboDelegate.highlighted ? Config.black : Config.text
                     font.family: Config.settingsFontFamily
-                    font.pixelSize: Config.settingsUiSize(11)
+                    // Popup content is rendered in the window overlay, outside
+                    // WidgetWindow's transformed Settings content host. Scale its
+                    // typography explicitly alongside delegate geometry.
+                    font.pixelSize: Math.max(6, Math.round(Config.settingsUiSize(11) * root.popupUiScale))
                     verticalAlignment: Text.AlignVCenter
                     leftPadding: Math.round(8 * root.popupUiScale)
                     elide: Text.ElideRight

@@ -38,7 +38,7 @@ assert.strictEqual(summary.ignoreDndCount, 1);
 assert.strictEqual(summary.disabledOutsideDndCount, 1);
 assert.strictEqual(summary.senderWithoutRulesCount, 1);
 
-const settings = fs.readFileSync(root + '/components/settings/sections/SettingsNotificationsSection.qml', 'utf8');
+const settings = fs.readFileSync(root + '/components/settings/sections/SettingsNotificationsDndSection.qml', 'utf8');
 assert(settings.includes('NotificationAppCatalog.summarizeSenders('), 'DND page binds catalog-wide summary to source data');
 assert(settings.includes('Отправителей: ') && settings.includes('Игнор DND: ') && settings.includes('Отключить: ') && settings.includes('Игнор истории: '),
   'summary exposes sender and both rule-direction counts');

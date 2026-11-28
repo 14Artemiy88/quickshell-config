@@ -2,7 +2,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 RESET="$ROOT/components/settings/primitives/SettingsResetButton.qml"
-SECTION="$ROOT/components/settings/sections/SettingsWindowSection.qml"
+SECTION="$ROOT/components/settings/sections/SettingsGeneralSection.qml"
 grep -Fq 'property string iconText: ""' "$RESET" || { echo 'Reset primitive lacks icon-only glyph support' >&2; exit 1; }
 grep -Fq 'iconText: root.iconText' "$RESET" || { echo 'Reset primitive does not pass icon glyph to SettingsButton' >&2; exit 1; }
 grep -Fq 'iconFontFamily: root.iconFontFamily' "$RESET" || { echo 'Reset primitive does not pass Nerd Font family to SettingsButton' >&2; exit 1; }

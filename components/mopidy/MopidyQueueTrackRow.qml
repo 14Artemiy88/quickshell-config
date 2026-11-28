@@ -9,7 +9,7 @@ Rectangle {
     property var itemData: null
     width: parent ? parent.width : 0
     height: controller.effectiveTrackRowHeight
-    radius: 4
+    radius: Config.scaledCornerRadius(4)
     color: rowMouse.containsMouse ? controller.hoverBackgroundColor(true) : Config.transparent
     border.width: controller.hoverBorderWidth(rowMouse.containsMouse)
     border.color: controller.hoverBorderColor(rowMouse.containsMouse)

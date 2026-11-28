@@ -414,6 +414,7 @@ Item {
                 width: 24
                 height: 23
                 iconText: "✓"
+                accessibleName: "Сохранить длительность таймера"
                 iconSize: 17
                 baseColor: Config.accent
                 iconFontFamily: Config.settingsFont
@@ -427,6 +428,7 @@ Item {
                 width: 24
                 height: 23
                 iconText: "×"
+                accessibleName: "Отменить изменение длительности таймера"
                 iconSize: 17
                 baseColor: Config.textDim
                 iconFontFamily: Config.settingsFont
@@ -544,6 +546,7 @@ Item {
                 width: 24
                 height: 23
                 iconText: "✓"
+                accessibleName: "Сохранить цвет таймера"
                 iconSize: 17
                 baseColor: Config.accent
                 iconFontFamily: Config.settingsFont
@@ -557,6 +560,7 @@ Item {
                 width: 24
                 height: 23
                 iconText: "×"
+                accessibleName: "Отменить изменение цвета таймера"
                 iconSize: 17
                 baseColor: Config.textDim
                 iconFontFamily: Config.settingsFont
@@ -608,6 +612,11 @@ Item {
                     width: 18
                     height: Math.max(24, modelData.size + 2)
                     iconText: modelData.icon
+                    accessibleName: modelData.id === "comment" ? "Изменить комментарий таймера"
+                        : (modelData.id === "duration" ? "Изменить длительность таймера"
+                        : (modelData.id === "refresh" ? "Перезапустить таймер"
+                        : (modelData.id === "toggle_pause" ? "Приостановить или продолжить таймер"
+                        : (modelData.id === "color" ? "Изменить цвет таймера" : "Действие таймера"))))
                     iconSize: modelData.size
                     toolTipText: modelData.id === "duration" ? "Изменить длительность" : ""
                     baseColor: root.selected && root.selected.color ? root.selected.color : Config.text

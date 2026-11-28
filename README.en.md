@@ -29,10 +29,6 @@ Adaptive layouts are implemented in Networks, Network traffic, WeatherList, Weat
 
 Cava does not have a separate adaptive layout: the graph already fills its allocated surface, while the number of bars, spacing, and sizes are controlled by settings. TopApps preserves user coordinates and the configured base bar length, but its displayed bar length, starting position, and value column adapt together to the actual window width. When the window narrows, its frame narrows too; the configured bar size no longer forces the transparent host surface to be wider than the user's geometry. Dashboard Bento and its cards use a separate sizing system and are not part of the `ModuleFrame` contract.
 
-Manual testing of v1539 found visual issues that static checks could not reproduce: the TimeWidget date, CPU bar spacing, leftover empty space to the right of CPU Graph, TopApps minimum width, and temperatures disappearing in the compact daily forecast. These were corrected in v1540. WeatherNow's adaptive layout was left unchanged because manual evaluation confirmed that it already worked well. Automated checks remain static and fixture-based: actual QML rendering and interaction at real widths must be checked in Quickshell.
-
-In v1541, the regular TimeWidget layout returned to the full configured size for the main clock text: only the date adapts when space is limited, while compact mode proportionally reduces the entire time/date composition. In CPU Graph, segment width now grows proportionally with the gap as the window expands; point density at the base width remains unchanged, and all 51 historical points and smooth scrolling are preserved.
-
 ### Notification sender catalog and DND
 
 The DND catalog is built from actual `NotificationServer.onNotification` events. Quickshell remembers only the sender identity (`desktopEntry` or the exact `appName`) and desktop-entry metadata. The catalog exists only in the current process memory; notification titles, bodies, images, and history contents are not stored in it.
@@ -49,7 +45,7 @@ Actual Quickshell notification events therefore remain the only source of new DN
 
 #### NotificationServer lifecycle and D-Bus
 
-In Quickshell 0.3.1, `NotificationServer` is based on a process-wide C++ singleton: the `org.freedesktop.Notifications` name belongs to the Quickshell process, not to the lifecycle of an individual QML component. The Notifications toggle therefore controls receiving and displaying notifications inside quickshell-widgets; it does not hand the D-Bus name to another daemon. When the module is disabled, currently tracked cards are closed, and new incoming events are not accepted by the UI or added to history or the sender catalog. To release the name for Dunst, mako, or another server, the Quickshell process must exit. The public Quickshell 0.3.1 QML API does not expose a separate operation for releasing this singleton server.
+`NotificationServer` is based on a process-wide C++ singleton: the `org.freedesktop.Notifications` name belongs to the Quickshell process, not to the lifecycle of an individual QML component. The Notifications toggle therefore controls receiving and displaying notifications inside quickshell-widgets; it does not hand the D-Bus name to another daemon. When the module is disabled, currently tracked cards are closed, and new incoming events are not accepted by the UI or added to history or the sender catalog. To release the name for Dunst, mako, or another server, the Quickshell process must exit. The public Quickshell QML API does not expose a separate operation for releasing this singleton server.
 
 The QML `NotificationServer` bridge remains loaded after settings initialization, even when the module is disabled. This is intentional: destroying a Loader does not destroy the process-wide C++ singleton or release the D-Bus name. With `keepOnReload: true`, Quickshell re-delivers still-tracked notifications after a shell reload using `lastGeneration`; the handler accepts them again and restores the runtime sender catalog and history. Upserting by notification ID does not create duplicates.
 
@@ -59,7 +55,6 @@ Quickshell re-registers `NotificationServer` itself after the previous owner of 
 
 The notification card's title and body use read-only `TextEdit` elements for selection and Ctrl+C. Do not assign `acceptedMouseButtons` to `TextEdit`: that is not a property of this type. Qt Quick `TextEdit` accepts the left mouse button (and the middle button when selection clipboard is supported), leaving right-click available to the card's `MouseArea` to dismiss the notification.
 
-Implementation references: [Quickshell 0.3.1 NotificationServer documentation](https://quickshell.org/docs/v0.3.1/types/Quickshell.Services.Notifications/NotificationServer/) and [NotificationServer source](https://git.outfoxxed.me/quickshell/quickshell/src/commit/b909b4e3eae14f2f003557ba4117c459cccf8a31/src/services/notifications/server.cpp).
 
 ### Sender identity and DND rules
 
@@ -169,3 +164,4 @@ Test dependencies: `jq`, `curl`, `file`, Python 3, Node.js, and `gawk`. The suit
 ### License
 
 MIT — see [`LICENSE`](LICENSE).
+

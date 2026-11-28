@@ -12,7 +12,7 @@ grep -Fq 'readonly property bool playlistManageBusy: playlistManageProcess.runni
 grep -Fq 'onClicked: controller.closePlaylistDialog()' "$ROOT/components/mopidy/MopidyPlaylistDialog.qml"
 grep -Fq 'onClicked: controller.submitPlaylistDialog()' "$ROOT/components/mopidy/MopidyPlaylistDialog.qml"
 grep -Fq 'onAccepted: controller.submitPlaylistDialog()' "$ROOT/components/mopidy/MopidyPlaylistDialog.qml"
-grep -Fq 'Keys.onEscapePressed: controller.closePlaylistDialog()' "$ROOT/components/mopidy/MopidyPlaylistDialog.qml"
+grep -Fq 'if (event.key === Qt.Key_Escape)' "$ROOT/components/mopidy/MopidyPlaylistDialog.qml"
 grep -Fq 'controller.playlistDialogMode === "rename"' "$ROOT/components/mopidy/MopidyPlaylistDialog.qml"
 grep -Fq 'enabled: !controller.playlistManageBusy' "$ROOT/components/mopidy/MopidyPlaylistDialog.qml"
 

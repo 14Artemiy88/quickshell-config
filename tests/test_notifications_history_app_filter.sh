@@ -34,6 +34,10 @@ assert(dash.includes('NotificationHistory.applicationNames(root.notificationHist
 assert(dash.includes('root.notificationHistoryModel, root.notificationHistorySearchText, root.notificationHistorySelectedApps'), 'search and app filters share one derived model');
 assert(dash.includes('Accessible.name: root.notificationHistorySelectedApps.length > 0'), 'app filter control exposes selected state accessibly');
 assert(dash.includes('text: "Фильтр по приложениям"'), 'app picker exposes a descriptive heading');
+assert(dash.includes('Accessible.role: Accessible.Dialog'), 'app picker exposes dialog semantics to assistive technology');
+assert(dash.includes('Accessible.name: "Фильтр по приложениям истории уведомлений"'), 'app picker has a contextual accessible name');
+assert(dash.includes('onOpened: Qt.callLater(function()'), 'opening the app picker schedules initial keyboard focus');
+assert(dash.includes('firstOption.forceActiveFocus()'), 'app picker moves focus to the first checkbox when available');
 assert(dash.includes('text: "Сбросить"'), 'app picker exposes a reset action');
 assert(dash.includes('onToggled: root.setHistoryAppSelected(modelData, checked)'), 'each app checkbox updates its own selection');
 assert(dash.includes('function clearHistoryAppFilters()'), 'app filter selections can be cleared');

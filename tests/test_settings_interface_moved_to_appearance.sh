@@ -40,9 +40,12 @@ assert(!generalSection.includes('Шрифты интерфейса') && !general
   'General no longer contains duplicate Interface settings');
 assert(generalSection.includes('currentPageSubTabIndex === 1') && generalSection.includes('storagePathEntries'),
   'storage controls remain in General > Storage');
-assert(windowSection.includes('currentPageId === "general" && host.currentPageSubTabIndex === 0'),
-  'profile management remains in General > Profiles');
-assert(windowSection.includes('settingsSearchSubTabIndex: 0'), 'profile settings keep the new General tab index');
+assert(generalSection.includes('currentPageId === "general" && host.currentPageSubTabIndex === 0')
+    && generalSection.includes('settingsSearchSubTabIndex: 0')
+    && generalSection.includes('id: profileCombo'),
+  'profile management remains in General > Profiles after the v1594 ownership move');
+assert(!windowSection.includes('id: profileCombo') && !windowSection.includes('id: profileActionFeedback'),
+  'Settings Window no longer owns the General profile controls');
 assert(widget.includes('currentPageResetAvailable: root.currentPageId !== "general"'),
   'Interface page keeps its scoped Reset action');
 assert(navigation.includes('interface: "general"'), 'Interface dirty indicators continue to observe the legacy profile scope');

@@ -788,180 +788,210 @@
         ],
         "launcherProjects": [
             {
+                "id": "project-1",
                 "icon": "󱢴",
                 "name": "SL",
                 "path": "~/WORK/sima-land-ru",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/PhpStorm/bin/phpstorm"
             },
             {
+                "id": "project-2",
                 "icon": "",
                 "name": "Ilium",
                 "path": "~/WORK/ilium",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-3",
                 "icon": "",
                 "name": "Mobilium",
                 "path": "~/WORK/mobilium",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-4",
                 "icon": "",
                 "name": "Orders",
                 "path": "~/WORK/orders",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-5",
                 "icon": "",
                 "name": "Orders Files",
                 "path": "~/WORK/order-files",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-6",
                 "icon": "",
                 "name": "Order",
                 "path": "~/WORK/order",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-7",
                 "icon": "",
                 "name": "Cart",
                 "path": "~/WORK/cart",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-8",
                 "icon": "",
                 "name": "Router",
                 "path": "~/WORK/router",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-9",
                 "icon": "",
                 "name": "Layout",
                 "path": "~/WORK/layout",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-10",
                 "icon": "",
                 "name": "Shipments",
                 "path": "~/WORK/shipments",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-11",
                 "icon": "",
                 "name": "Steward",
                 "path": "~/WORK/steward",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-12",
                 "icon": "󱅲",
                 "name": "_proto Cart",
                 "path": "~/WORK/_proto/cart",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-13",
                 "icon": "󱅲",
                 "name": "_proto Orders",
                 "path": "~/WORK/_proto/orders",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-14",
                 "icon": "󱅲",
                 "name": "_proto Order Files",
                 "path": "~/WORK/_proto/order-files",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-15",
                 "icon": "󱅲",
                 "name": "_proto Promocode",
                 "path": "~/WORK/_proto/promocode",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-16",
                 "icon": "󱅲",
                 "name": "_proto Router",
                 "path": "~/WORK/_proto/router",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-17",
                 "icon": "󱂛",
                 "name": "_spec Cart Api",
                 "path": "~/WORK/_spec/cart-api",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-18",
                 "icon": "󱂛",
                 "name": "_spec Orders Api",
                 "path": "~/WORK/_spec/orders-api",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-19",
                 "icon": "󱂛",
                 "name": "_spec Illium API",
                 "path": "~/WORK/_spec/illium",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-20",
                 "icon": "󱂛",
                 "name": "_spec Inspiration Ilium Api",
                 "path": "~/WORK/_spec/inspiration-ilium-api",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-21",
                 "icon": "",
                 "name": "Event Schema (esb)",
                 "path": "~/WORK/event-schema",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-22",
                 "icon": "",
                 "name": "Deploy Templates",
                 "path": "~/WORK/deploy-templates",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-23",
                 "icon": "",
                 "name": "Pipeline Templates",
                 "path": "~/WORK/pipeline-templates",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-24",
                 "icon": "",
                 "name": "Events (планирование)",
                 "path": "~/WORK/events",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-25",
                 "icon": "󰆼",
                 "name": "Database",
                 "path": "~/WORK/database",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-26",
                 "icon": "󱍕",
                 "name": "EWW",
                 "path": "~/.config/eww",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-27",
                 "icon": "",
                 "name": "TermPaint",
                 "path": "~/Apps/termPaint",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-28",
                 "icon": "",
                 "name": "Trening",
                 "path": "~/Apps/tren",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-29",
                 "icon": "󱗿",
                 "name": "Dotfiles",
                 "path": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/Dotfiles",
                 "ide": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/GoLand/bin/goland"
             },
             {
+                "id": "project-30",
                 "icon": "󰊗",
                 "name": "MY Rim Mod",
                 "path": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/MY_rim_mod",
@@ -1005,6 +1035,9 @@
         "launcherFavoriteApps": [
             "zen"
         ],
+        "clockPaddingY": 2,
+        "clockTimeOffsetY": 2,
+        "clockDetailsRightPadding": 8,
         "animationCalendarVisibilityStyle": "slideUp",
         "animationMopidyVisibilityStyle": "slideUp",
         "animationPlayerMorphProfile": "ease-out",
@@ -1199,6 +1232,7 @@
         "topAppsSystemRemainderLabel": "Other...",
         "topAppsRowSpacing": 3,
         "topAppsTopOffset": 6,
+        "networkDownloadIconOffsetY": -2,
         "networkTopPadding": 8,
         "networkValueFontSize": 16,
         "networkRightPadding": 8,

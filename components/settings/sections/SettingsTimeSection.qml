@@ -282,7 +282,7 @@ Item {
             width: parent.width
             showFrame: true
             heading: "Отступы и интервалы"
-            changeKeys: ({ keys: ["clockPaddingX", "clockPaddingY", "clockColumnSpacing", "clockDetailsRightPadding"] })
+            changeKeys: ({ keys: ["clockPaddingX", "clockPaddingY", "clockTimeOffsetY", "clockDetailsRightPadding"] })
             padding: 8
             contentSpacing: 6
 
@@ -347,13 +347,13 @@ Item {
                 height: 34
                 spacing: 8
                 labelWidth: 210
-                label: "Расстояние между блоками"
+                label: "Смещение времени по Y"
                 SettingsNumberField {
                     width: 90
                     height: 30
-                    value: Config.clockColumnSpacing
-                    minimum: 0
-                    maximum: 24
+                    value: Config.clockTimeOffsetY
+                    minimum: -30
+                    maximum: 30
                     step: 1
                     wheelStep: 1
                     decimals: 0
@@ -361,12 +361,12 @@ Item {
                     fieldWidth: 90
                     fieldFontSize: 11
                     targetObject: Config
-                    targetProperty: "clockColumnSpacing"
+                    targetProperty: "clockTimeOffsetY"
                     settingsObject: root.settings
                     saveOnEdit: true
-                    settingsSearchId: "clock-column-spacing"
-                    settingsSearchLabel: "Расстояние между временем и датой"
-                    settingsSearchKeywords: "часы расстояние между колонками блоками gap spacing"
+                    settingsSearchId: "clock-time-offset-y"
+                    settingsSearchLabel: "Вертикальное смещение времени Y"
+                    settingsSearchKeywords: "часы время текст цифры вверх вниз вертикально y offset смещение"
                 }
             }
 

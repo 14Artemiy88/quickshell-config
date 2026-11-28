@@ -2142,7 +2142,7 @@ Primitives.ModuleFrame {
 
             Rectangle {
                 anchors.fill: parent
-                radius: 4
+                radius: Config.scaledCornerRadius(4)
                 color: Config.settingsBackground
                 border.width: 1
                 border.color: root.addNoticeError ? "#ff5555" : Config.accent

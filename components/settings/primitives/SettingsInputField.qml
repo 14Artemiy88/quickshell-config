@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import "../../.."
+import "../../../js/settings/SettingsAccessibility.js" as SettingsAccessibility
 
 TextField {
     id: root
@@ -13,6 +14,12 @@ TextField {
     property string settingsSearchMatchHint: ""
     // Optional inline clear affordance for compact search fields.
     property bool clearButtonEnabled: false
+    // Explicit label wins; otherwise the shared SettingsRow label is used.
+    property string accessibleLabel: ""
+    readonly property string resolvedAccessibleName: SettingsAccessibility.controlName(
+        root, root.accessibleLabel, root.placeholderText)
+
+    Accessible.name: root.resolvedAccessibleName
 
     // Disabled dependent fields stay visible during their exit animation, but
     // are immediately non-interactive and visually muted like other controls.

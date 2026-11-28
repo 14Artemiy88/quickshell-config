@@ -10,12 +10,19 @@ grep -Fqx 'var DEFAULT_PROJECTS = [];' "$PROJECTS"
 ! grep -q '"ide":' "$PROJECTS"
 ! grep -q '"path":' "$PROJECTS"
 
-# Ship one product README and no internal design/version-history documents.
+# Ship one bilingual product README pair, without development-only docs or version history.
 README_EN="$ROOT/README.en.md"
 extra_readmes="$(find "$ROOT" -type f -iname 'readme*' ! -path "$README" ! -path "$README_EN" -print)"
 [[ -z "$extra_readmes" ]] || { printf 'Unexpected additional README files:\n%s\n' "$extra_readmes" >&2; exit 1; }
 [[ -f "$README_EN" ]] || { echo 'Missing English README.md companion: README.en.md' >&2; exit 1; }
-[[ ! -d "$ROOT/docs" ]] || { echo 'Internal docs/ must not be shipped in the project archive' >&2; exit 1; }
+[[ ! -e "$ROOT/docs" ]] || { echo 'Development-only docs/ directory must not be included in the project archive' >&2; exit 1; }
+for readme_file in "$README" "$README_EN"; do
+    ! grep -Fq 'docs/' "$readme_file" || { printf 'README must not link docs/: %s\n' "${readme_file##*/}" >&2; exit 1; }
+    if grep -Eiq '(^|[^[:alnum:]])v[0-9]{3,}([^[:alnum:]]|$)|(^|[^[:alnum:]])[0-9]+\.[0-9]+(\.[0-9]+)?([^[:alnum:]]|$)|version[[:space:]_-]*history|release[[:space:]_-]*history|история[[:space:]]+версий|история[[:space:]]+изменений' "$readme_file"; then
+        printf 'README must not contain version numbers or version history: %s\n' "${readme_file##*/}" >&2
+        exit 1
+    fi
+done
 for section in '### Возможности' '### Требования' '### Установка и запуск' '### Разработка и тесты'; do
     grep -Fq "$section" "$README" || { echo "Russian README missing section: $section" >&2; exit 1; }
 done
@@ -26,12 +33,6 @@ grep -Fq '[English](README.en.md)' "$README" || { echo 'Russian README must link
 grep -Fq '[Русский](README.md)' "$README_EN" || { echo 'English README must link to the Russian version' >&2; exit 1; }
 ! grep -Fq '## English' "$README" || { echo 'English content must live in README.en.md' >&2; exit 1; }
 ! grep -Fq '## Русский' "$README_EN" || { echo 'Russian content must live in README.md' >&2; exit 1; }
-for readme_file in "$README" "$README_EN"; do
-    if grep -Eiq '^#{1,6}[[:space:]].*(v[0-9]{3,}|version[[:space:]_-]*history|release[[:space:]_-]*history|история[[:space:]]+версий|история[[:space:]]+изменений)' "$readme_file"; then
-        echo 'README files must describe the product, not individual versions or release history' >&2
-        exit 1
-    fi
-done
 
 # The main settings/profile files are intentionally trackable for explicit
 # configuration sync; private data and all runtime migration/recovery sidecars

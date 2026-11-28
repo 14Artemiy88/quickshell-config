@@ -10,7 +10,8 @@ WINDOW="$ROOT/components/settings/sections/SettingsWindowSection.qml"
 # Profiles live under General, not under Settings Window.
 grep -Fq '{ id: "general", saveScope: "", subTabs: ["Профили", "Хранилища"] }' "$REGISTRY"
 grep -Fq '{ id: "settingsWindow", saveScope: "settingsWindow", subTabs: ["Интерфейс", "Окно настроек", "Вкладки"] }' "$REGISTRY"
-grep -Fq 'visible: host.currentPageId === "general" && host.currentPageSubTabIndex === 0' "$WINDOW"
+grep -Fq 'visible: host && host.currentPageId === "general" && host.currentPageSubTabIndex === 0' "$GENERAL"
+! grep -Fq 'host.currentPageId === "general"' "$WINDOW"
 ! grep -Fq 'host.currentPageId === "settingsWindow" && host.currentPageSubTabIndex === 1' "$WINDOW"
 
 # The Appearance > Interface page includes both font and frame controls;
@@ -27,7 +28,7 @@ grep -Fq 'showResetButton: root.host && root.host.currentPageResetAvailable' "$H
 grep -Fq 'SettingsPageRegistry.saveScopeForPageId(' "$WIDGET"
 grep -Fq 'profileController.canResetScope(root.currentPageSaveScope)' "$WIDGET"
 grep -Fq 'showResetButton: root.host && root.host.currentPageResetAvailable' "$HOST"
-grep -Fq 'visible: host.currentPageId === "general" && host.currentPageSubTabIndex === 0 && host.profileController.canResetScope("all")' "$WINDOW"
-grep -Fq 'settings.resetAllSettings()' "$WINDOW"
+grep -Fq 'visible: host.currentPageId === "general" && host.currentPageSubTabIndex === 0 && host.profileController.canResetScope("all")' "$GENERAL"
+grep -Fq 'settings.resetAllSettings()' "$GENERAL"
 
 echo 'profiles under General; Interface moved to Appearance: OK'

@@ -13,7 +13,8 @@ Rectangle {
     color: stickyHeader ? Config.mopidyBackground : controller.hoverBackgroundColor(albumHovered)
     border.width: Config.mopidyAlbumSeparator === "frame" ? 1 : controller.hoverBorderWidth(albumHovered)
     border.color: albumHovered && Config.mopidyHoverMode === "frame" ? Config.mopidyHoverColor : Config.accent
-    radius: Config.mopidyAlbumSeparator === "frame" || controller.hoverBorderWidth(albumHovered) > 0 ? 3 : 0
+    radius: Config.mopidyAlbumSeparator === "frame" || controller.hoverBorderWidth(albumHovered) > 0
+        ? Config.scaledCornerRadius(3) : 0
 
     Text {
         id: albumTitleText

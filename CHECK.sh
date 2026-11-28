@@ -225,6 +225,7 @@ run_test "$ROOT/tests/test_notifications_history_collapse.sh"
 run_test "$ROOT/tests/test_notifications_history_search.sh"
 run_test "$ROOT/tests/test_notifications_history_app_filter.sh"
 run_test "$ROOT/tests/test_dashboard_history_filter_popup_overlay_guard.sh"
+run_test "$ROOT/tests/test_dashboard_history_filter_popup_scale_alignment.sh"
 run_test "$ROOT/tests/test_notifications_history_limit_settings.sh"
 run_test "$ROOT/tests/test_notifications_history_management.sh"
 run_test "$ROOT/tests/test_notifications_history_upsert.sh"
@@ -265,6 +266,7 @@ run_test "$ROOT/tests/test_launcher_scheme_variant_picker.sh"
 run_test "$ROOT/tests/test_launcher_scheme_variant_persistence.sh"
 run_test "$ROOT/tests/test_launcher_frame_background.sh"
 run_test "$ROOT/tests/test_launcher_geometry_smart_edit.sh"
+run_test "$ROOT/tests/test_launcher_scale_fits_screen.sh"
 run_test "$ROOT/tests/test_launcher_preferences_hover.sh"
 run_test "$ROOT/tests/test_launcher_tabs_settings.sh"
 run_test "$ROOT/tests/test_launcher_tab_label_icon_customization.sh"
@@ -348,6 +350,7 @@ run_test "$ROOT/tests/test_mopidy_top_panel_hide_signal_connection.sh"
 run_test "$ROOT/tests/test_mopidy_top_panel_component.sh"
 run_test "$ROOT/tests/test_mopidy_playlist_dialog_component.sh"
 run_test "$ROOT/tests/test_mopidy_playlist_dialog_morph.sh"
+run_test "$ROOT/tests/test_mopidy_playlist_dialog_accessibility.sh"
 run_test "$ROOT/tests/test_mopidy_add_notice_morph.sh"
 run_test "$ROOT/tests/test_mopidy_playlist_contents_component.sh"
 run_test "$ROOT/tests/test_mopidy_playlist_top_insertion_slot.sh"
@@ -472,10 +475,13 @@ run_test "$ROOT/tests/test_top_apps_qml_delimiters.sh"
 
 # Settings, profiles, resets, and Timer regressions
 run_test "$ROOT/tests/test_hover_icon_button_primitive.sh"
+run_test "$ROOT/tests/test_icon_button_keyboard_accessibility.sh"
+run_test "$ROOT/tests/test_launcher_accessible_mode_and_wallpaper_controls.sh"
 run_test "$ROOT/tests/test_settings_animation_group_primitive.sh"
 run_test "$ROOT/tests/test_settings_dependent_controls_consistency.sh"
 run_test "$ROOT/tests/test_settings_label_primitive.sh"
 run_test "$ROOT/tests/test_settings_row_primitive.sh"
+run_test "$ROOT/tests/test_settings_accessible_control_labels.sh"
 run_test "$ROOT/tests/test_mopidy_settings_icon_order_drag_reorder.sh"
 run_test "$ROOT/tests/test_settings_button_frame_hover.sh"
 run_test "$ROOT/tests/test_drag_reorder_primitive.sh"
@@ -778,6 +784,7 @@ run_test "$ROOT/tests/test_dashboard_notification_history_header_actions.sh"
 run_test "$ROOT/tests/test_dashboard_modules_toggle.sh"
 run_test "$ROOT/tests/test_dashboard_module_geometry_surface.sh"
 run_test "$ROOT/tests/test_dashboard_audit_contract.sh"
+run_test "$ROOT/tests/test_dashboard_accessible_button_actions_and_keyboard_reorder.sh"
 run_test "$ROOT/tests/test_dashboard_qml_unique_properties.sh"
 run_test "$ROOT/tests/test_dashboard_settings_button_focus.sh"
 run_test "$ROOT/tests/test_dashboard_smart_editing.sh"
@@ -803,6 +810,7 @@ run_test "$ROOT/tests/test_dashboard_wide_compact_media_artwork.sh"
 run_test "$ROOT/tests/test_dashboard_wide_compact_media_playback_state.sh"
 run_test "$ROOT/tests/test_dashboard_media_playback_toggle.sh"
 run_test "$ROOT/tests/test_dashboard_media_seek.sh"
+run_test "$ROOT/tests/test_dashboard_media_seek_accessibility.sh"
 run_test "$ROOT/tests/test_player_collect_all_sources.sh"
 run_test "$ROOT/tests/test_dashboard_media_source_switch.sh"
 run_test "$ROOT/tests/test_player_seek_backend_route.sh"
@@ -842,11 +850,77 @@ run_test "$ROOT/tests/test_settings_narrow_window_navigation.sh"
 run_test "$ROOT/tests/test_global_ui_font_scaling.sh"
 run_test "$ROOT/tests/test_modules_cross_surface_integration.sh"
 run_test "$ROOT/tests/test_global_ui_geometry_scaling.sh"
+run_test "$ROOT/tests/test_settings_combo_popup_scale_typography.sh"
+run_test "$ROOT/tests/test_scaling_overlay_inventory.sh"
 run_test "$ROOT/tests/test_widget_window_animation_overscan.sh"
 run_test "$ROOT/tests/test_global_ui_scale_profile_reset.sh"
 
 # Global appearance controls for shared corners and border categories.
 run_test "$ROOT/tests/test_global_appearance_controls.sh"
+run_test "$ROOT/tests/test_global_appearance_custom_surface_coverage.sh"
+run_test "$ROOT/tests/test_global_appearance_remaining_surface_radius.sh"
+
+
+
+# Global appearance border-category audit.
+run_test "$ROOT/tests/test_global_border_category_audit.sh"
+
+# Settings group frames follow the shared configurable border thickness.
+run_test "$ROOT/tests/test_settings_group_global_border_thickness.sh"
+
+# Keyboard shortcut inventory and compositor-backend boundary audit.
+run_test "$ROOT/tests/test_hotkey_inventory.sh"
+run_test "$ROOT/tests/test_hotkey_backend_audit.sh"
+
+# Settings architecture contracts are checked directly against current code.
+run_test "$ROOT/tests/test_settings_architecture_contracts.sh"
+
+# Dynamic Settings controls retain identity across reorder/list changes.
+run_test "$ROOT/tests/test_settings_dynamic_search_identities.sh"
+
+# Stable Settings pages, search subtab metadata and Save/Reset scopes stay aligned.
+run_test "$ROOT/tests/test_settings_page_route_scope_audit_v1591.sh"
+
+# Settings pages retain their page/subtab structure and shared layout controls.
+run_test "$ROOT/tests/test_settings_structure_contract.sh"
+
+# Shared Settings primitives retain distinct responsibilities and common contracts.
+run_test "$ROOT/tests/test_settings_primitives_contract.sh"
+
+# General profile controls and lifecycle belong to the General page component.
+run_test "$ROOT/tests/test_settings_profiles_section_ownership_v1594.sh"
+
+# Profile actions, navigation cleanup and Reset All remain safe across repeated General page visits.
+run_test "$ROOT/tests/test_settings_profiles_general_lifecycle_v1595.sh"
+
+# The Notifications DND/history route is isolated from the main Notifications settings section.
+run_test "$ROOT/tests/test_notifications_dnd_component_extraction_v1596.sh"
+
+# General and Notifications extractions keep page routing, search, scopes, focus and scale contracts.
+run_test "$ROOT/tests/test_settings_post_refactor_integration_v1597.sh"
+
+# Settings architecture baseline remains aligned with its live registry and QML structure.
+run_test "$ROOT/tests/test_settings_architecture_baseline.sh"
+
+# README files remain product-focused, bilingual and free of development history.
+run_test "$ROOT/tests/test_readme_product_content.sh"
+
+# Test registry and runner finalization stay consistent.
+run_test "$ROOT/tests/test_check_test_inventory_consistency.sh"
+
+# Network Upload/Download controls keep independent icon, offset, color, order and profile scopes.
+run_test "$ROOT/tests/test_network_direction_independent_settings_v1600.sh"
+
+# Dashboard's all-player polling is unnecessary while its Media card is hidden.
+run_test "$ROOT/tests/test_player_dashboard_media_poll_gate_v1600.sh"
+
+# Player polling, independent Network directions and Clock positioning stay covered.
+run_test "$ROOT/tests/test_network_clock_player_integration.sh"
+
+# Edited Network, Clock and Player QML sources keep balanced syntax delimiters.
+run_test "$ROOT/tests/test_qml_delimiter_balance_v1600.sh"
+
+run_test "$ROOT/tests/test_check_runner_finalization_order.sh"
 
 # Report a registration/runner mismatch only after every scheduled invocation.
 if ((CHECK_CURRENT != CHECK_TOTAL)); then
@@ -860,4 +934,3 @@ fi
 if ((CHECK_FAILED > 0 || CHECK_STEP_FAILED > 0)); then
     exit 1
 fi
-

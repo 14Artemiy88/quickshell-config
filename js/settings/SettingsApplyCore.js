@@ -347,6 +347,7 @@ function apply(owner, Config, o) {
         if (o.clockPaddingX !== undefined) { var clockPaddingX = Number(o.clockPaddingX); if (isFinite(clockPaddingX)) Config.clockPaddingX = Math.max(0, Math.min(24, Math.round(clockPaddingX))) }
         if (o.clockPaddingY !== undefined) { var clockPaddingY = Number(o.clockPaddingY); if (isFinite(clockPaddingY)) Config.clockPaddingY = Math.max(0, Math.min(18, Math.round(clockPaddingY))) }
         if (o.clockColumnSpacing !== undefined) { var clockColumnSpacing = Number(o.clockColumnSpacing); if (isFinite(clockColumnSpacing)) Config.clockColumnSpacing = Math.max(0, Math.min(24, Math.round(clockColumnSpacing))) }
+        if (o.clockTimeOffsetY !== undefined) { var clockTimeOffsetY = Number(o.clockTimeOffsetY); if (isFinite(clockTimeOffsetY)) Config.clockTimeOffsetY = Math.max(-30, Math.min(30, Math.round(clockTimeOffsetY))) }
         if (o.clockDetailsRightPadding !== undefined) { var clockDetailsRightPadding = Number(o.clockDetailsRightPadding); if (isFinite(clockDetailsRightPadding)) Config.clockDetailsRightPadding = Math.max(0, Math.min(24, Math.round(clockDetailsRightPadding))) }
         if (o.playerFont !== undefined) Config.playerFont = String(o.playerFont)
         if (o.playerMetaFont !== undefined) Config.playerMetaFont = String(o.playerMetaFont)

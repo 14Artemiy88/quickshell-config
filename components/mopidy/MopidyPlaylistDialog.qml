@@ -1,24 +1,44 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Window
 import "../.."
 import "../primitives" as Primitives
 
 Item {
     id: playlistDialogOverlay
     property var controller
+    property var returnFocusItem: null
     z: 200
     anchors.fill: parent
     // Keep the overlay and its input shield alive until the full exit transition ends.
     visible: controller.playlistDialogVisible || dialogOverlayMorph.normalizedProgress > 0.001
 
     onVisibleChanged: {
-        if (!visible || !controller.playlistDialogVisible) return
-        Qt.callLater(function() {
-            if (!playlistDialogOverlay.visible || !controller.playlistDialogVisible) return
-            playlistDialogField.forceActiveFocus()
-            if (controller.playlistDialogMode === "rename")
-                playlistDialogField.selectAll()
-        })
+        if (visible && controller.playlistDialogVisible) {
+            if (!returnFocusItem && Window.window)
+                returnFocusItem = Window.window.activeFocusItem
+            Qt.callLater(function() {
+                if (!playlistDialogOverlay.visible || !controller.playlistDialogVisible) return
+                // Deletion is destructive, so begin on the safe Cancel action.
+                if (controller.playlistDialogMode === "delete") {
+                    playlistDialogCancelButton.forceActiveFocus()
+                } else {
+                    playlistDialogField.forceActiveFocus()
+                    if (controller.playlistDialogMode === "rename")
+                        playlistDialogField.selectAll()
+                }
+            })
+            return
+        }
+
+        if (!visible && returnFocusItem) {
+            var target = returnFocusItem
+            returnFocusItem = null
+            Qt.callLater(function() {
+                if (target && target.visible && target.enabled)
+                    target.forceActiveFocus()
+            })
+        }
     }
 
     Primitives.MorphGeometry {
@@ -41,8 +61,15 @@ Item {
             onClicked: {}
         }
 
-        Item {
+        FocusScope {
             id: dialogPanelHost
+            focus: controller.playlistDialogVisible
+            Accessible.role: Accessible.Dialog
+            Accessible.name: controller.playlistDialogMode === "create" ? "Создать плейлист"
+                : (controller.playlistDialogMode === "rename" ? "Переименовать плейлист" : "Удалить плейлист")
+            Accessible.description: controller.playlistDialogMode === "delete"
+                ? "Подтвердите удаление выбранного плейлиста или отмените действие"
+                : "Введите название плейлиста и сохраните изменения или отмените действие"
             width: Math.min(parent.width - 20, 280)
             height: controller.playlistDialogMode === "delete" ? 88 : 104
             anchors.centerIn: parent
@@ -53,9 +80,9 @@ Item {
 
             Rectangle {
                 anchors.fill: parent
-                radius: 5
+                radius: Config.scaledCornerRadius(Config.frameRadius)
                 color: Config.settingsBackground
-                border.width: 1
+                border.width: Config.popupBordersEnabled ? Config.frameBorderWidth : 0
                 border.color: Config.baseColor
 
                 Column {
@@ -94,7 +121,16 @@ Item {
                             border.width: (Config.inputBordersEnabled || playlistDialogField.activeFocus) ? 1 : 0
                             radius: Config.scaledCornerRadius(Config.settingsUiSize(4))
                         }
-                        Keys.onEscapePressed: controller.closePlaylistDialog()
+                        Accessible.name: "Название плейлиста"
+                        Keys.onPressed: function(event) {
+                            if (event.key === Qt.Key_Escape) {
+                                event.accepted = true
+                                controller.closePlaylistDialog()
+                            } else if (event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier)) {
+                                event.accepted = true
+                                playlistDialogConfirmButton.forceActiveFocus()
+                            }
+                        }
                     }
 
                     Text {
@@ -128,9 +164,14 @@ Item {
                         Item { width: Math.max(0, parent.width - 118); height: 1 }
 
                         Primitives.StyledTextButton {
+                            id: playlistDialogCancelButton
                             width: 56
                             height: 28
                             text: "Отмена"
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: "Отмена"
+                            Accessible.onPressAction: controller.closePlaylistDialog()
                             textColor: Config.text
                             textFontFamily: Config.settingsFont
                             textFontPixelSize: Config.settingsUiSize(9)
@@ -140,13 +181,28 @@ Item {
                             hoverMode: Config.mopidyHoverMode
                             hoverColor: Config.mopidyHoverColor
                             cornerRadius: 4
+                            Keys.onPressed: function(event) {
+                                if (event.key === Qt.Key_Escape) {
+                                    event.accepted = true
+                                    controller.closePlaylistDialog()
+                                } else if (controller.playlistDialogMode === "delete"
+                                    && event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier)) {
+                                    event.accepted = true
+                                    playlistDialogConfirmButton.forceActiveFocus()
+                                }
+                            }
                             onClicked: controller.closePlaylistDialog()
                         }
 
                         Primitives.StyledTextButton {
+                            id: playlistDialogConfirmButton
                             width: 56
                             height: 28
                             text: controller.playlistDialogMode === "create" ? "Создать" : (controller.playlistDialogMode === "rename" ? "Сохранить" : "Удалить")
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: text
+                            Accessible.onPressAction: controller.submitPlaylistDialog()
                             textColor: Config.text
                             textFontFamily: Config.settingsFont
                             textFontPixelSize: Config.settingsUiSize(9)
@@ -157,6 +213,18 @@ Item {
                             hoverColor: Config.mopidyHoverColor
                             cornerRadius: 4
                             enabled: !controller.playlistManageBusy
+                            Keys.onPressed: function(event) {
+                                if (event.key === Qt.Key_Escape) {
+                                    event.accepted = true
+                                    controller.closePlaylistDialog()
+                                } else if (event.key === Qt.Key_Tab && !(event.modifiers & Qt.ShiftModifier)) {
+                                    event.accepted = true
+                                    if (controller.playlistDialogMode === "delete")
+                                        playlistDialogCancelButton.forceActiveFocus()
+                                    else
+                                        playlistDialogField.forceActiveFocus()
+                                }
+                            }
                             onClicked: controller.submitPlaylistDialog()
                         }
                     }

@@ -13,6 +13,7 @@ Item {
     property bool enabledState: true
     property bool activeState: false
     property string toolTipText: ""
+    property string accessibleName: ""
     signal clicked()
     readonly property bool hovered: hoverButton.hovered
 
@@ -27,6 +28,7 @@ Item {
         hoverMode: Config.mopidyHoverMode
         hoverColor: Config.mopidyHoverColor
         toolTipText: root.toolTipText
+        accessibleName: root.accessibleName
         iconFontFamily: Config.font
         interactionEnabled: root.enabledState
         onClicked: root.clicked()

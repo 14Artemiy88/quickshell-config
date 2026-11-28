@@ -98,6 +98,7 @@ Item {
             placeholderTextColor: Config.textMuted
             font.family: Config.settingsFontFamily
             font.pixelSize: Config.settingsUiSize(root.fieldFontSize)
+            accessibleLabel: root.label || root.settingsSearchLabel
             activeFocusOnTab: true
             selectByMouse: true
 

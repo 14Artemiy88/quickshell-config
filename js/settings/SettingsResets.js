@@ -286,7 +286,7 @@ function resetModule(owner, config, moduleName) {
         applyConfigKeysFromProfile(owner, config, profile, [
             "clockFont", "clockDateFont", "clockFontSize", "clockDateFontSize", "clockWeekdayFont", "clockWeekdayFontSize",
             "clockTimeColor", "clockDateColor", "clockWeekdayColor", "clockPaddingX", "clockPaddingY",
-            "clockColumnSpacing", "clockDetailsRightPadding"
+            "clockColumnSpacing", "clockTimeOffsetY", "clockDetailsRightPadding"
         ])
     } else if (moduleName === "calendar") {
         applyConfigKeysFromProfile(owner, config, profile, ["animationCalendarVisibilityStyle", "animationCalendarVisibilityProfile", "animationCalendarSlideDuration", "animationCalendarFadeDuration", "animationCalendarMorphDuration", "animationCalendarMorphProfile", "calendarNoteMarkerStyle", "calendarNoteMarkerPosition", "calendarNoteFrameColor", "calendarAdjacentDaysColor", "calendarWeekendColor", "calendarPastDaysColorEnabled", "calendarPastDaysColor"])
@@ -465,9 +465,21 @@ function resetCpuSettings(owner, config) {
     owner.save()
 }
 
-function resetNetworkSettings(owner, config) {
+function resetNetworkSettings(owner, config, themes, colorNames) {
     var profile = activeProfileData(owner); if (!profile) return
-    applyConfigKeysFromProfile(owner, config, profile, ["systemMonitorInterval", "networkShowUpload", "networkShowDownload", "networksAlwaysVisible", "networkSpacing", "networkTopPadding", "networkIconSize", "networkValueFontSize", "networkRightPadding", "networkIconLeftPadding", "networkFont", "animationNetworkVisibilityStyle", "animationNetworkVisibilityProfile", "animationNetworkVisibilityDuration", "animationNetworkMorphDuration", "animationNetworkMorphProfile"]); owner.save()
+    applyConfigKeysFromProfile(owner, config, profile, [
+        "systemMonitorInterval", "networkShowUpload", "networkShowDownload", "networkUploadFirst",
+        "networkUploadIcon", "networkDownloadIcon", "networkUploadIconOffsetY", "networkDownloadIconOffsetY",
+        "networksAlwaysVisible", "networkSpacing", "networkTopPadding", "networkIconSize", "networkValueFontSize",
+        "networkRightPadding", "networkIconLeftPadding", "networkFont", "animationNetworkVisibilityStyle",
+        "animationNetworkVisibilityProfile", "animationNetworkVisibilityDuration", "animationNetworkMorphDuration",
+        "animationNetworkMorphProfile"
+    ])
+    var profileColors = profile.colors || {}
+    if (profileColors.networkUpload !== undefined) config.networkUpload = profileColors.networkUpload
+    if (profileColors.networkDownload !== undefined) config.networkDownload = profileColors.networkDownload
+    restoreProfileTheme(owner, profile, themes, colorNames || owner.colorNames || [])
+    owner.save()
 }
 
 function resetOsdDefaults(owner, config, profile) {
@@ -560,7 +572,7 @@ function resetClockSettings(owner, config) {
     applyConfigKeysFromProfile(owner, config, profile, [
         "clockFont", "clockDateFont", "clockFontSize", "clockDateFontSize", "clockWeekdayFont", "clockWeekdayFontSize",
         "clockTimeColor", "clockDateColor", "clockWeekdayColor", "clockPaddingX", "clockPaddingY",
-        "clockColumnSpacing", "clockDetailsRightPadding"
+        "clockColumnSpacing", "clockTimeOffsetY", "clockDetailsRightPadding"
     ])
     owner.save()
 }

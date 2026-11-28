@@ -68,7 +68,7 @@ assert.strictEqual(D.isAllowed({ desktopEntry: '', appName: 'Mail' }, 'Mail', am
   'name-only senders with colliding identities are not guessed');
 
 const qml = fs.readFileSync(root + '/components/notifications/Notifications.qml', 'utf8');
-const settings = fs.readFileSync(root + '/components/settings/sections/SettingsNotificationsSection.qml', 'utf8');
+const settings = fs.readFileSync(root + '/components/settings/sections/SettingsNotificationsDndSection.qml', 'utf8');
 assert((qml.match(/Config\.notificationsSeenSenders\)\)/g) || []).length >= 2,
   'both incoming and tracked notification DND decisions receive the live sender catalog');
 assert(settings.includes('modelData.ruleIds || [modelData.id], checked, modelData.legacyRuleIds || []'),

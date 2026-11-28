@@ -258,6 +258,8 @@ PanelWindow {
     // The in-panel editor changes card order and presentation without opening
     // Settings. It is transient UI state; card choices remain profile-backed.
     property bool cardEditMode: false
+    // A non-empty id means the focused drag handle is in keyboard reorder mode.
+    property string keyboardReorderCardId: ""
     property bool mediaSourcePickerExpanded: false
     property string draggingCardId: ""
     property string cardDropTargetId: ""
@@ -820,6 +822,16 @@ PanelWindow {
         var percent = Math.max(0, Math.min(100, (x / width) * 100))
         return root.seekDashboardMediaToPercent(percent)
     }
+    // Keyboard and assistive-technology adjustments use the same validated
+    // percentage seek route as pointer input. Five percentage points is a
+    // practical step for a compact Dashboard control; Home/End remain exact.
+    function seekDashboardMediaByStep(step) {
+        var current = Number(root.mediaProgressPercent)
+        var delta = Number(step)
+        if (!root.mediaSeekSupported || !isFinite(current) || !isFinite(delta) || delta === 0)
+            return false
+        return root.seekDashboardMediaToPercent(current + delta)
+    }
     // The shared Player payload stores a clamped 0..100 progress percentage
     // only when the backend supplied both a valid position and a positive
     // duration. Keep the Dashboard fail-closed for live streams and incomplete
@@ -925,7 +937,59 @@ PanelWindow {
         if (!root.cardEditMode) {
             root.draggingCardId = ""
             root.cardDropTargetId = ""
+            root.keyboardReorderCardId = ""
         }
+    }
+
+    function toggleDashboardCardKeyboardReorder(cardId, focusTarget) {
+        var wanted = String(cardId || "")
+        if (!root.cardEditMode || wanted === "" || !root.dashboardHasOrderedCard(wanted))
+            return false
+        root.keyboardReorderCardId = root.keyboardReorderCardId === wanted ? "" : wanted
+        root.keyboardNavigationActive = true
+        if (focusTarget && typeof focusTarget.forceActiveFocus === "function")
+            focusTarget.forceActiveFocus()
+        return true
+    }
+
+    function moveDashboardCardByKeyboard(cardId, delta) {
+        var wanted = String(cardId || "")
+        var direction = Number(delta)
+        if (!root.cardEditMode || root.keyboardReorderCardId !== wanted
+                || wanted === "" || !isFinite(direction) || direction === 0)
+            return false
+        // Reorder against the visible card sequence, not the persisted full
+        // order: disabled cards must not become invisible movement targets.
+        if (!cards || !Array.isArray(cards.orderedCards))
+            return false
+        var visibleOrder = []
+        for (var i = 0; i < cards.orderedCards.length; ++i)
+            visibleOrder.push(String(cards.orderedCards[i] && cards.orderedCards[i].id || ""))
+        var from = visibleOrder.indexOf(wanted)
+        if (from < 0)
+            return false
+        var targetIndex = Math.max(0, Math.min(visibleOrder.length - 1, from + (direction < 0 ? -1 : 1)))
+        if (targetIndex === from)
+            return false
+        var moved = root.moveDashboardCardByDrop(wanted, visibleOrder[targetIndex])
+        if (moved) {
+            root.keyboardNavigationActive = true
+            Qt.callLater(function() {
+                if (root.keyboardReorderCardId !== wanted)
+                    return
+                var targets = root.navigationTargets.slice()
+                for (var i = 0; i < targets.length; ++i) {
+                    var target = targets[i]
+                    if (target && target.keyboardReorderHandle === true
+                            && String(target.cardId || "") === wanted
+                            && root.navigationTargetUsable(target)) {
+                        root.focusNavigationTarget(target)
+                        return
+                    }
+                }
+            })
+        }
+        return moved
     }
 
     function setDashboardCardEnabled(cardId, enabled) {
@@ -938,6 +1002,8 @@ PanelWindow {
             return
 
         if (!enabled) {
+            if (root.keyboardReorderCardId === key)
+                root.keyboardReorderCardId = ""
             // Let the card fade and shrink before removing its delegate. Other
             // cards then settle into the freed space using their x/y Behaviors.
             root.pendingDashboardCardRemovalId = key
@@ -1925,6 +1991,21 @@ PanelWindow {
                     || event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown
                     || event.key === Qt.Key_Home || event.key === Qt.Key_End)
                 root.keyboardNavigationActive = true
+            var focusedTarget = root.currentNavigationTarget
+            var seekTargetOwnsKey = focusedTarget
+                && focusedTarget.handlesSeekKeys === true
+                && (event.key === Qt.Key_Left || event.key === Qt.Key_Right
+                    || event.key === Qt.Key_Home || event.key === Qt.Key_End)
+            var reorderTargetOwnsKey = focusedTarget
+                && focusedTarget.keyboardReorderHandle === true
+                && root.keyboardReorderCardId === String(focusedTarget.cardId || "")
+                && (event.key === Qt.Key_Left || event.key === Qt.Key_Right
+                    || event.key === Qt.Key_Up || event.key === Qt.Key_Down)
+            if (seekTargetOwnsKey || reorderTargetOwnsKey) {
+                // Let the focused value control or active keyboard-reorder
+                // handle process its own arrow keys before spatial navigation.
+                return
+            }
             if (event.key === Qt.Key_Left || event.key === Qt.Key_Right
                     || event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
                 event.accepted = true
@@ -2020,6 +2101,7 @@ PanelWindow {
                     Accessible.description: Settings.notifications
                         ? "Переключает показ всплывающих уведомлений"
                         : "Сначала включите модуль Уведомления в настройках"
+                    Accessible.onPressAction: root.toggleNotificationsDoNotDisturb()
                     ToolTip.visible: dndMouse.containsMouse
                     ToolTip.text: Settings.notifications
                         ? (Config.notificationsDoNotDisturb ? "Не беспокоить включён" : "Не беспокоить выключен")
@@ -2095,6 +2177,7 @@ PanelWindow {
                     Accessible.role: Accessible.Button
                     Accessible.name: "Открыть историю уведомлений"
                     Accessible.description: "Показывает последние уведомления, сохранённые в памяти"
+                    Accessible.onPressAction: root.historyRequested()
                     ToolTip.visible: historyButtonMouse.containsMouse
                     ToolTip.text: enabled ? ("Непрочитанных: " + root.notificationHistoryUnreadCount + " · Всего: " + root.notificationHistoryModel.length) : "Модуль уведомлений выключен"
                     ToolTip.delay: 400
@@ -2155,6 +2238,7 @@ PanelWindow {
                     Accessible.role: Accessible.Button
                     Accessible.name: root.cardEditMode ? "Завершить редактирование карточек" : "Редактировать карточки Dashboard"
                     Accessible.description: "Включает перестановку карточек, изменение размера и управление видимостью прямо в панели."
+                    Accessible.onPressAction: root.toggleDashboardCardEditMode()
                     Component.onCompleted: root.registerNavigationTarget(cardEditButton)
                     Component.onDestruction: root.unregisterNavigationTarget(cardEditButton)
                     onActiveFocusChanged: {
@@ -2696,6 +2780,18 @@ PanelWindow {
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button
                 Accessible.name: root.historyClearConfirmationPending ? "Подтвердить очистку истории" : "Очистить историю уведомлений"
+                Accessible.description: root.historyClearConfirmationPending
+                    ? "Повторная активация удалит всю историю уведомлений"
+                    : "Включает подтверждение очистки истории уведомлений"
+                Accessible.onPressAction: {
+                    if (root.historyClearConfirmationPending) {
+                        root.historyClearRequested()
+                        root.historyClearConfirmationPending = false
+                    } else {
+                        root.historyGroupDeleteConfirmationPending = ""
+                        root.historyClearConfirmationPending = true
+                    }
+                }
                 Keys.onPressed: function(event) {
                     if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
                         event.accepted = true
@@ -2781,6 +2877,10 @@ PanelWindow {
                     ? "Фильтр приложений, выбрано: " + root.notificationHistorySelectedApps.length
                     : "Фильтр приложений, все приложения"
                 Accessible.description: "Открыть список приложений для фильтрации истории"
+                Accessible.onPressAction: {
+                    if (historyAppFilterPopup.visible) historyAppFilterPopup.close()
+                    else historyAppFilterPopup.open()
+                }
                 color: historyAppFilterMouse.containsMouse || activeFocus || historyAppFilterPopup.visible
                     ? Qt.rgba(Config.accent.r, Config.accent.g, Config.accent.b, 0.16)
                     : Config.settingsBackground
@@ -2829,9 +2929,11 @@ PanelWindow {
                     var overlayItem = Overlay.overlay
                     var anchorItem = historyAppFilterButton
                     if (!overlayItem || !anchorItem) return 8
-                    var point = anchorItem.mapToItem(overlayItem, 0, 0)
-                    if (!point) return 8
-                    return Math.max(8 * popupScale, Math.min(point.x + anchorItem.width - width, overlayItem.width - width - 8 * popupScale))
+                    // mapToItem returns overlay-space (rendered) coordinates. Map the
+                    // anchor's right edge itself instead of adding its unscaled QML width.
+                    var point = anchorItem.mapToItem(overlayItem, anchorItem.width, 0)
+                    if (!point) return 8 * popupScale
+                    return Math.max(8 * popupScale, Math.min(point.x - width, overlayItem.width - width - 8 * popupScale))
                 }
                 y: {
                     var popupScale = root.drawerUiScale
@@ -2848,6 +2950,12 @@ PanelWindow {
                 modal: false
                 focus: true
                 closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+                onOpened: Qt.callLater(function() {
+                    if (!historyAppFilterPopup.visible) return
+                    var firstOption = historyAppFilterList.itemAtIndex(0)
+                    if (firstOption) firstOption.forceActiveFocus()
+                    else historyAppFilterResetButton.forceActiveFocus()
+                })
                 background: Rectangle {
                     color: Config.settingsBackground
                     border.color: Config.settingsBorder
@@ -2855,6 +2963,9 @@ PanelWindow {
                     radius: Math.round(Config.scaledCornerRadius(7) * root.drawerUiScale)
                 }
                 contentItem: ColumnLayout {
+                    Accessible.role: Accessible.Dialog
+                    Accessible.name: "Фильтр по приложениям истории уведомлений"
+                    Accessible.description: "Отметьте приложения, уведомления которых нужно показывать в истории"
                     spacing: Math.round(6 * root.drawerUiScale)
                     RowLayout {
                         Layout.fillWidth: true
@@ -2874,6 +2985,7 @@ PanelWindow {
                             activeFocusOnTab: true
                             Accessible.role: Accessible.Button
                             Accessible.name: "Сбросить фильтр приложений"
+                            Accessible.onPressAction: root.clearHistoryAppFilters()
                             color: historyAppFilterResetMouse.containsMouse || activeFocus ? Config.accent : "transparent"
                             Text {
                                 anchors.centerIn: parent
@@ -3046,6 +3158,17 @@ PanelWindow {
                     Accessible.name: root.historyGroupDeleteConfirmationPending === String(section)
                         ? "Подтвердить удаление истории приложения " + String(section)
                         : "Удалить всю историю приложения " + String(section)
+                    Accessible.description: "Удаляет все записи истории этого приложения после повторного подтверждения"
+                    Accessible.onPressAction: {
+                        if (root.historyGroupDeleteConfirmationPending === String(section)) {
+                            root.forgetNotificationHistoryGroupCollapse(String(section))
+                            root.historyGroupDeleteRequested(String(section))
+                            root.historyGroupDeleteConfirmationPending = ""
+                        } else {
+                            root.historyGroupDeleteConfirmationPending = String(section)
+                            root.historyClearConfirmationPending = false
+                        }
+                    }
                     color: historyGroupDeleteMouse.containsMouse || activeFocus ? Config.accent : Config.settingsBackground
                     border.color: root.historyGroupDeleteConfirmationPending === String(section) ? Config.accent : Config.settingsBorder
                     border.width: activeFocus ? 2 : (Config.buttonBordersEnabled ? (root.historyGroupDeleteConfirmationPending === String(section) ? 2 : 1) : 0)
@@ -3164,6 +3287,7 @@ PanelWindow {
                             activeFocusOnTab: true
                             Accessible.role: Accessible.Button
                             Accessible.name: "Удалить уведомление: " + String(modelData.summary || "без заголовка")
+                            Accessible.onPressAction: root.historyEntryDeleteRequested(String(modelData.id || ""))
                             color: historyEntryDeleteMouse.containsMouse || activeFocus ? Config.accent : "transparent"
                             border.color: historyEntryDeleteMouse.containsMouse || activeFocus ? Config.accent : Config.settingsBorder
                             border.width: historyEntryDeleteButton.activeFocus ? 2 : (Config.buttonBordersEnabled ? 1 : 0)
@@ -3264,6 +3388,10 @@ PanelWindow {
             Accessible.role: Accessible.Button
             Accessible.name: "Открыть настройки"
             Accessible.description: "Открывает общие настройки Quickshell Widgets"
+            Accessible.onPressAction: {
+                root.closeRequested()
+                root.settingsRequested()
+            }
             ToolTip.visible: settingsMouse.containsMouse
             ToolTip.text: "Настройки"
             ToolTip.delay: 400
@@ -3334,6 +3462,11 @@ PanelWindow {
             Accessible.role: Accessible.Button
             Accessible.name: "Назад к обзору Dashboard"
             Accessible.description: "Возвращает из истории уведомлений к обзору Dashboard"
+            Accessible.onPressAction: {
+                root.historyViewActive = false
+                root.historyClearConfirmationPending = false
+                root.historyGroupDeleteConfirmationPending = ""
+            }
             ToolTip.visible: historyBackMouse.containsMouse
             ToolTip.text: "Назад"
             ToolTip.delay: 400
@@ -3409,6 +3542,7 @@ PanelWindow {
             Accessible.role: Accessible.Button
             Accessible.name: "Закрыть Dashboard"
             Accessible.description: "Закрывает панель Dashboard"
+            Accessible.onPressAction: root.closeRequested()
             Component.onCompleted: root.registerNavigationTarget(closeButton)
             Component.onDestruction: root.unregisterNavigationTarget(closeButton)
             onActiveFocusChanged: {
@@ -3531,6 +3665,7 @@ PanelWindow {
         Accessible.role: Accessible.Button
         Accessible.name: accessibleName !== "" ? accessibleName : label
         Accessible.description: accessibleDescription
+        Accessible.onPressAction: editAction.activated()
         Component.onCompleted: root.registerNavigationTarget(editAction)
         Component.onDestruction: root.unregisterNavigationTarget(editAction)
         onActiveFocusChanged: {
@@ -3577,20 +3712,34 @@ PanelWindow {
         property string cardId: ""
         property string cardLabel: ""
         readonly property bool navigationCard: false
+        readonly property bool keyboardReorderHandle: true
         visible: root.cardEditMode
         width: 28
         height: 24
-        radius: 6
-        color: dragHandleHover.hovered || dragHandler.active
+        radius: Config.scaledCornerRadius(6)
+        color: dragHandleHover.hovered || dragHandler.active || root.keyboardReorderCardId === dragHandle.cardId
                ? Qt.rgba(Config.accent.r, Config.accent.g, Config.accent.b, 0.16)
                : "transparent"
-        border.width: dragHandler.active ? 1 : 0
+        border.width: dragHandler.active || activeFocus || root.keyboardReorderCardId === dragHandle.cardId ? 1 : 0
         border.color: Config.accent
         activeFocusOnTab: visible && enabled
         Accessible.role: Accessible.Button
-        Accessible.name: "Переместить карточку " + cardLabel
-        Accessible.description: "Перетащите, чтобы изменить порядок карточек."
-        Component.onCompleted: root.registerNavigationTarget(dragHandle)
+        Accessible.name: root.keyboardReorderCardId === dragHandle.cardId
+            ? "Завершить перемещение карточки " + cardLabel
+            : "Переместить карточку " + cardLabel
+        Accessible.description: root.keyboardReorderCardId === dragHandle.cardId
+            ? "Режим перемещения включён. Используйте стрелки влево и вверх, чтобы переместить карточку раньше, вправо и вниз — позже. Enter или Escape завершает режим."
+            : "Нажмите Enter или активируйте элемент скринридером, затем перемещайте карточку стрелками."
+        Accessible.onPressAction: root.toggleDashboardCardKeyboardReorder(dragHandle.cardId, dragHandle)
+        Component.onCompleted: {
+            root.registerNavigationTarget(dragHandle)
+            if (root.keyboardReorderCardId === dragHandle.cardId) {
+                Qt.callLater(function() {
+                    if (root.keyboardReorderCardId === dragHandle.cardId && dragHandle.visible)
+                        root.focusNavigationTarget(dragHandle)
+                })
+            }
+        }
         Component.onDestruction: root.unregisterNavigationTarget(dragHandle)
         onActiveFocusChanged: {
             if (activeFocus)
@@ -3598,10 +3747,26 @@ PanelWindow {
             else
                 root.releaseNavigationTargetFocus(dragHandle)
         }
+        Keys.onPressed: function(event) {
+            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
+                event.accepted = true
+                root.toggleDashboardCardKeyboardReorder(dragHandle.cardId, dragHandle)
+            } else if (event.key === Qt.Key_Escape && root.keyboardReorderCardId === dragHandle.cardId) {
+                event.accepted = true
+                root.keyboardReorderCardId = ""
+            } else if (root.keyboardReorderCardId === dragHandle.cardId
+                    && (event.key === Qt.Key_Left || event.key === Qt.Key_Up
+                        || event.key === Qt.Key_Right || event.key === Qt.Key_Down)) {
+                event.accepted = true
+                root.moveDashboardCardByKeyboard(dragHandle.cardId,
+                    event.key === Qt.Key_Left || event.key === Qt.Key_Up ? -1 : 1)
+            }
+        }
         Text {
             anchors.centerIn: parent
             text: "⠿"
-            color: dragHandle.activeFocus || dragHandler.active || dragHandleHover.hovered ? Config.accent : Config.textMuted
+            color: dragHandle.activeFocus || dragHandler.active || dragHandleHover.hovered
+                || root.keyboardReorderCardId === dragHandle.cardId ? Config.accent : Config.textMuted
             font.pixelSize: Config.uiFontSize(17)
         }
         HoverHandler { id: dragHandleHover; enabled: root.cardEditMode }
@@ -3611,10 +3776,12 @@ PanelWindow {
             enabled: root.cardEditMode && root.open
             onActiveChanged: {
                 root.keyboardNavigationActive = false
-                if (active)
+                if (active) {
+                    root.keyboardReorderCardId = ""
                     root.beginDashboardCardDrag(dragHandle.cardId, centroid.scenePosition.x, centroid.scenePosition.y)
-                else
+                } else {
                     root.finishDashboardCardDrag(dragHandle.cardId)
+                }
             }
             onCentroidChanged: {
                 if (active)
@@ -3981,6 +4148,7 @@ PanelWindow {
                     Accessible.description: root.mediaAlternativePlayerCount === 1
                         ? "Переключает на единственный другой активный плеер"
                         : "Показывает компактный список других активных плееров"
+                    Accessible.onPressAction: root.activateDashboardMediaSourceControl()
                     ToolTip.delay: 400
                     Component.onCompleted: root.registerNavigationTarget(mediaSourceButton)
                     Component.onDestruction: root.unregisterNavigationTarget(mediaSourceButton)
@@ -4061,6 +4229,7 @@ PanelWindow {
                         : (root.mediaPlaybackState === "playing"
                            ? "Приостанавливает текущий трек"
                            : "Возобновляет текущий трек")
+                    Accessible.onPressAction: root.toggleDashboardMediaPlayback()
                     ToolTip.delay: 400
                     Component.onCompleted: root.registerNavigationTarget(mediaPlaybackButton)
                     Component.onDestruction: root.unregisterNavigationTarget(mediaPlaybackButton)
@@ -4200,6 +4369,7 @@ PanelWindow {
                             toolTipText: backendLabel
                             Accessible.role: Accessible.Button
                             Accessible.name: "Переключить на " + backendLabel
+                            Accessible.onPressAction: root.selectDashboardMediaSource(mediaAlternativeButton.backendId)
                             Text {
                                 id: mediaAlternativeLabel
                                 anchors.fill: parent
@@ -5003,10 +5173,42 @@ PanelWindow {
                             anchors.fill: parent
                             spacing: 6
                             Item {
+                                id: compactMediaSeekTrack
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 14
                                 Layout.minimumHeight: 14
                                 Layout.maximumHeight: 14
+                                readonly property bool handlesSeekKeys: true
+                                readonly property int value: infoCard.mediaProgressPercent
+                                readonly property int minimumValue: 0
+                                readonly property int maximumValue: 100
+                                readonly property int stepSize: 5
+                                enabled: root.mediaSeekSupported && root.open && !root.layoutEditMode && !root.cardEditMode
+                                activeFocusOnTab: visible && enabled
+                                Accessible.role: Accessible.Slider
+                                Accessible.name: "Позиция воспроизведения"
+                                Accessible.description: "Текущая позиция " + infoCard.mediaProgressPercent
+                                    + " процентов. Стрелки влево и вправо перемещают на 5 процентов; Home и End — в начало и конец."
+                                Accessible.focusable: enabled
+                                Accessible.onIncreaseAction: root.seekDashboardMediaByStep(5)
+                                Accessible.onDecreaseAction: root.seekDashboardMediaByStep(-5)
+                                Component.onCompleted: root.registerNavigationTarget(compactMediaSeekTrack)
+                                Component.onDestruction: root.unregisterNavigationTarget(compactMediaSeekTrack)
+                                onActiveFocusChanged: {
+                                    if (activeFocus)
+                                        root.setNavigationTargetFocused(compactMediaSeekTrack)
+                                    else
+                                        root.releaseNavigationTargetFocus(compactMediaSeekTrack)
+                                }
+                                Keys.onPressed: function(event) {
+                                    if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
+                                        event.accepted = true
+                                        root.seekDashboardMediaByStep(event.key === Qt.Key_Left ? -5 : 5)
+                                    } else if (event.key === Qt.Key_Home || event.key === Qt.Key_End) {
+                                        event.accepted = true
+                                        root.seekDashboardMediaToPercent(event.key === Qt.Key_Home ? 0 : 100)
+                                    }
+                                }
                                 Rectangle {
                                     anchors.left: parent.left
                                     anchors.right: parent.right
@@ -5022,6 +5224,13 @@ PanelWindow {
                                     height: 4
                                     radius: 2
                                     color: Config.accent
+                                }
+                                Rectangle {
+                                    anchors.fill: parent
+                                    color: "transparent"
+                                    radius: 4
+                                    border.width: compactMediaSeekTrack.activeFocus ? 2 : 0
+                                    border.color: Config.accent
                                 }
                                 MouseArea {
                                     id: compactMediaSeekMouseArea
@@ -5666,11 +5875,42 @@ PanelWindow {
                             spacing: 8
 
                             Item {
+                                id: wideMediaSeekTrack
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 14
                                 Layout.minimumHeight: 14
                                 Layout.maximumHeight: 14
-
+                                readonly property bool handlesSeekKeys: true
+                                readonly property int value: infoCard.mediaProgressPercent
+                                readonly property int minimumValue: 0
+                                readonly property int maximumValue: 100
+                                readonly property int stepSize: 5
+                                enabled: root.mediaSeekSupported && root.open && !root.layoutEditMode && !root.cardEditMode
+                                activeFocusOnTab: visible && enabled
+                                Accessible.role: Accessible.Slider
+                                Accessible.name: "Позиция воспроизведения"
+                                Accessible.description: "Текущая позиция " + infoCard.mediaProgressPercent
+                                    + " процентов. Стрелки влево и вправо перемещают на 5 процентов; Home и End — в начало и конец."
+                                Accessible.focusable: enabled
+                                Accessible.onIncreaseAction: root.seekDashboardMediaByStep(5)
+                                Accessible.onDecreaseAction: root.seekDashboardMediaByStep(-5)
+                                Component.onCompleted: root.registerNavigationTarget(wideMediaSeekTrack)
+                                Component.onDestruction: root.unregisterNavigationTarget(wideMediaSeekTrack)
+                                onActiveFocusChanged: {
+                                    if (activeFocus)
+                                        root.setNavigationTargetFocused(wideMediaSeekTrack)
+                                    else
+                                        root.releaseNavigationTargetFocus(wideMediaSeekTrack)
+                                }
+                                Keys.onPressed: function(event) {
+                                    if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
+                                        event.accepted = true
+                                        root.seekDashboardMediaByStep(event.key === Qt.Key_Left ? -5 : 5)
+                                    } else if (event.key === Qt.Key_Home || event.key === Qt.Key_End) {
+                                        event.accepted = true
+                                        root.seekDashboardMediaToPercent(event.key === Qt.Key_Home ? 0 : 100)
+                                    }
+                                }
                                 Rectangle {
                                     anchors.left: parent.left
                                     anchors.right: parent.right
@@ -5692,6 +5932,13 @@ PanelWindow {
                                             easing.type: Easing.OutCubic
                                         }
                                     }
+                                }
+                                Rectangle {
+                                    anchors.fill: parent
+                                    color: "transparent"
+                                    radius: 4
+                                    border.width: wideMediaSeekTrack.activeFocus ? 2 : 0
+                                    border.color: Config.accent
                                 }
                                 MouseArea {
                                     id: wideMediaSeekMouseArea

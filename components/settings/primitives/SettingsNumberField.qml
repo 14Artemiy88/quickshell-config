@@ -159,6 +159,7 @@ Item {
             font.family: Config.settingsFontFamily
             font.pixelSize: Config.settingsUiSize(root.fieldFontSize)
             horizontalAlignment: Text.AlignHCenter
+            accessibleLabel: root.label || root.settingsSearchLabel
             activeFocusOnTab: true
             inputMethodHints: root.inputMethodHints
 

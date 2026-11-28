@@ -140,7 +140,7 @@ assert.strictEqual(historyOnlyRows.length, 1, 'history-only configured applicati
 assert.strictEqual(historyOnlyRows[0].historyIgnored, true, 'history-ignore rule is independently represented on the app row');
 assert.strictEqual(historyOnlyRows[0].allowed, false, 'history-ignore does not enable Ignore DND');
 assert.strictEqual(historyOnlyRows[0].blocked, false, 'history-ignore does not enable Disable');
-const section = fs.readFileSync(root + '/components/settings/sections/SettingsNotificationsSection.qml', 'utf8');
+const section = fs.readFileSync(root + '/components/settings/sections/SettingsNotificationsDndSection.qml', 'utf8');
 assert(section.includes('NotificationAppSearch.buildRows('), 'DND app list uses its row builder');
 assert(section.includes('Config.notificationsSeenSenders || []'), 'DND app search uses only the runtime observed-sender catalog');
 assert(!section.includes('DesktopEntries.applications.values'), 'DND does not browse the whole installed catalog');

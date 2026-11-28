@@ -16,6 +16,7 @@ import "../../js/launcher/LauncherKeyboardLayout.js" as LauncherKeyboardLayout
 import "../../js/launcher/LauncherEmojiPicker.js" as LauncherEmojiPicker
 import "../../js/launcher/LauncherWallpaperPicker.js" as LauncherWallpaperPicker
 import "../../js/launcher/LauncherSelection.js" as LauncherSelection
+import "../../js/launcher/LauncherGeometry.js" as LauncherGeometry
 import "../../js/launcher/LauncherSchemePicker.js" as LauncherSchemePicker
 import "../../js/launcher/LauncherSchemeVariantPicker.js" as LauncherSchemeVariantPicker
 import "../../js/launcher/LauncherDynamicScheme.js" as LauncherDynamicScheme
@@ -164,23 +165,18 @@ PanelWindow {
     property real layoutDragScale: 1
 
     readonly property real launcherUiScale: Config.moduleUiScale()
+    // Preserve the requested scale on normal displays, but reduce only the
+    // effective launcher scale when its configured surface would exceed the
+    // selected monitor's logical width or height.
+    readonly property real launcherEffectiveUiScale: LauncherGeometry.fitScale(
+        root.launcherUiScale, Config.launcherWidth, Config.launcherHeight, root.width, root.height)
     readonly property var launcherGeometry: Settings.geometryForLayout("launcher")
-    readonly property real launcherPositionX: {
-        var position = Number(root.launcherGeometry && root.launcherGeometry[0])
-        var visualWidth = Config.launcherWidth * root.launcherUiScale
-        var transformInset = (visualWidth - Config.launcherWidth) / 2
-        return isFinite(position) && position >= -10000
-            ? position + transformInset
-            : Math.max(0, Math.round((root.width - visualWidth) / 2 + transformInset))
-    }
-    readonly property real launcherPositionY: {
-        var position = Number(root.launcherGeometry && root.launcherGeometry[1])
-        var visualHeight = Config.launcherHeight * root.launcherUiScale
-        var transformInset = (visualHeight - Config.launcherHeight) / 2
-        return isFinite(position) && position >= -10000
-            ? position + transformInset
-            : Math.max(0, Math.round((root.height - visualHeight) / 2 + transformInset))
-    }
+    readonly property real launcherPositionX: LauncherGeometry.itemPosition(
+        root.launcherGeometry && root.launcherGeometry[0], Config.launcherWidth,
+        root.launcherEffectiveUiScale, root.width)
+    readonly property real launcherPositionY: LauncherGeometry.itemPosition(
+        root.launcherGeometry && root.launcherGeometry[1], Config.launcherHeight,
+        root.launcherEffectiveUiScale, root.height)
 
     function resolveLauncherScreen() {
         var wanted = String((Settings.moduleMonitors || {}).launcher || Config.monitorName || "").trim().toLowerCase()
@@ -278,7 +274,7 @@ PanelWindow {
     function beginLauncherDrag(mouse) {
         if (!root.layoutEditMode || root.layoutDragging || !root.layoutEditor) return
         root.layoutDragging = true
-        root.layoutDragScale = Number(launcherBox.scale) > 0 ? Number(launcherBox.scale) : root.launcherUiScale
+        root.layoutDragScale = Number(launcherBox.scale) > 0 ? Number(launcherBox.scale) : root.launcherEffectiveUiScale
         root.layoutDragPressX = Number(mouse.x) * root.layoutDragScale
         root.layoutDragPressY = Number(mouse.y) * root.layoutDragScale
         root.layoutDragBaseGlobalX = Number(root.screen && root.screen.x || 0) + Number(launcherBox.x) - (launcherBox.width * root.layoutDragScale - launcherBox.width) / 2
@@ -3202,7 +3198,7 @@ PanelWindow {
         radius: Config.scaledCornerRadius(Config.launcherRadius)
 
         property bool entranceReady: false
-        scale: (entranceReady ? 1.0 : 0.97) * root.launcherUiScale
+        scale: (entranceReady ? 1.0 : 0.97) * root.launcherEffectiveUiScale
         opacity: root.layoutDragHidden ? 0.0 : (entranceReady ? 1.0 : 0.0)
 
         Translate {
@@ -3498,6 +3494,10 @@ PanelWindow {
                             ToolTip.text: modelData.label
                             ToolTip.visible: modeMouse.containsMouse
                             ToolTip.delay: 450
+                            Accessible.role: Accessible.Button
+                            Accessible.name: String(modelData.label || "Режим Launcher")
+                            Accessible.description: "Переключает режим Launcher"
+                            Accessible.onPressAction: root.setMode(modeButton.modelData.mode)
 
                             Text {
                                 anchors.centerIn: parent
@@ -4034,6 +4034,10 @@ PanelWindow {
                             required property var modelData
                             required property int index
                             property string outputName: LauncherWallpaperPicker.screenName(modelData, index)
+                            Accessible.role: Accessible.Button
+                            Accessible.name: "Выбрать монитор " + outputName
+                            Accessible.description: root.wallpaperSelectedScreenName === outputName ? "Выбранный монитор" : "Применить выбор к этому монитору"
+                            Accessible.onPressAction: root.wallpaperSelectScreen(modelData, index)
                             implicitWidth: outputLabel.implicitWidth + 22
                             implicitHeight: 29
                             radius: Config.scaledCornerRadius(7)
@@ -4059,9 +4063,13 @@ PanelWindow {
 
                     Rectangle {
                         visible: !root.dynamicSchemePickerActive && !root.schemeVariantPickerActive && !root.wallpaperRandomMode
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Область обоев: Все"
+                        Accessible.description: root.activeWallpaperQuery.scope === "all" ? "Текущая область" : "Выбрать область обоев"
+                        Accessible.onPressAction: root.setWallpaperScope("all")
                         implicitWidth: scopeAllLabel.implicitWidth + 18
                         implicitHeight: 27
-                        radius: 7
+                        radius: Config.scaledCornerRadius(7)
                         color: root.activeWallpaperQuery.scope === "all" ? theme.accent : theme.surfaceAlt
                         border.color: root.activeWallpaperQuery.scope === "all" ? theme.borderAccent : theme.borderSubtle
                         Text { id: scopeAllLabel; anchors.centerIn: parent; text: "Все"; color: root.activeWallpaperQuery.scope === "all" ? theme.selectedText : theme.text; font.pixelSize: Config.uiFontSize(10)}
@@ -4069,9 +4077,13 @@ PanelWindow {
                     }
                     Rectangle {
                         visible: !root.dynamicSchemePickerActive && !root.schemeVariantPickerActive && !root.wallpaperRandomMode
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Область обоев: Избранное"
+                        Accessible.description: root.activeWallpaperQuery.scope === "favorites" ? "Текущая область" : "Выбрать область обоев"
+                        Accessible.onPressAction: root.setWallpaperScope("favorites")
                         implicitWidth: scopeFavoritesLabel.implicitWidth + 18
                         implicitHeight: 27
-                        radius: 7
+                        radius: Config.scaledCornerRadius(7)
                         color: root.activeWallpaperQuery.scope === "favorites" ? theme.accent : theme.surfaceAlt
                         border.color: root.activeWallpaperQuery.scope === "favorites" ? theme.borderAccent : theme.borderSubtle
                         Text { id: scopeFavoritesLabel; anchors.centerIn: parent; text: "★ Избранное"; color: root.activeWallpaperQuery.scope === "favorites" ? theme.selectedText : theme.accent; font.pixelSize: Config.uiFontSize(12)}
@@ -4079,9 +4091,13 @@ PanelWindow {
                     }
                     Rectangle {
                         visible: !root.dynamicSchemePickerActive && !root.schemeVariantPickerActive && !root.wallpaperRandomMode
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Область обоев: Недавние"
+                        Accessible.description: root.activeWallpaperQuery.scope === "recent" ? "Текущая область" : "Выбрать область обоев"
+                        Accessible.onPressAction: root.setWallpaperScope("recent")
                         implicitWidth: scopeRecentLabel.implicitWidth + 18
                         implicitHeight: 27
-                        radius: 7
+                        radius: Config.scaledCornerRadius(7)
                         color: root.activeWallpaperQuery.scope === "recent" ? theme.accent : theme.surfaceAlt
                         border.color: root.activeWallpaperQuery.scope === "recent" ? theme.borderAccent : theme.borderSubtle
                         Text { id: scopeRecentLabel; anchors.centerIn: parent; text: "Недавние"; color: root.activeWallpaperQuery.scope === "recent" ? theme.selectedText : theme.text; font.pixelSize: Config.uiFontSize(10)}
@@ -4560,7 +4576,7 @@ PanelWindow {
                             anchors.margins: 10
                             width: 30
                             height: 30
-                            radius: 8
+                            radius: Config.scaledCornerRadius(8)
                             color: theme.surfaceAlt
                             opacity: 0.94
                             z: 2
