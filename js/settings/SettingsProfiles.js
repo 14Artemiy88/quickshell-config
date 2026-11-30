@@ -153,7 +153,7 @@ function fallbackNavigationOrder(source) {
         dashboard: ["dashboard"],
         launcher: ["launcher", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications"],
         notifications: ["notifications", "notificationsDnd"],
-        general: ["general"]
+        general: ["general", "hotkeys"]
     }
     var input = isObject(source) ? source : {}
     var result = { groupOrder: [], pagesByGroup: {} }
@@ -634,6 +634,7 @@ function profileSavePathMatches(owner, scope, argument, path) {
     }
     if (scope === "general")
         return ["font", "fontSize", "fontScale", "uiScale", "ledFont", "frameBorderWidth", "frameRadius", "cornerRadiusScale", "buttonBordersEnabled", "inputBordersEnabled", "popupBordersEnabled", "cardBordersEnabled", "backgroundBlurRadius"].indexOf(root) >= 0
+    if (scope === "hotkeys") return root === "hotkeyBindings"
 
     if (scope === "cpu" && root === "colors")
         return ["topAppsCpuBarColor", "topAppsCpuBarTrackColor", "topAppsRamBarColor", "topAppsRamBarTrackColor"].indexOf(child) >= 0

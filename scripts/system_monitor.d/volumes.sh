@@ -1,5 +1,33 @@
 #!/bin/bash
 
+
+# Optional profiling helpers. They are dormant during normal System Monitor
+# polling and use Bash built-ins only, so enabling diagnostics adds no helper
+# subprocesses to the collector path.
+system_monitor_volume_profile_now_us() {
+    local destination="${1:-}" seconds fraction value
+    [[ "$destination" =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ ]] || return 2
+    [[ "${VOLUME_COLLECTOR_PROFILE_FORCE_DATE:-0}" != 1 ]] || return 1
+    [[ "${EPOCHREALTIME:-}" =~ ^([0-9]+)\.([0-9]+)$ ]] || return 1
+    seconds="${BASH_REMATCH[1]}"
+    fraction="${BASH_REMATCH[2]}000000"
+    fraction="${fraction:0:6}"
+    value=$((10#$seconds * 1000000 + 10#$fraction))
+    printf -v "$destination" '%s' "$value"
+}
+
+system_monitor_volume_profile_record() {
+    local metric="${1:-}" value="${2:-0}"
+    [[ -n "${VOLUME_COLLECTOR_PROFILE_FILE:-}" &&
+       -n "${VOLUME_COLLECTOR_PROFILE_RUN_ID:-}" &&
+       -n "${VOLUME_COLLECTOR_PROFILE_KIND:-}" ]] || return 0
+    [[ "$metric" =~ ^[a-zA-Z0-9_]+$ && "$value" =~ ^[0-9]+$ ]] || return 0
+    printf '%s\t%s\t%s\t%s\n' \
+        "$VOLUME_COLLECTOR_PROFILE_RUN_ID" \
+        "$VOLUME_COLLECTOR_PROFILE_KIND" "$metric" "$value" \
+        >> "$VOLUME_COLLECTOR_PROFILE_FILE"
+}
+
 # Escape a string for JSON without launching jq for this collector's final
 # encoding. Operates bytewise so UTF-8 bytes pass through unchanged while ASCII
 # control bytes are escaped as required by JSON. Bash cannot store NUL bytes.
@@ -59,6 +87,14 @@ get_volumes() {
     # Preserve arbitrary user-facing names as independent fields, then encode
     # them in Bash after AWK parsing to avoid a per-poll jq process.
     local -a fields=()
+    local profile_timing=0 parse_start_us=0 parse_end_us=0 encode_start_us=0 encode_end_us=0
+
+    if [[ -n "${VOLUME_COLLECTOR_PROFILE_FILE:-}" &&
+          -n "${VOLUME_COLLECTOR_PROFILE_RUN_ID:-}" &&
+          -n "${VOLUME_COLLECTOR_PROFILE_KIND:-}" ]] &&
+       system_monitor_volume_profile_now_us parse_start_us; then
+        profile_timing=1
+    fi
 
     # pactl's human-readable headings may be localized. Accept the common
     # English and Russian forms while preserving arbitrary stream names via
@@ -127,8 +163,31 @@ get_volumes() {
         END { emit_record() }
     ')
 
+    if [[ -n "${VOLUME_COLLECTOR_PROFILE_FILE:-}" &&
+          -n "${VOLUME_COLLECTOR_PROFILE_RUN_ID:-}" &&
+          -n "${VOLUME_COLLECTOR_PROFILE_KIND:-}" ]]; then
+        if command -v pactl >/dev/null 2>&1; then
+            system_monitor_volume_profile_record exec_pactl 1
+        else
+            system_monitor_volume_profile_record volume_pactl_unavailable 1
+        fi
+        system_monitor_volume_profile_record exec_awk 1
+        system_monitor_volume_profile_record volume_sink_inputs "$(( ${#fields[@]} / 3 ))"
+    fi
+    if (( profile_timing )); then
+        if system_monitor_volume_profile_now_us parse_end_us; then
+            system_monitor_volume_profile_record volume_parse_and_read_us "$((parse_end_us - parse_start_us))"
+        fi
+        system_monitor_volume_profile_now_us encode_start_us || profile_timing=0
+    fi
+
     # The main System Monitor process validates the complete payload in its
     # final jq assembly pass. Keep this collector process-free after AWK by
     # encoding its parsed fields with the byte-safe Bash JSON escaper.
     system_monitor_volume_encode_fields "${fields[@]}"
+    if (( profile_timing )); then
+        if system_monitor_volume_profile_now_us encode_end_us; then
+            system_monitor_volume_profile_record volume_json_encode_us "$((encode_end_us - encode_start_us))"
+        fi
+    fi
 }

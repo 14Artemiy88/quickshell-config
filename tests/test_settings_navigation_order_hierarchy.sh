@@ -20,10 +20,10 @@ const defaultOrder = registry.defaultNavigationOrder();
 assert.deepStrictEqual(Array.from(defaultOrder.groupOrder), ['appearance','modules','dashboard','launcher','notifications','general']);
 assert.deepStrictEqual(Object.keys(defaultOrder.pagesByGroup).sort(), ['appearance','dashboard','general','launcher','modules','notifications']);
 const allPages = Object.values(defaultOrder.pagesByGroup).flat();
-assert.strictEqual(allPages.length, 26);
-assert.strictEqual(new Set(allPages).size, 26, 'every stable page appears exactly once in the hierarchical default');
+assert.strictEqual(allPages.length, 27);
+assert.strictEqual(new Set(allPages).size, 27, 'every stable page appears exactly once in the hierarchical default');
 assert.deepStrictEqual(Array.from(defaultOrder.pagesByGroup.dashboard), ['dashboard'], 'Dashboard remains a movable singleton frame');
-assert.deepStrictEqual(Array.from(defaultOrder.pagesByGroup.general), ['general'], 'General remains a movable singleton frame');
+assert.deepStrictEqual(Array.from(defaultOrder.pagesByGroup.general), ['general', 'hotkeys'], 'General owns its profile/storage page and the new Hotkeys page');
 
 // Legacy flat migration preserves per-group page order, while frame order uses
 // the canonical default because the old representation had no frame ordering.
@@ -36,7 +36,7 @@ assert.deepStrictEqual(Array.from(migrated.pagesByGroup.appearance), ['settingsW
 assert.deepStrictEqual(Array.from(migrated.pagesByGroup.launcher.slice(0, 2)), ['launcherSearch','launcher']);
 assert.deepStrictEqual(Array.from(registry.flattenNavigationOrder(migrated)), [
   'settingsWindow','themes','interface','weather','modules','calendar','time','timers','player','mopidy','cava','cpuRam','network','volume','osd',
-  'dashboard','launcherSearch','launcher','launcherTabs','launcherProjects','launcherActions','launcherAnimation','launcherApplications','notifications','notificationsDnd','general'
+  'dashboard','launcherSearch','launcher','launcherTabs','launcherProjects','launcherActions','launcherAnimation','launcherApplications','notifications','notificationsDnd','general','hotkeys'
 ]);
 
 // Malformed input is normalized: unknown/duplicate groups and pages disappear,
@@ -53,8 +53,8 @@ assert.deepStrictEqual(Array.from(malformed.groupOrder), ['general','modules','a
 assert.deepStrictEqual(Array.from(malformed.pagesByGroup.appearance), ['settingsWindow','modules','themes','interface']);
 assert.deepStrictEqual(Array.from(malformed.pagesByGroup.modules.slice(0, 2)), ['weather','calendar']);
 assert.strictEqual(registry.navigationGroupIdForTabIdInOrder(malformed, 'modules'), 'appearance');
-assert.strictEqual(Object.values(malformed.pagesByGroup).flat().length, 26);
-assert.strictEqual(new Set(Object.values(malformed.pagesByGroup).flat()).size, 26);
+assert.strictEqual(Object.values(malformed.pagesByGroup).flat().length, 27);
+assert.strictEqual(new Set(Object.values(malformed.pagesByGroup).flat()).size, 27);
 
 // Exercise the actual QML controller method bodies with a tiny host stub.
 const controller = read('components/settings/SettingsNavigationController.qml');

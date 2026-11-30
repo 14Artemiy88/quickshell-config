@@ -63,8 +63,8 @@ assert.deepStrictEqual(groups.map(group => group.id), customOrder.groupOrder,
   'framed editor follows the current frame order');
 assert.strictEqual(groups.length, 6, 'all six frames remain independently represented');
 const allIds = groups.flatMap(group => group.items.map(item => item.id));
-assert.strictEqual(allIds.length, 26, 'all 26 settings pages are represented');
-assert.strictEqual(new Set(allIds).size, 26, 'no page is duplicated across frames');
+assert.strictEqual(allIds.length, 27, 'all 27 settings pages are represented');
+assert.strictEqual(new Set(allIds).size, 27, 'no page is duplicated across frames');
 for (const group of groups) {
   assert(group.items.length >= 1, `${group.id} frame is not empty`);
   assert(group.items.every(item => item.groupId === group.id), `${group.id} editor contains only its own pages`);
@@ -90,7 +90,7 @@ assert.deepStrictEqual(Array.from(movedGroups.find(group => group.id === 'appear
   Array.from(normalizedMoved.pagesByGroup.appearance), 'destination folder model reflects the inserted page');
 assert.strictEqual(movedGroups.find(group => group.id === 'appearance').items[1].groupId, 'appearance',
   'runtime row metadata uses the selected folder, not the canonical default folder');
-console.log('Settings framed page editor: six frames, 26 unique pages, local order, singleton frames and editable labels: OK');
+console.log('Settings framed page editor: six frames, 27 unique pages, local order, singleton frames and editable labels: OK');
 NODE
 
 echo 'settings framed page editor: OK'

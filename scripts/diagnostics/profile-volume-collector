@@ -1,0 +1,252 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Profiles the existing Volumes collector without changing the user's session
+# D-Bus/runtime paths or touching PipeWire/PulseAudio configuration.
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+VOLUMES_SCRIPT="$ROOT/scripts/system_monitor.d/volumes.sh"
+
+usage() {
+    cat <<'USAGE'
+Usage: scripts/diagnostics/profile-volume-collector
+
+Profiles the Volumes sink-input collector. Reports whole-call wall time,
+parsed sink-input counts and collector command launches. Bash 5+ additionally
+reports the combined pactl/AWK/read path and Bash JSON-encoding stages. Older
+Bash uses GNU date only around complete calls to avoid distorting collector
+hot paths.
+
+The tool reads saved System Monitor module switches and the effective polling
+interval (active profile plus overrides) without changing settings. For an
+end-to-end measurement of the configured collector combination, use
+scripts/diagnostics/benchmark-system-monitor and its Configured enabled row.
+
+Optional environment variables:
+  VOLUME_COLLECTOR_PROFILE_RUNS       measured runs (default: 20; range 1..200)
+  VOLUME_COLLECTOR_PROFILE_WARMUPS    warm-up runs (default: 3; range 0..100)
+  VOLUME_COLLECTOR_PROFILE_FORCE_DATE=1  exercise the GNU date fallback
+  SYSTEM_MONITOR_BENCH_SETTINGS_FILE  override the settings.json path to inspect
+USAGE
+}
+
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then usage; exit 0; fi
+if (($# > 0)); then usage >&2; exit 2; fi
+
+validate_count() {
+    local name="$1" value="$2" min="$3" max="$4"
+    [[ "$value" =~ ^[0-9]+$ ]] || { printf '%s must be an integer\n' "$name" >&2; exit 2; }
+    while [[ ${#value} -gt 1 && "$value" == 0* ]]; do value="${value#0}"; done
+    (( 10#$value >= min && 10#$value <= max )) || {
+        printf '%s must be in %s..%s\n' "$name" "$min" "$max" >&2
+        exit 2
+    }
+    printf '%s' "$((10#$value))"
+}
+
+RUNS="$(validate_count VOLUME_COLLECTOR_PROFILE_RUNS "${VOLUME_COLLECTOR_PROFILE_RUNS:-20}" 1 200)"
+WARMUPS="$(validate_count VOLUME_COLLECTOR_PROFILE_WARMUPS "${VOLUME_COLLECTOR_PROFILE_WARMUPS:-3}" 0 100)"
+[[ -f "$VOLUMES_SCRIPT" ]] || { printf 'Volumes collector not found: %s\n' "$VOLUMES_SCRIPT" >&2; exit 1; }
+command -v awk >/dev/null 2>&1 || { printf 'awk is required by the Volumes collector\n' >&2; exit 1; }
+
+if [[ "${VOLUME_COLLECTOR_PROFILE_FORCE_DATE:-0}" != 1 && "${EPOCHREALTIME:-}" =~ ^[0-9]+\.[0-9]+$ ]]; then
+    CLOCK_SOURCE='Bash EPOCHREALTIME (builtin)'
+    DETAIL_TIMINGS=1
+else
+    DATE_CLOCK_PROBE="$(date +%s%N 2>/dev/null || true)"
+    [[ "$DATE_CLOCK_PROBE" =~ ^[0-9]{19}$ ]] || {
+        printf 'A high-resolution clock is required: use Bash 5+ or GNU date with %%N support\n' >&2
+        exit 1
+    }
+    CLOCK_SOURCE='GNU date +%s%N fallback (whole-call timings only)'
+    DETAIL_TIMINGS=0
+fi
+
+# Mirror benchmark-system-monitor's read-only settings lookup. Do not source
+# scripts/env: that script creates/migrates user directories as part of runtime.
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+[[ "$CONFIG_HOME" == /* ]] || CONFIG_HOME="$HOME/.config"
+CONFIG_DIR="${QS_CONFIG_DIR:-$CONFIG_HOME/quickshell-widgets}"
+[[ "$CONFIG_DIR" == /* ]] || CONFIG_DIR="$HOME/.config/quickshell-widgets"
+SETTINGS_PATH="${SYSTEM_MONITOR_BENCH_SETTINGS_FILE:-$CONFIG_DIR/settings.json}"
+if [[ -z "${SYSTEM_MONITOR_BENCH_SETTINGS_FILE:-}" && -r "$CONFIG_DIR/.storage-paths.conf" ]]; then
+    while IFS= read -r registry_line || [[ -n "$registry_line" ]]; do
+        case "$registry_line" in
+            settings=*) registry_path="${registry_line#settings=}"; [[ "$registry_path" == /* ]] && SETTINGS_PATH="$registry_path" ;;
+        esac
+    done < "$CONFIG_DIR/.storage-paths.conf"
+fi
+
+SETTINGS_SOURCE='defaults (settings.json missing)'
+CONFIG_VALID=1
+SYSTEM_MONITOR_INTERVAL=2000
+TOP_APPS_CPU=1
+TOP_APPS_RAM=1
+NETWORK_STAT=1
+VOLUMES=1
+NETWORKS=1
+if [[ -e "$SETTINGS_PATH" || -L "$SETTINGS_PATH" ]]; then
+    if [[ -f "$SETTINGS_PATH" && -r "$SETTINGS_PATH" ]] && command -v jq >/dev/null 2>&1; then
+        parsed="$(jq -er '
+            def default_true($value): if $value == null then true else $value end;
+            . as $settings
+            | (if $settings.settingsPersistenceFormat == "profile-overrides-v1" then
+                    (($settings.profiles // {})[$settings.activeProfile // ""] // {}) as $profile
+                    | (($profile.modules // {}) + (($settings.profileOverrides.modules // {}) | if type == "object" then . else {} end)) as $modules
+                    | {interval: ($settings.profileOverrides.systemMonitorInterval // $profile.systemMonitorInterval // 2000),
+                       cpu: default_true($modules.topAppsCpu), ram: default_true($modules.topAppsRam),
+                       net: default_true($modules.networkStat), volumes: default_true($modules.volumes),
+                       networks: default_true($modules.networks)}
+                else
+                    ($settings.modules // {}) as $modules
+                    | {interval: ($settings.systemMonitorInterval // 2000),
+                       cpu: default_true($modules.topAppsCpu), ram: default_true($modules.topAppsRam),
+                       net: default_true($modules.networkStat), volumes: default_true($modules.volumes),
+                       networks: default_true($modules.networks)}
+                end)
+            | [(.interval | tonumber), (.cpu | tostring), (.ram | tostring), (.net | tostring),
+               (.volumes | tostring), (.networks | tostring)] | @tsv
+        ' "$SETTINGS_PATH" 2>/dev/null)" || parsed=''
+        if [[ -n "$parsed" ]]; then
+            IFS=$'\t' read -r SYSTEM_MONITOR_INTERVAL cpu_value ram_value net_value volumes_value networks_value <<< "$parsed"
+            if [[ "$SYSTEM_MONITOR_INTERVAL" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+                if awk -v n="$SYSTEM_MONITOR_INTERVAL" 'BEGIN { exit !(n < 200 || n > 10000) }'; then
+                    if awk -v n="$SYSTEM_MONITOR_INTERVAL" 'BEGIN { exit !(n < 200) }'; then SYSTEM_MONITOR_INTERVAL=200; else SYSTEM_MONITOR_INTERVAL=10000; fi
+                fi
+                [[ "$cpu_value" == true ]] && TOP_APPS_CPU=1 || TOP_APPS_CPU=0
+                [[ "$ram_value" == true ]] && TOP_APPS_RAM=1 || TOP_APPS_RAM=0
+                [[ "$net_value" == true ]] && NETWORK_STAT=1 || NETWORK_STAT=0
+                [[ "$volumes_value" == true ]] && VOLUMES=1 || VOLUMES=0
+                [[ "$networks_value" == true ]] && NETWORKS=1 || NETWORKS=0
+                SETTINGS_SOURCE='saved settings.json (effective active profile + overrides)'
+            else
+                CONFIG_VALID=0
+                SETTINGS_SOURCE='unavailable (settings.json invalid)'
+            fi
+        else
+            CONFIG_VALID=0
+            SETTINGS_SOURCE='unavailable (settings.json invalid or unreadable)'
+        fi
+    else
+        CONFIG_VALID=0
+        SETTINGS_SOURCE='unavailable (settings.json unreadable or jq unavailable)'
+    fi
+fi
+
+if [[ "${XDG_SESSION_TYPE:-}" == wayland || -n "${WAYLAND_DISPLAY:-}" ]]; then WAYLAND_STATUS=yes; else WAYLAND_STATUS=no; fi
+if [[ "${KDE_FULL_SESSION:-}" == true || -n "${KDE_SESSION_VERSION:-}" || "${XDG_CURRENT_DESKTOP:-${XDG_SESSION_DESKTOP:-}}" =~ [Kk][Dd][Ee] ]]; then KDE_STATUS=detected; else KDE_STATUS=not-detected; fi
+PACTL_AVAILABLE=0
+command -v pactl >/dev/null 2>&1 && PACTL_AVAILABLE=1
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/quickshell-volume-profile.XXXXXX")" || exit 1
+chmod 700 "$WORK"
+PROFILE_FILE="$WORK/profile.tsv"
+OUTPUT_FILE="$WORK/volumes.json"
+: > "$PROFILE_FILE"
+chmod 600 "$PROFILE_FILE"
+# Preserve XDG_RUNTIME_DIR and the session D-Bus: pactl may connect through
+# the user's real PipeWire/PulseAudio socket beneath the runtime directory.
+source "$VOLUMES_SCRIPT"
+trap 'rm -rf -- "$WORK"' EXIT
+DIAGNOSTIC_CLOCK_LAUNCHES=0
+
+clock_now_us() {
+    local destination="$1" seconds fraction stamp
+    if [[ "${VOLUME_COLLECTOR_PROFILE_FORCE_DATE:-0}" != 1 && "${EPOCHREALTIME:-}" =~ ^([0-9]+)\.([0-9]+)$ ]]; then
+        seconds="${BASH_REMATCH[1]}"
+        fraction="${BASH_REMATCH[2]}000000"
+        fraction="${fraction:0:6}"
+        printf -v "$destination" '%s' "$((10#$seconds * 1000000 + 10#$fraction))"
+        return 0
+    fi
+    DIAGNOSTIC_CLOCK_LAUNCHES=$((DIAGNOSTIC_CLOCK_LAUNCHES + 1))
+    IFS= read -r stamp < <(date +%s%N 2>/dev/null) || stamp=''
+    [[ "$stamp" =~ ^[0-9]{19}$ ]] || return 1
+    printf -v "$destination" '%s' "$((10#$stamp / 1000))"
+}
+
+for ((i = 1; i <= WARMUPS; i++)); do get_volumes >/dev/null; done
+
+for ((i = 1; i <= RUNS; i++)); do
+    run_id="volume_$i"
+    export VOLUME_COLLECTOR_PROFILE_FILE="$PROFILE_FILE"
+    export VOLUME_COLLECTOR_PROFILE_RUN_ID="$run_id"
+    export VOLUME_COLLECTOR_PROFILE_KIND=volumes
+    clock_now_us start_us || { printf 'Could not read diagnostic clock\n' >&2; exit 1; }
+    get_volumes > "$OUTPUT_FILE"
+    clock_now_us end_us || { printf 'Could not read diagnostic clock\n' >&2; exit 1; }
+    (( end_us >= start_us )) || { printf 'Clock moved backwards\n' >&2; exit 1; }
+    printf '%s\tvolumes\tvolume_collector_wall_us\t%s\n' "$run_id" "$((end_us - start_us))" >> "$PROFILE_FILE"
+done
+unset VOLUME_COLLECTOR_PROFILE_RUN_ID VOLUME_COLLECTOR_PROFILE_KIND
+
+if command -v jq >/dev/null 2>&1; then
+    jq -e 'type == "array" and all(.[]; type == "object" and (.num|type)=="string" and (.value|type)=="string" and (.name|type)=="string")' "$OUTPUT_FILE" >/dev/null || {
+        printf 'Volumes collector produced invalid JSON\n' >&2; exit 1;
+    }
+else
+    printf 'jq unavailable: JSON shape validation skipped (collector JSON was not modified)\n'
+fi
+
+printf 'Volumes collector profile (wall time, milliseconds)\n'
+printf 'Clock: %s\n' "$CLOCK_SOURCE"
+if (( ! DETAIL_TIMINGS )); then
+    printf 'Timing note: internal stage timings are omitted on fallback clock to avoid launching date inside collector hot paths.\n'
+fi
+printf 'Desktop: %s | KDE/Plasma: %s | session: %s | Wayland: %s | pactl: %s\n' \
+    "${XDG_CURRENT_DESKTOP:-${XDG_SESSION_DESKTOP:-unknown}}" "$KDE_STATUS" \
+    "${XDG_SESSION_TYPE:-unknown}" "$WAYLAND_STATUS" \
+    "$([[ $PACTL_AVAILABLE == 1 ]] && printf available || printf unavailable)"
+printf 'Warm-ups: %s | measured runs: %s\n' "$WARMUPS" "$RUNS"
+printf 'Saved settings source: %s\n' "$SETTINGS_SOURCE"
+if (( CONFIG_VALID )); then
+    printf 'Configured polling interval: %s ms\n' "$SYSTEM_MONITOR_INTERVAL"
+    printf 'Configured collectors: Top Apps CPU=%s, Top Apps RAM=%s, Network Stat=%s, Volumes=%s, Networks=%s\n' \
+        "$TOP_APPS_CPU" "$TOP_APPS_RAM" "$NETWORK_STAT" "$VOLUMES" "$NETWORKS"
+else
+    printf 'Configured collectors: unavailable (defaults are not represented as saved user choices)\n'
+fi
+printf 'Warming Volumes collector...\n' >&2
+
+awk -F '\t' -v runs="$RUNS" -v detail="$DETAIL_TIMINGS" '
+function sort_values(a, n,    i, j, t) {
+    for (i=1; i<=n; i++) for (j=i+1; j<=n; j++) if (a[j] < a[i]) { t=a[i]; a[i]=a[j]; a[j]=t }
+}
+{
+    kind=$2; metric=$3; value=$4+0
+    if (metric ~ /^exec_/ || metric ~ /^volume_(sink_inputs|pactl_unavailable)$/) { totals[metric]+=value; next }
+    count[metric]++; samples[metric,count[metric]]=value
+}
+END {
+    split("volume_collector_wall_us volume_parse_and_read_us volume_json_encode_us", primary, " ")
+    print "Stage                         Median       p95       Min       Max"
+    for (m=1; m<=length(primary); m++) {
+        metric=primary[m]; n=count[metric]; if (!n) continue
+        delete values; for (i=1; i<=n; i++) values[i]=samples[metric,i]
+        sort_values(values,n)
+        median=(n%2) ? values[(n+1)/2] : (values[n/2]+values[n/2+1])/2
+        p95=int((n*95+99)/100); if (p95<1) p95=1; if (p95>n) p95=n
+        label=metric; sub(/_wall_us$/, "", label); sub(/_us$/, "", label)
+        printf "%-28s %9.3f %9.3f %9.3f %9.3f\n", label, median/1000, values[p95]/1000, values[1]/1000, values[n]/1000
+    }
+    print "\nCollector events and process launches (average per measured poll):"
+    split("exec_pactl exec_awk", metrics, " ")
+    for (m=1; m<=length(metrics); m++) if (totals[metrics[m]]>0) printf "  %-14s %.2f\n", substr(metrics[m],6), totals[metrics[m]]/runs
+    if (totals["volume_pactl_unavailable"]>0) print "  pactl unavailable during collection"
+    print "\nParsed sink inputs: " (totals["volume_sink_inputs"]/runs) " average per poll"
+    if (detail) print "Internal timings are Bash builtin wall-clock stages; parse/read includes pactl + AWK + NUL-framed Bash read."
+}
+' "$PROFILE_FILE"
+
+if (( DIAGNOSTIC_CLOCK_LAUNCHES > 0 )); then
+    printf 'Diagnostic clock launches (excluded from collector totals): %s date calls (%s per measured collector call).\n' \
+        "$DIAGNOSTIC_CLOCK_LAUNCHES" "$((DIAGNOSTIC_CLOCK_LAUNCHES / (RUNS * 2)))"
+fi
+if (( CONFIG_VALID )); then
+    if (( ! VOLUMES )); then
+        printf 'Notice: Volumes is disabled in the saved profile; its isolated timing is diagnostic only, not active polling cost.\n'
+    fi
+    printf 'Other enabled collectors are shown above; for their combined end-to-end cost, run benchmark-system-monitor (Configured enabled row).\n'
+fi
+printf 'Profile used a private temporary output directory; original XDG_RUNTIME_DIR and session audio sockets were left unchanged.\n'
+printf 'Instrumentation is opt-in; values are diagnostic measurements, not CI thresholds.\n'

@@ -8,13 +8,20 @@ fail() { printf 'hotkey backend audit: %s\n' "$1" >&2; exit 1; }
 # The existing Launcher entry point is available for compositor-native keybinds.
 grep -Fq 'target: "launcher"' "$SHELL_QML" || fail "Launcher IPC target is missing"
 grep -Fq 'function openWindows(): void' "$SHELL_QML" || fail "Launcher IPC entry points changed"
-grep -Fq 'root.setMode(root.displayedModeTabs[shortcutIndex].mode)' "$LAUNCHER" || fail "visible-order Launcher shortcut mapping disappeared"
+grep -Fq 'function activateLauncherTab(index)' "$ROOT/components/hotkeys/HotkeyManager.qml" || fail "visible-order Launcher shortcut mapping disappeared"
+grep -Fq 'launcherHost.displayedModeTabs' "$ROOT/components/hotkeys/HotkeyManager.qml" || fail "Launcher tab dispatch is not connected to the visible tab model"
 
-# No compositor/system-global shortcut registration API is currently wired by the project.
+MANAGER="$ROOT/components/hotkeys/HotkeyManager.qml"
+BACKEND="$ROOT/scripts/kde_global_hotkeys.sh"
+grep -Fq 'kdeSession' "$MANAGER" || fail "KDE session detection is missing"
+grep -Fq 'dbus-monitor' "$MANAGER" || fail "KGlobalAccel activation signal monitor is missing"
+grep -Fq 'setShortcutKeys' "$BACKEND" || fail "KGlobalAccel shortcut registration is missing"
+grep -Fq 'NoAutoloading' "$BACKEND" || fail "profile-owned bindings must override stale KDE-side values"
+grep -Fq 'FLAGS=6' "$BACKEND" || fail "KGlobalAccel actions are not marked present and active"
 if grep -RniE --include='*.qml' --include='*.js' --include='*.sh' \
-    'KGlobalAccel|org\.kde\.kglobalaccel|GlobalShortcut|registerGlobalShortcut|org\.freedesktop\.portal\.GlobalShortcuts' \
-    "$ROOT/components" "$SHELL_QML"; then
-    fail "global shortcut backend code appeared without a dedicated implementation"
+    'org\.freedesktop\.portal\.GlobalShortcuts|hyprland_global_shortcuts_v1' \
+    "$ROOT/components/hotkeys" "$ROOT/scripts/kde_global_hotkeys.sh"; then
+    fail "an unrelated portal/Hyprland backend was added to the KDE implementation"
 fi
 
-printf 'Niri / KDE / XDG global shortcut backend boundary: OK\n'
+printf 'KDE KGlobalAccel backend and compositor-specific boundary: OK\n'

@@ -173,6 +173,7 @@ function snapshotObject(owner, config) {
                 ? owner.normalizeSettingsNavigationOrder(config.settingsNavigationOrder)
                 : (config.settingsNavigationOrder || {})),
             settingsTabLabels: cloneValue(config.settingsTabLabels || {}),
+            hotkeyBindings: cloneValue(config.hotkeyBindings || {}),
             dashboardVisibleCards: normalizeDashboardCards(config.dashboardVisibleCards, config.dashboardCardOrder),
             dashboardCardOrder: normalizeDashboardCardOrder(config.dashboardCardOrder),
             dashboardColumnsMode: normalizeDashboardColumnsMode(config.dashboardColumnsMode),

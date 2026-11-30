@@ -1,8 +1,8 @@
 .pragma library
 
 .import "SettingsSchema.js" as Schema
-var SETTINGS_TAB_IDS = ["modules", "time", "dashboard", "themes", "interface", "general", "timers", "player", "mopidy", "weather", "cava", "cpuRam", "network", "volume", "osd", "calendar", "launcher", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications", "notifications", "notificationsDnd", "settingsWindow"]
-var DEFAULT_SETTINGS_TAB_LABELS = ({modules:"Модули", time:"Часы", dashboard:"Dashboard", themes:"Темы", interface:"Интерфейс", general:"Общие", timers:"Таймеры", player:"Плеер", mopidy:"Mopidy", weather:"Погода", cava:"CAVA", cpuRam:"CPU/RAM", network:"Сеть", volume:"Громкость", osd:"OSD", calendar:"Календарь", launcher:"Общее", launcherSearch:"Поиск", launcherTabs:"Вкладки", launcherProjects:"Проекты", launcherActions:"Действия", launcherAnimation:"Анимация", launcherApplications:"Приложения", notifications:"Уведомления", notificationsDnd:"Не беспокоить", settingsWindow:"Окно настроек"})
+var SETTINGS_TAB_IDS = ["modules", "time", "dashboard", "themes", "interface", "general", "hotkeys", "timers", "player", "mopidy", "weather", "cava", "cpuRam", "network", "volume", "osd", "calendar", "launcher", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications", "notifications", "notificationsDnd", "settingsWindow"]
+var DEFAULT_SETTINGS_TAB_LABELS = ({modules:"Модули", time:"Часы", dashboard:"Dashboard", themes:"Темы", interface:"Интерфейс", general:"Общие", hotkeys:"Горячие клавиши", timers:"Таймеры", player:"Плеер", mopidy:"Mopidy", weather:"Погода", cava:"CAVA", cpuRam:"CPU/RAM", network:"Сеть", volume:"Громкость", osd:"OSD", calendar:"Календарь", launcher:"Общее", launcherSearch:"Поиск", launcherTabs:"Вкладки", launcherProjects:"Проекты", launcherActions:"Действия", launcherAnimation:"Анимация", launcherApplications:"Приложения", notifications:"Уведомления", notificationsDnd:"Не беспокоить", settingsWindow:"Окно настроек"})
 
 function normalizeSettingsLastActivePageId(value) {
     var pageId = typeof value === "string" ? value.trim() : ""
@@ -17,7 +17,7 @@ function fallbackNavigationOrder(source) {
         dashboard: ["dashboard"],
         launcher: ["launcher", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications"],
         notifications: ["notifications", "notificationsDnd"],
-        general: ["general"]
+        general: ["general", "hotkeys"]
     }
     var input = source && typeof source === "object" && !Array.isArray(source) ? source : {}
     var result = { groupOrder: [], pagesByGroup: {} }
@@ -196,6 +196,10 @@ function apply(owner, Config, o) {
         if (o.settingsNavigationCollapsedGroups !== undefined)
             Config.settingsNavigationCollapsedGroups = Schema.normalizeSettingsNavigationCollapsedGroups(
                 o.settingsNavigationCollapsedGroups, Config.settingsNavigationCollapsedGroups)
+        // Older profiles do not contain bindings; keep only an object container.
+        // HotkeyRegistry performs action/sequence validation whenever bindings are read.
+        Config.hotkeyBindings = o.hotkeyBindings && typeof o.hotkeyBindings === "object"
+            && !Array.isArray(o.hotkeyBindings) ? o.hotkeyBindings : ({})
         if (o.notificationsDoNotDisturb !== undefined) Config.notificationsDoNotDisturb = o.notificationsDoNotDisturb === true
         if (o.notificationsDndAllowedApps !== undefined) Config.notificationsDndAllowedApps = String(o.notificationsDndAllowedApps || "").slice(0, 4096)
         if (o.notificationsDndBlockedApps !== undefined) Config.notificationsDndBlockedApps = String(o.notificationsDndBlockedApps || "").slice(0, 4096)

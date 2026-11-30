@@ -3,11 +3,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
-mkdir -p "$TMP_DIR/bin" "$TMP_DIR/cache" "$TMP_DIR/runtime" "$TMP_DIR/config" "$TMP_DIR/data" "$TMP_DIR/state"
+mkdir -p "$TMP_DIR/bin" "$TMP_DIR/cache" "$TMP_DIR/runtime" "$TMP_DIR/config" "$TMP_DIR/data" "$TMP_DIR/state" "$TMP_DIR/home"
 export HOME="$TMP_DIR/home" XDG_CACHE_HOME="$TMP_DIR/cache" XDG_RUNTIME_DIR="$TMP_DIR/runtime"
 export XDG_CONFIG_HOME="$TMP_DIR/config" XDG_DATA_HOME="$TMP_DIR/data" XDG_STATE_HOME="$TMP_DIR/state"
-REAL_PYTHON="$(command -v python3)"
-export REAL_PYTHON QS_PROJECT_DIR="$ROOT" AWK_CALL_LOG="$TMP_DIR/awk-calls" PYTHON_CALL_LOG="$TMP_DIR/python-calls"
+export QS_PROJECT_DIR="$ROOT" AWK_CALL_LOG="$TMP_DIR/awk-calls"
 mkdir -p "$HOME" "$XDG_CACHE_HOME/quickshell-widgets/mopidy-covers"
 
 cat > "$TMP_DIR/bin/awk" <<'STUB'
@@ -19,12 +18,7 @@ cat > "$TMP_DIR/bin/file" <<'STUB'
 #!/usr/bin/env bash
 printf 'image/png\n'
 STUB
-cat > "$TMP_DIR/bin/python3" <<'STUB'
-#!/usr/bin/env bash
-printf 'python3\n' >> "$PYTHON_CALL_LOG"
-exec "$REAL_PYTHON" "$@"
-STUB
-chmod +x "$TMP_DIR/bin/awk" "$TMP_DIR/bin/file" "$TMP_DIR/bin/python3"
+chmod +x "$TMP_DIR/bin/awk" "$TMP_DIR/bin/file"
 export PATH="$TMP_DIR/bin:$PATH"
 
 track_uri='http://music.test/track id?source=library'
@@ -43,14 +37,33 @@ result="$(bash -c '
 ' _ "$track_uri")"
 [[ "$result" == "$cover" ]] || { echo "Mopidy cover key parse: unexpected result: $result" >&2; exit 1; }
 [[ ! -s "$AWK_CALL_LOG" ]] || { echo "Mopidy cover cache key still launched awk" >&2; exit 1; }
-[[ ! -s "$PYTHON_CALL_LOG" ]] || { echo "Non-local Mopidy URI still launched Python" >&2; exit 1; }
 
-# Local file URIs still use Python's URL decoder so percent escapes survive.
 local_path="$(bash -c '
   set -euo pipefail
   source "$QS_PROJECT_DIR/scripts/mopidy/player_backend.sh"
-  mopidy_local_track_path "file:///tmp/Artist%20Name/track.flac"
+  mopidy_local_track_path "file:///tmp/Artist%20Name/track%2Eflac"
 ')"
 [[ "$local_path" == '/tmp/Artist Name/track.flac' ]] || { echo "Local file URI decoding changed: $local_path" >&2; exit 1; }
-[[ -s "$PYTHON_CALL_LOG" ]] || { echo "Local URI did not use the URL decoder" >&2; exit 1; }
-printf 'Mopidy cached cover key uses Bash; non-local URI skips Python; local file URI decoding remains intact: OK\n'
+localhost_path="$(bash -c '
+  set -euo pipefail
+  source "$QS_PROJECT_DIR/scripts/mopidy/player_backend.sh"
+  mopidy_local_track_path "file://localhost/tmp/Artist%20Name/track.flac"
+')"
+[[ "$localhost_path" == '/tmp/Artist Name/track.flac' ]] || { echo "Localhost file URI decoding changed: $localhost_path" >&2; exit 1; }
+uppercase_path="$(bash -c '
+  set -euo pipefail
+  source "$QS_PROJECT_DIR/scripts/mopidy/player_backend.sh"
+  mopidy_local_track_path "FILE:///tmp/Artist%20Name/track.flac"
+')"
+[[ "$uppercase_path" == '/tmp/Artist Name/track.flac' ]] || { echo "Uppercase file scheme decoding changed: $uppercase_path" >&2; exit 1; }
+remote_path="$(bash -c '
+  set -euo pipefail
+  source "$QS_PROJECT_DIR/scripts/mopidy/player_backend.sh"
+  mopidy_local_track_path "file://remote-host/tmp/track.flac"
+')"
+[[ -z "$remote_path" ]] || { echo "Remote-host file URI should not be treated as local: $remote_path" >&2; exit 1; }
+if grep -Eq 'python3?' "$ROOT/scripts/mopidy/player_backend.sh"; then
+  echo "Mopidy player backend must not depend on Python" >&2
+  exit 1
+fi
+printf 'Mopidy cover cache and local file URI decoding use Bash only: OK\n'

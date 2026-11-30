@@ -134,8 +134,8 @@ const groups = host.settingsNavigationGroups;
 assert.deepStrictEqual(Array.from(groups, group => group.id),
   ['appearance', 'dashboard', 'modules', 'launcher', 'general', 'notifications']);
 const editorPages = groups.flatMap(group => group.items.map(item => ({ groupId: group.id, id: item.id })));
-assert.strictEqual(editorPages.length, 26);
-assert.strictEqual(new Set(editorPages.map(item => item.id)).size, 26, 'each page occurs exactly once');
+assert.strictEqual(editorPages.length, 27);
+assert.strictEqual(new Set(editorPages.map(item => item.id)).size, 27, 'each page occurs exactly once');
 assert(editorPages.every(item => registry.navigationGroupIdForTabIdInOrder(Config.settingsNavigationOrder, item.id) === item.groupId),
   "sidebar/editor reflect the user-selected page-to-folder assignment");
 assert.strictEqual(groups.find(group => group.id === 'modules').items[4].id, 'mopidy',
@@ -187,7 +187,7 @@ assert(folderSource.includes('Accessible.name') && folderSource.includes('active
 assert(widgetSource.includes('function focusAdjacentSettingsNavigationItem(')
   && widgetSource.includes('function focusSettingsNavigationPage('),
   'sidebar maintains keyboard traversal and search-focus routing');
-assert(registry.tabDefinitions().length === 26 && registry.navigationGroupDefinitions().length === 6);
+assert(registry.tabDefinitions().length === 27 && registry.navigationGroupDefinitions().length === 6);
 
 // 7. Registration gate guards the integration and its constituent regression tests exactly once.
 const check = read('CHECK.sh');

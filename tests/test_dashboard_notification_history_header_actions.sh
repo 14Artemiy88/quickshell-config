@@ -15,7 +15,7 @@ function blockBetween(startToken, endToken, from = 0) {
 }
 
 const clusterStart = qml.indexOf('id: dashboardHeaderActions');
-const clusterEnd = qml.indexOf('\n    Shortcut {', clusterStart);
+const clusterEnd = qml.indexOf('\n    component UsageMeter', clusterStart);
 assert(clusterStart >= 0 && clusterEnd > clusterStart, 'one shared top-right header cluster exists');
 const cluster = qml.slice(clusterStart, clusterEnd);
 assert(cluster.includes('anchors.top: drawer.top') && cluster.includes('anchors.right: drawer.right'),

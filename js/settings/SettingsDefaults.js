@@ -27,11 +27,12 @@ var defaultConfig = ({
             dashboard: ["dashboard"],
             launcher: ["launcher", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications"],
             notifications: ["notifications", "notificationsDnd"],
-            general: ["general"]
+            general: ["general", "hotkeys"]
         })
     }),
-    settingsTabLabels: ({modules:"Модули", time:"Часы", dashboard:"Dashboard", themes:"Темы", interface:"Интерфейс", general:"Общие", timers:"Таймеры", player:"Плеер", mopidy:"Mopidy", weather:"Погода", cava:"CAVA", cpuRam:"CPU/RAM", network:"Сеть", volume:"Громкость", osd:"OSD", calendar:"Календарь", launcher:"Общее", launcherSearch:"Поиск", launcherTabs:"Вкладки", launcherProjects:"Проекты", launcherActions:"Действия", launcherAnimation:"Анимация", launcherApplications:"Приложения", notifications:"Уведомления", notificationsDnd:"Не беспокоить", settingsWindow:"Окно настроек"}),
+    settingsTabLabels: ({modules:"Модули", time:"Часы", dashboard:"Dashboard", themes:"Темы", interface:"Интерфейс", general:"Общие", hotkeys:"Горячие клавиши", timers:"Таймеры", player:"Плеер", mopidy:"Mopidy", weather:"Погода", cava:"CAVA", cpuRam:"CPU/RAM", network:"Сеть", volume:"Громкость", osd:"OSD", calendar:"Календарь", launcher:"Общее", launcherSearch:"Поиск", launcherTabs:"Вкладки", launcherProjects:"Проекты", launcherActions:"Действия", launcherAnimation:"Анимация", launcherApplications:"Приложения", notifications:"Уведомления", notificationsDnd:"Не беспокоить", settingsWindow:"Окно настроек"}),
     settingsNavigationCollapsedGroups: ({ appearance: false, modules: false, launcher: false, notifications: false }),
+    hotkeyBindings: ({}),
     notificationsDefaultTimeout: 5000,
     notificationsDoNotDisturb: false,
     notificationsDndOsdEnabled: true,

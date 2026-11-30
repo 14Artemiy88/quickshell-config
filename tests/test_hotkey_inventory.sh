@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+MANAGER="$ROOT/components/hotkeys/HotkeyManager.qml"
+REGISTRY="$ROOT/js/hotkeys/HotkeyRegistry.js"
 SHELL_QML="$ROOT/shell.qml"
 SETTINGS="$ROOT/components/settings/SettingsWidget.qml"
 DASHBOARD="$ROOT/components/Dashboard.qml"
@@ -12,31 +14,37 @@ expect() {
     grep -Fq -- "$needle" "$file" || fail "$description"
 }
 
-# Six app-scoped Qt Shortcut objects are documented: shell (1), Settings (3), Dashboard (2).
-shortcut_count=0
-while IFS= read -r count; do
-    shortcut_count=$((shortcut_count + count))
-done < <(grep -hEc '^[[:space:]]*Shortcut[[:space:]]*\{' "$SHELL_QML" "$SETTINGS" "$DASHBOARD")
-[[ "$shortcut_count" -eq 6 ]] || fail "expected 6 Qt Shortcut declarations, found $shortcut_count"
+shortcut_count=$(grep -Ec '^[[:space:]]*Shortcut[[:space:]]*\{' "$MANAGER")
+[[ "$shortcut_count" -eq 24 ]] || fail "expected 24 centralized local Shortcut declarations, found $shortcut_count"
+expect "$SHELL_QML" 'HotkeyManager {' "shell does not instantiate the shared hotkey manager"
+expect "$SHELL_QML" 'settingsHost: settingsWidget' "manager is not connected to Settings"
+expect "$SHELL_QML" 'dashboardHost: dashboardPanel' "manager is not connected to Dashboard"
+expect "$REGISTRY" 'id: "settings.search.next"' "stable Settings search action ID is missing"
+expect "$REGISTRY" 'id: "dashboard.openNotificationHistory"' "stable Dashboard history action ID is missing"
+expect "$REGISTRY" 'id: "dashboard.backOrClose"' "stable Dashboard action ID is missing"
+expect "$REGISTRY" 'id: "dashboard.toggleCardEditMode"' "stable Dashboard card-edit action ID is missing"
+expect "$MANAGER" 'context: Qt.ApplicationShortcut' "local bindings are not scoped to the shell application"
 
-expect "$SHELL_QML" 'sequence: "Esc"' "shell move-mode Escape binding disappeared"
-expect "$SETTINGS" 'sequence: "F3"' "Settings next-match binding disappeared"
-expect "$SETTINGS" 'sequence: "Shift+F3"' "Settings previous-match binding disappeared"
-expect "$DASHBOARD" 'enabled: root.open && root.historyViewActive' "Dashboard history Escape guard disappeared"
-expect "$DASHBOARD" 'enabled: root.open && !root.historyViewActive' "Dashboard close Escape guard disappeared"
+if grep -Eq '^[[:space:]]*Shortcut[[:space:]]*\{' "$SETTINGS" "$DASHBOARD" "$SHELL_QML"; then
+    fail "legacy component-local Shortcut declaration remains outside the central manager"
+fi
 
-expect "$LAUNCHER" 'root.setMode(root.displayedModeTabs[shortcutIndex].mode)' "visible-order Alt-number tab selection disappeared"
+expect "$MANAGER" 'function activateLauncherTab(index)' "visible-order Launcher tab dispatch disappeared"
+expect "$MANAGER" 'root.inLauncherContext()' "Launcher shortcuts are not scoped to the visible Launcher context"
+expect "$REGISTRY" 'id: "launcher.tab.1"' "Launcher tab shortcut IDs are missing from the registry"
+expect "$REGISTRY" 'id: "launcher.emoji.toggleFavorite"' "Launcher emoji favorite action is missing from the registry"
+expect "$REGISTRY" 'id: "launcher.nix.openAddCommand"' "Launcher Nix add action is missing from the registry"
+expect "$MANAGER" 'root.activate("launcher.emoji.toggleFavorite")' "emoji favorite action is not centrally dispatched"
+expect "$MANAGER" 'root.activate("launcher.nix.openAddCommand")' "Nix add action is not centrally dispatched"
 expect "$LAUNCHER" 'Config.launcherVimKeybinds && (event.modifiers & Qt.ControlModifier)' "opt-in Ctrl navigation disappeared"
 expect "$LAUNCHER" 'event.key === Qt.Key_R' "contextual Network Ctrl+R handler disappeared"
 expect "$LAUNCHER" 'root.clearClipboard()' "Clipboard Ctrl+Delete handler disappeared"
 expect "$SHELL_QML" 'target: "launcher"' "Launcher IPC target disappeared"
 expect "$SHELL_QML" 'function openWindows(): void' "Launcher IPC entry points changed"
 
-# No compositor/system-global shortcut registration API is currently wired by the project.
-if grep -RniE --include='*.qml' --include='*.js' --include='*.sh' \
-    'KGlobalAccel|org\.kde\.kglobalaccel|GlobalShortcut|registerGlobalShortcut' \
-    "$ROOT/components" "$ROOT/shell.qml"; then
-    fail "global shortcut backend code appeared; update the backend audit"
-fi
+expect "$MANAGER" 'kdeGlobalBindingsReady' "KDE global shortcut registration state is missing"
+expect "$MANAGER" 'consumeKdeSignalLine' "KDE global activation signals are not dispatched"
+expect "$MANAGER" 'Qt.ApplicationShortcut' "contextual Quickshell fallback shortcuts are missing"
+expect "$ROOT/scripts/kde_global_hotkeys.sh" 'setShortcutKeys' "KGlobalAccel registration helper is missing"
 
-printf 'hotkey inventory and backend boundary audit: OK (%s Qt Shortcut objects)\n' "$shortcut_count"
+printf 'central hotkey inventory and local/KDE dispatch routes: OK (%s Shortcut declarations)\n' "$shortcut_count"

@@ -49,7 +49,7 @@ for (const [name, value] of [['apply', applyNormalized], ['profiles', profileNor
   assert.strictEqual(registry.navigationGroupIdForTabIdInOrder(value, 'weather'), 'appearance',
     `${name} fallback preserves cross-folder membership`);
   assert(value.pagesByGroup.modules.includes('osd'), `${name} fallback retains OSD page`);
-  assert.strictEqual(Object.values(value.pagesByGroup).flat().length, 26,
+  assert.strictEqual(Object.values(value.pagesByGroup).flat().length, 27,
     `${name} fallback retains every registered page exactly once`);
 }
 
@@ -64,8 +64,8 @@ assert.deepStrictEqual(Array.from(registry.navigationGroupsForOrder(normalized, 
   ['themes', 'weather', 'interface', 'settingsWindow']);
 assert.deepStrictEqual(Array.from(registry.navigationGroupsForOrder(normalized, {}).find(g => g.id === 'modules').items.map(x => x.id)),
   Array.from(custom.pagesByGroup.modules));
-assert.strictEqual(Object.values(normalized.pagesByGroup).flat().length, 26);
-assert.strictEqual(new Set(Object.values(normalized.pagesByGroup).flat()).size, 26);
+assert.strictEqual(Object.values(normalized.pagesByGroup).flat().length, 27);
+assert.strictEqual(new Set(Object.values(normalized.pagesByGroup).flat()).size, 27);
 
 // Duplicates/unknown IDs are rejected globally; omitted pages fall back to
 // their canonical group so partial older profiles remain safe.
@@ -78,8 +78,8 @@ const malformed = registry.normalizeNavigationOrder({
 });
 assert.deepStrictEqual(Array.from(malformed.pagesByGroup.appearance), ['weather', 'modules', 'themes', 'interface', 'settingsWindow']);
 assert.strictEqual(malformed.pagesByGroup.modules.includes('modules'), false, 'duplicate page is only retained in its first valid folder');
-assert.strictEqual(Object.values(malformed.pagesByGroup).flat().length, 26);
-assert.strictEqual(new Set(Object.values(malformed.pagesByGroup).flat()).size, 26);
+assert.strictEqual(Object.values(malformed.pagesByGroup).flat().length, 27);
+assert.strictEqual(new Set(Object.values(malformed.pagesByGroup).flat()).size, 27);
 
 // Execute the real controller move method with a minimal host, verifying save,
 // destination index, moving back, and empty-folder handling.

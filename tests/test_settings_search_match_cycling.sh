@@ -3,7 +3,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SEARCH="$ROOT/js/settings/SettingsSearch.js"
 CONTROLLER="$ROOT/components/settings/SettingsSearchController.qml"
-WIDGET="$ROOT/components/settings/SettingsWidget.qml"
+MANAGER="$ROOT/components/hotkeys/HotkeyManager.qml"
+REGISTRY="$ROOT/js/hotkeys/HotkeyRegistry.js"
 NAV="$ROOT/components/settings/SettingsNavigation.qml"
 NAV="$ROOT/components/settings/SettingsNavigation.qml"
 fail() { echo "Settings search match cycling: FAIL: $*" >&2; exit 1; }
@@ -13,10 +14,12 @@ grep -Fq 'SettingsSearch.cycleIndex(' "$CONTROLLER" || fail 'controller does not
 grep -Fq 'function cycleSettingsSearchMatch(direction)' "$CONTROLLER" || fail 'controller cycle handler is missing'
 grep -Fq 'function scrollSettingsSearchEntryIntoView(entry)' "$CONTROLLER" || fail 'selected match is not scrolled into view'
 grep -Fq 'settingsSearchActiveMatchId' "$CONTROLLER" || fail 'active match identity is not tracked'
-grep -Fq 'sequence: "F3"' "$WIDGET" || fail 'next-match shortcut is missing'
-grep -Fq 'sequence: "Shift+F3"' "$WIDGET" || fail 'previous-match shortcut is missing'
-grep -Fq 'settingsSearchController.cycleSettingsSearchMatch(1)' "$WIDGET" || fail 'F3 does not invoke forward cycling'
-grep -Fq 'settingsSearchController.cycleSettingsSearchMatch(-1)' "$WIDGET" || fail 'Shift+F3 does not invoke backward cycling'
+grep -Fq 'id: "settings.search.next"' "$REGISTRY" || fail 'next-match action is missing from the registry'
+grep -Fq 'id: "settings.search.previous"' "$REGISTRY" || fail 'previous-match action is missing from the registry'
+grep -Fq 'sequence: root.sequenceFor("settings.search.next")' "$MANAGER" || fail 'F3 is not dispatched centrally'
+grep -Fq 'sequence: root.sequenceFor("settings.search.previous")' "$MANAGER" || fail 'Shift+F3 is not dispatched centrally'
+grep -Fq 'settingsHost.cycleSettingsSearchMatch(1)' "$MANAGER" || fail 'F3 does not invoke forward cycling'
+grep -Fq 'settingsHost.cycleSettingsSearchMatch(-1)' "$MANAGER" || fail 'Shift+F3 does not invoke backward cycling'
 grep -Fq 'Shift+F3 — предыдущее совпадение' "$NAV" || fail 'keyboard hint is missing from search status tooltip'
 
 for primitive in SettingsInputField SettingsCheckBox SettingsComboBox SettingsNumberField SettingsColorField SettingsFontField; do

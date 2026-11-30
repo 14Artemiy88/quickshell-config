@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Opt-in breakdown of the existing Top Apps CPU polling path. The collector is
+# profiled as-is; no process snapshot is rewritten and no new runtime dependency
+# is introduced. Timing hooks in top_apps.sh are inactive without these vars.
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+TOP_APPS_SCRIPT="$ROOT/scripts/system_monitor.d/top_apps.sh"
+
+usage() {
+    cat <<'USAGE'
+Usage: scripts/diagnostics/profile-top-apps-cpu
+
+Profiles the existing Top Apps CPU collector on the current machine. Reports
+median/p95 wall time for ps, the per-process /proc scan, CPU-snapshot AWK,
+application aggregation, system-remainder aggregation, row formatting and JSON
+encoding. It also counts the external commands launched by each measured poll.
+
+The diagnostic warms the collector first, then measures with an isolated
+XDG_RUNTIME_DIR. It does not change saved settings or runtime source data.
+
+Optional environment variables:
+  TOP_APPS_CPU_PROFILE_RUNS       measured runs (default: 20; range 1..200)
+  TOP_APPS_CPU_PROFILE_WARMUPS    warm-up runs (default: 3; range 0..100)
+  TOP_APPS_CPU_PROFILE_REMAINDER  include system-remainder row (default: 1)
+USAGE
+}
+
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then usage; exit 0; fi
+if (($# > 0)); then usage >&2; exit 2; fi
+
+validate_count() {
+    local name="$1" value="$2" min="$3" max="$4"
+    [[ "$value" =~ ^[0-9]+$ ]] || { printf '%s must be an integer\n' "$name" >&2; exit 2; }
+    while [[ ${#value} -gt 1 && "$value" == 0* ]]; do value="${value#0}"; done
+    (( 10#$value >= min && 10#$value <= max )) || {
+        printf '%s must be in %s..%s\n' "$name" "$min" "$max" >&2
+        exit 2
+    }
+    printf '%s' "$((10#$value))"
+}
+
+RUNS="$(validate_count TOP_APPS_CPU_PROFILE_RUNS "${TOP_APPS_CPU_PROFILE_RUNS:-20}" 1 200)"
+WARMUPS="$(validate_count TOP_APPS_CPU_PROFILE_WARMUPS "${TOP_APPS_CPU_PROFILE_WARMUPS:-3}" 0 100)"
+REMAINDER="${TOP_APPS_CPU_PROFILE_REMAINDER:-1}"
+[[ "$REMAINDER" == 1 || "$REMAINDER" == 0 ]] || {
+    printf 'TOP_APPS_CPU_PROFILE_REMAINDER must be 0 or 1\n' >&2
+    exit 2
+}
+[[ -f "$TOP_APPS_SCRIPT" ]] || { printf 'Top Apps collector not found: %s\n' "$TOP_APPS_SCRIPT" >&2; exit 1; }
+if [[ "${EPOCHREALTIME:-}" =~ ^[0-9]+\.[0-9]+$ ]]; then
+    CLOCK_SOURCE='Bash EPOCHREALTIME (builtin)'
+    DETAIL_TIMINGS=1
+else
+    DATE_CLOCK_PROBE="$(date +%s%N 2>/dev/null || true)"
+    [[ "$DATE_CLOCK_PROBE" =~ ^[0-9]{19}$ ]] || {
+        printf 'A high-resolution clock is required: use Bash 5+ or GNU date with %%N support\n' >&2
+        exit 1
+    }
+    CLOCK_SOURCE='GNU date +%s%N fallback (older Bash; whole-call only)'
+    DETAIL_TIMINGS=0
+fi
+command -v jq >/dev/null 2>&1 || { printf 'jq is required by the existing Top Apps collector\n' >&2; exit 1; }
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/quickshell-top-apps-profile.XXXXXX")" || exit 1
+chmod 700 "$WORK"
+mkdir -m 700 "$WORK/runtime"
+PROFILE_FILE="$WORK/profile.tsv"
+: > "$PROFILE_FILE"
+chmod 600 "$PROFILE_FILE"
+export XDG_RUNTIME_DIR="$WORK/runtime"
+trap 'rm -rf -- "$WORK"' EXIT
+
+source "$TOP_APPS_SCRIPT"
+if (( ! DETAIL_TIMINGS )); then
+    # Keep fallback-clock instrumentation to two date reads per measured poll.
+    # Internal stage timing would launch date repeatedly inside the hot path
+    # and contaminate the result on Bash versions without EPOCHREALTIME.
+    TOP_APPS_PROFILE_WHOLE_CALL_ONLY=1
+    export TOP_APPS_PROFILE_WHOLE_CALL_ONLY
+fi
+
+PROCESS_COUNT="$(ps -e --no-headers 2>/dev/null | awk 'END { print NR + 0 }')"
+
+printf 'Top Apps CPU profile (wall time, milliseconds)\n'
+printf 'Clock: %s\n' "$CLOCK_SOURCE"
+if (( ! DETAIL_TIMINGS )); then
+    printf 'Timing note: internal stage timings are omitted to avoid launching date inside collector hot paths; whole-call timing uses two clock boundaries per poll.\n'
+fi
+if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then WAYLAND_STATUS=yes; else WAYLAND_STATUS=no; fi
+if [[ "${KDE_FULL_SESSION:-}" == true || -n "${KDE_SESSION_VERSION:-}" || "${XDG_CURRENT_DESKTOP:-${XDG_SESSION_DESKTOP:-}}" =~ [Kk][Dd][Ee] ]]; then
+    KDE_STATUS=detected
+else
+    KDE_STATUS=not-detected
+fi
+printf 'Desktop: %s | KDE/Plasma: %s | session: %s | Wayland: %s | processes: %s\n' \
+    "${XDG_CURRENT_DESKTOP:-${XDG_SESSION_DESKTOP:-unknown}}" "$KDE_STATUS" \
+    "${XDG_SESSION_TYPE:-unknown}" "$WAYLAND_STATUS" "$PROCESS_COUNT"
+printf 'Warm-ups: %s | measured runs: %s | system remainder row: %s\n' \
+    "$WARMUPS" "$RUNS" "$REMAINDER"
+printf 'Warming the collector...\n' >&2
+
+for ((i = 0; i < WARMUPS; i++)); do
+    get_top_apps 1 0 "$REMAINDER" 'System' >/dev/null
+ done
+
+printf '%-22s %9s %9s %9s %9s\n' 'Stage' 'Median' 'p95' 'Min' 'Max'
+for ((i = 1; i <= RUNS; i++)); do
+    TOP_APPS_PROFILE_FILE="$PROFILE_FILE"
+    TOP_APPS_PROFILE_RUN_ID="$i"
+    get_top_apps 1 0 "$REMAINDER" 'System' >/dev/null
+    unset TOP_APPS_PROFILE_FILE TOP_APPS_PROFILE_RUN_ID
+ done
+
+awk -F '\t' -v runs="$RUNS" '
+function sort_values(a, n,    i, j, t) {
+    for (i = 1; i <= n; i++) for (j = i + 1; j <= n; j++) {
+        if (a[j] < a[i]) { t = a[i]; a[i] = a[j]; a[j] = t }
+    }
+}
+{
+    run = $1
+    metric = $2
+    value = $3 + 0
+    if (metric ~ /^exec_/) {
+        # `date` is only the compatibility clock for older Bash and is not
+        # part of the production collector external-command inventory.
+        if (metric != "exec_date") exec_total[run] += value
+        exec_by_type[metric] += value
+        next
+    }
+    count[metric]++
+    samples[metric, count[metric]] = value
+}
+END {
+    split("ps_us proc_walk_us snapshot_awk_us snapshot_total_us aggregate_awk_us remainder_awk_us format_awk_us json_jq_us top_apps_total_us", metrics, " ")
+    for (m = 1; m <= length(metrics); m++) {
+        metric = metrics[m]
+        n = count[metric]
+        if (!n) continue
+        delete values
+        for (i = 1; i <= n; i++) values[i] = samples[metric, i]
+        sort_values(values, n)
+        if (n % 2) median = values[(n + 1) / 2]
+        else median = (values[n / 2] + values[n / 2 + 1]) / 2
+        p95_index = int((n * 95 + 99) / 100)
+        if (p95_index < 1) p95_index = 1
+        if (p95_index > n) p95_index = n
+        if (metric ~ /_us$/) {
+            display_metric = metric
+            sub(/_us$/, "_ms", display_metric)
+            printf "%-22s %9.3f %9.3f %9.3f %9.3f\n", display_metric, median / 1000, values[p95_index] / 1000, values[1] / 1000, values[n] / 1000
+        } else {
+            printf "%-22s %9.1f %9.1f %9.1f %9.1f\n", metric, median, values[p95_index], values[1], values[n]
+        }
+    }
+    split("process_rows proc_stat_reads cmdline_reads", count_metrics, " ")
+    print "\nProcess scan counts (median / p95):"
+    for (m = 1; m <= length(count_metrics); m++) {
+        metric = count_metrics[m]
+        n = count[metric]
+        if (!n) continue
+        delete values
+        for (i = 1; i <= n; i++) values[i] = samples[metric, i]
+        sort_values(values, n)
+        p95_index = int((n * 95 + 99) / 100)
+        if (p95_index < 1) p95_index = 1
+        if (p95_index > n) p95_index = n
+        if (n % 2) median = values[(n + 1) / 2]
+        else median = (values[n / 2] + values[n / 2 + 1]) / 2
+        printf "  %-18s %.0f / %.0f\n", metric, median, values[p95_index]
+    }
+    total = 0
+    for (run in exec_total) total += exec_total[run]
+    printf "\nExternal command launches: %.2f per poll (%.0f total / %s polls)\n", total / runs, total, runs
+    print "External command breakdown (average launches per poll):"
+    split("exec_ps exec_awk exec_jq exec_flock exec_mktemp exec_mv exec_rm exec_getconf", exec_metrics, " ")
+    for (m = 1; m <= length(exec_metrics); m++) {
+        metric = exec_metrics[m]
+        if (exec_by_type[metric] > 0)
+            printf "  %-14s %.2f\n", substr(metric, 6), exec_by_type[metric] / runs
+    }
+    if (exec_by_type["exec_date"] > 0)
+        printf "Diagnostic clock launches (excluded above): %.2f date per poll\n", exec_by_type["exec_date"] / runs
+}
+' "$PROFILE_FILE"
+
+printf '\nProfile cache/state was isolated under a private temporary XDG_RUNTIME_DIR and removed on exit.\n'
+printf 'Instrumentation is opt-in; values are diagnostic measurements, not CI thresholds.\n'
+printf 'The per-process loop includes Bash parsing and /proc/<pid>/stat reads; cmdline reads are counted separately.\n'

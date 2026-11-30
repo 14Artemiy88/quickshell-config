@@ -21,7 +21,7 @@ assert.deepEqual(Array.from(interfacePage.subTabs), [], 'Interface is a direct p
 assert.equal(generalPage.saveScope, '', 'General profile/storage page has no unrelated scoped save');
 assert.deepEqual(Array.from(generalPage.subTabs, tab => tab.label), ['Профили', 'Хранилища']);
 assert.deepEqual(Array.from(registry.defaultNavigationOrder().pagesByGroup.appearance), ['themes', 'interface', 'settingsWindow']);
-assert.deepEqual(Array.from(registry.defaultNavigationOrder().pagesByGroup.general), ['general']);
+assert.deepEqual(Array.from(registry.defaultNavigationOrder().pagesByGroup.general), ['general', 'hotkeys']);
 assert(interfacePage.keywords.includes('масштаб шрифта'), 'Interface remains searchable by font scale');
 assert(interfacePage.keywords.includes('масштаб интерфейса'), 'Interface remains searchable by UI scale');
 
@@ -63,5 +63,5 @@ assert(apply.includes('return SETTINGS_TAB_IDS.indexOf(pageId) >= 0 ? pageId : "
   'invalid last-page IDs fall back to Interface');
 assert(persistence.includes('settingsLastActivePageId: String(config.settingsLastActivePageId || "interface")'),
   'Interface fallback is persisted at settings.json root');
-console.log('Settings Interface moved into Appearance: 26-page catalog, General subtabs, old profile scope, Save/Reset, search and persistence: OK');
+console.log('Settings Interface moved into Appearance: 27-page catalog, General subtabs, old profile scope, Save/Reset, search and persistence: OK');
 NODE

@@ -10,7 +10,7 @@ var NAVIGATION_GROUPS = [
     { id: "dashboard", label: "Dashboard", symbol: "▣", description: "Состав, порядок и размеры карточек панели." },
     { id: "launcher", label: "Лаунчер", symbol: "⌕", description: "Поиск, вкладки, действия и оформление лаунчера." },
     { id: "notifications", label: "Уведомления", symbol: "◉", description: "Уведомления, история и режим Не беспокоить." },
-    { id: "general", label: "Общие", symbol: "⚙", description: "Общие параметры, профили и хранение данных." }
+    { id: "general", label: "Общие", symbol: "⚙", description: "Общие параметры, профили, хранение данных и сочетания клавиш." }
 ]
 
 var TAB_DEFINITIONS = [
@@ -20,6 +20,7 @@ var TAB_DEFINITIONS = [
     { id: "themes", defaultLabel: "Темы и цвета", groupId: "appearance", description: "Цветовые схемы, палитры, акцентные и пользовательские цвета.", keywords: ["палитра", "цветовая схема", "тема оформления", "акцентный цвет", "цвета интерфейса", "theme", "color scheme"] },
     { id: "interface", defaultLabel: "Интерфейс", groupId: "appearance", description: "Шрифты, масштаб модулей, размытие фона, рамки и скругления.", keywords: ["масштаб интерфейса", "масштаб шрифта", "шрифты модулей", "рамки", "скругления", "блюр", "размытие фона", "типографика", "внешний вид интерфейса"] },
     { id: "general", defaultLabel: "Общие", groupId: "general", description: "Профили настроек и пути хранения данных.", keywords: ["общие параметры", "настройки оболочки", "профили", "пресеты", "хранилище", "пути файлов", "каталог данных"] },
+    { id: "hotkeys", defaultLabel: "Горячие клавиши", groupId: "general", description: "Глобальные и контекстные сочетания для Лаунчера, окна настроек, Dashboard и режима Не беспокоить.", keywords: ["hotkeys", "hotkey", "shortcuts", "shortcut", "keybinds", "keybindings", "сочетания клавиш", "горячие клавиши", "назначение клавиш", "комбинации клавиш", "вкладки лаунчера", "переключение вкладок", "alt+1", "ctrl+0", "открыть лаунчер", "открыть настройки", "открыть dashboard", "dnd", "не беспокоить", "переключить режим тишины"] },
     { id: "timers", defaultLabel: "Таймеры", groupId: "modules", description: "Поведение таймеров, оформление, кнопки, подписи и анимации.", keywords: ["обратный отсчет", "отсчет времени", "секундомер", "таймер обратного отсчета", "завершение таймера"] },
     { id: "player", defaultLabel: "Плеер", groupId: "modules", description: "Подключение плеера, метаданные, прогресс, обложка и анимации.", keywords: ["медиаплеер", "музыкальный плеер", "воспроизведение", "трек", "композиция", "музыка", "media player", "обложка трека"] },
     { id: "mopidy", defaultLabel: "Mopidy", groupId: "modules", description: "Настройки Mopidy, отображение состояния, времени и иконок.", keywords: ["музыкальный сервер", "сервер музыки", "управление музыкой", "mopidy server"] },
@@ -47,6 +48,7 @@ var OTHER_PAGE_DEFINITIONS = [
     { id: "time", saveScope: "clock", subTabs: [] },
     { id: "dashboard", saveScope: "dashboard", subTabs: [] },
     { id: "general", saveScope: "", subTabs: ["Профили", "Хранилища"] },
+    { id: "hotkeys", saveScope: "hotkeys", subTabs: ["Лаунчер", "Окно настроек", "Dashboard"] },
     { id: "interface", saveScope: "general", subTabs: [] },
     { id: "timers", saveScope: "timer", subTabs: ["Основные", "Окно окончания", "Иконки", "Разметка", "Анимации", "Опции таймера"] },
     { id: "player", saveScope: "player", subTabs: ["Общее", "Тишина", "Оставшееся время", "Метаданные", "Иконки", "Прогресс", "Обложка и фон", "Анимация"] },
@@ -343,6 +345,11 @@ function hasOtherPageId(id) {
 // canonical subtab order below; keep aliases narrow enough to avoid making
 // unrelated controls match generic words such as "время" or "цвет".
 var SUBTAB_KEYWORDS = {
+    hotkeys: [
+        ["показать или скрыть лаунчер", "открыть лаунчер", "переключение вкладок лаунчера", "избранное эмодзи", "команда nix", "добавить пакет"],
+        ["открыть настройки", "закрыть окно настроек", "поиск настроек", "следующее совпадение", "перемещение окна настроек"],
+        ["открыть dashboard", "панель dashboard", "история уведомлений", "открыть историю уведомлений", "открыть историю", "вернуться из истории", "закрыть dashboard", "редактирование карточек", "режим редактирования карточек", "не беспокоить", "dnd", "режим тишины", "переключить уведомления"]
+    ],
     general: [
         ["наборы настроек", "предустановки", "переключить профиль", "presets"],
         ["файлы настроек", "каталог конфигурации", "пути хранения", "директории данных"]

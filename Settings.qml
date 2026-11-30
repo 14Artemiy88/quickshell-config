@@ -505,10 +505,12 @@ QtObject {
             // palette, so activeTheme must be considered in addition to colors.
             return hasAny(["activeTheme"]) || ["general", "clock", "timer", "player", "weather", "cava", "cpu", "network", "volume", "osd", "calendar", "settingsWindow", "mopidy", "launcher", "dashboard", "notifications", "modules"].some(function(item) {
                 return hasResetChanges(item)
-            }) || hasResetChanges("colors", colorNames)
+            }) || hasResetChanges("hotkeys") || hasResetChanges("colors", colorNames)
         }
         if (scope === "general")
             return hasAny(["font", "fontSize", "fontScale", "uiScale", "ledFont", "frameBorderWidth", "frameRadius", "cornerRadiusScale", "buttonBordersEnabled", "inputBordersEnabled", "popupBordersEnabled", "cardBordersEnabled", "backgroundBlurRadius"])
+        if (scope === "hotkeys")
+            return hasAny(["hotkeyBindings"])
         if (scope === "osd")
             return hasAny(["osdIntegrateWithNotifications"])
                 || hasPrefixed(["volumeOsd", "animationVolumeOsd", "playerOsd", "animationPlayerOsd", "notificationsDndOsd", "animationNotificationsDndOsd"])
@@ -587,6 +589,7 @@ QtObject {
     function resetCavaSettings() { SettingsResets.resetCavaSettings(root, Config) }
 
     function resetGeneralSettings() { SettingsResets.resetGeneralSettings(root, Config) }
+    function resetHotkeysSettings() { SettingsResets.resetHotkeysSettings(root, Config) }
 
 
     function resetSettingsWindow() { SettingsResets.resetSettingsWindow(root, Config) }

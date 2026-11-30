@@ -19,6 +19,10 @@ Item {
     property bool settingsNavigationReady: false
     property alias profileController: settingsProfileController
     readonly property bool quickSaveProfileAvailable: profileController.canSaveScope("all")
+    readonly property bool hotkeyCaptureActive: settingsPageContent && settingsPageContent.hotkeyCaptureActive
+    property string hotkeyBackendStatus: ""
+    property string hotkeyBackendStatusState: ""
+    property var hotkeyActionBackendStates: ({})
     readonly property string currentPageSaveScope: SettingsPageRegistry.saveScopeForPageId(
         root.currentPageId, root.currentPageSubTabIndex)
     readonly property bool quickSavePageAvailable: profileController.canSaveScope(root.currentPageSaveScope)
@@ -32,24 +36,6 @@ Item {
     signal settingsMoveRequested()
     signal closeRequested()
     clip: true
-
-    Shortcut {
-        sequence: "Esc"
-        enabled: !root.settingsMoveMode
-        onActivated: root.closeRequested()
-    }
-
-    Shortcut {
-        sequence: "F3"
-        enabled: !root.settingsMoveMode && root.settingsSearchQuery.trim().length > 0
-        onActivated: settingsSearchController.cycleSettingsSearchMatch(1)
-    }
-
-    Shortcut {
-        sequence: "Shift+F3"
-        enabled: !root.settingsMoveMode && root.settingsSearchQuery.trim().length > 0
-        onActivated: settingsSearchController.cycleSettingsSearchMatch(-1)
-    }
 
     SettingsProfileController {
         id: settingsProfileController

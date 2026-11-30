@@ -142,17 +142,19 @@ QtObject {
             dashboard: ["dashboard"],
             launcher: ["launcher", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications"],
             notifications: ["notifications", "notificationsDnd"],
-            general: ["general"]
+            general: ["general", "hotkeys"]
         })
     })
     property var settingsTabLabels: ({
-        modules: "Модули", time: "Часы", dashboard: "Dashboard", themes: "Темы", interface: "Интерфейс", general: "Общие", timers: "Таймеры",
+        modules: "Модули", time: "Часы", dashboard: "Dashboard", themes: "Темы", interface: "Интерфейс", general: "Общие", hotkeys: "Горячие клавиши", timers: "Таймеры",
         player: "Плеер", mopidy: "Mopidy", weather: "Погода", cava: "CAVA",
         cpuRam: "CPU/RAM", network: "Сеть", volume: "Громкость", osd: "OSD", calendar: "Календарь",
         launcher: "Общее", launcherSearch: "Поиск", launcherTabs: "Вкладки", launcherProjects: "Проекты", launcherActions: "Действия", launcherAnimation: "Анимация", launcherApplications: "Приложения", notifications: "Уведомления", notificationsDnd: "Не беспокоить", settingsWindow: "Окно настроек"
     })
     // Remember expanded/collapsed state for the multi-page sidebar groups.
     property var settingsNavigationCollapsedGroups: ({ appearance: false, modules: false, launcher: false, notifications: false })
+    // User-editable local action bindings; empty means keep each registry default.
+    property var hotkeyBindings: ({})
     // Last selected Settings page is a standalone UI preference, not a profile setting.
     property string settingsLastActivePageId: "interface"
     // Shared compositor blur radius used by every independently enabled module.

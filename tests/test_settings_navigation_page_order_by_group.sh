@@ -50,7 +50,7 @@ function body(name) {
 let order = registry.defaultNavigationOrder();
 const flat = registry.flattenNavigationOrder(order);
 const items = registry.navigationItemsForOrder(flat, {});
-assert.strictEqual(items.length, 26, 'all 26 pages are available in the editor model');
+assert.strictEqual(items.length, 27, 'all 27 pages are available in the editor model');
 for (const item of items) {
   assert.strictEqual(item.groupId, registry.navigationGroupIdForTabId(item.id), `${item.id} carries its canonical group ID`);
 }
@@ -88,8 +88,8 @@ assert.deepStrictEqual(Array.from(order.pagesByGroup.appearance), ['themes', 'in
   'appearance page order remains unchanged');
 assert.deepStrictEqual(Array.from(order.pagesByGroup.dashboard), ['dashboard'],
   'singleton Dashboard frame remains unchanged');
-assert.deepStrictEqual(Array.from(order.pagesByGroup.general), ['general'],
-  'singleton General frame remains unchanged');
+assert.deepStrictEqual(Array.from(order.pagesByGroup.general), ['general', 'hotkeys'],
+  'General keeps profile/storage and Hotkeys pages in the same group');
 assert.strictEqual(saveCount, 1, 'successful page move is persisted once');
 
 const beforeInvalid = JSON.stringify(order);

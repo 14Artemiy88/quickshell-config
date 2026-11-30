@@ -3591,17 +3591,6 @@ PanelWindow {
         }
     }
 
-    Shortcut {
-        sequence: "Esc"
-        enabled: root.open && root.historyViewActive
-        onActivated: root.historyViewActive = false
-    }
-    Shortcut {
-        sequence: "Esc"
-        enabled: root.open && !root.historyViewActive
-        onActivated: root.closeRequested()
-    }
-
     component UsageMeter: ColumnLayout {
         id: usageMeter
         property string label: ""

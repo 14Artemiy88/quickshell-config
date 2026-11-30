@@ -34,7 +34,7 @@ const defaults = {
       dashboard:['dashboard'],
       launcher:['launcher','launcherSearch','launcherTabs','launcherProjects','launcherActions','launcherAnimation','launcherApplications'],
       notifications:['notifications','notificationsDnd'],
-      general:['general']
+      general:['general','hotkeys']
     }
   }
 };

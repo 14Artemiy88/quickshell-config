@@ -9,6 +9,7 @@ import "services"
 import "components/primitives" as Primitives
 import "components/notifications" as NotificationComponents
 import "components/osd"
+import "components/hotkeys"
 
 ShellRoot {
     id: shell
@@ -151,15 +152,6 @@ ShellRoot {
                 shell.mopidyVisible = false
                 shell.mopidyTopReveal = false
             }
-        }
-    }
-
-    Shortcut {
-        sequence: "Esc"
-        enabled: shell.settingsMoveMode
-        onActivated: {
-            shell.settingsMoveMode = false
-            shell.settingsVisible = true
         }
     }
 
@@ -1008,6 +1000,14 @@ ShellRoot {
             shell.settingsMoveMode = false
             shell.settingsVisible = true
         }
+    }
+
+    HotkeyManager {
+        id: hotkeyManager
+        shellHost: shell
+        settingsHost: settingsWidget
+        dashboardHost: dashboardPanel
+        launcherHost: launcherLoader.status === Loader.Ready ? launcherLoader.item : null
     }
 
 }

@@ -1,0 +1,286 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Opt-in local benchmark for System Monitor collectors. This tool is not part
+# of the shell runtime and writes all collector state into a private temp dir.
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+SYSTEM_MONITOR="$ROOT/scripts/system_monitor"
+
+usage() {
+    cat <<'USAGE'
+Usage: benchmark-system-monitor
+
+Measures System Monitor collector combinations using the current machine's
+process table and runtime tools. It performs warm-up runs, then reports median,
+p95, min and max wall time for CPU, RAM, individual collectors, all collectors
+and (when readable) the currently configured collector set.
+
+The report also identifies the desktop session, saved System Monitor module
+switches and configured polling interval. Saved settings are read-only; no
+configuration file is modified.
+
+Optional environment variables:
+  SYSTEM_MONITOR_BENCH_RUNS          measured runs per mode (default: 30)
+  SYSTEM_MONITOR_BENCH_WARMUPS       warm-up runs per mode (default: 5)
+  SYSTEM_MONITOR_BENCH_SETTINGS_FILE override settings.json path for diagnostics
+USAGE
+}
+
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
+    usage
+    exit 0
+fi
+if (($# > 0)); then
+    usage >&2
+    exit 2
+fi
+
+validate_count() {
+    local name="$1" value="$2" min="$3" max="$4"
+    [[ "$value" =~ ^[0-9]+$ ]] || {
+        printf 'benchmark-system-monitor: %s must be an integer\n' "$name" >&2
+        exit 2
+    }
+    # Normalize decimal input before arithmetic to avoid Bash octal parsing.
+    while [[ ${#value} -gt 1 && "$value" == 0* ]]; do value="${value#0}"; done
+    (( 10#$value >= min && 10#$value <= max )) || {
+        printf 'benchmark-system-monitor: %s must be in %s..%s\n' "$name" "$min" "$max" >&2
+        exit 2
+    }
+    printf '%s' "$((10#$value))"
+}
+
+RUNS="$(validate_count SYSTEM_MONITOR_BENCH_RUNS "${SYSTEM_MONITOR_BENCH_RUNS:-30}" 1 200)"
+WARMUPS="$(validate_count SYSTEM_MONITOR_BENCH_WARMUPS "${SYSTEM_MONITOR_BENCH_WARMUPS:-5}" 0 100)"
+
+if [[ ! -x "$SYSTEM_MONITOR" ]]; then
+    printf 'benchmark-system-monitor: executable not found: %s\n' "$SYSTEM_MONITOR" >&2
+    exit 1
+fi
+if [[ "${EPOCHREALTIME:-}" =~ ^[0-9]+\.[0-9]+$ ]]; then
+    CLOCK_SOURCE='Bash EPOCHREALTIME (builtin)'
+else
+    DATE_CLOCK_PROBE="$(date +%s%N 2>/dev/null || true)"
+    [[ "$DATE_CLOCK_PROBE" =~ ^[0-9]{19}$ ]] || {
+        printf 'benchmark-system-monitor: a high-resolution clock is required; use Bash 5+ or GNU date with %%N support\n' >&2
+        exit 1
+    }
+    CLOCK_SOURCE='GNU date +%s%N fallback (older Bash)'
+fi
+
+# Mirror scripts/env path resolution without sourcing it: a diagnostic run must
+# not trigger config migrations or create the user's XDG directories.
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+[[ "$CONFIG_HOME" == /* ]] || CONFIG_HOME="$HOME/.config"
+CONFIG_DIR="${QS_CONFIG_DIR:-$CONFIG_HOME/quickshell-widgets}"
+if [[ "$CONFIG_DIR" != /* ]]; then CONFIG_DIR="$HOME/.config/quickshell-widgets"; fi
+SETTINGS_PATH="${SYSTEM_MONITOR_BENCH_SETTINGS_FILE:-$CONFIG_DIR/settings.json}"
+if [[ -z "${SYSTEM_MONITOR_BENCH_SETTINGS_FILE:-}" && -r "$CONFIG_DIR/.storage-paths.conf" ]]; then
+    while IFS= read -r registry_line || [[ -n "$registry_line" ]]; do
+        case "$registry_line" in
+            settings=*)
+                registry_path="${registry_line#settings=}"
+                [[ "$registry_path" == /* ]] && SETTINGS_PATH="$registry_path"
+                ;;
+        esac
+    done < "$CONFIG_DIR/.storage-paths.conf"
+fi
+
+# Settings.qml defaults all five System Monitor module switches to true;
+# SettingsDefaults.js supplies the default 2000 ms polling interval.
+SETTINGS_SOURCE="defaults (settings.json missing)"
+CONFIG_VALID=1
+SYSTEM_MONITOR_INTERVAL=2000
+TOP_APPS_CPU=1
+TOP_APPS_RAM=1
+NETWORK_STAT=1
+VOLUMES=1
+NETWORKS=1
+TOP_APPS_REMAINDER=1
+
+read_saved_settings() {
+    local parsed
+    command -v jq >/dev/null 2>&1 || return 2
+    parsed="$(jq -er '
+        def default_true($value): if $value == null then true else $value end;
+        . as $settings
+        | ($settings.activeProfile // "") as $active
+        | (if $settings.settingsPersistenceFormat == "profile-overrides-v1" then
+                (($settings.profiles // {})[$active] // {}) as $profile
+                | (($profile.modules // {}) + (($settings.profileOverrides.modules // {}) | if type == "object" then . else {} end)) as $modules
+                | {
+                    interval: ($settings.profileOverrides.systemMonitorInterval // $profile.systemMonitorInterval // 2000),
+                    cpu: default_true($modules.topAppsCpu),
+                    ram: default_true($modules.topAppsRam),
+                    net: default_true($modules.networkStat),
+                    volumes: default_true($modules.volumes),
+                    networks: default_true($modules.networks),
+                    remainder: default_true(if $settings.profileOverrides.topAppsShowSystemRemainder != null then $settings.profileOverrides.topAppsShowSystemRemainder else $profile.topAppsShowSystemRemainder end)
+                  }
+            else
+                ($settings.modules // {}) as $modules
+                | {
+                    interval: ($settings.systemMonitorInterval // 2000),
+                    cpu: default_true($modules.topAppsCpu),
+                    ram: default_true($modules.topAppsRam),
+                    net: default_true($modules.networkStat),
+                    volumes: default_true($modules.volumes),
+                    networks: default_true($modules.networks),
+                    remainder: default_true($settings.topAppsShowSystemRemainder)
+                  }
+            end)
+        | [(.interval | tonumber), (.cpu | tostring), (.ram | tostring), (.net | tostring),
+           (.volumes | tostring), (.networks | tostring), (.remainder | tostring)]
+        | @tsv
+    ' "$SETTINGS_PATH" 2>/dev/null)" || return 1
+    IFS=$'\t' read -r SYSTEM_MONITOR_INTERVAL cpu_value ram_value net_value volumes_value networks_value remainder_value <<< "$parsed"
+    [[ "$SYSTEM_MONITOR_INTERVAL" =~ ^[0-9]+([.][0-9]+)?$ ]] || return 1
+    # SettingsApplyBehaviour clamps the persisted value to 200..10000 ms.
+    if awk -v n="$SYSTEM_MONITOR_INTERVAL" 'BEGIN { exit !(n < 200 || n > 10000) }'; then
+        if awk -v n="$SYSTEM_MONITOR_INTERVAL" 'BEGIN { exit !(n < 200) }'; then SYSTEM_MONITOR_INTERVAL=200; else SYSTEM_MONITOR_INTERVAL=10000; fi
+    fi
+    [[ "$cpu_value" == true ]] && TOP_APPS_CPU=1 || TOP_APPS_CPU=0
+    [[ "$ram_value" == true ]] && TOP_APPS_RAM=1 || TOP_APPS_RAM=0
+    [[ "$net_value" == true ]] && NETWORK_STAT=1 || NETWORK_STAT=0
+    [[ "$volumes_value" == true ]] && VOLUMES=1 || VOLUMES=0
+    [[ "$networks_value" == true ]] && NETWORKS=1 || NETWORKS=0
+    [[ "$remainder_value" == true ]] && TOP_APPS_REMAINDER=1 || TOP_APPS_REMAINDER=0
+    return 0
+}
+
+if [[ -e "$SETTINGS_PATH" || -L "$SETTINGS_PATH" ]]; then
+    if [[ -f "$SETTINGS_PATH" && -r "$SETTINGS_PATH" ]] && read_saved_settings; then
+        SETTINGS_SOURCE='saved settings.json (effective active profile + overrides)'
+    else
+        SETTINGS_SOURCE='unavailable (settings.json unreadable or invalid)'
+        CONFIG_VALID=0
+    fi
+fi
+
+DESKTOP_SESSION="${XDG_CURRENT_DESKTOP:-${XDG_SESSION_DESKTOP:-unknown}}"
+SESSION_TYPE="${XDG_SESSION_TYPE:-unknown}"
+if [[ "${KDE_FULL_SESSION:-}" == true || -n "${KDE_SESSION_VERSION:-}" || "$DESKTOP_SESSION" =~ [Kk][Dd][Ee] ]]; then
+    KDE_STATUS='detected'
+else
+    KDE_STATUS='not detected'
+fi
+if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then WAYLAND_STATUS='yes'; else WAYLAND_STATUS='no'; fi
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/quickshell-system-monitor-bench.XXXXXX")" || exit 1
+chmod 700 "$WORK"
+mkdir -m 700 "$WORK/runtime"
+export XDG_RUNTIME_DIR="$WORK/runtime"
+trap 'rm -rf -- "$WORK"' EXIT
+
+PROCESS_COUNT="$(ps -e --no-headers 2>/dev/null | awk 'END { print NR + 0 }')"
+
+now_us() {
+    local destination="$1" seconds fraction timestamp
+    if [[ "${EPOCHREALTIME:-}" =~ ^[0-9]+\.[0-9]+$ ]]; then
+        IFS='.' read -r seconds fraction <<< "$EPOCHREALTIME"
+        fraction="${fraction}000000"
+        fraction="${fraction:0:6}"
+        printf -v "$destination" '%s' "$((10#$seconds * 1000000 + 10#$fraction))"
+        return 0
+    fi
+    timestamp="$(date +%s%N 2>/dev/null)" || return 1
+    [[ "$timestamp" =~ ^[0-9]{19}$ ]] || return 1
+    printf -v "$destination" '%s' "$((10#$timestamp / 1000))"
+}
+
+format_ms() {
+    local value="$1"
+    printf '%d.%03d' "$((value / 1000))" "$((value % 1000))"
+}
+
+run_mode() {
+    local label="$1"
+    shift
+    local -a args=("$@") samples=() sorted=()
+    local start end elapsed i j temp median p95_index p95
+
+    for ((i = 0; i < WARMUPS; i++)); do
+        "$SYSTEM_MONITOR" "${args[@]}" >/dev/null 2>&1 || {
+            printf 'benchmark-system-monitor: warm-up failed for %s\n' "$label" >&2
+            return 1
+        }
+    done
+    for ((i = 0; i < RUNS; i++)); do
+        now_us start
+        "$SYSTEM_MONITOR" "${args[@]}" >/dev/null 2>&1 || {
+            printf 'benchmark-system-monitor: measurement failed for %s\n' "$label" >&2
+            return 1
+        }
+        now_us end
+        elapsed=$((end - start))
+        (( elapsed >= 0 )) || elapsed=0
+        samples+=("$elapsed")
+    done
+
+    sorted=("${samples[@]}")
+    for ((i = 0; i < ${#sorted[@]}; i++)); do
+        for ((j = i + 1; j < ${#sorted[@]}; j++)); do
+            if (( sorted[j] < sorted[i] )); then
+                temp="${sorted[i]}"
+                sorted[i]="${sorted[j]}"
+                sorted[j]="$temp"
+            fi
+        done
+    done
+
+    if (( RUNS % 2 == 1 )); then
+        median="${sorted[RUNS / 2]}"
+    else
+        median=$(((sorted[RUNS / 2 - 1] + sorted[RUNS / 2]) / 2))
+    fi
+    p95_index=$(((RUNS * 95 + 99) / 100 - 1))
+    (( p95_index >= 0 )) || p95_index=0
+    p95="${sorted[p95_index]}"
+
+    printf '%-20s %9s %9s %9s %9s\n' \
+        "$label" "$(format_ms "$median")" "$(format_ms "$p95")" \
+        "$(format_ms "${sorted[0]}")" "$(format_ms "${sorted[RUNS - 1]}")"
+}
+
+printf 'System Monitor benchmark (wall time, milliseconds)\n'
+printf 'Clock: %s\n' "$CLOCK_SOURCE"
+if [[ "$CLOCK_SOURCE" == GNU* ]]; then
+    printf 'Timing caveat: GNU date fallback may add small boundary jitter; compare runs using the same clock source.\n'
+fi
+printf 'Desktop: %s | KDE/Plasma: %s | session: %s | Wayland display: %s\n' \
+    "$DESKTOP_SESSION" "$KDE_STATUS" "$SESSION_TYPE" "$WAYLAND_STATUS"
+printf 'Processes: %s | warmups: %s | measured runs: %s\n' "$PROCESS_COUNT" "$WARMUPS" "$RUNS"
+if (( CONFIG_VALID )); then
+    printf 'Settings: %s | System Monitor polling interval: %s ms\n' "$SETTINGS_SOURCE" "$SYSTEM_MONITOR_INTERVAL"
+    printf 'Configured collectors: Top Apps CPU=%s, Top Apps RAM=%s, Network Stat=%s, Volumes=%s, Networks=%s\n' \
+        "$TOP_APPS_CPU" "$TOP_APPS_RAM" "$NETWORK_STAT" "$VOLUMES" "$NETWORKS"
+else
+    printf 'Settings: %s\n' "$SETTINGS_SOURCE"
+    printf 'Configured collectors: unavailable\n'
+fi
+printf '%-20s %9s %9s %9s %9s\n' 'Collector set' 'Median' 'p95' 'Min' 'Max'
+
+run_mode 'CPU only'       1 0 0 0 1 0 1 'System'
+run_mode 'RAM only'       1 0 0 0 0 1 1 'System'
+run_mode 'Network stat'   0 1 0 0 0 0 1 'System'
+run_mode 'Volumes'        0 0 1 0 0 0 1 'System'
+run_mode 'Connections'    0 0 0 1 0 0 1 'System'
+run_mode 'All enabled'    1 1 1 1 1 1 1 'System'
+
+if (( CONFIG_VALID )); then
+    top_apps_any=0
+    (( TOP_APPS_CPU == 1 || TOP_APPS_RAM == 1 )) && top_apps_any=1
+    if (( top_apps_any || NETWORK_STAT || VOLUMES || NETWORKS )); then
+        run_mode 'Configured enabled' "$top_apps_any" "$NETWORK_STAT" "$VOLUMES" "$NETWORKS" \
+            "$TOP_APPS_CPU" "$TOP_APPS_RAM" "$TOP_APPS_REMAINDER" 'System'
+    else
+        printf 'Configured enabled     (no active collectors; runtime poller is idle)\n'
+    fi
+else
+    printf 'Configured enabled     (skipped; saved module switches are unavailable)\n'
+fi
+
+printf '\nState and caches were isolated in a temporary XDG_RUNTIME_DIR and removed on exit.\n'
+printf 'Saved module switches are diagnostic inputs; unsaved in-memory QML changes are not observable by this standalone tool.\n'
+printf 'These numbers are local measurements, not CI thresholds or Plasma-runtime guarantees.\n'

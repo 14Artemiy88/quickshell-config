@@ -8,8 +8,8 @@
 
 - **Desktop widgets:** clock with independent typography controls for time, date, and weekday, CPU/RAM and Top Apps, network traffic and connections, audio volume and streams, CAVA, calendar notes and marks, current weather and forecasts, timers and alarms, Player, Mopidy, and desktop notifications.
 - **Dashboard:** configurable Today, System, Network, Weather, and Media cards with independent visibility, ordering, sizing, responsive columns, and an in-panel editing mode.
-- **Launcher:** applications, Run, windows, clipboard, power, network, packages, Pass, projects, and calculator, plus custom actions and multi-source search. Built-in navigation entries can be independently hidden from the `>` palette. Saved custom actions use the separate `:` prefix (bare `:` lists all complete records), and the palette stays dedicated to built-in navigation.
-- **Settings:** grouped navigation, searchable controls, draggable page ordering, reusable controls, and module-specific pages.
+- **Launcher:** applications, Run, windows, clipboard, power, network, packages, Pass, projects, and calculator, plus custom actions and multi-source search. The `>emoji` picker contains emoji only; the separate `>u` picker searches curated Unicode symbols by name or `U+codepoint`. Favorites and recents share storage but remain filtered by picker type. Built-in navigation entries can be independently hidden from the `>` palette. Saved custom actions use the separate `:` prefix (bare `:` lists all complete records), and the palette stays dedicated to built-in navigation.
+- **Settings:** grouped navigation, searchable controls, draggable page ordering, reusable controls, module-specific pages, and editable application-local shortcuts for supported Shell, Settings, and Dashboard actions. Shortcut bindings are saved in the active profile and are not registered with the compositor.
 - **Notification sender identity:** DND and history-exclusion rules prefer exact desktop IDs; legacy app-name aliases are retained only while uniquely resolvable. Different desktop IDs with the same app name remain independent, and ambiguous name-only senders are not guessed. The per-app `notificationsHistoryIgnoredApps` rule affects only history snapshots (including `replacesId` updates), never popup visibility or the two DND suppression rules; existing history entries are not retroactively deleted.
 - **Profiles and themes:** named profiles, scoped Save/Reset, built-in palettes, and custom color themes.
 - **OSD:** shared on-screen indicators for system volume/mute, media track changes, and DND state, with independent display duration and animation settings.
@@ -93,7 +93,7 @@ The upload/download traffic widget also consumes the shared `compact` / `regular
 
 ### Launcher search and navigation
 
-- The built-in command palette uses the `>` prefix. Dashboard can be opened with `>dashboard`, `>overview`, or `>обзор`. Saved custom actions use the separate `:` prefix and remain independent from built-in navigation.
+- The built-in command palette uses the `>` prefix. Dashboard can be opened with `>dashboard`, `>overview`, or `>обзор`. Use `>emoji` for emoji only and `>u` for curated Unicode symbols, including exact `U+codepoint` lookup. Saved custom actions use the separate `:` prefix and remain independent from built-in navigation.
 - Fuzzy search for saved custom actions, color schemes, and wallpapers has independent settings in **Settings → Launcher → Search**. The action-search switch controls saved custom actions; the **Schemes setting** and **Wallpapers setting** independently control matching for color schemes and wallpapers.
 - Dynamic color schemes include `Fruit Salad` and `Tonal Spot`. Use `>scheme variants` to open the variant picker; `>variant` is a shorter alias.
 - Optional Vim-style navigation is disabled by default. When enabled, `Ctrl+J`/`Ctrl+N` move down and `Ctrl+K`/`Ctrl+P` move up.
@@ -109,14 +109,14 @@ qs -c <path-to-configuration> ipc call dashboard toggle
 
 ### Requirements
 
-**Required:** Quickshell with Qt Quick/Wayland support, Bash, and `jq`. Network requests and individual integrations also use `curl`, `file`, Python 3, and standard Linux utilities.
+**Required:** Quickshell with Qt Quick/Wayland support, Bash, and `jq`. Network requests and individual integrations also use `curl`, `file`, and standard Linux utilities. Python 3 is not required to run the shell.
 
 Optional integrations may require:
 
 | Feature | Dependencies |
 |---|---|
 | CAVA | `cava` |
-| Networking | NetworkManager and `nmcli` |
+| Networking | NetworkManager, `nmcli`, and `timeout` from GNU coreutils (bounds connection refresh time) |
 | Audio volume | `pactl` and/or `wpctl` |
 | Player | D-Bus/MPRIS and a supported media player; some backends use `playerctl` |
 | Mopidy | A running Mopidy server with its HTTP JSON-RPC API |
@@ -159,7 +159,7 @@ Run the static and fixture-based regression suite from the repository root:
 bash CHECK.sh
 ```
 
-Test dependencies: `jq`, `curl`, `file`, Python 3, Node.js, and `gawk`. The suite does not launch a graphical Quickshell session, so visually verify QML changes in the target environment. Add every new `tests/*.sh` script to `CHECK.sh`.
+The current test suite uses `jq`, `curl`, `file`, Python 3 (temporarily, only for 302 legacy test scripts; being removed across v1662–v1670), Node.js, and `gawk`. Python usage in tests is being phased out; it is not needed to run the shell itself. The suite does not launch a graphical Quickshell session, so visually verify QML changes in the target environment. Add every new `tests/*.sh` script to `CHECK.sh`.
 
 ### License
 

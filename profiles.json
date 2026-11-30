@@ -693,8 +693,12 @@
         },
         "settingsTabLabels": {
             "modules": " Модули",
+            "time": "󱑌 Часы",
+            "dashboard": "󰨝 Dashboard",
             "themes": "󰸌 Темы",
+            "interface": "󰛖 Интерфейс",
             "general": " Общие",
+            "hotkeys": " Горячие клавиши",
             "timers": "󰁫 Таймеры",
             "player": " Плеер",
             "mopidy": " Mopidy",
@@ -706,7 +710,13 @@
             "calendar": " Календарь",
             "launcher": "󰌧 Лаунчер",
             "notifications": "󰍥 Уведомления",
+            "notificationsDnd": "История",
             "settingsWindow": "󰒓 Окно настроек"
+        },
+        "hotkeyBindings": {
+            "shell.toggleLauncher": "Meta+Space",
+            "shell.openSettings": "Ctrl+Meta",
+            "shell.openDashboard": "Alt+Meta"
         },
         "dashboardVisibleCards": [
             "system",
@@ -1035,6 +1045,8 @@
         "launcherFavoriteApps": [
             "zen"
         ],
+        "clockWeekdayFont": "Pixel LCD7",
+        "clockWeekdayFontSize": 14,
         "clockPaddingY": 2,
         "clockTimeOffsetY": 2,
         "clockDetailsRightPadding": 8,

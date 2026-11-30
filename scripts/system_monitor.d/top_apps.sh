@@ -6,6 +6,57 @@ TOP_APPS_SCRIPT_DIR="${TOP_APPS_SCRIPT_PATH%/*}"
 [[ "$TOP_APPS_SCRIPT_DIR" != "$TOP_APPS_SCRIPT_PATH" ]] || TOP_APPS_SCRIPT_DIR=.
 source "$TOP_APPS_SCRIPT_DIR/../cpu_stats.d/common.sh"
 
+
+# Optional, opt-in profiling hooks used only by scripts/diagnostics/profile-top-apps-cpu.
+# They are inert during normal System Monitor polling unless TOP_APPS_PROFILE_FILE
+# and TOP_APPS_PROFILE_RUN_ID are explicitly provided by that diagnostic.
+_top_apps_profile_enabled() {
+    [[ -n "${TOP_APPS_PROFILE_FILE:-}" && -n "${TOP_APPS_PROFILE_RUN_ID:-}" ]]
+}
+
+_top_apps_profile_clock() {
+    local output_var="${1:-}" seconds fraction timestamp
+    _top_apps_profile_enabled || return 0
+    [[ -n "$output_var" && "$output_var" =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ ]] || return 0
+
+    # A date subprocess at every profiling boundary can dominate a hot poll
+    # on older Bash. In whole-call-only mode, retain only the two outer timing
+    # reads; per-stage metrics are intentionally omitted.
+    if [[ "${TOP_APPS_PROFILE_WHOLE_CALL_ONLY:-0}" == 1 && \
+          "$output_var" != profile_total_start && "$output_var" != profile_total_end ]]; then
+        return 0
+    fi
+
+    # Bash 5 exposes EPOCHREALTIME as a builtin variable. On older Bash
+    # releases use GNU date's nanosecond format; keep this fallback strictly
+    # inside opt-in profiling so ordinary System Monitor polling is unchanged.
+    if [[ "${EPOCHREALTIME:-}" =~ ^[0-9]+\.[0-9]+$ ]]; then
+        IFS='.' read -r seconds fraction <<< "$EPOCHREALTIME"
+        fraction="${fraction}000000"
+        fraction="${fraction:0:6}"
+        [[ "$seconds" =~ ^[0-9]+$ && "$fraction" =~ ^[0-9]{6}$ ]] || return 0
+        printf -v "$output_var" '%s' "$((10#$seconds * 1000000 + 10#$fraction))"
+        return 0
+    fi
+
+    # This date process is diagnostic overhead, not a collector dependency.
+    # Count it separately so the reported production command inventory stays
+    # comparable with Bash 5 runs that use the builtin clock.
+    _top_apps_profile_exec date
+    timestamp="$(date +%s%N 2>/dev/null)" || return 0
+    [[ "$timestamp" =~ ^[0-9]{19}$ ]] || return 0
+    printf -v "$output_var" '%s' "$((10#$timestamp / 1000))"
+}
+
+_top_apps_profile_record() {
+    _top_apps_profile_enabled || return 0
+    printf '%s\t%s\t%s\n' "$TOP_APPS_PROFILE_RUN_ID" "$1" "$2" >> "$TOP_APPS_PROFILE_FILE" 2>/dev/null || true
+}
+
+_top_apps_profile_exec() {
+    _top_apps_profile_record "exec_$1" 1
+}
+
 # Process command lines are only needed for plausible IDE roots. Reading just
 # these few /proc/<pid>/cmdline files keeps CPU polling cheaper than adding the
 # full args column for every process to `ps` output. The NUL-separated argv is
@@ -134,11 +185,16 @@ _get_process_snapshot_unlocked() {
     local proc_root="${TOP_APPS_PROC_ROOT:-/proc}"
     local proc_stat_path="${TOP_APPS_PROC_STAT:-/proc/stat}"
     local system_counters previous_system_counters previous_clk_tck current_busy current_total previous_busy previous_total system_load_pct
-    local line pid ppid rss comm cgroup ps_remainder cmdline stat_line stat_rest
+    local line pid ppid rss comm cgroup cmdline stat_line stat_rest
     local current_fd next_state_fd
     local state stat_ppid pgrp session tty_nr tpgid flags minflt cminflt majflt cmajflt
     local utime stime cutime cstime priority nice threads itrealvalue starttime vsize stat_rss
     local ticks
+    local profile_ps_start=0 profile_ps_end=0 profile_walk_start=0 profile_walk_end=0
+    local profile_snapshot_awk_start=0 profile_snapshot_awk_end=0
+    local profile_process_rows=0 profile_proc_stat_reads=0 profile_cmdline_reads=0
+    local profile_enabled=0
+    [[ -n "${TOP_APPS_PROFILE_FILE:-}" && -n "${TOP_APPS_PROFILE_RUN_ID:-}" ]] && profile_enabled=1
     [[ "$want_cpu" == "1" ]] || want_cpu=0
 
     # State lives in XDG_RUNTIME_DIR and is private to the current user.
@@ -153,25 +209,44 @@ _get_process_snapshot_unlocked() {
         if [[ -r "$state_file" ]]; then
             previous_file="$state_file"
         else
+            if (( profile_enabled )); then _top_apps_profile_exec mktemp; fi
             previous_file="$(mktemp "$runtime_dir/top-apps-previous.XXXXXX")" || return 1
             previous_file_is_temp=1
             printf 'T\t-1\n' > "$previous_file"
         fi
+        if (( profile_enabled )); then _top_apps_profile_exec mktemp; fi
         current_file="$(mktemp "$runtime_dir/top-apps-current.XXXXXX")" || {
-            [[ "$previous_file_is_temp" == "1" ]] && rm -f "$previous_file"
+            if [[ "$previous_file_is_temp" == "1" ]]; then
+                if (( profile_enabled )); then _top_apps_profile_exec rm; fi
+                rm -f "$previous_file"
+            fi
             return 1
         }
     fi
+    if (( profile_enabled )); then _top_apps_profile_exec mktemp; fi
     next_state="$(mktemp "$runtime_dir/top-apps-state.XXXXXX")" || {
-        [[ "$previous_file_is_temp" == "1" ]] && rm -f "$previous_file"
-        [[ -z "$current_file" ]] || rm -f "$current_file"
+        if [[ "$previous_file_is_temp" == "1" ]]; then
+            if (( profile_enabled )); then _top_apps_profile_exec rm; fi
+            rm -f "$previous_file"
+        fi
+        if [[ -n "$current_file" ]]; then
+            if (( profile_enabled )); then _top_apps_profile_exec rm; fi
+            rm -f "$current_file"
+        fi
         return 1
     }
 
     if [[ "$want_cpu" == "1" ]]; then
         if ! IFS=' ' read -r uptime _ < /proc/uptime; then
-            [[ "$previous_file_is_temp" == "1" ]] && rm -f "$previous_file"
-            [[ -z "$current_file" ]] || rm -f "$current_file"
+            if [[ "$previous_file_is_temp" == "1" ]]; then
+                if (( profile_enabled )); then _top_apps_profile_exec rm; fi
+                rm -f "$previous_file"
+            fi
+            if [[ -n "$current_file" ]]; then
+                if (( profile_enabled )); then _top_apps_profile_exec rm; fi
+                rm -f "$current_file"
+            fi
+            if (( profile_enabled )); then _top_apps_profile_exec rm; fi
             rm -f "$next_state"
             return 1
         fi
@@ -179,8 +254,15 @@ _get_process_snapshot_unlocked() {
         uptime_fraction="${uptime#*.}00"
         uptime_fraction="${uptime_fraction:0:2}"
         [[ "$uptime_seconds" =~ ^[0-9]+$ && "$uptime_fraction" =~ ^[0-9]{2}$ ]] || {
-            [[ "$previous_file_is_temp" == "1" ]] && rm -f "$previous_file"
-            [[ -z "$current_file" ]] || rm -f "$current_file"
+            if [[ "$previous_file_is_temp" == "1" ]]; then
+                if (( profile_enabled )); then _top_apps_profile_exec rm; fi
+                rm -f "$previous_file"
+            fi
+            if [[ -n "$current_file" ]]; then
+                if (( profile_enabled )); then _top_apps_profile_exec rm; fi
+                rm -f "$current_file"
+            fi
+            if (( profile_enabled )); then _top_apps_profile_exec rm; fi
             rm -f "$next_state"
             return 1
         }
@@ -199,6 +281,7 @@ _get_process_snapshot_unlocked() {
         if [[ "$previous_clk_tck" =~ ^[1-9][0-9]*$ ]]; then
             clk_tck="$previous_clk_tck"
         else
+            if (( profile_enabled )); then _top_apps_profile_exec getconf; fi
             clk_tck="$(getconf CLK_TCK 2>/dev/null || printf '100')"
             [[ "$clk_tck" =~ ^[1-9][0-9]*$ ]] || clk_tck=100
         fi
@@ -232,12 +315,25 @@ _get_process_snapshot_unlocked() {
     # procps-ng exposes the owning cgroup in one snapshot. This lets us
     # attribute live descendants that detached/reparented after launch but
     # still belong to the IDE's systemd application scope.
+    if (( profile_enabled )); then _top_apps_profile_clock profile_ps_start; fi
+    if (( profile_enabled )); then _top_apps_profile_exec ps; fi
     ps_output="$(LC_ALL=C ps -ww --no-header -eo pid,ppid,rss,cgroup,comm 2>/dev/null)" || {
-        [[ "$previous_file_is_temp" == "1" ]] && rm -f "$previous_file"
-        [[ -z "$current_file" ]] || rm -f "$current_file"
+        if [[ "$previous_file_is_temp" == "1" ]]; then
+            if (( profile_enabled )); then _top_apps_profile_exec rm; fi
+            rm -f "$previous_file"
+        fi
+        if [[ -n "$current_file" ]]; then
+            if (( profile_enabled )); then _top_apps_profile_exec rm; fi
+            rm -f "$current_file"
+        fi
+        if (( profile_enabled )); then _top_apps_profile_exec rm; fi
         rm -f "$next_state"
         return 1
     }
+    if (( profile_enabled )); then _top_apps_profile_clock profile_ps_end; fi
+    if (( profile_enabled && profile_ps_end >= profile_ps_start && profile_ps_start > 0 )); then
+        _top_apps_profile_record ps_us "$((profile_ps_end - profile_ps_start))"
+    fi
     # Keep state/snapshot files open during the per-process loop. CPU mode
     # writes a snapshot file for interval calculations; RAM-only mode streams
     # final rows directly and therefore opens only the state file.
@@ -245,22 +341,24 @@ _get_process_snapshot_unlocked() {
         exec {current_fd}>>"$current_file"
     fi
     exec {next_state_fd}>>"$next_state"
+    if (( profile_enabled )); then _top_apps_profile_clock profile_walk_start; fi
     while IFS= read -r line; do
         [[ -n "$line" ]] || continue
-        # `comm` remains the final column so names containing spaces survive.
-        # Fall back to the old four-column ps fixture/output for compatibility
-        # with older procps wrappers and existing external test harnesses.
-        read -r pid ppid rss ps_remainder <<< "$line"
-        read -r cgroup comm <<< "${ps_remainder:-}"
+        # Parse the fixed pid/ppid/rss/cgroup prefix in one read. The final
+        # variable keeps the complete comm value, including embedded spaces.
+        # Four-column legacy output still falls back to comm without cgroup.
+        read -r pid ppid rss cgroup comm <<< "$line"
         if [[ -z "${comm:-}" ]]; then
             comm="${cgroup:-}"
             cgroup='-'
         fi
         [[ "${pid:-}" =~ ^[0-9]+$ && -n "${comm:-}" ]] || continue
         [[ -n "${cgroup:-}" ]] || cgroup='-'
+        if (( profile_enabled )); then profile_process_rows=$((profile_process_rows + 1)); fi
 
         cmdline=''
         if [[ "$want_cpu" == "1" ]] && is_ide_process_candidate "$comm"; then
+            if (( profile_enabled )); then profile_cmdline_reads=$((profile_cmdline_reads + 1)); fi
             read_process_cmdline "$proc_root/$pid/cmdline" cmdline
         fi
 
@@ -273,8 +371,11 @@ _get_process_snapshot_unlocked() {
             continue
         fi
 
-        [[ -r "$proc_root/$pid/stat" ]] || continue
-        IFS= read -r stat_line < "$proc_root/$pid/stat" || continue
+        # Open/read once instead of probing readability first (which performs
+        # a redundant filesystem check for every live PID). A process that
+        # exits between `ps` and this read is naturally skipped here.
+        IFS= read -r stat_line 2>/dev/null < "$proc_root/$pid/stat" || continue
+        if (( profile_enabled )); then profile_proc_stat_reads=$((profile_proc_stat_reads + 1)); fi
 
         # The comm field can contain spaces and parentheses. Strip through its
         # final closing parenthesis; the remaining fields begin at stat field 3.
@@ -289,6 +390,17 @@ _get_process_snapshot_unlocked() {
         printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$comm" "$ticks" "${rss:-0}" "$pid" "$ppid" "$starttime" "$cgroup" "${cmdline:--}" >&"$current_fd"
         printf 'P\t%s\t%s\t%s\n' "$pid" "$starttime" "$ticks" >&"$next_state_fd"
     done <<< "$ps_output"
+    if (( profile_enabled )); then _top_apps_profile_clock profile_walk_end; fi
+    if (( profile_enabled )); then
+        if (( profile_walk_end >= profile_walk_start && profile_walk_start > 0 )); then
+            _top_apps_profile_record proc_walk_us "$((profile_walk_end - profile_walk_start))"
+        fi
+        # Process counters are not timings. Keep them available even when an
+        # older-Bash fallback disables per-stage clock boundaries.
+        _top_apps_profile_record process_rows "$profile_process_rows"
+        _top_apps_profile_record proc_stat_reads "$profile_proc_stat_reads"
+        _top_apps_profile_record cmdline_reads "$profile_cmdline_reads"
+    fi
     if [[ "$want_cpu" == "1" ]]; then
         exec {current_fd}>&-
     fi
@@ -296,7 +408,13 @@ _get_process_snapshot_unlocked() {
 
     if [[ "$want_cpu" == "1" ]]; then
         # 100% means one logical core fully used. PID starttime guards against PID reuse.
+        if (( profile_enabled )); then _top_apps_profile_clock profile_snapshot_awk_start; fi
+        if (( profile_enabled )); then _top_apps_profile_exec awk; fi
         calculate_process_cpu_snapshot "$previous_file" "$current_file" "$now_cs" "$clk_tck"
+        if (( profile_enabled )); then _top_apps_profile_clock profile_snapshot_awk_end; fi
+        if (( profile_enabled && profile_snapshot_awk_end >= profile_snapshot_awk_start && profile_snapshot_awk_start > 0 )); then
+            _top_apps_profile_record snapshot_awk_us "$((profile_snapshot_awk_end - profile_snapshot_awk_start))"
+        fi
     fi
 
     # Replace the prior sample only after collecting a complete new snapshot.
@@ -304,10 +422,18 @@ _get_process_snapshot_unlocked() {
         [[ "$want_cpu" == "1" && -s "$current_file" ]] ||
         [[ "$want_cpu" != "1" && "$ram_rows" -gt 0 ]]
     }; then
+        if (( profile_enabled )); then _top_apps_profile_exec mv; fi
         mv -f -- "$next_state" "$state_file"
     fi
-    [[ "$previous_file_is_temp" == "1" ]] && rm -f "$previous_file"
-    [[ -z "$current_file" ]] || rm -f "$current_file"
+    if [[ "$previous_file_is_temp" == "1" ]]; then
+        if (( profile_enabled )); then _top_apps_profile_exec rm; fi
+        rm -f "$previous_file"
+    fi
+    if [[ -n "$current_file" ]]; then
+        if (( profile_enabled )); then _top_apps_profile_exec rm; fi
+        rm -f "$current_file"
+    fi
+    if (( profile_enabled )); then _top_apps_profile_exec rm; fi
     rm -f "$next_state"
 }
 
@@ -329,6 +455,7 @@ get_process_snapshot() {
             # already created this persistent lock at mode 0600.
             umask 077
             exec 9>"${state_file}.lock" || exit 1
+            if _top_apps_profile_enabled; then _top_apps_profile_exec flock; fi
             flock -x 9 || exit 1
             _get_process_snapshot_unlocked "$want_cpu"
         )
@@ -353,6 +480,7 @@ aggregate_process_rows() {
     # launched an external `sort` plus a shell pipeline stage on every CPU/RAM
     # refresh. The comparator mirrors `sort -t TAB -k2,2nr`: numeric value
     # descending, with the full output row as an ascending C-locale tie-breaker.
+    if _top_apps_profile_enabled; then _top_apps_profile_exec awk; fi
     LC_ALL=C awk -F '\t' -v metric="$metric" -v row_limit="$row_limit" '
         function is_browser_root(name) {
             return name == "zen" || name == "zen-bin" || \
@@ -598,6 +726,7 @@ get_cpu_capacity_percent() {
     fi
 
     if (( count <= 0 )); then
+        if _top_apps_profile_enabled; then _top_apps_profile_exec getconf; fi
         online_cpus="$(getconf _NPROCESSORS_ONLN 2>/dev/null || true)"
         if [[ "$online_cpus" =~ ^[1-9][0-9]*$ ]]; then
             count="$online_cpus"
@@ -661,6 +790,7 @@ calculate_resource_ratio() {
 # both formatted sections in one jq process.
 format_top_apps_rows_tsv() {
     local rows="${1:-}" metric="${2:-cpu}" capacity="${3:-0}"
+    if _top_apps_profile_enabled; then _top_apps_profile_exec awk; fi
     printf '%s\n' "$rows" | LC_ALL=C awk -F '\t' -v metric="$metric" -v capacity="$capacity" '
         BEGIN {
             capacity += 0
@@ -705,6 +835,7 @@ format_top_apps_rows_json() {
 # empty arrays, exactly as before.
 format_top_apps_payload_json() {
     local cpu_rows="${1:-}" mem_rows="${2:-}"
+    if _top_apps_profile_enabled; then _top_apps_profile_exec jq; fi
     jq -cn --arg cpu_rows "$cpu_rows" --arg mem_rows "$mem_rows" '
         def parse_rows($raw):
             if $raw == "" then []
@@ -789,6 +920,7 @@ add_system_cpu_remainder_row() {
     # One AWK process can pass through the visible rows, total their CPU usage,
     # and append the remainder. Previously this helper launched four AWK
     # processes for every CPU Top Apps poll.
+    if _top_apps_profile_enabled; then _top_apps_profile_exec awk; fi
     LC_ALL=C awk -F '\t' -v pct="$load_percent" -v capacity="$capacity" -v label="$label" '
         BEGIN {
             pct += 0
@@ -823,15 +955,31 @@ get_top_apps() {
     local snapshot='' cpu_rows='' mem_rows=''
     local cpu_capacity='' total_memory_kib='' system_cpu_load_pct='0.0000'
     local cpu_formatted_rows='' mem_formatted_rows=''
+    local profile_total_start=0 profile_total_end=0 profile_snapshot_start=0 profile_snapshot_end=0
+    local profile_aggregate_start=0 profile_aggregate_end=0 profile_remainder_start=0 profile_remainder_end=0
+    local profile_format_start=0 profile_format_end=0 profile_json_start=0 profile_json_end=0
+    local profile_enabled=0
+    [[ -n "${TOP_APPS_PROFILE_FILE:-}" && -n "${TOP_APPS_PROFILE_RUN_ID:-}" ]] && profile_enabled=1
 
+    if (( profile_enabled )); then _top_apps_profile_clock profile_total_start; fi
     if [[ "$want_cpu" == "1" || "$want_mem" == "1" ]]; then
+        if (( profile_enabled )); then _top_apps_profile_clock profile_snapshot_start; fi
         snapshot="$(get_process_snapshot "$want_cpu")"
+        if (( profile_enabled )); then _top_apps_profile_clock profile_snapshot_end; fi
+        if (( profile_enabled && profile_snapshot_end >= profile_snapshot_start && profile_snapshot_start > 0 )); then
+            _top_apps_profile_record snapshot_total_us "$((profile_snapshot_end - profile_snapshot_start))"
+        fi
     fi
     if [[ "$want_cpu" == "1" ]]; then
+        if (( profile_enabled )); then _top_apps_profile_clock profile_aggregate_start; fi
         if [[ "$show_remainder" == "1" ]]; then
             cpu_rows="$(printf '%s\n' "$snapshot" | aggregate_process_rows cpu 4)"
         else
             cpu_rows="$(printf '%s\n' "$snapshot" | aggregate_process_rows cpu 5)"
+        fi
+        if (( profile_enabled )); then _top_apps_profile_clock profile_aggregate_end; fi
+        if (( profile_enabled && profile_aggregate_end >= profile_aggregate_start && profile_aggregate_start > 0 )); then
+            _top_apps_profile_record aggregate_awk_us "$((profile_aggregate_end - profile_aggregate_start))"
         fi
         get_cpu_capacity_percent cpu_capacity
         if [[ "$show_remainder" == "1" ]]; then
@@ -840,9 +988,19 @@ get_top_apps() {
             else
                 system_cpu_load_pct='0.0000'
             fi
+            if (( profile_enabled )); then _top_apps_profile_clock profile_remainder_start; fi
             cpu_rows="$(add_system_cpu_remainder_row "$cpu_rows" "$system_cpu_load_pct" "$cpu_capacity" "$remainder_label")"
+            if (( profile_enabled )); then _top_apps_profile_clock profile_remainder_end; fi
+            if (( profile_enabled && profile_remainder_end >= profile_remainder_start && profile_remainder_start > 0 )); then
+                _top_apps_profile_record remainder_awk_us "$((profile_remainder_end - profile_remainder_start))"
+            fi
         fi
+        if (( profile_enabled )); then _top_apps_profile_clock profile_format_start; fi
         cpu_formatted_rows="$(format_top_apps_rows_tsv "$cpu_rows" cpu "$cpu_capacity")"
+        if (( profile_enabled )); then _top_apps_profile_clock profile_format_end; fi
+        if (( profile_enabled && profile_format_end >= profile_format_start && profile_format_start > 0 )); then
+            _top_apps_profile_record format_awk_us "$((profile_format_end - profile_format_start))"
+        fi
     fi
 
     if [[ "$want_mem" == "1" ]]; then
@@ -851,5 +1009,14 @@ get_top_apps() {
         mem_formatted_rows="$(format_top_apps_rows_tsv "$mem_rows" mem "$total_memory_kib")"
     fi
 
+    if (( profile_enabled )); then _top_apps_profile_clock profile_json_start; fi
     format_top_apps_payload_json "$cpu_formatted_rows" "$mem_formatted_rows"
+    if (( profile_enabled )); then _top_apps_profile_clock profile_json_end; fi
+    if (( profile_enabled && profile_json_end >= profile_json_start && profile_json_start > 0 )); then
+        _top_apps_profile_record json_jq_us "$((profile_json_end - profile_json_start))"
+    fi
+    if (( profile_enabled )); then _top_apps_profile_clock profile_total_end; fi
+    if (( profile_enabled && profile_total_end >= profile_total_start && profile_total_start > 0 )); then
+        _top_apps_profile_record top_apps_total_us "$((profile_total_end - profile_total_start))"
+    fi
 }

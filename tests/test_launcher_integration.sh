@@ -2,6 +2,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LAUNCHER="$ROOT/components/launcher/Launcher.qml"
+HOTKEYS="$ROOT/components/hotkeys/HotkeyManager.qml"
+REGISTRY="$ROOT/js/hotkeys/HotkeyRegistry.js"
 NETWORK="$ROOT/components/launcher/modules/common/Network.qml"
 
 # Launcher is loaded lazily and must not require the optional qml-niri plugin.
@@ -30,8 +32,14 @@ grep -q 'niri msg -j windows' "$LAUNCHER"
 grep -q 'niri msg action focus-window' "$LAUNCHER"
 ! grep -q 'import qs.modules.common' "$LAUNCHER"
 ! grep -q 'Qt.quit()' "$LAUNCHER"
-grep -q 'Alt+1..9, 0' "$LAUNCHER"
-[[ "$(grep -Fc 'case Qt.Key_0: shortcutIndex = 9; break' "$LAUNCHER")" -eq 2 ]]
+grep -Fq 'tab shortcuts  Settings → Hotkeys' "$LAUNCHER"
+grep -q 'id: \"launcher.tab.1\"' "$REGISTRY"
+grep -q 'sequence: root.sequenceFor(\"launcher.tab.1\")' "$HOTKEYS"
+grep -q 'sequence: root.sequenceFor(\"launcher.showApps\")' "$HOTKEYS"
+grep -q 'sequence: root.sequenceFor("launcher.emoji.toggleFavorite")' "$HOTKEYS"
+grep -q 'sequence: root.sequenceFor("launcher.nix.openAddCommand")' "$HOTKEYS"
+grep -q 'readonly property bool shortcutSearchFieldFocused: searchField.activeFocus' "$LAUNCHER"
+! grep -q 'event.key === Qt.Key_F' "$LAUNCHER"
 grep -q 'Symbols Nerd Font Mono' "$ROOT/components/launcher/theme/Theme.qml"
 grep -q '^Theme 1.0 Theme.qml$' "$ROOT/components/launcher/theme/qmldir"
 

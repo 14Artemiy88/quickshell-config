@@ -13,6 +13,7 @@ import sys
 dash = Path(sys.argv[1]).read_text()
 shell = Path(sys.argv[2]).read_text()
 readme = Path(sys.argv[3]).read_text()
+manager = (Path(sys.argv[1]).parent / 'hotkeys' / 'HotkeyManager.qml').read_text()
 
 required_dashboard = [
     'PanelWindow {',
@@ -29,8 +30,7 @@ required_dashboard = [
     'mask: Region { item: root.layoutEditMode ? dashboardEditInputRegion : (root.open ? fullInputRegion : null) }',
     'focusable: root.open && !root.layoutEditMode',
     'WlrLayershell.keyboardFocus: root.open && !root.layoutEditMode ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None',
-    'sequence: "Esc"',
-    'root.clock.time',
+        'root.clock.time',
     'root.cpuSource.stats.cpu',
     'readonly property var ramCapacity:',
     'readonly property var systemUptime:',
@@ -97,6 +97,7 @@ required_dashboard = [
 ]
 for item in required_dashboard:
     assert item in dash, f'Dashboard is missing expected feature: {item}'
+assert 'dashboard.backOrClose' in manager and 'sequence: root.sequenceFor("dashboard.backOrClose")' in manager, 'Dashboard Escape behavior must be owned by the centralized hotkey manager rather than a local Shortcut'
 assert dash.count('usedGiB.toFixed(1)') == 2 and dash.count('totalGiB.toFixed(1)') == 2, 'RAM and swap capacity values must retain decimal-point formatting'
 assert 'values.push(value.toFixed(2))' in dash, 'system load averages must retain decimal-point formatting'
 assert 'cpuName === systemRemainderLabel' in dash and 'displayedPercent <= 0' in dash, 'Dashboard must hide the aggregate remainder and zero-rounded top CPU rows'

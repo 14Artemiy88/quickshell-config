@@ -1,4 +1,5 @@
 .pragma library
+.import "LauncherUnicodeSymbols.js" as UnicodeSymbols
 
 // A compact, offline emoji catalog. Search aliases intentionally include both
 // English and Russian terms so the picker works without network or runtime data.
@@ -158,9 +159,11 @@ var EMOJI_ENTRIES = [
     { emoji: "🚀", name: "rocket", category: "Символы", keywords: "space launch ракета космос запуск" }
 ];
 
-function parseQuery(value) {
+// Emoji and Unicode have separate search commands and result kinds. Their
+// favorites/usage remain in the same version-1 store for compatibility.
+function parseScopedQuery(value, prefixPattern) {
     var query = String(value === undefined || value === null ? "" : value).trim();
-    var match = /^(?:emoji|emojis|эмодзи|смайлы)(?:\s+|$)/i.exec(query);
+    var match = prefixPattern.exec(query);
     if (!match)
         return { active: false, query: "", scope: "all" };
 
@@ -179,13 +182,40 @@ function parseQuery(value) {
     return { active: true, query: remainder, scope: scope };
 }
 
-function emptyStateMessage(scope) {
+function parseQuery(value) {
+    return parseScopedQuery(value, /^(?:emoji|emojis|эмодзи|смайлы)(?:\s+|$)/i);
+}
+
+function parseUnicodeQuery(value) {
+    return parseScopedQuery(value, /^(?:u|unicode|юникод)(?:\s+|$)/i);
+}
+
+function emptyStateMessage(scope, catalog) {
     var value = String(scope || "all");
+    var isUnicode = String(catalog || "emoji") === "unicode";
     if (value === "favorites")
-        return "В избранном пока нет эмодзи. Найдите символ и нажмите звезду справа.";
+        return isUnicode
+            ? "В избранном пока нет символов Unicode. Найдите символ и нажмите звезду справа."
+            : "В избранном пока нет эмодзи. Найдите эмодзи и нажмите звезду справа.";
     if (value === "recent")
-        return "Недавних эмодзи пока нет. Скопируйте любой символ — он появится здесь.";
-    return "Эмодзи не найдены. Попробуйте другое слово.";
+        return isUnicode
+            ? "Недавних символов Unicode пока нет. Скопируйте символ — он появится здесь."
+            : "Недавних эмодзи пока нет. Скопируйте эмодзи — он появится здесь.";
+    return (isUnicode ? "Символы Unicode" : "Эмодзи") + " не найдены. "
+        + (isUnicode ? "Попробуйте другое название или U+codepoint." : "Попробуйте другое название.");
+}
+
+function findCatalogEntry(value) {
+    var text = String(value === undefined || value === null ? "" : value);
+    for (var i = 0; i < EMOJI_ENTRIES.length; ++i) {
+        if (EMOJI_ENTRIES[i].emoji === text)
+            return { emoji: text, isUnicodeSymbol: false, entry: EMOJI_ENTRIES[i] };
+    }
+    for (var j = 0; j < UnicodeSymbols.UNICODE_SYMBOL_ENTRIES.length; ++j) {
+        if (UnicodeSymbols.UNICODE_SYMBOL_ENTRIES[j].symbol === text)
+            return { emoji: text, isUnicodeSymbol: true, entry: UnicodeSymbols.UNICODE_SYMBOL_ENTRIES[j] };
+    }
+    return null;
 }
 
 var MAX_RECENT_EMOJIS = 12;
@@ -193,15 +223,6 @@ var MAX_USAGE_COUNT = 1000000;
 
 function emptyData() {
     return { version: 1, favorites: [], usage: [] };
-}
-
-function findCatalogEntry(emoji) {
-    var value = String(emoji === undefined || emoji === null ? "" : emoji);
-    for (var i = 0; i < EMOJI_ENTRIES.length; ++i) {
-        if (EMOJI_ENTRIES[i].emoji === value)
-            return EMOJI_ENTRIES[i];
-    }
-    return null;
 }
 
 function normalizeData(value) {
@@ -332,54 +353,69 @@ function serializeData(data) {
     return JSON.stringify(normalizeData(data));
 }
 
-function buildResults(query, scoreFunction, maxResults, storedData, scope) {
+function buildResultsForCatalog(query, scoreFunction, maxResults, storedData, scope, catalog) {
     var normalized = String(query === undefined || query === null ? "" : query).toLowerCase().trim();
-    var limit = Math.max(1, Math.min(200, Math.floor(Number(maxResults) || 80)));
+    var limit = Math.max(1, Math.min(400, Math.floor(Number(maxResults) || 80)));
     var data = normalizeData(storedData);
     var selectedScope = String(scope || "all");
     if (selectedScope !== "favorites" && selectedScope !== "recent")
         selectedScope = "all";
+    var isUnicodeCatalog = String(catalog || "emoji") === "unicode";
+    var entries = isUnicodeCatalog ? UnicodeSymbols.UNICODE_SYMBOL_ENTRIES : EMOJI_ENTRIES;
+    var codepointQuery = isUnicodeCatalog
+        ? UnicodeSymbols.parseCodepointQuery(normalized)
+        : { isCodepointQuery: false, valid: false, canonical: "" };
     var favoriteOrder = {};
-    var usageByEmoji = {};
+    var usageByValue = {};
     var recentOrder = {};
     var results = [];
 
     for (var f = 0; f < data.favorites.length; ++f)
         favoriteOrder["$" + data.favorites[f]] = f;
     for (var u = 0; u < data.usage.length; ++u)
-        usageByEmoji["$" + data.usage[u].emoji] = data.usage[u];
+        usageByValue["$" + data.usage[u].emoji] = data.usage[u];
 
-    // The most recently copied non-favourites get a compact quick-access area.
+    // Recents are shared in storage but independently ranked and limited per picker.
     var recentCount = 0;
     for (var r = 0; r < data.usage.length && recentCount < MAX_RECENT_EMOJIS; ++r) {
-        var recentEmoji = data.usage[r].emoji;
-        if (favoriteOrder["$" + recentEmoji] !== undefined)
+        var recentValue = data.usage[r].emoji;
+        var recentEntry = findCatalogEntry(recentValue);
+        if (!recentEntry || recentEntry.isUnicodeSymbol !== isUnicodeCatalog)
             continue;
-        recentOrder["$" + recentEmoji] = recentCount++;
+        if (favoriteOrder["$" + recentValue] !== undefined)
+            continue;
+        recentOrder["$" + recentValue] = recentCount++;
     }
 
-    for (var i = 0; i < EMOJI_ENTRIES.length; ++i) {
-        var entry = EMOJI_ENTRIES[i];
-        var key = "$" + entry.emoji;
+    for (var i = 0; i < entries.length; ++i) {
+        var entry = entries[i];
+        var character = isUnicodeCatalog ? entry.symbol : entry.emoji;
+        var key = "$" + character;
         var isFavorite = favoriteOrder[key] !== undefined;
-        var usage = usageByEmoji[key] || { count: 0, lastUsed: 0 };
+        var usage = usageByValue[key] || { count: 0, lastUsed: 0 };
         var isRecent = recentOrder[key] !== undefined;
         if (selectedScope === "favorites" && !isFavorite)
             continue;
         if (selectedScope === "recent" && !isRecent)
             continue;
-        var searchable = entry.name + " " + entry.keywords + " " + entry.category;
-        var score = normalized === "" ? 0 : (typeof scoreFunction === "function"
-            ? Number(scoreFunction(searchable, normalized))
-            : (searchable.toLowerCase().indexOf(normalized) >= 0 ? 1 : -1));
+        var searchable = entry.name + " " + entry.keywords + " " + entry.category + " " + String(entry.codePoint || "");
+        var score = normalized === "" ? 0 : (codepointQuery.isCodepointQuery
+            ? (codepointQuery.valid && entry.codePoint === codepointQuery.canonical ? 100000 : -1)
+            : (typeof scoreFunction === "function"
+                ? Number(scoreFunction(searchable, normalized))
+                : (searchable.toLowerCase().indexOf(normalized) >= 0 ? 1 : -1)));
         if (!Number.isFinite(score) || score < 0)
             continue;
         results.push({
-            kind: "emoji",
-            emoji: entry.emoji,
+            kind: isUnicodeCatalog ? "unicodeSymbol" : "emoji",
+            character: character,
+            emoji: isUnicodeCatalog ? "" : character,
+            symbol: isUnicodeCatalog ? character : "",
             name: entry.name,
             category: entry.category,
             keywords: entry.keywords,
+            codePoint: String(entry.codePoint || ""),
+            isUnicodeSymbol: isUnicodeCatalog,
             score: score,
             order: i,
             isFavorite: isFavorite,
@@ -412,4 +448,12 @@ function buildResults(query, scoreFunction, maxResults, storedData, scope) {
         });
     }
     return results.slice(0, limit);
+}
+
+function buildResults(query, scoreFunction, maxResults, storedData, scope) {
+    return buildResultsForCatalog(query, scoreFunction, maxResults, storedData, scope, "emoji");
+}
+
+function buildUnicodeResults(query, scoreFunction, maxResults, storedData, scope) {
+    return buildResultsForCatalog(query, scoreFunction, maxResults, storedData, scope, "unicode");
 }

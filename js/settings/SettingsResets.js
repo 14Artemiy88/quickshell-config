@@ -577,6 +577,15 @@ function resetClockSettings(owner, config) {
     owner.save()
 }
 
+function resetHotkeysSettings(owner, config) {
+    var profile = activeProfileData(owner); if (!profile) return
+    if (profile.hotkeyBindings !== undefined)
+        config.hotkeyBindings = profile.hotkeyBindings
+    else
+        config.hotkeyBindings = owner.defaultConfig.hotkeyBindings || ({})
+    owner.save()
+}
+
 function resetGeneralSettings(owner, config) {
     var profile = activeProfileData(owner); if (!profile) return
     applyConfigKeysFromProfile(owner, config, profile, ["font", "fontSize", "fontScale", "uiScale", "ledFont", "frameBorderWidth", "frameRadius", "cornerRadiusScale", "buttonBordersEnabled", "inputBordersEnabled", "popupBordersEnabled", "cardBordersEnabled", "backgroundBlurRadius"]); owner.save()

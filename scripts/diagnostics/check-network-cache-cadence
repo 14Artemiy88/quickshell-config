@@ -1,0 +1,195 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Replays Networks cache lookups at the saved System Monitor timer cadence.
+# The collector's cache/state are isolated, but the user's session D-Bus and
+# XDG_RUNTIME_DIR are deliberately preserved for nmcli.
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+COMMON_SCRIPT="$ROOT/scripts/system_monitor.d/common.sh"
+NETWORK_CONNECTIONS_SCRIPT="$ROOT/scripts/system_monitor.d/network_connections.sh"
+
+usage() {
+    cat <<'USAGE'
+Usage: scripts/diagnostics/check-network-cache-cadence
+
+Calls the existing Networks collector at the saved System Monitor polling
+cadence (active profile plus profile overrides) and counts cache hits, misses,
+refreshes and nmcli invocations. The first call starts with an empty cache.
+All cache/state is private and temporary; XDG_RUNTIME_DIR and session D-Bus
+are preserved.
+
+Optional environment variables:
+  NETWORK_CACHE_CADENCE_RUNS          polls to simulate (default: 6; range 2..20)
+  NETWORK_CACHE_CADENCE_INTERVAL_MS   override saved polling interval (200..10000)
+  SYSTEM_MONITOR_BENCH_SETTINGS_FILE  override settings.json path to inspect
+USAGE
+}
+
+if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then usage; exit 0; fi
+if (($# > 0)); then usage >&2; exit 2; fi
+
+validate_uint() {
+    local name="$1" value="$2" min="$3" max="$4"
+    [[ "$value" =~ ^[0-9]+$ ]] || { printf '%s must be an integer\n' "$name" >&2; exit 2; }
+    while [[ ${#value} -gt 1 && "$value" == 0* ]]; do value="${value#0}"; done
+    (( 10#$value >= min && 10#$value <= max )) || {
+        printf '%s must be in %s..%s\n' "$name" "$min" "$max" >&2
+        exit 2
+    }
+    printf '%s' "$((10#$value))"
+}
+
+RUNS="$(validate_uint NETWORK_CACHE_CADENCE_RUNS "${NETWORK_CACHE_CADENCE_RUNS:-6}" 2 20)"
+[[ -f "$COMMON_SCRIPT" && -f "$NETWORK_CONNECTIONS_SCRIPT" ]] || {
+    printf 'Required NetworkManager collector scripts are missing\n' >&2; exit 1;
+}
+command -v jq >/dev/null 2>&1 || { printf 'jq is required by the existing Networks collector\n' >&2; exit 1; }
+
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+[[ "$CONFIG_HOME" == /* ]] || CONFIG_HOME="$HOME/.config"
+CONFIG_DIR="${QS_CONFIG_DIR:-$CONFIG_HOME/quickshell-widgets}"
+[[ "$CONFIG_DIR" == /* ]] || CONFIG_DIR="$HOME/.config/quickshell-widgets"
+SETTINGS_PATH="${SYSTEM_MONITOR_BENCH_SETTINGS_FILE:-$CONFIG_DIR/settings.json}"
+if [[ -z "${SYSTEM_MONITOR_BENCH_SETTINGS_FILE:-}" && -r "$CONFIG_DIR/.storage-paths.conf" ]]; then
+    while IFS= read -r registry_line || [[ -n "$registry_line" ]]; do
+        case "$registry_line" in
+            settings=*) registry_path="${registry_line#settings=}"; [[ "$registry_path" == /* ]] && SETTINGS_PATH="$registry_path" ;;
+        esac
+    done < "$CONFIG_DIR/.storage-paths.conf"
+fi
+
+SETTINGS_SOURCE='defaults (settings.json missing)'
+INTERVAL_MS=2000
+if [[ -n "${NETWORK_CACHE_CADENCE_INTERVAL_MS:-}" ]]; then
+    INTERVAL_MS="$(validate_uint NETWORK_CACHE_CADENCE_INTERVAL_MS "$NETWORK_CACHE_CADENCE_INTERVAL_MS" 200 10000)"
+    SETTINGS_SOURCE='explicit interval override'
+elif [[ -e "$SETTINGS_PATH" || -L "$SETTINGS_PATH" ]]; then
+    [[ -f "$SETTINGS_PATH" && -r "$SETTINGS_PATH" ]] || {
+        printf 'Saved settings.json exists but is not readable: %s\n' "$SETTINGS_PATH" >&2; exit 1;
+    }
+    parsed_interval="$(jq -er '
+        . as $settings
+        | (if $settings.settingsPersistenceFormat == "profile-overrides-v1" then
+                (($settings.profiles // {})[$settings.activeProfile // ""] // {}) as $profile
+                | ($settings.profileOverrides.systemMonitorInterval // $profile.systemMonitorInterval // 2000)
+            else ($settings.systemMonitorInterval // 2000) end)
+        | tonumber
+    ' "$SETTINGS_PATH" 2>/dev/null)" || {
+        printf 'Saved settings.json is invalid; refusing to guess the System Monitor interval\n' >&2; exit 1;
+    }
+    if [[ "$parsed_interval" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+        INTERVAL_MS="$(awk -v n="$parsed_interval" 'BEGIN { if (n < 200) n=200; if (n > 10000) n=10000; printf "%d", int(n + 0.5) }')"
+        SETTINGS_SOURCE='saved settings.json (effective active profile + overrides)'
+    else
+        printf 'Saved systemMonitorInterval is invalid: %s\n' "$parsed_interval" >&2; exit 1;
+    fi
+fi
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/quickshell-network-cadence.XXXXXX")" || exit 1
+chmod 700 "$WORK"
+PROFILE_FILE="$WORK/profile.tsv"
+CACHE_FILE="$WORK/networks-cache.json"
+CACHE_TIME_FILE="$WORK/networks-cache.time"
+: > "$PROFILE_FILE"
+chmod 600 "$PROFILE_FILE"
+source "$COMMON_SCRIPT"
+source "$NETWORK_CONNECTIONS_SCRIPT"
+trap 'rm -rf -- "$WORK"' EXIT
+
+if [[ "${EPOCHREALTIME:-}" =~ ^[0-9]+\.[0-9]+$ ]]; then
+    CLOCK_SOURCE='Bash EPOCHREALTIME (builtin)'
+else
+    CLOCK_SOURCE='GNU date +%s%N fallback'
+fi
+DIAGNOSTIC_DATE_LAUNCHES=0
+clock_now_ns() {
+    local raw="${EPOCHREALTIME:-}" seconds fraction stamp
+    if [[ "$raw" =~ ^([0-9]+)\.([0-9]+)$ ]]; then
+        seconds="${BASH_REMATCH[1]}"
+        fraction="${BASH_REMATCH[2]}000000000"
+        fraction="${fraction:0:9}"
+        CADENCE_NOW_NS=$((10#$seconds * 1000000000 + 10#$fraction))
+        return 0
+    fi
+    CLOCK_SOURCE='GNU date +%s%N fallback'
+    DIAGNOSTIC_DATE_LAUNCHES=$((DIAGNOSTIC_DATE_LAUNCHES + 1))
+    stamp="$(date +%s%N 2>/dev/null)" || return 1
+    [[ "$stamp" =~ ^[0-9]{19}$ ]] || return 1
+    CADENCE_NOW_NS=$((10#$stamp))
+}
+
+CACHE_TTL_MS=2000
+INTERVAL_NS=$((INTERVAL_MS * 1000000))
+NEXT_TICK_NS=0
+
+printf 'Networks cache cadence check (wall time, milliseconds)\n'
+printf 'Clock: %s\n' "$CLOCK_SOURCE"
+printf 'Desktop: %s | KDE/Plasma: %s | session: %s | Wayland: %s | nmcli: %s | timeout: %s\n' \
+    "${XDG_CURRENT_DESKTOP:-${XDG_SESSION_DESKTOP:-unknown}}" \
+    "$([[ "${KDE_FULL_SESSION:-}" == true || -n "${KDE_SESSION_VERSION:-}" || "${XDG_CURRENT_DESKTOP:-${XDG_SESSION_DESKTOP:-}}" =~ [Kk][Dd][Ee] ]] && printf detected || printf not-detected)" \
+    "${XDG_SESSION_TYPE:-unknown}" \
+    "$([[ -n "${WAYLAND_DISPLAY:-}" || "${XDG_SESSION_TYPE:-}" == wayland ]] && printf yes || printf no)" \
+    "$(command -v nmcli >/dev/null 2>&1 && printf available || printf unavailable)" \
+    "$(command -v timeout >/dev/null 2>&1 && printf available || printf unavailable)"
+printf 'Settings source: %s\n' "$SETTINGS_SOURCE"
+printf 'System Monitor interval: %s ms | measured polls: %s | cache TTL: %s ms (2 s)\n' "$INTERVAL_MS" "$RUNS" "$CACHE_TTL_MS"
+if (( INTERVAL_MS >= CACHE_TTL_MS )); then
+    printf 'Cadence interpretation: interval >= TTL; each scheduled poll can expire the cache and trigger a refresh.\n'
+else
+    printf 'Cadence interpretation: interval < TTL; fresh-cache hits are expected between refreshes.\n'
+fi
+printf 'The first poll starts with an empty cache; later polls use the same cache at timer cadence.\n'
+
+for ((i = 1; i <= RUNS; i++)); do
+    clock_now_ns || { printf 'Could not read cadence clock\n' >&2; exit 1; }
+    start_ns="$CADENCE_NOW_NS"
+    NETWORK_COLLECTOR_PROFILE_FILE="$PROFILE_FILE"
+    NETWORK_COLLECTOR_PROFILE_RUN_ID="cadence_$i"
+    NETWORK_COLLECTOR_PROFILE_KIND=connections_cadence
+    export NETWORK_COLLECTOR_PROFILE_FILE NETWORK_COLLECTOR_PROFILE_RUN_ID NETWORK_COLLECTOR_PROFILE_KIND
+    payload="$(get_network_connections "$CACHE_FILE" "$CACHE_TIME_FILE")"
+    jq -e 'type == "array"' >/dev/null <<< "$payload" || {
+        printf 'Networks collector returned invalid JSON on poll %s\n' "$i" >&2; exit 1;
+    }
+    clock_now_ns || { printf 'Could not read cadence clock\n' >&2; exit 1; }
+    end_ns="$CADENCE_NOW_NS"
+    elapsed_ms=$(((end_ns - start_ns) / 1000000))
+    printf 'Poll %d/%d: elapsed %d ms\n' "$i" "$RUNS" "$elapsed_ms"
+    unset NETWORK_COLLECTOR_PROFILE_RUN_ID NETWORK_COLLECTOR_PROFILE_KIND
+
+    if (( i < RUNS )); then
+        if (( NEXT_TICK_NS == 0 )); then NEXT_TICK_NS=$((start_ns + INTERVAL_NS)); else NEXT_TICK_NS=$((NEXT_TICK_NS + INTERVAL_NS)); fi
+        while (( NEXT_TICK_NS < end_ns )); do NEXT_TICK_NS=$((NEXT_TICK_NS + INTERVAL_NS)); done
+        remaining_ns=$((NEXT_TICK_NS - end_ns))
+        if (( remaining_ns > 0 )); then
+            sleep_seconds=$((remaining_ns / 1000000000))
+            sleep_nanos=$((remaining_ns % 1000000000))
+            printf -v sleep_for '%d.%09d' "$sleep_seconds" "$sleep_nanos"
+            sleep "$sleep_for"
+        fi
+    fi
+done
+
+awk -F '\t' -v polls="$RUNS" -v ttl_ms="$CACHE_TTL_MS" '
+$1 ~ /^cadence_[0-9]+$/ { count[$3] += $4 }
+END {
+    split("connections_cache_fast_hit connections_cache_fast_miss connections_cache_recheck_hit connections_cache_refresh connections_nmcli_failed connections_nmcli_timeout connections_stale_fallback connections_empty_fallback exec_timeout exec_nmcli exec_awk exec_jq exec_flock exec_date", names, " ")
+    print "\nCache and refresh events (total across polls):"
+    for (i=1; i<=length(names); i++) if (count[names[i]] > 0) printf "  %-38s %d\n", names[i], count[names[i]]
+    printf "\nSummary: fast hits=%d, fast misses=%d, locked recheck hits=%d, refreshes=%d, nmcli launches=%d, timeouts=%d\n", \
+        count["connections_cache_fast_hit"], count["connections_cache_fast_miss"], \
+        count["connections_cache_recheck_hit"], count["connections_cache_refresh"], \
+        count["exec_nmcli"], count["connections_nmcli_timeout"]
+    printf "Refresh cadence: %d/%d polls (%.1f%%), %.2f nmcli launches/poll\n", \
+        count["connections_cache_refresh"], polls, \
+        (polls > 0 ? 100 * count["connections_cache_refresh"] / polls : 0), \
+        (polls > 0 ? count["exec_nmcli"] / polls : 0)
+    if (ttl_ms > 0 && polls > 0 && count["connections_cache_refresh"] == polls)
+        print "Observed behavior: every scheduled poll refreshed Networks cache."
+}' "$PROFILE_FILE"
+if (( DIAGNOSTIC_DATE_LAUNCHES > 0 )); then
+    printf 'Diagnostic cadence clock launches (excluded from collector events): %d date calls\n' "$DIAGNOSTIC_DATE_LAUNCHES"
+fi
+printf '\nCache/state was isolated in a private temporary directory; original XDG_RUNTIME_DIR and session D-Bus were preserved.\n'
+printf 'This is a timer-cadence simulation; live SystemMonitor QML scheduling and unsaved in-memory settings are not observable.\n'

@@ -103,28 +103,39 @@ mopidy_image_url() {
 # Convert local Mopidy file URIs to a filesystem path so local Mopidy tracks
 # use the exact same cover search as DeaDBeeF. Remote/library URIs return empty.
 mopidy_local_track_path() {
-    local uri="$1" uri_lower="${1,,}"
-    # Most Mopidy URIs are remote/library identifiers, not filesystem paths.
-    # Return on those common polling paths before starting Python; retain Python
-    # URL decoding for local file URIs and absolute filesystem paths.
-    case "$uri_lower" in
-        file://*|/*) ;;
-        *) return 0 ;;
-    esac
-    command -v python3 >/dev/null 2>&1 || return 0
-    python3 - "$uri" <<'PYURI'
-import sys
-from urllib.parse import urlsplit, unquote
-uri = sys.argv[1]
-try:
-    parsed = urlsplit(uri)
-    if parsed.scheme == "file" and parsed.netloc in ("", "localhost"):
-        print(unquote(parsed.path))
-    elif not parsed.scheme and uri.startswith("/"):
-        print(unquote(uri))
-except Exception:
-    pass
-PYURI
+    local uri="$1" uri_lower="${1,,}" path encoded decoded="" escape hex prefix rest byte
+    # Mopidy remote/library URIs are not local filesystem paths.
+    case "$uri_lower" in file://*|/*) ;; *) return 0 ;; esac
+
+    if [[ "$uri_lower" == file://* ]]; then
+        path="${uri:7}"
+        # Only local file URIs (empty host or localhost) are supported.
+        if [[ "$path" != /* ]]; then
+            [[ "$path" == localhost/* ]] || return 0
+            path="/${path#localhost/}"
+        fi
+    else
+        path="$uri"
+    fi
+
+    # Match urlsplit(...).path behavior for query and fragment suffixes.
+    path="${path%%\#*}"
+    path="${path%%\?*}"
+
+    # Decode percent escapes without spawning an interpreter. Malformed
+    # escapes are preserved literally, matching a conservative file-path fallback.
+    encoded="$path"
+    while [[ "$encoded" =~ %([[:xdigit:]]{2}) ]]; do
+        escape="${BASH_REMATCH[0]}"
+        hex="${BASH_REMATCH[1]}"
+        prefix="${encoded%%"$escape"*}"
+        rest="${encoded#*"$escape"}"
+        printf -v byte '%b' "\\x$hex"
+        decoded+="$prefix$byte"
+        encoded="$rest"
+    done
+    decoded+="$encoded"
+    printf '%s\n' "$decoded"
 }
 
 # Set a named variable in the caller to the current epoch second without

@@ -51,11 +51,16 @@ Item {
         return root.currentPageId === String(id)
     }
 
-    // Subtabs and frames use narrow selectors against the same cached sparse
-    // overrides as sidebar indicators. Keep selectors explicit so unrelated
-    // sibling fields don't light up every subtab.
+    // Subtabs use narrow selectors against the same cached sparse overrides
+    // as sidebar indicators. Keep selectors explicit so unrelated sibling
+    // categories do not light up together.
     function settingsSubTabChangeSpec(pageId, sub) {
         var specs = {
+            "hotkeys": [
+                { nested: { hotkeyBindings: ["shell.toggleLauncher", "launcher.tab.1", "launcher.tab.2", "launcher.tab.3", "launcher.tab.4", "launcher.tab.5", "launcher.tab.6", "launcher.tab.7", "launcher.tab.8", "launcher.tab.9", "launcher.tab.0", "launcher.showApps", "launcher.emoji.toggleFavorite", "launcher.nix.openAddCommand"] } },
+                { nested: { hotkeyBindings: ["shell.openSettings", "settings.exitMoveMode", "settings.close", "settings.search.next", "settings.search.previous"] } },
+                { nested: { hotkeyBindings: ["shell.openDashboard", "dashboard.openNotificationHistory", "dashboard.backOrClose", "dashboard.toggleCardEditMode", "shell.toggleDnd"] } }
+            ],
             "timers": [
                 { keys: ["timerWheelStep", "timerMinHeight", "timerRowRightMargin", "timerRowSpacing", "timerRowTopMargin", "timerPresetDefaults", "timerRandomColorMode", "timerRandomColorMin", "timerRandomColorMax"] },
                 { prefixes: ["timerFinished"] },
@@ -146,7 +151,7 @@ Item {
                     "tab.network", "tab.packages", "tab.pass", "tab.projects", "tab.calculator"
                 ] } },
                 { arrayContains: { launcherDisabledBuiltinActions: [
-                    "tool.colorSchemes", "tool.schemeVariants", "tool.wallpapers", "tool.emoji", "tool.wallpaperDynamic", "tool.dashboard"
+                    "tool.colorSchemes", "tool.schemeVariants", "tool.wallpapers", "tool.emoji", "tool.unicode", "tool.wallpaperDynamic", "tool.dashboard"
                 ] } },
                 { keys: ["launcherCustomActions"] }
             ],
@@ -216,7 +221,7 @@ Item {
         }
 
         var scopes = {
-            modules: "modules", dashboard: "dashboard", themes: "themes", interface: "general",
+            modules: "modules", dashboard: "dashboard", themes: "themes", interface: "general", hotkeys: "hotkeys",
             timers: "timer", player: "player", mopidy: "mopidy",
             weather: "weather", cava: "cava", cpuRam: "cpu",
             network: "network", volume: "volume", osd: "osd", calendar: "calendar",
@@ -241,6 +246,7 @@ Item {
         case "time": settings.resetClockSettings(); break
         case "dashboard": settings.resetDashboardSettings(); break
         case "interface": settings.resetGeneralSettings(); break
+        case "hotkeys": settings.resetHotkeysSettings(); break
         case "timers": settings.resetTimerSettings(); break
         case "player": settings.resetPlayerSettings(); break
         case "weather": settings.resetWeatherSettings(); break

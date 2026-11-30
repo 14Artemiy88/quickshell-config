@@ -1,5 +1,39 @@
 #!/bin/bash
 
+# Opt-in diagnostics for the Network Stat collector. All hooks are inert unless
+# NETWORK_COLLECTOR_PROFILE_FILE and NETWORK_COLLECTOR_PROFILE_RUN_ID are set.
+# Timing breakdowns use Bash EPOCHREALTIME only; on older Bash the diagnostic
+# driver measures whole-call wall time with GNU date to avoid clock-process
+# overhead inside the collector's hot loops.
+_network_stat_profile_enabled() {
+    [[ -n "${NETWORK_COLLECTOR_PROFILE_FILE:-}" && -n "${NETWORK_COLLECTOR_PROFILE_RUN_ID:-}" ]]
+}
+
+_network_stat_profile_event() {
+    _network_stat_profile_enabled || return 0
+    printf '%s\t%s\t%s\t%s\n' \
+        "$NETWORK_COLLECTOR_PROFILE_RUN_ID" "${NETWORK_COLLECTOR_PROFILE_KIND:-network_stat}" "$1" "${2:-1}" \
+        >> "$NETWORK_COLLECTOR_PROFILE_FILE" 2>/dev/null || true
+}
+
+_network_stat_profile_now_us() {
+    [[ "${NETWORK_COLLECTOR_PROFILE_FORCE_DATE:-0}" == 1 ]] && return 1
+    local value="${EPOCHREALTIME:-}" seconds fraction
+    [[ "$value" =~ ^([0-9]+)\.([0-9]+)$ ]] || return 1
+    seconds="${BASH_REMATCH[1]}"
+    fraction="${BASH_REMATCH[2]}000000"
+    fraction="${fraction:0:6}"
+    _NETWORK_STAT_PROFILE_NOW_US=$((10#$seconds * 1000000 + 10#$fraction))
+}
+
+_network_stat_profile_timing() {
+    local metric="$1" start="$2" end="$3"
+    [[ "$start" =~ ^[0-9]+$ && "$end" =~ ^[0-9]+$ ]] || return 0
+    (( end >= start )) || return 0
+    _network_stat_profile_event "$metric" "$((end - start))"
+}
+
+
 _get_network_stat_unlocked() {
     local state_file="$1"
     local proc_net_dev="${2:-/proc/net/dev}"
@@ -11,10 +45,17 @@ _get_network_stat_unlocked() {
     local interface_signature current_signature signature_prefix iface_name insert_at
     local -a dev_fields=() active_interface_names=() sorted_interface_names=()
     local -A counted_interfaces=() active_interfaces=()
+    local profile_enabled=0 profile_total_start='' profile_stage_start='' profile_stage_end=''
+    if _network_stat_profile_enabled; then
+        profile_enabled=1
+        _network_stat_profile_event network_stat_refresh 1
+        _network_stat_profile_now_us && profile_total_start="$_NETWORK_STAT_PROFILE_NOW_US"
+    fi
 
     # The first sample establishes a baseline only. Without a previous sample,
     # counter totals are not a meaningful speed measurement and can create a
     # huge one-frame spike in the UI after login or a runtime-dir reset.
+    if (( profile_enabled )); then _network_stat_profile_now_us && profile_stage_start="$_NETWORK_STAT_PROFILE_NOW_US"; fi
     if [[ -f "$state_file" ]]; then
         read -r prev_up prev_down prev_time_cs prev_signature < "$state_file" || true
         if [[ "$prev_up" =~ ^[0-9]+$ && "$prev_down" =~ ^[0-9]+$ ]]; then
@@ -30,6 +71,10 @@ _get_network_stat_unlocked() {
         fi
     fi
 
+    if (( profile_enabled )); then
+        _network_stat_profile_now_us && profile_stage_end="$_NETWORK_STAT_PROFILE_NOW_US"
+        _network_stat_profile_timing network_stat_state_read_us "$profile_stage_start" "$profile_stage_end"
+    fi
     if [[ ! -r "$proc_net_dev" ]]; then
         printf '{"down":"0 B","up":"0 B","speed_down":"0 B/s","speed_up":"0 B/s","sample_ready":false,"speed_ready":false}'
         return 0
@@ -42,6 +87,7 @@ _get_network_stat_unlocked() {
     # a `device` link and usually ifindex == iflink. If sysfs is unavailable or
     # exposes no such interface (minimal containers), retain the old non-lo
     # aggregation so network stats remain useful in restricted environments.
+    if (( profile_enabled )); then _network_stat_profile_now_us && profile_stage_start="$_NETWORK_STAT_PROFILE_NOW_US"; fi
     if [[ -d "$sys_class_net" ]]; then
         for iface_path in "$sys_class_net"/*; do
             [[ -e "$iface_path" ]] || continue
@@ -58,10 +104,18 @@ _get_network_stat_unlocked() {
             selected_filter=1
         fi
     fi
+    if (( profile_enabled )); then
+        _network_stat_profile_now_us && profile_stage_end="$_NETWORK_STAT_PROFILE_NOW_US"
+        _network_stat_profile_timing network_stat_sysfs_scan_us "$profile_stage_start" "$profile_stage_end"
+        _network_stat_profile_event network_stat_device_interfaces "${#counted_interfaces[@]}"
+        _network_stat_profile_now_us && profile_stage_start="$_NETWORK_STAT_PROFILE_NOW_US"
+    fi
 
     cd=0
     cu=0
+    local netdev_line_count=0
     while IFS= read -r line; do
+        netdev_line_count=$((netdev_line_count + 1))
         [[ "$line" == *:* ]] || continue
         iface="${line%%:*}"
         iface="${iface//[[:space:]]/}"
@@ -83,6 +137,13 @@ _get_network_stat_unlocked() {
         cd=$((cd + 10#$rx))
         cu=$((cu + 10#$tx))
     done < "$proc_net_dev"
+    if (( profile_enabled )); then
+        _network_stat_profile_now_us && profile_stage_end="$_NETWORK_STAT_PROFILE_NOW_US"
+        _network_stat_profile_timing network_stat_proc_net_dev_scan_us "$profile_stage_start" "$profile_stage_end"
+        _network_stat_profile_event network_stat_netdev_lines "$netdev_line_count"
+        _network_stat_profile_event network_stat_valid_interfaces "$valid_interface_count"
+        _network_stat_profile_now_us && profile_stage_start="$_NETWORK_STAT_PROFILE_NOW_US"
+    fi
 
     # Store the identity of the interfaces included in this sample alongside
     # the aggregate counters. When the active interface set changes (for
@@ -152,6 +213,11 @@ _get_network_stat_unlocked() {
     # All four inputs are integers produced from validated proc counters. If
     # the formatter unexpectedly returns fewer lines, keep the JSON safe.
     while ((${#formatted_bytes[@]} < 4)); do formatted_bytes+=("0 B"); done
+    if (( profile_enabled )); then
+        _network_stat_profile_now_us && profile_stage_end="$_NETWORK_STAT_PROFILE_NOW_US"
+        _network_stat_profile_timing network_stat_calculate_format_us "$profile_stage_start" "$profile_stage_end"
+        _network_stat_profile_now_us && profile_stage_start="$_NETWORK_STAT_PROFILE_NOW_US"
+    fi
     printf '{"down":"%s","up":"%s","speed_down":"%s/s","speed_up":"%s/s","sample_ready":%s,"speed_ready":%s}' \
         "${formatted_bytes[0]}" \
         "${formatted_bytes[1]}" \
@@ -161,16 +227,25 @@ _get_network_stat_unlocked() {
         "$([[ $speed_ready == 1 ]] && printf true || printf false)"
 
     # Publish the baseline atomically; the caller serializes readers/writers with flock.
+    if (( profile_enabled )); then _network_stat_profile_event exec_mktemp 1; fi
     state_tmp="$(mktemp "${state_file}.tmp.XXXXXX" 2>/dev/null)" || state_tmp=""
     if [[ -n "$state_tmp" ]]; then
         if printf '%s %s %s %s\n' "$cu" "$cd" "${now_cs:--}" "$current_signature" > "$state_tmp"; then
-            mv -f -- "$state_tmp" "$state_file" || rm -f -- "$state_tmp"
+            if (( profile_enabled )); then _network_stat_profile_event exec_mv 1; fi
+            mv -f -- "$state_tmp" "$state_file" || { if (( profile_enabled )); then _network_stat_profile_event exec_rm 1; fi; rm -f -- "$state_tmp"; }
         else
+            if (( profile_enabled )); then _network_stat_profile_event exec_rm 1; fi
             rm -f -- "$state_tmp"
         fi
     else
         # Retain legacy behaviour if the state directory cannot create a temp file.
         printf '%s %s %s %s\n' "$cu" "$cd" "${now_cs:--}" "$current_signature" > "$state_file"
+    fi
+    if (( profile_enabled )); then
+        _network_stat_profile_now_us && profile_stage_end="$_NETWORK_STAT_PROFILE_NOW_US"
+        _network_stat_profile_timing network_stat_state_publish_us "$profile_stage_start" "$profile_stage_end"
+        _network_stat_profile_now_us && profile_stage_end="$_NETWORK_STAT_PROFILE_NOW_US"
+        _network_stat_profile_timing network_stat_refresh_total_us "$profile_total_start" "$profile_stage_end"
     fi
 }
 
@@ -179,10 +254,13 @@ get_network_stat() {
     local proc_net_dev="${2:-/proc/net/dev}"
     local proc_uptime="${3:-/proc/uptime}"
     local sys_class_net="${4:-/sys/class/net}"
+    local profile_enabled=0
+    [[ -n "${NETWORK_COLLECTOR_PROFILE_FILE:-}" && -n "${NETWORK_COLLECTOR_PROFILE_RUN_ID:-}" ]] && profile_enabled=1
 
     # The counters and baseline form one sample. Serialize the full read/compute/
     # commit sequence so overlapping System Monitor polls cannot reuse one delta.
     if command -v flock >/dev/null 2>&1 && [[ -n "$state_file" ]]; then
+        if (( profile_enabled )); then _network_stat_profile_event exec_flock 1; fi
         (
             # Lock files created on the hot path must be private from the start;
             # the default umask inside this subshell makes new files mode 0600

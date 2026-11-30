@@ -21,10 +21,12 @@ const source = fs.readFileSync(modulePath, 'utf8').replace(/^\.pragma library\s*
 const api = vm.runInThisContext(source + '\n({ tabActions, toolActions, knownIds, normalizeDisabledIds, isEnabled, setEnabled })');
 
 assert.strictEqual(api.tabActions.length, 10, 'all ten launcher tab shortcuts should have independent toggles');
-assert.strictEqual(api.toolActions.length, 6, 'all six built-in tools should have independent toggles');
-assert.strictEqual(api.knownIds().length, 16, 'the palette should expose sixteen configurable built-in entries');
+assert.strictEqual(api.toolActions.length, 7, 'all seven built-in tools should have independent toggles');
+assert.strictEqual(api.knownIds().length, 17, 'the palette should expose seventeen configurable built-in entries');
 assert.strictEqual(api.isEnabled([], 'tab.apps'), true, 'all built-in entries are enabled by default');
 assert.strictEqual(api.isEnabled(undefined, 'tool.emoji'), true, 'missing legacy settings enable all entries');
+assert.strictEqual(api.isEnabled(['tool.unicode'], 'tool.emoji'), true, 'disabling Unicode does not disable emoji');
+assert.strictEqual(api.isEnabled(['tool.emoji'], 'tool.unicode'), true, 'disabling emoji does not disable Unicode');
 
 let disabled = api.setEnabled([], 'tab.network', false);
 assert.deepStrictEqual(disabled, ['tab.network']);
@@ -40,8 +42,8 @@ let applySource = fs.readFileSync(applyPath, 'utf8').replace(/^\.pragma library\
 const Config = {};
 const context = { Config, LauncherBuiltinActions: api, Math, Number, String, Boolean, Array, isFinite };
 vm.runInNewContext(applySource + '\nthis.applyVisual = apply;', context);
-context.applyVisual(Config, { launcherDisabledBuiltinActions: ['tool.emoji', 'invalid', 'tool.emoji'] });
-assert.deepStrictEqual(Array.from(Config.launcherDisabledBuiltinActions), ['tool.emoji'], 'profile application must normalize saved disabled IDs');
+context.applyVisual(Config, { launcherDisabledBuiltinActions: ['tool.emoji', 'tool.unicode', 'invalid', 'tool.emoji'] });
+assert.deepStrictEqual(Array.from(Config.launcherDisabledBuiltinActions), ['tool.emoji', 'tool.unicode'], 'profile application must normalize saved disabled IDs including both pickers');
 console.log('Launcher built-in action IDs, defaults, independent toggles and profile normalization: OK');
 JS
 
@@ -67,7 +69,7 @@ assert 'LauncherBuiltinActions.normalizeDisabledIds(o.launcherDisabledBuiltinAct
 assert 'function builtinActionEnabled(actionId)' in launcher
 assert 'function builtinActionIdForMode(mode)' in launcher
 palette = launcher[launcher.index('function buildLauncherActionResults'):launcher.index('function russianApplicationCount')]
-for action_id in ('tool.schemeVariants', 'tool.wallpaperDynamic', 'tool.colorSchemes', 'tool.wallpapers', 'tool.emoji', 'tool.dashboard'):
+for action_id in ('tool.schemeVariants', 'tool.wallpaperDynamic', 'tool.colorSchemes', 'tool.wallpapers', 'tool.emoji', 'tool.unicode', 'tool.dashboard'):
     assert f'builtinActionEnabled("{action_id}")' in palette, f'{action_id} must be filtered from the > palette'
 for tab_id in ('tab.apps', 'tab.run', 'tab.windows', 'tab.clipboard', 'tab.power', 'tab.network', 'tab.packages', 'tab.pass', 'tab.projects', 'tab.calculator'):
     assert f'return "{tab_id}"' in launcher, f'{tab_id} must use a stable tab ID, independent of its editable label'

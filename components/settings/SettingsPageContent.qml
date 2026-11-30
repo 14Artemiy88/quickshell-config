@@ -11,6 +11,8 @@ Item {
 
     property var host: null
     property var settings: Settings
+    readonly property bool hotkeyCaptureActive: hotkeysSectionSettingsSection
+        && hotkeysSectionSettingsSection.recordingActionId.length > 0
 
     function resetScroll() {
         if (modulesSectionSettingsSection) modulesSectionSettingsSection.resetScroll()
@@ -82,6 +84,13 @@ Item {
             SettingsGeneralSection {
                 id: generalSectionSettingsSection
                 objectName: "settings-search-page:general"
+                host: root.host
+                settings: root.settings
+            }
+
+            SettingsHotkeysSection {
+                id: hotkeysSectionSettingsSection
+                objectName: "settings-search-page:hotkeys"
                 host: root.host
                 settings: root.settings
             }

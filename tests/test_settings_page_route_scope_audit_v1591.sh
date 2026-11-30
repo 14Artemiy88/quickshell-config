@@ -16,9 +16,9 @@ const tabs = registry.tabDefinitions();
 const groups = registry.navigationGroupDefinitions();
 const routes = registry.otherPageDefinitions();
 assert.strictEqual(groups.length, 6, 'the six navigation groups remain canonical');
-assert.strictEqual(tabs.length, 26, 'all 26 stable page IDs remain registered');
+assert.strictEqual(tabs.length, 27, 'all 27 stable page IDs remain registered');
 assert.strictEqual(new Set(tabs.map(page => page.id)).size, tabs.length, 'page IDs remain unique');
-assert.strictEqual(routes.length, 24, '24 pages use the shared page host and route metadata');
+assert.strictEqual(routes.length, 25, '25 pages use the shared page host and route metadata');
 for (const page of routes) {
   assert.strictEqual(registry.saveScopeForPageId(page.id, 0), page.saveScope,
     `${page.id} resolves the profile Save/Reset scope declared by its route`);
@@ -88,7 +88,7 @@ vm.createContext(selectorContext);
 vm.runInContext(selectorSource + '\nthis.getSpec = settingsSubTabChangeSpec;', selectorContext);
 const pagesWithScopedSubtabs = [
   'timers', 'player', 'weather', 'cava', 'cpuRam', 'network', 'volume', 'osd',
-  'calendar', 'settingsWindow', 'mopidy', 'launcher', 'launcherSearch',
+  'calendar', 'settingsWindow', 'mopidy', 'hotkeys', 'launcher', 'launcherSearch',
   'launcherActions', 'notifications', 'notificationsDnd'
 ];
 for (const pageId of pagesWithScopedSubtabs) {
@@ -121,7 +121,7 @@ const dirtyContext = {
 vm.createContext(dirtyContext);
 vm.runInContext(dirtySource + '\nthis.pageDirty = settingsTabHasChanges;', dirtyContext);
 const expectedDirtyScopes = {
-  modules: 'modules', dashboard: 'dashboard', themes: 'themes', interface: 'general',
+  modules: 'modules', dashboard: 'dashboard', themes: 'themes', interface: 'general', hotkeys: 'hotkeys',
   timers: 'timer', player: 'player', mopidy: 'mopidy', weather: 'weather', cava: 'cava',
   cpuRam: 'cpu', network: 'network', volume: 'volume', osd: 'osd', calendar: 'calendar',
   time: 'clock', settingsWindow: 'settingsWindow'
@@ -201,5 +201,5 @@ assert.ok(heading.includes('root.host.profileController.saveScope(root.resolvedS
 assert.ok(modules.includes('saveScope: "modules"') && modules.includes('modulesSection.settings.resetModules()'),
   'Modules special page declares its custom Save/Reset scope');
 assert.ok(themes.includes('saveScope: "themes"'), 'Themes special page declares its custom save scope');
-console.log('Settings route/scope audit: 6 groups, 26 pages, 24 shared routes, 69 subtabs: OK');
+console.log('Settings route/scope audit: 6 groups, 27 pages, 25 shared routes, 72 subtabs: OK');
 NODE

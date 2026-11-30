@@ -3,12 +3,19 @@ set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 MODULE="$ROOT/js/launcher/LauncherEmojiPicker.js"
 LAUNCHER="$ROOT/components/launcher/Launcher.qml"
+HOTKEYS="$ROOT/components/hotkeys/HotkeyManager.qml"
+REGISTRY="$ROOT/js/hotkeys/HotkeyRegistry.js"
 
 node - "$MODULE" <<'JS'
 const fs = require('fs');
 const vm = require('vm');
 const assert = require('assert');
-const source = fs.readFileSync(process.argv[2], 'utf8').replace(/^\.pragma library\s*/, '');
+const unicodePath = require('path').join(require('path').dirname(process.argv[2]), 'LauncherUnicodeSymbols.js');
+const unicodeSource = fs.readFileSync(unicodePath, 'utf8').replace(/^\.pragma library\s*/, '');
+global.UnicodeSymbols = vm.runInThisContext(unicodeSource + '\n({ UNICODE_SYMBOL_ENTRIES, parseCodepointQuery, findByCodepoint })');
+const source = fs.readFileSync(process.argv[2], 'utf8')
+  .replace(/^\.pragma library\s*/, '')
+  .replace(/^\.import .*\n/m, '');
 const api = vm.runInThisContext(source + '\n({ EMOJI_ENTRIES, emptyData, normalizeData, parseData, toggleFavorite, recordUsage, applyMutations, serializeData, buildResults, MAX_RECENT_EMOJIS })');
 const score = (text, query) => {
   text = String(text).toLowerCase();
@@ -79,15 +86,17 @@ assert(ordered.some(item => item.emoji === '🐱' && item.usageCount === 2), 'us
 
 const queried = api.buildResults('cat', score, 200, merged);
 assert(queried.some(item => item.emoji === '🐱'), 'search still finds emojis with stored data');
-const resultNames = api.buildResults('', score, 200, merged).map(item => item.emoji);
+const resultNames = api.buildResults('', score, 400, merged).map(item => item.emoji);
 assert.strictEqual(new Set(resultNames).size, api.EMOJI_ENTRIES.length, 'favorites and recents do not duplicate catalog entries');
 console.log('Emoji favorites, recent usage, storage validation, startup mutation merge and ordering: OK');
 JS
 
-python3 - "$LAUNCHER" <<'PY'
+python3 - "$LAUNCHER" "$HOTKEYS" "$REGISTRY" <<'PY'
 from pathlib import Path
 import sys
 source = Path(sys.argv[1]).read_text()
+manager = Path(sys.argv[2]).read_text()
+registry = Path(sys.argv[3]).read_text()
 checks = [
     'property var emojiPickerData: LauncherEmojiPicker.emptyData()',
     'property string emojiPickerFile: Quickshell.env("HOME") + "/.cache/quickshell-launcher-emoji-data.json"',
@@ -97,14 +106,16 @@ checks = [
     'function persistEmojiPickerData()',
     'root.rememberLauncherEmojiUsage(root.emojiCopyPending)',
     'function toggleLauncherEmojiFavorite(value)',
-    'root.toggleLauncherEmojiFavorite(appDelegate.itemData.emoji)',
+    'root.toggleLauncherEmojiFavorite(appDelegate.itemData.character || appDelegate.itemData.emoji || appDelegate.itemData.symbol)',
     'mouse.x >= width - 48',
-    'Ctrl+Shift+F toggles the selected emoji',
+    'function toggleCurrentLauncherEmojiFavorite()',
     'text: appDelegate.itemData && appDelegate.itemData.isFavorite ? "★" : "☆"',
     'loadEmojiPickerDataFromDisk()'
 ]
 for item in checks:
     assert item in source, f'missing QML integration: {item}'
+assert 'launcher.emoji.toggleFavorite' in registry and 'defaultSequence: "Ctrl+Shift+F"' in registry
+assert 'launcherHost.toggleCurrentLauncherEmojiFavorite()' in manager
 assert source.index('root.rememberLauncherEmojiUsage(root.emojiCopyPending)') < source.index('root.hideLauncher()', source.index('root.rememberLauncherEmojiUsage(root.emojiCopyPending)')), 'usage is recorded before launcher hide after successful copy'
 print('Emoji persistence, copy tracking, favorite controls and startup wiring: OK')
 PY

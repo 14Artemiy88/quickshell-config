@@ -147,6 +147,9 @@ PanelWindow {
     color: theme.transparent
 
     property int mode: modeApps
+    // The shared HotkeyManager uses this to preserve the old search-field-only
+    // scope of mode-specific launcher commands.
+    readonly property bool shortcutSearchFieldFocused: searchField.activeFocus
     property bool layoutEditMode: false
     signal dashboardRequested()
     // Invalidates delayed asynchronous actions when the user closes, reopens,
@@ -1877,6 +1880,25 @@ PanelWindow {
         }
     }
 
+    // A new Apps query (including switching between >emoji and >u) starts
+    // selection at the first result after the reactive model has settled.
+    // The generation prevents an older deferred reset from winning a rapid
+    // sequence of text edits.
+    property int appsSearchSelectionGeneration: 0
+
+    function scheduleAppsSearchSelectionReset() {
+        root.appsSearchSelectionGeneration += 1
+        const generation = root.appsSearchSelectionGeneration
+        Qt.callLater(function() {
+            if (generation !== root.appsSearchSelectionGeneration
+                    || root.mode !== root.modeApps || root.layoutEditMode)
+                return
+            appList.currentIndex = appList.count > 0 ? 0 : -1
+            if (appList.count > 0)
+                appList.positionViewAtIndex(0, GridView.Beginning)
+        })
+    }
+
     property var appsUnifiedResults: {
         // Keep launcher results reactive to wallpaper preference/catalog changes
         // as well as screen selection while the Wallpaper picker is open.
@@ -2103,6 +2125,19 @@ PanelWindow {
                 emojiQuery.scope
             )
         }
+        const unicodeQuery = LauncherEmojiPicker.parseUnicodeQuery(normalizedQuery)
+        if (unicodeQuery.active) {
+            if (!root.builtinActionEnabled("tool.unicode")) return []
+            return LauncherEmojiPicker.buildUnicodeResults(
+                unicodeQuery.query,
+                function(searchText, normalizedSearch) {
+                    return root.runFuzzyScore(searchText, normalizedSearch)
+                },
+                300,
+                root.emojiPickerData,
+                unicodeQuery.scope
+            )
+        }
 
         const results = []
         const dashboardActionScore = Settings.dashboard && root.builtinActionEnabled("tool.dashboard")
@@ -2175,6 +2210,20 @@ PanelWindow {
                 order: 0
             })
         }
+        const unicodeActionScore = root.builtinActionEnabled("tool.unicode")
+            ? (normalizedQuery === "" ? 0
+                : root.runFuzzyScore("unicode symbols characters codepoint символы юникод", normalizedQuery))
+            : -1
+        if (unicodeActionScore >= 0) {
+            results.push({
+                kind: "unicodePickerAction",
+                name: "Unicode symbols",
+                icon: "∑",
+                description: "Поиск и копирование символов Unicode · >u",
+                score: unicodeActionScore,
+                order: 1
+            })
+        }
 
         const tabs = root.displayedModeTabs
         for (let i = 0; i < tabs.length; ++i) {
@@ -2226,8 +2275,10 @@ PanelWindow {
         switch (String(itemData.kind || "")) {
         case "appCategory": return String(itemData.categoryLabel || itemData.category || "")
         case "emoji": return String(itemData.name || "")
+        case "unicodeSymbol": return String(itemData.name || "")
         case "dashboardAction": return String(itemData.name || "Dashboard")
         case "emojiPickerAction": return String(itemData.name || "Emoji picker")
+        case "unicodePickerAction": return String(itemData.name || "Unicode symbols")
         case "schemePickerAction": return String(itemData.name || "Color schemes")
         case "schemeVariantPickerAction": return String(itemData.name || "Scheme variants")
         case "schemeVariant": return String(itemData.name || "")
@@ -2269,14 +2320,26 @@ PanelWindow {
             return "КОМАНДА · сохранённая"
         case "calculator":
             return "КАЛЬКУЛЯТОР · нажмите Enter, чтобы скопировать"
-        case "emoji":
+        case "emoji": {
+            const categoryLabel = String(itemData.category || "Эмодзи")
             if (itemData.isFavorite)
-                return "Избранное · " + String(itemData.category || "Эмодзи") + " · звезда справа — убрать"
+                return "Избранное · " + categoryLabel + " · звезда справа — убрать"
             if (Number(itemData.usageCount) > 0)
-                return "Использовано: " + String(itemData.usageCount) + " · " + String(itemData.category || "Эмодзи") + " · звезда справа — в избранное"
-            return String(itemData.category || "Эмодзи") + " · Enter или клик — скопировать · звезда справа — в избранное"
+                return "Использовано: " + String(itemData.usageCount) + " · " + categoryLabel + " · звезда справа — в избранное"
+            return categoryLabel + " · Enter или клик — скопировать · звезда справа — в избранное"
+        }
+        case "unicodeSymbol": {
+            const categoryLabel = "Unicode · " + String(itemData.category || "Символ") + " · " + String(itemData.codePoint || "")
+            if (itemData.isFavorite)
+                return "Избранное · " + categoryLabel + " · звезда справа — убрать"
+            if (Number(itemData.usageCount) > 0)
+                return "Использовано: " + String(itemData.usageCount) + " · " + categoryLabel + " · звезда справа — в избранное"
+            return categoryLabel + " · Enter или клик — скопировать · звезда справа — в избранное"
+        }
         case "emojiPickerAction":
-            return "Встроенный каталог эмодзи · >emoji"
+            return "Каталог эмодзи · >emoji"
+        case "unicodePickerAction":
+            return "Каталог символов Unicode · >u"
         case "schemePickerAction":
             return "Встроенные и пользовательские темы · >scheme"
         case "schemeVariantPickerAction":
@@ -2479,6 +2542,12 @@ PanelWindow {
             searchField.forceActiveFocus()
             return
         }
+        if (result.kind === "unicodePickerAction") {
+            searchField.text = ">u"
+            searchField.cursorPosition = searchField.text.length
+            searchField.forceActiveFocus()
+            return
+        }
         if (result.kind === "schemePickerAction") {
             searchField.text = ">scheme"
             searchField.cursorPosition = searchField.text.length
@@ -2568,7 +2637,9 @@ PanelWindow {
             return
         }
         if (result.kind === "emoji")
-            root.copyLauncherEmoji(result.emoji)
+            root.copyLauncherEmoji(result.character || result.emoji)
+        else if (result.kind === "unicodeSymbol")
+            root.copyLauncherEmoji(result.character || result.symbol)
     }
 
     Timer {
@@ -2941,9 +3012,10 @@ PanelWindow {
     function toggleCurrentLauncherEmojiFavorite() {
         const results = Array.isArray(root.appsUnifiedResults) ? root.appsUnifiedResults : []
         const index = appList.currentIndex
-        if (index < 0 || index >= results.length || !results[index] || results[index].kind !== "emoji")
+        if (index < 0 || index >= results.length || !results[index]
+                || (results[index].kind !== "emoji" && results[index].kind !== "unicodeSymbol"))
             return false
-        root.toggleLauncherEmojiFavorite(results[index].emoji)
+        root.toggleLauncherEmojiFavorite(results[index].character || results[index].emoji || results[index].symbol)
         return true
     }
 
@@ -2965,7 +3037,7 @@ PanelWindow {
                 root.rememberLauncherEmojiUsage(root.emojiCopyPending)
                 root.hideLauncher()
             } else {
-                console.warn("Launcher: emoji copy failed with exit code", exitCode)
+                console.warn("Launcher: character copy failed with exit code", exitCode)
             }
         }
     }
@@ -3287,41 +3359,6 @@ PanelWindow {
                 event.accepted = true
                 return
             }
-            if ((event.modifiers & Qt.ControlModifier) &&
-                (event.key === Qt.Key_0 || event.key === Qt.Key_ParenRight)) {
-                root.setMode(root.modeApps)
-                event.accepted = true
-                return
-            }
-            if (event.modifiers & Qt.AltModifier) {
-                var shortcutIndex = -1
-                switch (event.key) {
-                case Qt.Key_1:
-                case Qt.Key_Exclam: shortcutIndex = 0; break
-                case Qt.Key_2:
-                case Qt.Key_At: shortcutIndex = 1; break
-                case Qt.Key_3:
-                case Qt.Key_NumberSign: shortcutIndex = 2; break
-                case Qt.Key_4:
-                case Qt.Key_Dollar: shortcutIndex = 3; break
-                case Qt.Key_5:
-                case Qt.Key_Percent: shortcutIndex = 4; break
-                case Qt.Key_6:
-                case Qt.Key_AsciiCircum: shortcutIndex = 5; break
-                case Qt.Key_7:
-                case Qt.Key_Ampersand: shortcutIndex = 6; break
-                case Qt.Key_8:
-                case Qt.Key_Asterisk: shortcutIndex = 7; break
-                case Qt.Key_9:
-                case Qt.Key_ParenLeft: shortcutIndex = 8; break
-                case Qt.Key_0: shortcutIndex = 9; break
-                }
-                if (shortcutIndex >= 0 && shortcutIndex < root.displayedModeTabs.length) {
-                    root.setMode(root.displayedModeTabs[shortcutIndex].mode)
-                    event.accepted = true
-                    return
-                }
-            }
         }
 
         MouseArea {
@@ -3605,19 +3642,6 @@ PanelWindow {
 
                     Keys.onPressed: function(event) {
 
-                        // Ctrl+Shift+F toggles the selected emoji's favourite flag.
-                        // A normal click on the star at the row's trailing edge does the same.
-                        if (
-                            root.mode === root.modeApps &&
-                            event.key === Qt.Key_F &&
-                            (event.modifiers & Qt.ControlModifier) &&
-                            (event.modifiers & Qt.ShiftModifier) &&
-                            root.toggleCurrentLauncherEmojiFavorite()
-                        ) {
-                            event.accepted = true
-                            return
-                        }
-
                         // Wallpaper tiles use explicit four-way navigation rather than
                         // moving the text cursor while the picker is active.
                         if (root.mode === root.modeApps && root.wallpaperPickerActive
@@ -3659,19 +3683,6 @@ PanelWindow {
                             return
                         }
 
-                        // Packages: Enter keeps the primary fast workflow
-                        // (copy `name # description`). Ctrl+Enter opens the
-                        // user's existing `add` alias in foot.
-                        if (
-                            root.mode === root.modeNix &&
-                            (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) &&
-                            (event.modifiers & Qt.ControlModifier)
-                        ) {
-                            root.openNixAddCommand()
-                            event.accepted = true
-                            return
-                        }
-
                         /*
                          * RUN: Enter/Return always executes exactly what is
                          * currently in the search field. This is deliberately
@@ -3701,18 +3712,6 @@ PanelWindow {
                             event.accepted = true
                             return
                         }
-                        // Ctrl+0 returns to Apps. Keep the numeric layout
-                        // shortcuts on Alt so the launcher can be paired with
-                        // independent Niri bindings for opening each tab.
-                        if (
-                            (event.modifiers & Qt.ControlModifier) &&
-                            (event.key === Qt.Key_0 || event.key === Qt.Key_ParenRight)
-                        ) {
-                            root.setMode(root.modeApps)
-                            event.accepted = true
-                            return
-                        }
-
                         // Optional Caelestia-style selection movement. Use Ctrl so
                         // ordinary j/k/n/p characters remain editable search text;
                         // Tab keeps its existing role of switching Launcher tabs.
@@ -3725,38 +3724,6 @@ PanelWindow {
                             }
                             if (event.key === Qt.Key_K || event.key === Qt.Key_P) {
                                 root.moveSelectionUp()
-                                event.accepted = true
-                                return
-                            }
-                        }
-
-                        // Alt+1..9 and Alt+0 follow the visible tab order. Explicit IPC
-                        // methods remain stable and can still open hidden tabs.
-                        if (event.modifiers & Qt.AltModifier) {
-                            let shortcutIndex = -1
-                            switch (event.key) {
-                            case Qt.Key_1:
-                            case Qt.Key_Exclam: shortcutIndex = 0; break
-                            case Qt.Key_2:
-                            case Qt.Key_At: shortcutIndex = 1; break
-                            case Qt.Key_3:
-                            case Qt.Key_NumberSign: shortcutIndex = 2; break
-                            case Qt.Key_4:
-                            case Qt.Key_Dollar: shortcutIndex = 3; break
-                            case Qt.Key_5:
-                            case Qt.Key_Percent: shortcutIndex = 4; break
-                            case Qt.Key_6:
-                            case Qt.Key_AsciiCircum: shortcutIndex = 5; break
-                            case Qt.Key_7:
-                            case Qt.Key_Ampersand: shortcutIndex = 6; break
-                            case Qt.Key_8:
-                            case Qt.Key_Asterisk: shortcutIndex = 7; break
-                            case Qt.Key_9:
-                            case Qt.Key_ParenLeft: shortcutIndex = 8; break
-                            case Qt.Key_0: shortcutIndex = 9; break
-                            }
-                            if (shortcutIndex >= 0 && shortcutIndex < root.displayedModeTabs.length) {
-                                root.setMode(root.displayedModeTabs[shortcutIndex].mode)
                                 event.accepted = true
                                 return
                             }
@@ -3956,6 +3923,8 @@ PanelWindow {
                             root.setMode(root.modeApps)
                             Qt.callLater(root.restoreLauncherKeyboardFocus)
                         }
+                        if (root.mode === root.modeApps)
+                            root.scheduleAppsSearchSelectionReset()
                         if (root.mode === root.modeRun) {
                             // Rebuild the history model first. runResults is
                             // derived from it, so doing this in the opposite
@@ -4345,6 +4314,16 @@ PanelWindow {
                                     anchors.centerIn: parent
                                     visible: !appIconImage.visible
                                         && appDelegate.itemData
+                                        && appDelegate.itemData.kind === "unicodePickerAction"
+                                    text: "∑"
+                                    color: GridView.isCurrentItem ? theme.selectedText : theme.textWhite
+                                    font.pixelSize: Config.uiFontSize(25)
+                                }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    visible: !appIconImage.visible
+                                        && appDelegate.itemData
                                         && (appDelegate.itemData.kind === "schemePickerAction"
                                             || appDelegate.itemData.kind === "schemeVariantPickerAction"
                                             || appDelegate.itemData.kind === "schemeVariant"
@@ -4365,8 +4344,8 @@ PanelWindow {
                                     anchors.centerIn: parent
                                     visible: !appIconImage.visible
                                         && appDelegate.itemData
-                                        && appDelegate.itemData.kind === "emoji"
-                                    text: String(appDelegate.itemData.emoji || "")
+                                        && (appDelegate.itemData.kind === "emoji" || appDelegate.itemData.kind === "unicodeSymbol")
+                                    text: String(appDelegate.itemData.character || appDelegate.itemData.emoji || appDelegate.itemData.symbol || "")
                                     color: GridView.isCurrentItem ? theme.selectedText : theme.textWhite
                                     font.pixelSize: Config.uiFontSize(25)
                                 }
@@ -4434,15 +4413,17 @@ PanelWindow {
                                             appDelegate.displayName,
                                             appDelegate.itemData && appDelegate.itemData.kind === "emoji"
                                                 ? LauncherEmojiPicker.parseQuery(searchField.text.replace(/^\s*>\s*/, "")).query
+                                                : (appDelegate.itemData && appDelegate.itemData.kind === "unicodeSymbol"
+                                                    ? LauncherEmojiPicker.parseUnicodeQuery(searchField.text.replace(/^\s*>\s*/, "")).query
                                                 : (appDelegate.itemData && appDelegate.itemData.kind === "scheme"
                                                     ? LauncherSchemePicker.parseQuery(searchField.text.replace(/^\s*>\s*/, "")).query
                                                     : (appDelegate.itemData && appDelegate.itemData.kind === "schemeVariant"
                                                         ? LauncherSchemeVariantPicker.parseQuery(searchField.text.replace(/^\s*>\s*/, "")).query
-                                                    : (appDelegate.itemData && (appDelegate.itemData.kind === "action" || appDelegate.itemData.kind === "customAction" || appDelegate.itemData.kind === "emojiPickerAction" || appDelegate.itemData.kind === "schemePickerAction" || appDelegate.itemData.kind === "schemeVariantPickerAction" || appDelegate.itemData.kind === "schemeVariant" || appDelegate.itemData.kind === "dynamicSchemeAction" || appDelegate.itemData.kind === "dynamicSchemeGenerate" || appDelegate.itemData.kind === "dynamicSchemeUnavailable" || appDelegate.itemData.kind === "dynamicSchemeError" || appDelegate.itemData.kind === "dynamicSchemeWallpaperAction" || appDelegate.itemData.kind === "dashboardAction")
+                                                    : (appDelegate.itemData && (appDelegate.itemData.kind === "action" || appDelegate.itemData.kind === "customAction" || appDelegate.itemData.kind === "emojiPickerAction" || appDelegate.itemData.kind === "unicodePickerAction" || appDelegate.itemData.kind === "schemePickerAction" || appDelegate.itemData.kind === "schemeVariantPickerAction" || appDelegate.itemData.kind === "schemeVariant" || appDelegate.itemData.kind === "dynamicSchemeAction" || appDelegate.itemData.kind === "dynamicSchemeGenerate" || appDelegate.itemData.kind === "dynamicSchemeUnavailable" || appDelegate.itemData.kind === "dynamicSchemeError" || appDelegate.itemData.kind === "dynamicSchemeWallpaperAction" || appDelegate.itemData.kind === "dashboardAction")
                                                         ? searchField.text.replace(/^\s*>\s*/, "")
                                                         : (appDelegate.itemData && appDelegate.itemData.kind === "app" && appModel.specialSearch
                                                             ? appModel.specialSearch.query
-                                                            : searchField.text))))
+                                                            : searchField.text)))))
                                         )
 
                                         textFormat: Text.StyledText
@@ -4501,7 +4482,7 @@ PanelWindow {
                                 Layout.preferredWidth: 28
                                 Layout.preferredHeight: 38
                                 Layout.alignment: Qt.AlignVCenter
-                                visible: appDelegate.itemData && appDelegate.itemData.kind === "emoji"
+                                visible: appDelegate.itemData && (appDelegate.itemData.kind === "emoji" || appDelegate.itemData.kind === "unicodeSymbol")
 
                                 Text {
                                     anchors.centerIn: parent
@@ -4595,9 +4576,9 @@ PanelWindow {
 
                             onClicked: function(mouse) {
                                 if (appDelegate.itemData
-                                        && appDelegate.itemData.kind === "emoji"
+                                        && (appDelegate.itemData.kind === "emoji" || appDelegate.itemData.kind === "unicodeSymbol")
                                         && mouse.x >= width - 48) {
-                                    root.toggleLauncherEmojiFavorite(appDelegate.itemData.emoji)
+                                    root.toggleLauncherEmojiFavorite(appDelegate.itemData.character || appDelegate.itemData.emoji || appDelegate.itemData.symbol)
                                     return
                                 }
                                 if (appDelegate.itemData
@@ -4675,12 +4656,14 @@ PanelWindow {
                             root.wallpaperSelectedScreenName
                         )
                         : (LauncherEmojiPicker.parseQuery(root.normalizeRunText(searchField.text).replace(/^\s*>\s*/, "")).active
-                            ? LauncherEmojiPicker.emptyStateMessage(LauncherEmojiPicker.parseQuery(root.normalizeRunText(searchField.text).replace(/^\s*>\s*/, "")).scope)
+                            ? LauncherEmojiPicker.emptyStateMessage(LauncherEmojiPicker.parseQuery(root.normalizeRunText(searchField.text).replace(/^\s*>\s*/, "")).scope, "emoji")
+                            : (LauncherEmojiPicker.parseUnicodeQuery(root.normalizeRunText(searchField.text).replace(/^\s*>\s*/, "")).active
+                                ? LauncherEmojiPicker.emptyStateMessage(LauncherEmojiPicker.parseUnicodeQuery(root.normalizeRunText(searchField.text).replace(/^\s*>\s*/, "")).scope, "unicode")
                             : (appModel.desktopEntryCount === 0 && !root.normalizeRunText(searchField.text).startsWith(">")
                             ? "Системный каталог приложений пуст."
                             : (root.normalizeRunText(searchField.text) === ""
                                 ? "Нет доступных приложений. Проверьте избранное и скрытые приложения."
-                                : "Приложения не найдены."))))
+                                : "Приложения не найдены.")))))
                     color: theme.textVeryDim
                     font.pixelSize: Config.uiFontSize(12)
                     horizontalAlignment: Text.AlignHCenter
@@ -6160,7 +6143,7 @@ PanelWindow {
                 }
 
                 Text {
-                    text: "Alt+1..9, 0  tabs"
+                    text: "tab shortcuts  Settings → Hotkeys"
                     color: theme.textVeryDim
                     Layout.alignment: Qt.AlignVCenter
                     font.pixelSize: Config.uiFontSize(Config.launcherNavigationHintsFontSize)

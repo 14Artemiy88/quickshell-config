@@ -8,8 +8,13 @@ node - "$MODULE" <<'JS'
 const fs = require('fs');
 const vm = require('vm');
 const assert = require('assert');
-const source = fs.readFileSync(process.argv[2], 'utf8').replace(/^\.pragma library\s*/, '');
-const api = vm.runInThisContext(source + '\n({ EMOJI_ENTRIES, emptyData, parseQuery, buildResults, recordUsage, toggleFavorite, emptyStateMessage, MAX_RECENT_EMOJIS })');
+const unicodePath = require('path').join(require('path').dirname(process.argv[2]), 'LauncherUnicodeSymbols.js');
+const unicodeSource = fs.readFileSync(unicodePath, 'utf8').replace(/^\.pragma library\s*/, '');
+global.UnicodeSymbols = vm.runInThisContext(unicodeSource + '\n({ UNICODE_SYMBOL_ENTRIES, parseCodepointQuery, findByCodepoint })');
+const source = fs.readFileSync(process.argv[2], 'utf8')
+  .replace(/^\.pragma library\s*/, '')
+  .replace(/^\.import .*\n/m, '');
+const api = vm.runInThisContext(source + '\n({ EMOJI_ENTRIES, emptyData, parseQuery, buildResults, buildUnicodeResults, recordUsage, toggleFavorite, emptyStateMessage, MAX_RECENT_EMOJIS })');
 const score = (text, query) => {
   text = String(text).toLowerCase();
   query = String(query).toLowerCase();
@@ -70,12 +75,14 @@ const boundedRecents = api.buildResults('', score, 200, data, 'recent');
 assert.strictEqual(boundedRecents.length, api.MAX_RECENT_EMOJIS, 'recent scope is capped at the same 12-item quick-access limit');
 assert.strictEqual(boundedRecents[0].emoji, api.EMOJI_ENTRIES[15].emoji, 'recent scope remains most-recent-first');
 
-const all = api.buildResults('', score, 200, data);
-assert.strictEqual(all.length, api.EMOJI_ENTRIES.length, 'default all-catalog view is unchanged');
-assert.strictEqual(new Set(all.map(x => x.emoji)).size, all.length, 'all-catalog results remain unique');
+const all = api.buildResults('', score, 400, data);
+assert.strictEqual(all.length, api.EMOJI_ENTRIES.length, 'default >emoji view contains only emoji');
+assert.strictEqual(new Set(all.map(x => x.emoji)).size, all.length, 'emoji-only results remain unique');
+assert(api.buildUnicodeResults('', score, 400).every(x => x.kind === 'unicodeSymbol'), 'Unicode results are separate from emoji results');
 assert(api.emptyStateMessage('favorites').includes('избранном'), 'favorites empty state is specific');
 assert(api.emptyStateMessage('recent').includes('Недавних'), 'recent empty state is specific');
-assert(api.emptyStateMessage('all').includes('не найдены'), 'normal search keeps the generic empty state');
+assert(api.emptyStateMessage('all', 'emoji').includes('Эмодзи не найдены'), 'emoji empty state stays emoji-specific');
+assert(api.emptyStateMessage('all', 'unicode').includes('Символы Unicode не найдены'), 'Unicode empty state is separate');
 console.log('Emoji view parsing, scoped search, favorite/recent filtering, 12-item limit and empty states: OK');
 JS
 

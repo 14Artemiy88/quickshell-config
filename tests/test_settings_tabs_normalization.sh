@@ -17,7 +17,7 @@ function loadLibrary(relativePath, appended = '') {
 }
 const apply = loadLibrary('js/settings/SettingsApplyCore.js',
   'this.api = { normalizeSettingsTabLabels, SETTINGS_TAB_IDS, DEFAULT_SETTINGS_TAB_LABELS };');
-const ids = ['modules','time','dashboard','themes','interface','general','timers','player','mopidy','weather','cava','cpuRam','network','volume','osd','calendar','launcher','launcherSearch','launcherTabs','launcherProjects','launcherActions','launcherAnimation','launcherApplications','notifications','notificationsDnd','settingsWindow'];
+const ids = ['modules','time','dashboard','themes','interface','general','hotkeys','timers','player','mopidy','weather','cava','cpuRam','network','volume','osd','calendar','launcher','launcherSearch','launcherTabs','launcherProjects','launcherActions','launcherAnimation','launcherApplications','notifications','notificationsDnd','settingsWindow'];
 assert.deepStrictEqual(Array.from(apply.api.SETTINGS_TAB_IDS), ids);
 
 // Keep all duplicated registries aligned so a future tab cannot accidentally
@@ -48,7 +48,7 @@ assert.deepStrictEqual(widgetIds, ids, 'sidebar definitions match normalized tab
 const otherIds = otherPages.map(page => page.id);
 assert.deepStrictEqual(otherIds.slice().sort(), ids.filter(id => id !== 'modules' && id !== 'themes').slice().sort(), 'every non-core tab has exactly one content route');
 assert.deepStrictEqual(otherPages.map(page => page.id), otherIds, 'page metadata order matches route order');
-assert.deepStrictEqual(otherPages.map(page => page.saveScope), ['clock','dashboard','','general','timer','player','weather','cava','cpu','network','volume','osd','calendar','settingsWindow','mopidy','launcher','launcher','launcher','launcher','launcher','launcher','launcher','notifications','notifications'], 'page save scopes remain aligned with their stable IDs');
+assert.deepStrictEqual(otherPages.map(page => page.saveScope), ['clock','dashboard','','hotkeys','general','timer','player','weather','cava','cpu','network','volume','osd','calendar','settingsWindow','mopidy','launcher','launcher','launcher','launcher','launcher','launcher','launcher','notifications','notifications'], 'page save scopes remain aligned with their stable IDs');
 for (let i = 0; i < otherPages.length; i++)
   assert.strictEqual(registrySource.api.saveScopeForPageId(otherPages[i].id, 0), otherPages[i].saveScope, `page ${otherPages[i].id} resolves its own save scope`);
 assert(otherPages.every(page => Array.isArray(page.subTabs)), 'each registered page declares its subtab list');
