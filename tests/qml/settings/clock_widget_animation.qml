@@ -1,0 +1,96 @@
+import Quickshell
+import Quickshell.Io
+import QtQml
+import "../../../js/AnimationCurves.js" as AnimationCurves
+import "../../../js/settings/SettingsSchema.js" as SettingsSchema
+import "../../../js/settings/SettingsProfiles.js" as SettingsProfiles
+import "../../../js/settings/SettingsApplyCore.js" as SettingsApplyCore
+import "../../../js/settings/SettingsResets.js" as SettingsResets
+import "../lib/TestAssertions.js" as Test
+
+ShellRoot {
+    FileView { id: timeWidget; path: Qt.resolvedUrl("../../../components/TimeWidget.qml"); blockLoading: true; printErrors: false }
+    FileView { id: timeSettings; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsTimeSection.qml"); blockLoading: true; printErrors: false }
+    FileView { id: widgetWindow; path: Qt.resolvedUrl("../../../components/WidgetWindow.qml"); blockLoading: true; printErrors: false }
+    FileView { id: shellSource; path: Qt.resolvedUrl("../../../shell.qml"); blockLoading: true; printErrors: false }
+    FileView { id: animatedVisibility; path: Qt.resolvedUrl("../../../components/primitives/AnimatedVisibility.qml"); blockLoading: true; printErrors: false }
+
+    Component.onCompleted: {
+        Test.begin()
+
+        // Port of test_clock_settings_integration.sh.
+        Test.runCase("Clock font fields restore, stay page-scoped and reset together", function() {
+            var config = {}
+            SettingsApplyCore.apply({}, config, {
+                clockFont: "  Clock\nFont  ", clockDateFont: "  Date\tFont ", clockFontSize: 999, clockDateFontSize: 1,
+                clockWeekdayFont: "  Week\tFont ", clockWeekdayFontSize: 100, clockPaddingX: 99, clockPaddingY: -5,
+                clockTimeOffsetY: 999, clockColumnSpacing: 999, clockDetailsRightPadding: 25
+            })
+            Test.same(config.clockFont, "Clock Font", "clock font strips controls")
+            Test.same(config.clockDateFont, "Date Font", "date font strips controls")
+            Test.same(config.clockFontSize, 72, "clock size clamps high")
+            Test.same(config.clockDateFontSize, 12, "date size clamps low")
+            Test.same(config.clockWeekdayFont, "Week Font", "weekday font strips controls")
+            Test.same(config.clockWeekdayFontSize, 24, "weekday size clamps high")
+            Test.same(config.clockPaddingX, 24, "horizontal padding clamps")
+            Test.same(config.clockPaddingY, 0, "negative vertical padding clamps")
+            Test.same(config.clockTimeOffsetY, 30, "time Y offset clamps")
+            Test.same(config.clockColumnSpacing, 24, "column spacing clamps")
+            Test.same(config.clockDetailsRightPadding, 24, "details right padding clamps")
+            var profile = { clockFont: "", clockDateFont: "", clockFontSize: 55, clockDateFontSize: 25,
+                            clockWeekdayFont: "Ubuntu", clockWeekdayFontSize: 15, clockPaddingX: 2, clockPaddingY: 0,
+                            clockTimeOffsetY: -6, clockColumnSpacing: 4, clockDetailsRightPadding: 6 }
+            var owner = { activeProfile: "Default", profiles: { Default: profile }, expandedProfileData: function() { return profile }, saved: false,
+                          save: function() { this.saved = true }, resetUnavailable: function(message) { throw new Error(message) } }
+            SettingsResets.resetClockSettings(owner, config)
+            Test.same(config.clockFont, "", "Clock reset restores inherited family")
+            Test.same(config.clockFontSize, 55, "Clock reset restores profile size")
+            Test.same(config.clockWeekdayFont, "Ubuntu", "Clock reset restores weekday family")
+            Test.same(config.clockTimeOffsetY, -6, "Clock reset restores vertical offset")
+            Test.same(owner.saved, true, "Clock reset persists once")
+            Test.same(SettingsProfiles.modulePathMatches(["clockDateFont"], "time"), true, "date font belongs to Clock module")
+            Test.same(SettingsProfiles.modulePathMatches(["timerFont"], "time"), false, "Timer font stays outside Clock scope")
+            Test.check(timeWidget.text().indexOf("Config.clockFont || Config.ledFont") >= 0 && timeSettings.text().indexOf('settingsSearchId: "clock-font"') >= 0,
+                       "Clock runtime and searchable settings expose the font override")
+        })
+
+        // Port of test_visibility_animation_easing_profiles.sh.
+        Test.runCase("visibility easing profiles normalize legacy full and sparse data", function() {
+            var keys = ["animationDashboardVisibilityProfile", "animationCalendarVisibilityProfile", "animationMopidyVisibilityProfile",
+                        "animationNetworkVisibilityProfile", "animationTimerVisibilityProfile", "animationTimerOptionsVisibilityProfile",
+                        "animationSettingsVisibilityProfile", "animationVolumeStreamsVisibilityProfile", "animationNotificationsVisibilityProfile"]
+            var full = SettingsSchema.normalizeProfile({ animationCalendarVisibilityStyle: "slideUp" }, false)
+            for (var i = 0; i < keys.length; ++i)
+                Test.same(full[keys[i]], "ease-out", "full profile receives curve default " + keys[i])
+            var sparse = SettingsSchema.normalizeProfile({ animationCalendarVisibilityStyle: "slideUp" }, true)
+            for (var j = 0; j < keys.length; ++j)
+                Test.same(sparse[keys[j]], undefined, "sparse profile omits inherited curve " + keys[j])
+            Test.same(AnimationCurves.normalizeProfile("spatial"), "ease-out", "legacy spatial maps to ease-out")
+            Test.same(AnimationCurves.normalizeProfile("expressive"), "ease-in-out", "legacy expressive maps to ease-in-out")
+            Test.same(AnimationCurves.normalizeProfile("cubic-bezier(0.34, 1.56, 0.64, 1)"),
+                      "cubic-bezier(0.34, 1.56, 0.64, 1)", "custom overshoot curve remains canonical")
+            Test.check(animatedVisibility.text().indexOf("Config.animationBezierCurve(root.activeAnimationProfile, \"enter\")") >= 0,
+                       "entrance transition consumes selected profile curve")
+        })
+
+        // Port of test_widget_window_animation_overscan.sh.
+        Test.runCase("WidgetWindow overscan tracks true curve overshoot", function() {
+            Test.same(AnimationCurves.overshootFactor("linear"), 0, "linear easing needs no overscan")
+            Test.same(AnimationCurves.overshootFactor("ease-out"), 0, "standard ease-out remains in unit interval")
+            Test.close(AnimationCurves.overshootFactor("cubic-bezier(0.34, 1.56, 0.64, 1)"), 0.098, 0.002,
+                       "spring curve measures its actual CSS overshoot")
+            Test.check(AnimationCurves.overshootFactor("cubic-bezier(0.34, -0.4, 0.64, 1)") > 0.05,
+                       "negative undershoot is measured")
+            var qml = widgetWindow.text()
+            Test.check(qml.indexOf("AnimationCurves.overshootFactor(root.visibilityAnimationProfile)") >= 0,
+                       "WidgetWindow derives overscan from the selected profile")
+            Test.check(qml.indexOf("root.visualContentWidth + root.visibilityOverscanPhysicalX * 2") >= 0 &&
+                       qml.indexOf("root.visualContentHeight + root.visibilityOverscanPhysicalY * 2") >= 0,
+                       "overscan expands only the visual surface around content")
+            Test.check(shellSource.text().indexOf("visibilityAnimationProfile: Config.animationCalendarVisibilityProfile") >= 0,
+                       "module window passes its per-module visibility curve")
+        })
+
+        Test.finish("settings-clock-widget-animation", 3)
+    }
+}

@@ -8,6 +8,7 @@ import Quickshell.Io
 import "../.."
 import "../../js/NotificationsGeometry.js" as NotificationsGeometry
 import "../../js/notifications/NotificationAnimation.js" as NotificationAnimation
+import "../../js/notifications/NotificationMarkup.js" as NotificationMarkup
 import "../../js/notifications/NotificationTimeout.js" as NotificationTimeout
 import "../../js/notifications/NotificationDnd.js" as NotificationDnd
 import "../../js/notifications/NotificationHistory.js" as NotificationHistory
@@ -497,93 +498,7 @@ Item {
     }
 
     function formatNotificationTag(tag, linkStyle) {
-        const parsed = /^<(\/?)\s*(b|strong|i|em|u|a|br|html|tt|span)\b([^>]*)>$/i.exec(tag)
-        if (!parsed) return escapeNotificationText(tag)
-
-        const isClosing = parsed[1] === "/"
-        const name = String(parsed[2] || "").toLowerCase()
-        const attributes = String(parsed[3] || "")
-
-        // KDE/Qt applications commonly wrap notification bodies in <html> and
-        // use <tt> for executable paths. Strip the outer document wrapper and
-        // translate <tt> to a controlled monospace span instead of exposing the
-        // tags as literal text. The ordinary text path is still escaped below.
-        if (name === "html") return ""
-        if (name === "tt")
-            return isClosing ? "</span>" : '<span style="font-family: monospace;">'
-
-        if (name === "span") {
-            if (isClosing) return "</span>"
-
-            // Pango markup often uses <span foreground="red"> (or background,
-            // weight, style, underline and strikethrough). Translate only these
-            // known attributes to a controlled CSS style; never forward arbitrary
-            // notification-supplied attributes or style text into RichText.
-            const styles = []
-            const foregroundMatch = /\bforeground\s*=\s*(["'])(.*?)\1/i.exec(attributes)
-            const backgroundMatch = /\bbackground\s*=\s*(["'])(.*?)\1/i.exec(attributes)
-            const weightMatch = /\bweight\s*=\s*(["'])(.*?)\1/i.exec(attributes)
-            const styleMatch = /\bstyle\s*=\s*(["'])(.*?)\1/i.exec(attributes)
-            const underlineMatch = /\bunderline\s*=\s*(["'])(.*?)\1/i.exec(attributes)
-            const strikeMatch = /\bstrikethrough\s*=\s*(["'])(.*?)\1/i.exec(attributes)
-
-            const foreground = foregroundMatch ? root.safeNotificationColor(foregroundMatch[2]) : ""
-            const background = backgroundMatch ? root.safeNotificationColor(backgroundMatch[2]) : ""
-            if (foreground) styles.push("color: " + foreground + ";")
-            if (background) styles.push("background-color: " + background + ";")
-
-            if (weightMatch) {
-                const weight = String(weightMatch[2] || "").trim().toLowerCase()
-                if (/^(?:normal|bold|bolder|lighter|[1-9]00)$/.test(weight))
-                    styles.push("font-weight: " + weight + ";")
-            }
-            if (styleMatch) {
-                const fontStyle = String(styleMatch[2] || "").trim().toLowerCase()
-                if (/^(?:normal|italic|oblique)$/.test(fontStyle))
-                    styles.push("font-style: " + fontStyle + ";")
-            }
-            // Ignore notification-supplied font_family attributes. Body typography
-            // is controlled by the Notifications setting (or the system fallback);
-            // otherwise a sender can accidentally force an icon-only family such as
-            // Arrows over the entire message. The explicit <tt> tag remains monospace.
-
-            const decorations = []
-            if (underlineMatch) {
-                const underline = String(underlineMatch[2] || "").trim().toLowerCase()
-                if (underline === "double") decorations.push("underline double")
-                else if (/^(?:single|low|error)$/.test(underline)) decorations.push("underline")
-            }
-            if (strikeMatch && /^(?:true|yes|1)$/i.test(String(strikeMatch[2] || "").trim()))
-                decorations.push("line-through")
-            if (decorations.length > 0) styles.push("text-decoration: " + decorations.join(" ") + ";")
-
-            return styles.length > 0
-                ? '<span style="' + root.escapeNotificationAttribute(styles.join(" ")) + '">'
-                : "<span>"
-        }
-
-        if (isClosing) {
-            if (name === "strong") return "</b>"
-            if (name === "em") return "</i>"
-            if (name === "b" || name === "i" || name === "u" || name === "a")
-                return "</" + name + ">"
-            return ""
-        }
-
-        if (name === "br") return "<br>"
-        if (name === "b" || name === "strong") return "<b>"
-        if (name === "i" || name === "em") return "<i>"
-        if (name === "u") return "<u>"
-
-        // Rebuild links from a constrained set of attributes. This avoids
-        // forwarding arbitrary notification-supplied HTML attributes/styles.
-        const hrefMatch = /\bhref\s*=\s*(["'])(.*?)\1/i.exec(attributes)
-        if (!hrefMatch) return escapeNotificationText(tag)
-
-        const href = String(hrefMatch[2] || "")
-        const safeHref = escapeNotificationAttribute(href)
-        const safeStyle = escapeNotificationAttribute(linkStyle)
-        return '<a href="' + safeHref + '" style="' + safeStyle + '">'
+        return NotificationMarkup.formatTag(root, tag, linkStyle)
     }
 
     function formatNotificationBody(body) {

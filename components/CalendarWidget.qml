@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import Quickshell
 import Quickshell.Io
+import "../js/calendar/CalendarDatePresentation.js" as CalendarDatePresentation
 import "primitives" as Primitives
 import ".."
 
@@ -125,27 +126,16 @@ Primitives.ModuleFrame {
     }
 
     function calendarDayColor(key, day) {
-        if (day < 1 || day > root.daysInMonth()) return Config.calendarAdjacentDaysColor
-        // Today always keeps its active-date color, even when it also has an event mark.
-        if (String(key || "") === root.currentDateKey()) return Config.accent
-        if (root.isCalendarDateMarked(key)) return Config.calendarWeekendColor
-        if (root.isWeekendDateKey(key)) return Config.calendarWeekendColor
-        if (Config.calendarPastDaysColorEnabled && root.isPastDateKey(key))
-            return Config.calendarPastDaysColor
-        return Config.text
+        return CalendarDatePresentation.calendarDayColor(Config, root, key, day)
     }
 
-    // Today always uses the active-date color; hover behavior remains unchanged
-    // for every other day.
     function calendarDayTextColor(key, day, hovered) {
-        if (String(key || "") === root.currentDateKey()) return Config.accent
-        if (hovered) return Config.accent
-        return root.calendarDayColor(key, day)
+        return CalendarDatePresentation.calendarDayTextColor(Config, root, key, day, hovered)
     }
 
     // The outline marks only today when it has an event.
     function isCurrentMarkedDate(key) {
-        return !!key && String(key) === root.currentDateKey() && root.isCalendarDateMarked(key)
+        return CalendarDatePresentation.isCurrentMarkedDate(root, key)
     }
 
     function noteMarkerColor(key, fallbackColor) {

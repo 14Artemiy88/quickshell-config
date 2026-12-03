@@ -9,36 +9,47 @@ TEST_DIR="$ROOT/tests"
   exit 2
 }
 
-mapfile -t registered < <(grep -oE 'run_test "\$ROOT/tests/[^" ]+"' "$CHECK" | sed -E 's#.*tests/([^" ]+)"#\1#')
+# Use paths relative to tests/ so categorized test directories remain first-class.
+mapfile -t registered < <(
+  grep -E '^[[:space:]]*(run_test|run_step)[[:space:]]+' "$CHECK" |
+    grep -oE 'tests/[^" ]+\.sh' |
+    sed -E 's#^tests/##'
+)
+mapfile -t test_files < <(find "$TEST_DIR" -type f -name 'test_*.sh' -printf '%P\n' | sort)
+
 declare -A registration_counts=()
-for name in "${registered[@]}"; do
-  registration_counts["$name"]=$(( ${registration_counts["$name"]:-0} + 1 ))
+for relative_path in "${registered[@]}"; do
+  registration_counts["$relative_path"]=$(( ${registration_counts["$relative_path"]:-0} + 1 ))
 done
 
-mapfile -t test_files < <(find "$TEST_DIR" -maxdepth 1 -type f -name 'test_*.sh' -printf '%f\n' | sort)
 missing=0
 unregistered=0
 repeated=0
-for name in "${!registration_counts[@]}"; do
-  [[ -f "$TEST_DIR/$name" ]] || { printf '  Missing file: %s\n' "$name"; ((missing+=1)); }
-  if (( registration_counts[$name] > 1 )); then
-    printf '  Repeated registration: %s (%d)\n' "$name" "${registration_counts[$name]}"
+for relative_path in "${!registration_counts[@]}"; do
+  [[ -f "$TEST_DIR/$relative_path" ]] || {
+    printf '  Missing file: %s\n' "$relative_path"
+    ((missing+=1))
+  }
+  if (( registration_counts[$relative_path] > 1 )); then
+    printf '  Repeated registration: %s (%d)\n' "$relative_path" "${registration_counts[$relative_path]}"
     ((repeated+=1))
   fi
 done
-for name in "${test_files[@]}"; do
-  [[ -n "${registration_counts[$name]:-}" ]] || { printf '  Unregistered file: %s\n' "$name"; ((unregistered+=1)); }
+for relative_path in "${test_files[@]}"; do
+  [[ -n "${registration_counts[$relative_path]:-}" ]] || {
+    printf '  Unregistered file: %s\n' "$relative_path"
+    ((unregistered+=1))
+  }
 done
 
-printf 'Test inventory: %d CHECK registrations, %d test files\n' "${#registered[@]}" "${#test_files[@]}"
+printf 'Test inventory: %d CHECK registrations, %d categorized test files\n' "${#registered[@]}" "${#test_files[@]}"
 printf 'Registration mismatches: missing=%d, unregistered=%d, registered-more-than-once=%d\n' "$missing" "$unregistered" "$repeated"
 
-# Compare the same normalized source payload used by the old audit. This is a
-# review aid only; exact/near-duplicate candidates must still be inspected.
+# Compare normalized source payloads while preserving category paths in the report.
 declare -A digest_groups=()
-for name in "${test_files[@]}"; do
-  digest="$(sed -E '/^[[:space:]]*#/d; /^[[:space:]]*$/d; s/[[:space:]]+/ /g; s/^ //; s/ $//' "$TEST_DIR/$name" | sha256sum | awk '{print $1}')"
-  digest_groups["$digest"]+=" $name"
+for relative_path in "${test_files[@]}"; do
+  digest="$(sed -E '/^[[:space:]]*#/d; /^[[:space:]]*$/d; s/[[:space:]]+/ /g; s/^ //; s/ $//' "$TEST_DIR/$relative_path" | sha256sum | awk '{print $1}')"
+  digest_groups["$digest"]+=" $relative_path"
 done
 exact_groups=0
 for digest in "${!digest_groups[@]}"; do

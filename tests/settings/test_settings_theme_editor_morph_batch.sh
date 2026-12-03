@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+source "$ROOT/tests/lib/assertions.sh"
+COLORS="$ROOT/components/settings/sections/SettingsColorsSection.qml"
+qsw_assert_contains "$COLORS" 'import "../../primitives"'
+# The compact selector and the modified-theme name field occupy one fixed slot.
+for token in 'readonly property bool showThemeCombo: !root.themesExpanded' 'expandedThemeList.normalizedProgress <= 0.001' '(!settings.currentThemeModified || !root.editingColors)' 'readonly property bool showModifiedThemeName: root.editingColors && settings.currentThemeModified' 'height: showThemeCombo || showModifiedThemeName ? 30 : 0' 'SettingsComboBox {' 'id: themeCombo' 'SettingsTextField {' 'id: themeNameField' 'visible: themeSelectorSlot.showThemeCombo' 'visible: themeSelectorSlot.showModifiedThemeName' 'height: 30' 'text: settings.activeTheme + " (Changed)"' 'function saveThemeFromField()' 'settings.saveCurrentTheme(name)' 'Keys.onReturnPressed: saveThemeFromField()'; do qsw_assert_ancestor_object_contains "$COLORS" 'Item {' 'id: themeSelectorSlot' "$token" "theme selector slot contains $token"; done
+qsw_assert_not_contains "$COLORS" 'id: modifiedThemeNameMorph'
+qsw_assert_section_before "$COLORS" 'id: themeSelectorSlot' 'id: activeThemePreviewRow' 'id: themeCombo' 'id: themeNameField'
+# Rename row morph: remain mounted while collapsing and keep the complete rename/delete lifecycle.
+RENAME='id: customThemeRenameMorph'
+for token in 'visible: (root.editingColors && settings.isCustomTheme(settings.activeTheme) && !settings.currentThemeModified) || normalizedProgress > 0.001' 'fromGeometry: Qt.rect(0, 0, parent.width, 0)' 'toGeometry: Qt.rect(0, 0, parent.width, customThemeRenameContent.implicitHeight)' 'progress: root.editingColors && settings.isCustomTheme(settings.activeTheme) && !settings.currentThemeModified ? 1 : 0' 'animationDuration: Config.animationDuration(180, "appearance")' 'animationEasing: Config.animationEasingType("ease-out", root.editingColors && settings.isCustomTheme(settings.activeTheme) && !settings.currentThemeModified ? "enter" : "exit")' 'id: themeRenameField' 'function renameCurrentTheme()' 'settings.renameCustomTheme(settings.activeTheme, name)' 'id: themeDeleteButton' 'root.pendingDeleteThemeName = settings.activeTheme' 'settings.deleteCustomTheme(deletingName)' 'Удалить пользовательскую тему «' 'text: "Удалить"' 'text: "Отмена"' 'Подтвердить удаление темы'; do qsw_assert_ancestor_object_contains "$COLORS" 'MorphGeometry {' "$RENAME" "$token" "custom theme rename morph: $token"; done
+qsw_assert_ancestor_object_not_contains "$COLORS" 'MorphGeometry {' "$RENAME" 'visible: root.editingColors'
+# Palette has its own measured wrapper and keeps grouped color delegates alive as it exits.
+PALETTE='id: customThemeColorsMorph'
+for token in 'visible: root.editingColors || normalizedProgress > 0.001' 'fromGeometry: Qt.rect(0, 0, parent.width, 0)' 'toGeometry: Qt.rect(0, 0, parent.width, customThemeColorsContent.implicitHeight)' 'progress: root.editingColors ? 1 : 0' 'id: customThemeColorsContent' 'property var groups: [' 'model: parent.groups' 'model: modelData.colors' 'targetProperty: colorName' 'saveOnEdit: true'; do qsw_assert_ancestor_object_contains "$COLORS" 'MorphGeometry {' "$PALETTE" "$token" "palette morph: $token"; done
+qsw_assert_ancestor_object_contains "$COLORS" 'SettingsGroup {' 'contentSpacing: 5' 'width: parent.width'
+qsw_assert_ancestor_object_not_contains "$COLORS" 'SettingsGroup {' 'contentSpacing: 5' 'visible: root.editingColors'
+for token in 'progress: root.themesExpanded ? 1 : 0' 'id: activeThemePreviewRow' 'visible: !root.themesExpanded && expandedThemeList.normalizedProgress <= 0.001' 'readonly property bool showThemeCombo: !root.themesExpanded' 'readonly property bool showModifiedThemeName: root.editingColors && settings.currentThemeModified' 'id: editColorsCheck' 'checked: root.editingColors' 'root.editingColors = checked' 'root.pendingDeleteThemeName = ""' 'function onActiveThemeChanged()' 'themeNameField.text = settings.activeTheme + (settings.currentThemeModified ? " (Changed)" : "")' 'themeRenameField.text = settings.activeTheme' 'function showThemeFeedback(message, isError)' 'settings.beginThemeEdit(settings.activeTheme)' 'onValueEdited: function(value) { settings.setThemeDraftColor(colorName, value) }' 'не более 32 символов' 'themeActionMessageIsError ? Config.tempHot : Config.textMuted'; do qsw_assert_contains "$COLORS" "$token"; done
+qsw_assert_contains "$ROOT/CHECK.sh" 'test_settings_theme_editor_morph_batch.sh'
+qsw_assert_delimiter_balance "$COLORS"
+echo 'Theme editor custom-name fields + palette MorphGeometry batch: OK'

@@ -124,10 +124,10 @@
   "profileOverrides": {},
   "settingsSchemaVersion": 1,
   "settingsNavigationCollapsedGroups": {
-    "appearance": false,
+    "appearance": true,
     "modules": false,
-    "launcher": false,
-    "notifications": true
+    "launcher": true,
+    "notifications": false
   },
-  "settingsLastActivePageId": "launcher"
+  "settingsLastActivePageId": "notifications"
 }

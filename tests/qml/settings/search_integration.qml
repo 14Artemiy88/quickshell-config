@@ -1,0 +1,130 @@
+import Quickshell
+import Quickshell.Io
+import QtQml
+import "../../../js/settings/SettingsSearch.js" as Search
+import "../../../js/settings/SettingsApplyCore.js" as ApplyCore
+import "../../../js/settings/SettingsPersistence.js" as Persistence
+import "../../../js/settings/SettingsProfiles.js" as Profiles
+import "../lib/TestAssertions.js" as Test
+
+ShellRoot {
+    FileView { id: controller; path: Qt.resolvedUrl("../../../components/settings/SettingsSearchController.qml"); blockLoading: true; printErrors: false }
+    FileView { id: widget; path: Qt.resolvedUrl("../../../components/settings/SettingsWidget.qml"); blockLoading: true; printErrors: false }
+    FileView { id: navigation; path: Qt.resolvedUrl("../../../components/settings/SettingsNavigation.qml"); blockLoading: true; printErrors: false }
+    FileView { id: pageHost; path: Qt.resolvedUrl("../../../components/settings/SettingsPageHost.qml"); blockLoading: true; printErrors: false }
+    FileView { id: folder; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsNavigationFolder.qml"); blockLoading: true; printErrors: false }
+    FileView { id: highlight; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsSearchHighlight.qml"); blockLoading: true; printErrors: false }
+    FileView { id: config; path: Qt.resolvedUrl("../../../Config.qml"); blockLoading: true; printErrors: false }
+    FileView { id: fontField; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsFontField.qml"); blockLoading: true; printErrors: false }
+    FileView { id: mopidyIcons; path: Qt.resolvedUrl("../../../components/settings/sections/mopidy/SettingsMopidyIconsSection.qml"); blockLoading: true; printErrors: false }
+    FileView { id: tabBase; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsTabBase.qml"); blockLoading: true; printErrors: false }
+    FileView { id: windowSection; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsWindowSection.qml"); blockLoading: true; printErrors: false }
+    FileView { id: defaults; path: Qt.resolvedUrl("../../../js/settings/SettingsDefaults.js"); blockLoading: true; printErrors: false }
+
+    function countLiteral(source, needle) {
+        var count = 0
+        var offset = 0
+        while (true) {
+            var found = source.indexOf(needle, offset)
+            if (found < 0) break
+            count++
+            offset = found + needle.length
+        }
+        return count
+    }
+
+    Component.onCompleted: {
+        Test.begin()
+
+        Test.runCase("breadcrumbs collapse duplicate adjacent labels and expose the full route", function() {
+            var source = controller.text()
+            Test.check(source.indexOf("function settingsSearchBreadcrumb(entry)") >= 0, "breadcrumb helper exists")
+            Test.check(source.indexOf("navigationGroupLabel") >= 0 && source.indexOf("subTabLabel") >= 0, "breadcrumb includes group and subtab context")
+            Test.check(source.indexOf("navigationPath: root.settingsSearchBreadcrumb({") >= 0, "index entries store the canonical breadcrumb")
+            Test.check(source.indexOf('lines.push("• " + (breadcrumb || match.label) + "\\n  "') >= 0, "ancestor hints show the breadcrumb")
+            Test.check(source.indexOf('+ SettingsSearch.explainMatch(match, root.settingsSearchQuery)') >= 0, "ancestor breadcrumb retains the match explanation")
+            Test.check(source.indexOf("root.settingsSearchBreadcrumb(match)") >= 0, "matched hints resolve their route")
+            Test.check(navigation.text().indexOf("settingsSearchNavigationGroupMatchHint(groupId)") >= 0, "folder tooltip receives group hint")
+            Test.check(pageHost.text().indexOf("settingsSearchSubTabMatchHint") >= 0, "subtab tooltip receives its hint")
+        })
+
+        Test.runCase("search highlighting marks current target and ancestors without leaving the page", function() {
+            var source = controller.text()
+            Test.check(source.indexOf("function applySettingsSearchHighlights()") >= 0, "highlight pass exists")
+            Test.check(source.indexOf("current.settingsSearchHighlighted = true") >= 0, "matched control and ancestors get highlight state")
+            Test.check(source.indexOf("current.settingsSearchCurrentMatch") >= 0, "active result is distinguished from other matches")
+            Test.check(source.indexOf("root.host.currentPageId = entry.pageId") >= 0, "navigation changes only after an explicit selected result")
+            Test.check(source.indexOf("root.host.currentPageSubTabIndex = subTabIndex") >= 0, "selected result routes to the matching inner subtab")
+            Test.check(source.indexOf("Qt.callLater(function()") >= 0, "subtab navigation waits until page content is ready")
+            Test.check(source.indexOf("root.host.currentPageId === pageId") >= 0, "deferred navigation verifies that the page did not change")
+            var navStart = source.indexOf("function openSettingsSearchResult(entry)")
+            var navEnd = source.indexOf("function handleSettingsSearchKey(event)", navStart)
+            var navBlock = navStart >= 0 && navEnd > navStart ? source.slice(navStart, navEnd) : ""
+            Test.check(navBlock.length > 0, "selected-result handler can be located")
+            Test.check(navBlock.indexOf('settingsSearchQuery = ""') < 0, "opening a result does not clear the search query")
+            Test.check(widget.text().indexOf("settingsSearchPopup") < 0, "floating search result popup remains removed")
+            Test.check(highlight.text().indexOf("ToolTip.text: root.matchHint") >= 0, "shared highlight shows semantic match explanation")
+            Test.check(folder.text().indexOf("root.searchMatchHint") >= 0, "navigation folder exposes its match explanation")
+        })
+
+        Test.runCase("match counts are exposed independently for page, group and subtab", function() {
+            var source = controller.text()
+            Test.check(source.indexOf("function settingsSearchCountMatches(predicate)") >= 0, "shared match counter exists")
+            Test.check(source.indexOf("function settingsSearchPageMatchCount(pageId)") >= 0, "page count exists")
+            Test.check(source.indexOf("function settingsSearchNavigationGroupMatchCount(groupId)") >= 0, "group count exists")
+            Test.check(source.indexOf("function settingsSearchSubTabMatchCount(pageId, subTabIndex)") >= 0, "subtab count exists")
+            Test.check(widget.text().indexOf("function settingsSearchPageMatchCount(pageId)") >= 0, "widget forwards page count")
+            Test.check(navigation.text().indexOf("searchMatchCount: root.host.settingsSearchNavigationGroupMatchCount(groupId)") >= 0, "folder displays group count")
+            Test.check(pageHost.text().indexOf("settingsSearchSubTabMatchCount(root.host.currentPageId, index)") >= 0, "page host displays subtab count")
+            Test.check(config.text().indexOf("property int settingsSearchMatchCountFontSize: 8") >= 0, "match count font size has a dedicated setting")
+        })
+
+        Test.runCase("search match hints retain label, keyword, parameter, page and synonym categories", function() {
+            var entry = {
+                label: "Интервал обновления", keywords: "частота запроса", targetKey: "weatherNowIntervalMinutes",
+                keyTerms: "weatherNowIntervalMinutes погода температура прогноз ветер", pageLabel: "Погода",
+                pageId: "weather", group: "Основные параметры", navigationGroupLabel: "Модули"
+            }
+            Test.check(Search.explainMatch(entry, "интервал").indexOf("название") >= 0, "label reason is described")
+            Test.check(Search.explainMatch(entry, "частота").indexOf("поисковая метка") >= 0, "keyword reason is described")
+            Test.check(Search.explainMatch(entry, "weather").indexOf("имя параметра") >= 0, "target parameter reason is described")
+            Test.check(Search.explainMatch(entry, "погода").indexOf("страница") >= 0, "page reason is described")
+            Test.check(Search.explainMatch(entry, "ветер").indexOf("синоним") >= 0, "synonym reason is described")
+            Test.check(controller.text().indexOf("SettingsSearch.explainMatch(entry, root.settingsSearchQuery)") >= 0, "controller attaches explanation to each result")
+        })
+
+        Test.runCase("search visibility, outline width and Mopidy icon search remain in profile scope", function() {
+            Test.check(config.text().indexOf("property bool settingsSearchVisible: true") >= 0, "search visibility defaults to enabled")
+            Test.check(navigation.text().indexOf("Config.settingsSearchVisible ? 8 : 0") >= 0, "hidden search removes its vertical spacing")
+            Test.check(navigation.text().indexOf("enabled: Config.settingsSearchVisible") >= 0, "hidden search is disabled")
+            Test.check(windowSection.text().indexOf("Показывать поиск в боковой панели") >= 0, "Settings Window exposes visibility toggle")
+            Test.check(windowSection.text().indexOf("host.clearSettingsSearchQuery()") >= 0, "disabling search clears active query")
+            Test.check(defaults.text().indexOf("settingsSearchVisible: true") >= 0, "default profile enables search")
+            var configState = { settingsSearchVisible: true, settingsSearchHighlightBorderWidth: 2, settingsSearchMatchCountFontSize: 8 }
+            ApplyCore.apply({}, configState, { settingsSearchVisible: false, settingsSearchHighlightBorderWidth: 4, settingsSearchMatchCountFontSize: 10 })
+            Test.same(configState.settingsSearchVisible, false, "settings apply restores hidden state")
+            Test.same(configState.settingsSearchHighlightBorderWidth, 4, "outline width restores from profile state")
+            Test.same(configState.settingsSearchMatchCountFontSize, 10, "count font size restores from profile state")
+            var snapshot = Persistence.snapshotObject({ moduleNames: [], colorNames: [], weatherToken: "" }, configState)
+            Test.same(snapshot.settingsSearchVisible, false, "settings snapshot preserves hidden state")
+            Test.same(snapshot.settingsSearchHighlightBorderWidth, 4, "settings snapshot preserves outline width")
+            Test.same(Profiles.profileSavePathMatches({}, "settingsWindow", null, ["settingsSearchVisible"]), true, "visibility is in Settings Window profile scope")
+            Test.same(Profiles.profileSavePathMatches({}, "settingsWindow", null, ["settingsSearchHighlightBorderWidth"]), true, "outline width is in Settings Window profile scope")
+            Test.check(windowSection.text().indexOf("Толщина рамки совпадений") >= 0, "outline width control remains visible")
+            Test.check(config.text().indexOf("settingsSearchMatchCountFontSize") >= 0, "match count font size remains configurable")
+            Test.check(tabBase.text().indexOf("Config.settingsSearchMatchCountFontSize") >= 0, "tab badge uses configured count font size")
+            Test.check(folder.text().indexOf("Config.settingsSearchMatchCountFontSize") >= 0, "folder badge uses configured count font size")
+            Test.check(fontField.text().indexOf("accessibleLabel") >= 0, "font controls remain accessible while search is integrated")
+            Test.check(widget.text().indexOf("settingsSearchController") >= 0, "widget retains the shared search controller")
+            var iconSource = mopidyIcons.text()
+            Test.check(iconSource.indexOf("property int settingsSearchSubTabIndex: 2") >= 0, "Mopidy icon panel retains subtab routing")
+            Test.check(iconSource.indexOf('settingsSearchLabel: "Иконка:') >= 0, "Mopidy icon controls expose searchable labels")
+            Test.same(countLiteral(iconSource, 'settingsSearchLabel: "Иконка:'), 11, "all eleven Mopidy icon controls are searchable")
+            var iconIds = ["stopIconField", "refreshIconField", "openAddIconField", "addIconField", "shuffleIconField", "repeatIconField", "switchPlaylistIconField", "playlistDeleteIconField", "volumeIconField", "mutedIconField", "clearIconField"]
+            for (var i = 0; i < iconIds.length; ++i)
+                Test.check(iconSource.indexOf("id: " + iconIds[i] + ";") >= 0, "Mopidy icon field is present: " + iconIds[i])
+        })
+
+        Test.finish("settings-search-integration", 5)
+    }
+}

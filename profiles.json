@@ -671,8 +671,14 @@
                 "general"
             ],
             "pagesByGroup": {
-                "modules": [
+                "appearance": [
                     "modules",
+                    "themes",
+                    "interface",
+                    "settingsWindow"
+                ],
+                "modules": [
+                    "time",
                     "volume",
                     "calendar",
                     "cpuRam",
@@ -681,8 +687,7 @@
                     "cava",
                     "network",
                     "weather",
-                    "timers",
-                    "time"
+                    "timers"
                 ],
                 "notifications": [
                     "notifications",
@@ -733,8 +738,10 @@
             "network"
         ],
         "dashboardCardSizes": {
-            "media": "expanded"
+            "system": "expanded",
+            "weather": "expanded"
         },
+        "notificationsDefaultTimeout": 3000,
         "osdIntegrateWithNotifications": true,
         "notificationsDndAllowedApps": "notify-send",
         "notificationsHistoryLimit": 100,
@@ -1315,41 +1322,41 @@
                 5,
                 320,
                 315,
-                96
+                95
             ],
             "topAppsRam": [
                 5,
-                421,
+                420,
                 315,
-                96
+                95
             ],
             "networkStat": [
                 5,
-                523,
+                520,
                 313,
                 55
             ],
             "weatherNow": [
                 5,
-                583,
+                580,
                 315,
                 80
             ],
             "weatherHourly": [
                 5,
-                668,
+                665,
                 314,
                 94
             ],
             "weatherDaily": [
                 5,
-                767,
+                764,
                 314,
                 103
             ],
             "timer": [
                 5,
-                875,
+                872,
                 314,
                 50
             ],
@@ -1396,10 +1403,10 @@
                 0
             ],
             "dashboard": [
-                2,
+                8,
                 218,
                 560,
-                619
+                666
             ],
             "launcher": [
                 559,

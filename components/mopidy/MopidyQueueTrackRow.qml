@@ -1,6 +1,7 @@
 import QtQuick
 import "../.."
 import "../primitives" as Primitives
+import "../../js/mopidy/TrackArtistGapGeometry.js" as TrackArtistGapGeometry
 
 // One playback queue track row. All queue mutations remain in Mopidy.qml.
 Rectangle {
@@ -66,14 +67,18 @@ Rectangle {
             anchors.verticalCenterOffset: artistLineMorph.normalizedProgress * 2
             readonly property bool oneLineModeSettled: Config.mopidyTrackArtistDisplayMode === "one-line"
                 && artistLineMorph.normalizedProgress <= 0.001
+            readonly property real artistLineY: TrackArtistGapGeometry.artistLineY(
+                artistLineMorph.baseSplitY, artistLineMorph.artistGap)
+            readonly property real artistLineHeight: TrackArtistGapGeometry.artistLineHeight(
+                height, artistLineMorph.baseSplitY, artistLineMorph.artistGap)
 
             Text {
                 id: trackTitleText
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                height: Math.max(1, artistLineMorph.geometryY
-                    - artistLineMorph.artistGap * artistLineMorph.normalizedProgress)
+                height: TrackArtistGapGeometry.titleHeight(artistLineMorph.geometryY,
+                    artistLineMorph.artistGap, artistLineMorph.normalizedProgress)
                 text: {
                     var trackName = itemData.track.name || "Без названия"
                     var artistName = itemData.track.artist || ""
@@ -96,11 +101,9 @@ Rectangle {
                 visible: (Config.mopidyTrackArtistDisplayMode === "two-lines" && !!itemData.track.artist)
                     || normalizedProgress > 0.001
                 fromGeometry: Qt.rect(0, parent.height, parent.width, 0)
-                readonly property real artistGap: Math.max(0, Math.min(8, Number(Config.mopidyTrackArtistGap) || 0))
-                readonly property real baseSplitY: Math.round(parent.height * 0.57)
-                readonly property real gapHalf: artistGap / 2
-                toGeometry: Qt.rect(0, baseSplitY + Math.ceil(gapHalf), parent.width,
-                    Math.max(0, parent.height - baseSplitY - Math.ceil(gapHalf)))
+                readonly property real artistGap: TrackArtistGapGeometry.normalizedGap(Config.mopidyTrackArtistGap)
+                readonly property real baseSplitY: TrackArtistGapGeometry.baseSplitY(parent.height)
+                toGeometry: Qt.rect(0, trackTextArea.artistLineY, parent.width, trackTextArea.artistLineHeight)
                 progress: Config.mopidyTrackArtistDisplayMode === "two-lines" && !!itemData.track.artist ? 1 : 0
                 animationDuration: Config.animationDurationForProfile(Config.animationMopidyMorphEnabled, Config.animationMopidyMorphProfile, Config.animationMopidyMorphDuration, "appearance")
                 animationProfile: Config.animationMopidyMorphProfile

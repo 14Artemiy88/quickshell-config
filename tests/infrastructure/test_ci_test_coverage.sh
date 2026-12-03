@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+CHECK="$ROOT/CHECK.sh"
+
+missing=()
+while IFS= read -r -d '' test_file; do
+    relative_path="${test_file#"$ROOT/"}"
+    if ! grep -Fq "\$ROOT/$relative_path\"" "$CHECK"; then
+        missing+=("$relative_path")
+    fi
+done < <(find "$ROOT/tests" -type f -name 'test_*.sh' -print0 | sort -z)
+
+if ((${#missing[@]})); then
+    printf 'Test files not wired into CHECK.sh:\n' >&2
+    printf '  - %s\n' "${missing[@]}" >&2
+    exit 1
+fi
+
+count="$(find "$ROOT/tests" -type f -name 'test_*.sh' | wc -l | tr -d ' ')"
+refs="$(grep -oE 'tests/[A-Za-z0-9_./-]+\.sh' "$CHECK" | sort -u | wc -l | tr -d ' ')"
+if [[ "$count" != "$refs" ]]; then
+    echo "Test coverage mismatch: $count categorized test files but CHECK.sh references $refs unique test scripts" >&2
+    exit 1
+fi
+
+duplicates="$(grep -oE 'tests/[A-Za-z0-9_./-]+\.sh' "$CHECK" | sort | uniq -d || true)"
+if [[ -n "$duplicates" ]]; then
+    printf 'Test scripts referenced more than once in CHECK.sh:\n%s\n' "$duplicates" >&2
+    exit 1
+fi
+printf 'CI test coverage: all %s categorized shell tests are wired exactly once into CHECK.sh\n' "$count"

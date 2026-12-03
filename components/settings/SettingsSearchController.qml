@@ -1,6 +1,7 @@
 import QtQuick
 import "../../js/settings/SettingsSearch.js" as SettingsSearch
 import "../../js/settings/SettingsPageRegistry.js" as SettingsPageRegistry
+import "../../js/settings/SettingsSearchRouting.js" as SettingsSearchRouting
 
 // Owns the global settings search index, matching, keyboard selection and
 // navigation to visible controls. The parent widget remains the navigation
@@ -18,15 +19,7 @@ Item {
     property string settingsSearchActiveMatchId: ""
 
     function settingsSearchPageInfo(item, inheritedPageId, inheritedPageRoot) {
-        var pageId = inheritedPageId || ""
-        var pageRoot = inheritedPageRoot || null
-        var objectName = item && item.objectName !== undefined ? String(item.objectName) : ""
-        var prefix = "settings-search-page:"
-        if (objectName.indexOf(prefix) === 0) {
-            pageId = objectName.slice(prefix.length)
-            pageRoot = item
-        }
-        return { id: pageId, root: pageRoot }
+        return SettingsSearchRouting.pageInfo(item, inheritedPageId, inheritedPageRoot)
     }
 
     function settingsSearchSiblingLabel(item) {
@@ -102,16 +95,7 @@ Item {
     }
 
     function settingsSearchSubTabIndex(item, pageRoot) {
-        var current = item || null
-        while (current && current !== pageRoot) {
-            if (current.settingsSearchSubTabIndex !== undefined) {
-                var index = Number(current.settingsSearchSubTabIndex)
-                if (isFinite(index) && index >= 0)
-                    return Math.floor(index)
-            }
-            current = current.parent
-        }
-        return -1
+        return SettingsSearchRouting.subTabIndex(item, pageRoot)
     }
 
     // Return a compact, user-facing route for a matched setting. All labels

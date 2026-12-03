@@ -25,7 +25,7 @@ Shared `WidgetWindow` instances pass a presentation context to each embedded mod
 
 This contract separates module content from the size and state of its host surface: a module selects its layout using the provided mode and width, while `WidgetWindow` continues to own the window, scaling, geometry, and interaction. Adopting the contract does not by itself change a module's current layout. Adaptive variants are migrated incrementally, one module at a time, rather than through a large-scale rewrite. This is an internal foundation for future widget adaptation; no third-party plugin runtime is added.
 
-Adaptive layouts are implemented in Networks, Network traffic, WeatherList, WeatherNow, Player, Volumes, Calendar, Timer, CPU/CPU Graph, TimeWidget, Mopidy, and TopApps. Their `regular` layout remains the baseline. Compact and wide modes change presentation only and must not alter data sources, saved geometry, or user actions. `test_module_presentation_contract.sh` covers the 260/420 px boundaries, modes before geometry is available, explicit overrides, and context propagation from `WidgetWindow` through `ModuleFrame`.
+Adaptive layouts are implemented in Networks, Network traffic, WeatherList, WeatherNow, Player, Volumes, Calendar, Timer, CPU/CPU Graph, TimeWidget, Mopidy, and TopApps. Their `regular` layout remains the baseline. Compact and wide modes change presentation only and must not alter data sources, saved geometry, or user actions. The QML parity suite covers the 260/420 px boundaries, modes before geometry is available, explicit overrides, and context propagation from `WidgetWindow` through `ModuleFrame`.
 
 Cava does not have a separate adaptive layout: the graph already fills its allocated surface, while the number of bars, spacing, and sizes are controlled by settings. TopApps preserves user coordinates and the configured base bar length, but its displayed bar length, starting position, and value column adapt together to the actual window width. When the window narrows, its frame narrows too; the configured bar size no longer forces the transparent host surface to be wider than the user's geometry. Dashboard Bento and its cards use a separate sizing system and are not part of the `ModuleFrame` contract.
 
@@ -109,7 +109,9 @@ qs -c <path-to-configuration> ipc call dashboard toggle
 
 ### Requirements
 
-**Required:** Quickshell with Qt Quick/Wayland support, Bash, and `jq`. Network requests and individual integrations also use `curl`, `file`, and standard Linux utilities. Python 3 is not required to run the shell.
+**Required:** Quickshell with Qt Quick/Wayland support, Bash, and `jq`. Weather and Mopidy network requests use `curl`. Mopidy artwork MIME detection can use `file`; it is optional because common image formats also have a built-in signature check.
+
+Python 3, Node.js, and GNU awk are not needed to run the shell; shell scripts use the system `awk`.
 
 Optional integrations may require:
 
@@ -118,8 +120,8 @@ Optional integrations may require:
 | CAVA | `cava` |
 | Networking | NetworkManager, `nmcli`, and `timeout` from GNU coreutils (bounds connection refresh time) |
 | Audio volume | `pactl` and/or `wpctl` |
-| Player | D-Bus/MPRIS and a supported media player; some backends use `playerctl` |
-| Mopidy | A running Mopidy server with its HTTP JSON-RPC API |
+| Player | D-Bus/MPRIS and a supported media player; some backends use `playerctl`, and MPV IPC uses `socat` |
+| Mopidy | A running Mopidy server with its HTTP JSON-RPC API; `curl` for requests, optional `file` for artwork MIME detection |
 | Clipboard | `cliphist`, `wl-copy`, and a Wayland session |
 | Pass | `pass`, `wl-copy` |
 | Launcher Windows tab | Niri CLI (`niri`) |
@@ -159,7 +161,11 @@ Run the static and fixture-based regression suite from the repository root:
 bash CHECK.sh
 ```
 
-The current test suite uses `jq`, `curl`, `file`, Python 3 (temporarily, only for 302 legacy test scripts; being removed across v1662–v1670), Node.js, and `gawk`. Python usage in tests is being phased out; it is not needed to run the shell itself. The suite does not launch a graphical Quickshell session, so visually verify QML changes in the target environment. Add every new `tests/*.sh` script to `CHECK.sh`.
+Checks use Bash, QML/Quickshell, and the system `awk`. GitHub JavaScript actions use the runtime supplied by the Actions runner; they do not require a project-managed Node.js package.
+
+Network and Notifications regression checks now use QML-native parity suites that exercise the production components and modules directly. Notification markup formatting lives in the production module `js/notifications/NotificationMarkup.js`; the QML suite imports that same production API.
+QML-native regression coverage executes production JavaScript modules and their related QML components directly. Former Node baselines for Settings, Profiles, Modules, and Mopidy are represented by QML parity suites under `tests/qml/`; they cover settings navigation and persistence, profile and theme lifecycles, module geometry and presentation, and Mopidy queue and track layout. If Quickshell is unavailable, `CHECK.sh` reports `SKIP`; a skipped suite is not considered executed. The QML runner requires an explicit `QML_TEST_RESULT: PASS` or `FAIL`, starts an isolated ShellRoot, and terminates only its instance through PID-specific IPC with a watchdog. The main shell and its windows are not launched; verify visual changes in the target environment. Tests are grouped by subsystem; see the [test directory index](tests/TEST_GROUPS.md). Every new `tests/<subsystem>/test_*.sh` file must be registered in `CHECK.sh`.
+
 
 ### License
 

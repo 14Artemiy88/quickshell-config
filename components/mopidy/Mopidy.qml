@@ -7,6 +7,7 @@ import "../primitives" as Primitives
 import "../.."
 import "../../js/mopidy/QueueReorderGeometry.js" as QueueReorderGeometry
 import "../../js/mopidy/MopidyPresentation.js" as MopidyPresentation
+import "../../js/mopidy/MopidyPosition.js" as MopidyPosition
 
 Primitives.ModuleFrame {
     id: root
@@ -525,29 +526,7 @@ Primitives.ModuleFrame {
     }
 
     function applyPlaybackPositionSnapshot(data) {
-        if (!data || data.ok !== true) return false
-
-        var nextTlid = data.current_tlid === null || data.current_tlid === undefined
-            ? -1 : Number(data.current_tlid)
-        if (!isFinite(nextTlid)) nextTlid = -1
-        var nextPosition = Math.max(0, Number(data.position_ms ?? 0) || 0)
-        var version = data.tracklist_version === null || data.tracklist_version === undefined
-            ? -1 : Number(data.tracklist_version)
-        if (!isFinite(version) || version < 0) version = -1
-
-        var currentChanged = nextTlid !== Number(root.currentTlid)
-        var versionChanged = version >= 0 && version !== Number(root.tracklistVersion)
-        var refreshFullQueue = !root.queueAvailable || currentChanged || versionChanged
-
-        root.currentTlid = nextTlid
-        root.currentPositionMs = nextPosition
-        if (version >= 0 && !(versionChanged && root.queueReorderDragging))
-            root.tracklistVersion = version
-        if (versionChanged && root.queueReorderDragging) {
-            root.queueRefreshPending = true
-            return false
-        }
-        return refreshFullQueue
+        return MopidyPosition.applyPlaybackPositionSnapshot(root, data)
     }
 
     function requestMopidyStart() {

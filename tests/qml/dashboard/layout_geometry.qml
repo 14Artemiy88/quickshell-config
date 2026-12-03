@@ -1,0 +1,80 @@
+import Quickshell
+import Quickshell.Io
+import QtQml
+import "../../../js/dashboard/DashboardCards.js" as DashboardCards
+import "../../../js/dashboard/DashboardAnimation.js" as DashboardAnimation
+import "../../../js/launcher/LauncherGeometry.js" as LauncherGeometry
+import "../lib/TestAssertions.js" as Test
+
+ShellRoot {
+    FileView { id: dashboardSource; path: Qt.resolvedUrl("../../../components/Dashboard.qml"); blockLoading: true; printErrors: false }
+    FileView { id: launcherSource; path: Qt.resolvedUrl("../../../components/launcher/Launcher.qml"); blockLoading: true; printErrors: false }
+    FileView { id: moduleFrameSource; path: Qt.resolvedUrl("../../../components/primitives/ModuleFrame.qml"); blockLoading: true; printErrors: false }
+    FileView { id: widgetWindowSource; path: Qt.resolvedUrl("../../../components/WidgetWindow.qml"); blockLoading: true; printErrors: false }
+
+    Component.onCompleted: {
+        Test.begin()
+
+        Test.runCase("Dashboard column and drawer breakpoints keep readable dimensions", function() {
+            Test.same(DashboardCards.columnsForWidth("one", 900), 1, "one-column mode is stable")
+            Test.same(DashboardCards.columnsForWidth("two", 469), 1, "two-column mode rejects sub-minimum width")
+            Test.same(DashboardCards.columnsForWidth("two", 470), 2, "explicit two-column mode starts at 470 px")
+            Test.same(DashboardCards.columnsForWidth("auto", 499), 1, "auto mode stays conservative below 500 px")
+            Test.same(DashboardCards.columnsForWidth("auto", 500), 2, "auto mode starts at 500 px")
+            Test.same(DashboardCards.drawerWidthForScreenWidth(1920), 560, "drawer retains maximum width")
+            Test.same(DashboardCards.drawerWidthForScreenWidth(400), 368, "small screen retains outer inset")
+        })
+
+        Test.runCase("Dashboard layout resolution assigns every card to one active composition", function() {
+            var cards = [{ id: "today" }, { id: "system" }, { id: "weather" }]
+            var narrow = DashboardCards.resolveDashboardLayout(cards, "two", 470, {}, 8)
+            Test.same(narrow.kind, "three-vertical", "narrow two-column region uses vertical three-card layout")
+            Test.same(narrow.left.length + narrow.right.length, 3, "all cards remain represented")
+            var wide = DashboardCards.resolveDashboardLayout(cards, "two", 720, {}, 8)
+            Test.same(wide.kind, "wide-lead-horizontal", "wide region uses lead-and-peers composition")
+            Test.same(wide.lead[0].id, "today", "first configured card remains lead")
+            Test.same(wide.peers.length, 2, "peer cards remain in their own model")
+            Test.same(DashboardCards.resolveDashboardLayout([], "auto", 800, {}, 8).kind, "empty", "empty selection has explicit empty state")
+        })
+
+        Test.runCase("Dashboard card sizes and balanced columns preserve all visible IDs", function() {
+            var sizes = DashboardCards.normalizeCardSizes({ today: "expanded", media: "expanded", system: "bad" })
+            Test.same(DashboardCards.cardHeight("today", sizes), 208, "expanded Today card uses expanded height")
+            Test.same(DashboardCards.cardHeight("system", sizes), 164, "invalid mode falls back to compact")
+            Test.same(DashboardCards.cardHeight("unknown", sizes), 126, "unknown card uses safe fallback")
+            var split = DashboardCards.balancedColumns([{ id: "today" }, { id: "system" }, { id: "network" }, { id: "weather" }], sizes, 8)
+            var ids = split.left.concat(split.right).map(function(item) { return item.id }).sort()
+            Test.deepSame(ids, ["network", "system", "today", "weather"], "balanced split loses no card")
+            Test.check(Math.abs(DashboardCards.stackHeight(split.left, sizes, 8) - DashboardCards.stackHeight(split.right, sizes, 8)) < 300,
+                       "balanced columns avoid a gross height imbalance")
+        })
+
+        Test.runCase("Dashboard visibility animation resolves edge direction and waits for geometry", function() {
+            Test.same(DashboardAnimation.resolveVisibilityStyle("auto", 0, 500, 1920), "slideLeft", "left-aligned drawer enters from left")
+            Test.same(DashboardAnimation.resolveVisibilityStyle("auto", 1400, 500, 1920), "slideRight", "right-aligned drawer enters from right")
+            Test.same(DashboardAnimation.hiddenX("slideLeft", 100, 500, 1920, 16), -516, "left exit clears the panel width")
+            Test.same(DashboardAnimation.hiddenY("slideDown", 100, 400, 1080, 16), 1096, "down exit clears screen height")
+            Test.same(DashboardAnimation.geometryReady(1, 800, 500, 700, 1920, 1080), false, "transient geometry is rejected")
+            Test.same(DashboardAnimation.geometryReady(1920, 1080, 560, 700, 1920, 1080), true, "resolved monitor geometry is accepted")
+        })
+
+        Test.runCase("Launcher scale and position remain inside the selected screen", function() {
+            Test.close(LauncherGeometry.fitScale(1.5, 720, 640, 1366, 768), 1.2, 0.000001, "landscape fit uses limiting height")
+            Test.close(LauncherGeometry.fitScale(1.5, 720, 640, 640, 480), 0.75, 0.000001, "small display fits both dimensions")
+            Test.same(LauncherGeometry.itemPosition(5000, 720, 0.75, 1366), 736, "stored coordinate clamps to visual screen edge")
+            Test.same(LauncherGeometry.itemPosition(-500, 720, 0.75, 1366), -90, "scaled item origin compensates center transform")
+            var qml = launcherSource.text()
+            Test.check(qml.indexOf("LauncherGeometry.fitScale(") >= 0, "Launcher binds effective scale to shared helper")
+            var moduleFrame = moduleFrameSource.text()
+            var widgetWindow = widgetWindowSource.text()
+            Test.check(moduleFrame.indexOf("Config.scaledCornerRadius(Config.frameRadius)") >= 0,
+                       "ModuleFrame keeps configurable corner-radius scaling")
+            Test.check(widgetWindow.indexOf("Config.moduleUiScale()") >= 0
+                       && widgetWindow.indexOf("scale: root.surfaceScale") >= 0,
+                       "WidgetWindow applies global module scale to ModuleFrame host content")
+            Test.check(dashboardSource.text().indexOf("DashboardCards.resolveDashboardLayout(") >= 0, "Dashboard consumes the shared layout resolver")
+        })
+
+        Test.finish("dashboard-layout-geometry", 5)
+    }
+}

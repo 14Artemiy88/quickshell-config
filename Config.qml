@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import "js/settings/SettingsLauncherProjects.js" as LauncherProjects
 import "js/settings/SettingsLauncherActions.js" as LauncherActions
+import "js/settings/AppearanceGeometry.js" as AppearanceGeometry
 import "js/AnimationCurves.js" as AnimationCurves
 
 QtObject {
@@ -805,12 +806,7 @@ QtObject {
     property int radius: 7
 
     function scaledCornerRadius(baseRadius) {
-        var base = Number(baseRadius)
-        if (!isFinite(base) || base < 0) base = 0
-        var scale = Number(cornerRadiusScale)
-        if (!isFinite(scale)) scale = 100
-        scale = Math.max(50, Math.min(150, scale))
-        return Math.max(0, Math.round(base * scale / 100))
+        return AppearanceGeometry.scaledCornerRadius(baseRadius, cornerRadiusScale)
     }
 
     function uiFontSize(baseSize) {
