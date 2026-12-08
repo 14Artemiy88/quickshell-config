@@ -152,7 +152,8 @@ settingsSearchSubTabIndex: 0
 settingsSearchSubTabIndex: 1
         width: parent.width
         showFrame: true
-        changeKeys: ({ keys: ["cavaBars", "cavaBarWidthRatio", "cavaRowSpacing"] })
+        heading: "Размер и оформление полос"
+        changeKeys: ({ keys: ["cavaBars", "cavaBarWidthRatio", "cavaRowSpacing", "cavaBarColor", "cavaBarOutlineColor", "cavaBarOutlineWidth"] })
         padding: 8
         contentSpacing: 6
 
@@ -212,6 +213,74 @@ settingsSearchSubTabIndex: 1
             saveOnEdit: true
         }
         }
+        SettingsColorField {
+            width: parent.width
+            height: 30
+            label: "Цвет полос"
+            settingsSearchId: "cava-bars-fill-color"
+            settingsSearchSubTabIndex: 1
+            settingsSearchKeywords: "cava bars graph fill bar color спектр аудио цвет заливка полос"
+            value: Config.cavaBarColor !== "" ? Config.cavaBarColor : Config.baseColor
+            targetObject: Config
+            targetProperty: "cavaBarColor"
+            settingsObject: root.settings
+            saveOnEdit: true
+            allowAlpha: true
+            allowTransparent: false
+            labelWidth: 210
+            fieldWidth: 120
+        }
+
+        SettingsColorField {
+            width: parent.width
+            height: 30
+            label: "Цвет обводки"
+            settingsSearchId: "cava-bars-outline-color"
+            settingsSearchSubTabIndex: 1
+            settingsSearchKeywords: "cava bars graph stroke border outline color цвет контура граница полос"
+            value: Config.cavaBarOutlineColor
+            targetObject: Config
+            targetProperty: "cavaBarOutlineColor"
+            settingsObject: root.settings
+            saveOnEdit: true
+            allowAlpha: true
+            allowTransparent: false
+            labelWidth: 210
+            fieldWidth: 120
+        }
+
+        SettingsRow {
+            id: cavaBarOutlineWidthField
+            label: "Толщина обводки"
+            settingsSearchSubTabIndex: 1
+            labelWidth: 210
+            visible: host.currentPageId === "cava" && host.currentPageSubTabIndex === 1
+            width: parent.width
+            height: 30
+            spacing: 8
+
+            SettingsNumberField {
+                width: 100
+                height: 30
+                settingsSearchId: "cava-bars-outline-width"
+                settingsSearchKeywords: "cava bars graph stroke border outline width thickness толщина контура границы полос"
+                value: Config.cavaBarOutlineWidth
+                minimum: 0
+                maximum: 4
+                step: 1
+                wheelStep: 1
+                decimals: 0
+                compact: true
+                fieldWidth: 100
+                fieldFontSize: 11
+                inputMethodHints: Qt.ImhDigitsOnly
+                targetObject: Config
+                targetProperty: "cavaBarOutlineWidth"
+                settingsObject: root.settings
+                saveOnEdit: true
+            }
+        }
+
         SettingsRow {
             id: cavaBarWidthRatioField
             label: "Ширина полоски (% слота)"

@@ -8,7 +8,7 @@ APPLY="$ROOT/js/settings/SettingsApplySystemVisual.js"
 RESETS="$ROOT/js/settings/SettingsResets.js"
 LAUNCHER="$ROOT/components/launcher/Launcher.qml"
 SECTION="$ROOT/components/settings/sections/SettingsLauncherSection.qml"
-for key in launcherTitleText launcherTitleFont launcherTitleFontSize launcherTitleY launcherTitleColor launcherTitleLetterSpacing launcherTitleBold launcherSearchFont launcherSearchFontSize launcherSearchHeight launcherSearchRadius launcherSearchBackground launcherSearchPlaceholder; do
+for key in launcherTitleText launcherTitleFont launcherTitleFontSize launcherTitleX launcherTitleY launcherTitleColor launcherTitleLetterSpacing launcherTitleBold launcherSearchFont launcherSearchFontSize launcherSearchTextColor launcherSearchTextX launcherSearchTextY launcherSearchHeight launcherSearchRadius launcherSearchBackground launcherSearchPlaceholder launcherNavigationHintsFont launcherNavigationHintsFontSize launcherNavigationHintsColor launcherNavigationHintsTextX launcherNavigationHintsTextY; do
   grep -Fq "$key" "$CONFIG"
   grep -Fq "$key" "$DEFAULTS"
   grep -Fq "$key" "$PERSIST"

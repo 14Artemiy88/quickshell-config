@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+source "$ROOT/tests/lib/assertions.sh"
+SECTIONS="$ROOT/components/settings/sections"
+EDITOR="$ROOT/components/settings/groups/SettingsIconStyleEditor.qml"
+VARIANT_ROW="$ROOT/components/settings/groups/SettingsIconVariantRow.qml"
+LAUNCHER="$SECTIONS/SettingsLauncherSection.qml"
+WEATHER="$SECTIONS/SettingsWeatherSection.qml"
+
+[[ -s "$EDITOR" && -s "$VARIANT_ROW" && -s "$LAUNCHER" && -s "$WEATHER" ]] || {
+    echo 'Shared icon editor module contract sources are missing' >&2
+    exit 1
+}
+
+mapfile -t consumers < <(grep -RIlF --include='*.qml' 'SettingsIconStyleEditor {' "$SECTIONS" | sort)
+((${#consumers[@]} >= 10)) || {
+    printf 'Expected at least 30 shared icon editor instances, found %s\n' "${#consumers[@]}" >&2
+    exit 1
+}
+
+for file in "${consumers[@]}"; do
+    if [[ "$file" == "$WEATHER" ]]; then
+        # Weather has nine independent direction Glyph/font rows. The dynamic
+        # family replaces the single iconProperty, while all six style fields
+        # remain shared by the whole direction family.
+        for property in iconVariants sizeProperty colorProperty offsetXProperty offsetYProperty enabledProperty; do
+            qsw_assert_all_brace_blocks_contain "$file" 'SettingsIconStyleEditor {' "$property:" "Weather direction-family editor exposes $property"
+        done
+        qsw_assert_count "$file" 'SettingsIconStyleEditor {' 1 'Weather has one shared dynamic direction-family editor'
+    else
+        for property in iconProperty sizeProperty colorProperty offsetXProperty offsetYProperty enabledProperty; do
+            qsw_assert_all_brace_blocks_contain "$file" 'SettingsIconStyleEditor {' "$property:" "${file##*/} editors expose $property"
+        done
+    fi
+    qsw_assert_all_brace_blocks_contain "$file" 'SettingsIconStyleEditor {' 'targetObject:' "${file##*/} editors have an explicit Config target"
+    qsw_assert_all_brace_blocks_contain "$file" 'SettingsIconStyleEditor {' 'settingsObject:' "${file##*/} editors have an explicit persistence owner"
+done
+
+# Glyph families keep per-variant Glyph/font values, and the same profile/reset
+# revision token must refresh both controls after external profile changes.
+for token in \
+    'property string iconProperty:' \
+    'property string fontProperty:' \
+    'root.targetObject[root.iconProperty] = next' \
+    'externalValueRevision: root.externalValueRevision' \
+    'root.settingsObject.save()'; do
+    qsw_assert_contains "$VARIANT_ROW" "$token" "Weather variant row contract: $token"
+done
+
+# Launcher is deliberately outside the module migration scope.
+qsw_assert_not_contains "$LAUNCHER" 'SettingsIconStyleEditor {' 'Launcher remains outside the module icon primitive migration'
+qsw_assert_not_contains "$LAUNCHER" 'launcherTabIconStyles' 'Launcher does not carry module icon-style configuration'
+
+# The color field width is owned by the shared primitive. Any explicit local
+# width is permitted only when it matches the shared 104px column.
+qsw_assert_contains "$EDITOR" 'property int colorWidth: 104' 'shared color column remains at the accepted width'
+qsw_assert_contains "$EDITOR" 'property int colorFieldWidth: 58' 'shared non-compact color field keeps the accepted width'
+if grep -RhoE 'colorWidth:[[:space:]]*[0-9]+' "$SECTIONS" --include='*.qml' | grep -Ev '^colorWidth:[[:space:]]*104$' >/dev/null; then
+    echo 'A module overrides the shared icon color-column width with a divergent value' >&2
+    exit 1
+fi
+if grep -RhoE 'colorFieldWidth:[[:space:]]*[0-9]+' "$SECTIONS" --include='*.qml' | grep -Ev '^colorFieldWidth:[[:space:]]*58$' >/dev/null; then
+    echo 'A module overrides the shared icon color-field width with a divergent value' >&2
+    exit 1
+fi
+
+qsw_assert_delimiter_balance "$EDITOR" 'shared icon editor delimiter balance'
+qsw_assert_delimiter_balance "$VARIANT_ROW" 'shared icon variant row delimiter balance'
+printf 'Module icon editor contract: %s consumer files / all six parameters / Launcher excluded: PASS\n' "${#consumers[@]}"

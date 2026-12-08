@@ -34,14 +34,12 @@ var CARD_HEADER_GAP = 9
 var CARD_BODY_GAP = 5
 var CARD_BADGE_SIZE = 24
 var CARD_FOOTER_HEIGHT = 19
-// Shared semantic type sizes keep supporting labels and secondary values
-// consistent across the module-specific expanded card layouts.
-var CARD_MICRO_LABEL_SIZE = 8
-var CARD_MICRO_LABEL_NARROW_SIZE = 7
+// Usage-meter percentages keep their own compact scale; editable supporting
+// labels and explanatory details are configured through Dashboard text styles.
 var CARD_METRIC_VALUE_SIZE = 16
 var CARD_METRIC_VALUE_NARROW_SIZE = 14
-var CARD_DETAIL_TEXT_SIZE = 10
-var CARD_DETAIL_TEXT_NARROW_SIZE = 9
+var CARD_USAGE_VALUE_SIZE = 10
+var CARD_USAGE_VALUE_NARROW_SIZE = 9
 var CARD_FOOTER_TEXT_SIZE = 9
 var CARD_FOOTER_TEXT_NARROW_SIZE = 8
 var CARD_HOVER_DURATION = 140
@@ -320,11 +318,10 @@ function threeCardHorizontalHeight(cards, sizes, spacing) {
     return threeCardHorizontalRowHeight(source, sizes) + gap + peerHeight
 }
 
-// The first configured card remains the full-width lead whenever a two-column
-// area can support the horizontal Bento. All remaining cards are split into
-// two balanced vertical stacks, so adding the fourth or fifth card does not
-// silently remove the lead treatment. With exactly three cards this resolves
-// to the original side-by-side pair beneath the lead.
+// The first configured card spans both columns only when the remaining peer
+// count can be divided evenly into two stacks. Three- and five-card layouts
+// therefore keep their Bento lead, while four cards return to two balanced
+// columns instead of leaving an oversized lead after one card is removed.
 function wideLeadPeerColumns(peers, sizes, spacing) {
     return balancedColumns(peers, sizes, spacing)
 }
@@ -450,7 +447,8 @@ function resolveDashboardLayout(cards, mode, width, sizes, spacing) {
         return state
     }
 
-    if (source.length >= 3 && threeCardOrientation(width) === "horizontal") {
+    if (source.length >= 3 && source.length % 2 === 1
+            && threeCardOrientation(width) === "horizontal") {
         state.kind = "wide-lead-horizontal"
         state.lead = [source[0]]
         state.peers = source.slice(1)

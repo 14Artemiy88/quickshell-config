@@ -1,6 +1,10 @@
 import QtQuick
 import QtQuick.Controls
 import "primitives" as Primitives
+import "../js/timer/AlarmTime.js" as AlarmTime
+import "../js/timer/TimerFinishedNotification.js" as TimerFinishedNotification
+import "../js/timer/TimerRemainingNotification.js" as TimerRemainingNotification
+import "../js/timer/TimerDaemonLifecycle.js" as TimerDaemonLifecycle
 import ".."
 import Quickshell
 import Quickshell.Io
@@ -14,7 +18,20 @@ Primitives.ModuleFrame {
     property int controlsMode: 0 // 0 = icons, 1 = timer presets, 2 = alarm presets
     property string selectedFile: ""
     property var dingState: ({})
-    signal timerFinished(string file, string comment, string color)
+    // A per-lifetime token rejects callbacks left behind by an older widget
+    // instance; the sequence orders detached updates within this lifetime.
+    property string remainingNotificationSession: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2)
+    property double remainingNotificationSequence: Date.now() * 1000
+    // One managed notifier process handles the current full snapshot. While it
+    // is busy, only the latest complete snapshot is retained; intermediate
+    // per-second updates are redundant and must not accumulate detached jobs.
+    property var remainingNotificationPendingCommand: []
+    property bool remainingNotificationDispatchPending: false
+    // The daemon is a long-running child process. Recover from an unexpected
+    // exit with bounded backoff; settings-driven stops must never be restarted.
+    property bool timerDaemonRestartScheduled: false
+    property int timerDaemonRestartAttempt: 0
+    signal timerFinished(string file, string comment, string color, string timerText)
     readonly property int selectedIndex: {
         if (!selectedFile) return -1
         for (let i = 0; i < timerModel.count; ++i) {
@@ -110,17 +127,29 @@ Primitives.ModuleFrame {
     }
 
     function adjustAlarmTarget(unit, wheelEvent) {
-        const direction = wheelEvent.angleDelta.y > 0 ? 1 : -1
-        const multiplier = (wheelEvent.modifiers & Qt.ShiftModifier) ? 10 : 1
-        const target = new Date(root.alarmTarget.getTime())
-        if (unit === "hours")
-            target.setHours(target.getHours() + direction * multiplier)
-        else
-            target.setMinutes(target.getMinutes() + direction * multiplier)
-        target.setSeconds(0, 0)
+        const delta = Number(wheelEvent.angleDelta.y)
+        const direction = delta > 0 ? 1 : delta < 0 ? -1 : 0
+        if (direction !== 0) {
+            const target = AlarmTime.adjustTarget(
+                root.alarmTarget,
+                unit,
+                direction,
+                (wheelEvent.modifiers & Qt.ShiftModifier) !== 0
+            )
+            if (target) {
+                root.alarmTarget = target
+                root.alarmTargetAdjusted = true
+            }
+        }
+        wheelEvent.accepted = true
+    }
+
+    function resetAlarmTargetHoursToCurrent() {
+        const target = AlarmTime.setHourToCurrent(root.alarmTarget, new Date())
+        if (!target)
+            return
         root.alarmTarget = target
         root.alarmTargetAdjusted = true
-        wheelEvent.accepted = true
     }
 
     function resetAlarmTargetMinutes() {
@@ -178,20 +207,59 @@ Primitives.ModuleFrame {
     }
 
     Connections {
+        target: Config
+        function onTimerRemainingNotificationEnabledChanged() { root.syncRemainingTimeNotification(root.timers) }
+        function onTimerRemainingIndicatorStyleChanged() { root.syncRemainingTimeNotification(root.timers) }
+        function onTimerRemainingIndicatorColorChanged() { root.syncRemainingTimeNotification(root.timers) }
+        function onTimerRemainingIndicatorDirectionChanged() { root.syncRemainingTimeNotification(root.timers) }
+        function onTimerRemainingBackgroundModeChanged() { root.syncRemainingTimeNotification(root.timers) }
+        function onTimerRemainingBackgroundDirectionChanged() { root.syncRemainingTimeNotification(root.timers) }
+        function onTimerRemainingNotificationCompactChanged() { root.syncRemainingTimeNotification(root.timers) }
+    }
+
+    Connections {
         target: Settings
         function onLoadedChanged() {
-            if (Settings.loaded)
+            if (Settings.loaded) {
                 root.syncAlarmTargetClock()
-            else
+                root.syncRemainingTimeNotification(root.timers)
+            } else {
                 alarmTargetSyncTimer.stop()
+                root.resetTimerDaemonRecovery()
+                // Settings can briefly become unavailable during profile reload.
+                // Keep the last confirmed system notifications until the new
+                // enabled/disabled state has loaded; an unknown state is not an
+                // authoritative empty timer snapshot.
+            }
+        }
+        function onNotificationsChanged() {
+            // The desktop notification is independent from the in-shell
+            // Notifications module; do not close it when that module is hidden.
+            root.syncRemainingTimeNotification(root.timers)
         }
         function onTimerChanged() {
-            if (Settings.timer)
+            if (Settings.timer) {
                 root.syncAlarmTargetClock()
-            else
+                root.syncRemainingTimeNotification(root.timers)
+            } else {
                 alarmTargetSyncTimer.stop()
+                root.resetTimerDaemonRecovery()
+                root.syncRemainingTimeNotification([])
+            }
         }
     }
+
+    Component.onCompleted: {
+        if (Settings.loaded) {
+            root.syncAlarmTargetClock()
+            // A running Timer process will immediately publish the current
+            // snapshot. Do not close that notification here: completion order
+            // relative to the first stdout line is not guaranteed.
+            if (!Settings.timer)
+                root.syncRemainingTimeNotification([])
+        }
+    }
+    Component.onDestruction: Quickshell.execDetached([Quickshell.shellDir + "/scripts/timer-notification", "close", root.nextRemainingNotificationSequence(), root.remainingNotificationSession])
 
     ListModel {
         id: timerModel
@@ -205,7 +273,81 @@ Primitives.ModuleFrame {
         return ""
     }
 
+    function resetTimerDaemonRecovery() {
+        timerDaemonRestartTimer.stop()
+        timerDaemonRestartScheduled = false
+        timerDaemonRestartAttempt = 0
+    }
+
+    function nextRemainingNotificationSequence() {
+        const wallSequence = Date.now() * 1000
+        root.remainingNotificationSequence = Math.max(wallSequence, root.remainingNotificationSequence + 1)
+        return String(Math.floor(root.remainingNotificationSequence))
+    }
+
+    function queueRemainingNotificationCommand(command) {
+        const queued = TimerRemainingNotification.enqueueLatestDispatch(
+            root.remainingNotificationPendingCommand, command)
+        if (!queued.accepted) return
+        root.remainingNotificationPendingCommand = queued.pending
+        root.remainingNotificationDispatchPending = queued.pending.length > 0
+        root.startRemainingNotificationProcess()
+    }
+
+    function startRemainingNotificationProcess() {
+        if (remainingNotificationProcess.running || !root.remainingNotificationDispatchPending) return
+        const next = TimerRemainingNotification.takeLatestDispatch(root.remainingNotificationPendingCommand)
+        if (!next.hasCommand) {
+            root.remainingNotificationPendingCommand = []
+            root.remainingNotificationDispatchPending = false
+            return
+        }
+        root.remainingNotificationPendingCommand = next.pending
+        root.remainingNotificationDispatchPending = false
+        remainingNotificationProcess.command = next.command
+        remainingNotificationProcess.running = true
+    }
+
+    function syncRemainingTimeNotification(items) {
+        const request = TimerRemainingNotification.resolveSyncRequest(
+            Settings.loaded, Settings.timer, Config.timerRemainingNotificationEnabled,
+            items, root.timers)
+        // During settings/profile reload the daemon snapshot is temporarily
+        // unavailable. Do not turn that unknown state into [] and close valid
+        // notifications; wait for Settings.loaded and the next daemon snapshot.
+        if (request.action === "defer") return
+
+        const script = Quickshell.shellDir + "/scripts/timer-notification"
+        const sequence = root.nextRemainingNotificationSequence()
+        if (request.action === "close") {
+            root.queueRemainingNotificationCommand([script, "close", sequence, root.remainingNotificationSession])
+            return
+        }
+        root.queueRemainingNotificationCommand([
+            script,
+            "update",
+            JSON.stringify(request.items),
+            String(Config.timerRemainingIndicatorStyle || "bar"),
+            String(Config.timerRemainingIndicatorColor || ""),
+            String(Config.timerRemainingIndicatorDirection || "clockwise"),
+            String(Config.timerRemainingBackgroundMode || "shrink"),
+            String(Config.timerRemainingBackgroundDirection || "left-to-right"),
+            Config.timerRemainingNotificationCompact === true ? "1" : "0",
+            sequence,
+            root.remainingNotificationSession
+        ])
+    }
+
     function syncTimerModel(items) {
+        // Completion notifications must cover the full daemon snapshot. The UI
+        // intentionally displays only five rows, but hidden timers still finish.
+        const completion = TimerFinishedNotification.updateDingState(root.dingState, items)
+        root.dingState = completion.state
+        for (let i = 0; i < completion.finished.length; ++i) {
+            const item = completion.finished[i]
+            root.timerFinished(item.file, String(item.comment || ""), String(item.color || Config.text), String(item.timer || ""))
+        }
+
         const visible = (items || []).slice(0, 5)
 
         // Mark disappeared timers as outgoing rather than removing their rows
@@ -239,30 +381,11 @@ Primitives.ModuleFrame {
             }
             else {
                 const current = timerModel.get(found)
-                for (const key of ["file", "comment", "timer", "color", "sign", "time_passed", "duration_minutes", "ding"]) {
+                for (const key of ["file", "comment", "timer", "color", "sign", "time_passed", "duration_minutes", "remaining_seconds", "paused", "ding"]) {
                     if (current[key] !== item[key]) timerModel.setProperty(found, key, item[key])
                 }
             }
 
-            // The daemon marks a timer as dinged exactly once. Suppress a
-            // notification for timers that were already finished when the
-            // widget was started, but notify on a live transition to ding=1.
-            const isDing = !!item.ding
-            const wasKnown = Object.prototype.hasOwnProperty.call(root.dingState, item.file)
-            const wasDing = wasKnown ? !!root.dingState[item.file] : false
-            if (isDing && wasKnown && !wasDing) {
-                root.timerFinished(item.file, String(item.comment || ""), String(item.color || Config.text))
-            }
-            root.dingState[item.file] = isDing
-        }
-
-        // Drop notification state for timers that no longer exist.
-        for (const file in root.dingState) {
-            let exists = false
-            for (let j = 0; j < visible.length; ++j) {
-                if (visible[j].file === file) { exists = true; break }
-            }
-            if (!exists) delete root.dingState[file]
         }
 
         // Keep server order. While an outgoing row is still collapsing, do not
@@ -310,14 +433,60 @@ Primitives.ModuleFrame {
     }
 
     Process {
+        id: remainingNotificationProcess
+        command: []
+        running: false
+        onRunningChanged: {
+            if (!running && root.remainingNotificationDispatchPending)
+                Qt.callLater(root.startRemainingNotificationProcess)
+        }
+    }
+
+    Timer {
+        id: timerDaemonRestartTimer
+        interval: 1000
+        repeat: false
+        onTriggered: {
+            if (!TimerDaemonLifecycle.shouldKeepDaemonRunning(Settings.loaded, Settings.timer)) {
+                root.resetTimerDaemonRecovery()
+                return
+            }
+            // Changing the dependency used by Process.running starts a fresh
+            // daemon instance after the backoff interval.
+            root.timerDaemonRestartScheduled = false
+        }
+    }
+
+    Process {
         id: daemon
         command: [Quickshell.shellDir + "/scripts/timer"]
-        running: Settings.loaded && Settings.timer
+        running: Settings.loaded && Settings.timer && !root.timerDaemonRestartScheduled
+        onRunningChanged: {
+            if (running) {
+                timerDaemonRestartTimer.stop()
+                return
+            }
+            if (!TimerDaemonLifecycle.shouldKeepDaemonRunning(Settings.loaded, Settings.timer)) {
+                root.resetTimerDaemonRecovery()
+                return
+            }
+
+            const delay = TimerDaemonLifecycle.restartDelayMs(root.timerDaemonRestartAttempt)
+            root.timerDaemonRestartAttempt = TimerDaemonLifecycle.nextRestartAttempt(root.timerDaemonRestartAttempt)
+            root.timerDaemonRestartScheduled = true
+            timerDaemonRestartTimer.interval = delay
+            timerDaemonRestartTimer.restart()
+        }
         stdout: SplitParser { onRead: line => {
             try {
                 const items = JSON.parse(line.trim())
+                if (!Array.isArray(items)) return
+                // A valid daemon snapshot confirms recovery; subsequent
+                // unexpected exits start again with the shortest backoff.
+                root.timerDaemonRestartAttempt = 0
                 root.timers = items
                 root.syncTimerModel(items)
+                root.syncRemainingTimeNotification(items)
             } catch (e) {}
         } }
     }
@@ -427,7 +596,7 @@ Primitives.ModuleFrame {
             Text {
                 anchors.fill: parent
                 text: Config.timerIcon
-                color: Config.text
+                color: String(Config.timerIconColor || "").trim().length > 0 ? Config.timerIconColor : Config.text
                 font.pixelSize: Config.uiFontSize(Config.timerIconSize)
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
@@ -452,7 +621,7 @@ Primitives.ModuleFrame {
             Text {
                 anchors.fill: parent
                 text: Config.timerAlarmIcon
-                color: Config.text
+                color: String(Config.timerAlarmIconColor || "").trim().length > 0 ? Config.timerAlarmIconColor : Config.text
                 font.pixelSize: Config.uiFontSize(Config.timerAlarmIconSize)
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
@@ -543,10 +712,14 @@ Primitives.ModuleFrame {
                     width: 33
                     height: 33
                     displayText: root.alarmTarget.getHours().toString().padStart(2, "0")
-                    acceptedButtons: Qt.LeftButton
+                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                     wheelEnabled: true
 
                     onButtonClicked: button => {
+                        if (button === Qt.MiddleButton) {
+                            root.resetAlarmTargetHoursToCurrent()
+                            return
+                        }
                         if (button === Qt.LeftButton)
                             root.scheduleAlarmTarget()
                     }
@@ -649,6 +822,10 @@ Primitives.ModuleFrame {
                     required property string timer
                     required property string color
                     required property string sign
+                    required property int duration_minutes
+                    required property int remaining_seconds
+                    required property int paused
+                    required property int ding
                     required property bool removing
                     required property bool appearing
                     width: parent.width
@@ -659,7 +836,11 @@ Primitives.ModuleFrame {
                         comment: timerRowSlot.comment,
                         timer: timerRowSlot.timer,
                         color: timerRowSlot.color,
-                        sign: timerRowSlot.sign
+                        sign: timerRowSlot.sign,
+                        duration_minutes: timerRowSlot.duration_minutes,
+                        remaining_seconds: timerRowSlot.remaining_seconds,
+                        paused: timerRowSlot.paused,
+                        ding: timerRowSlot.ding
                     })
                     // The model keeps a tombstone, but this delegate owns the
                     // actual animated progress. This avoids starting an exit
@@ -767,18 +948,20 @@ Primitives.ModuleFrame {
                                 anchors.rightMargin: 0
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: root.effectiveTimerCommentGap
-                                height: parent.height
+                                height: Math.max(1, parent.height - Math.max(3, Math.round(3 * root.timerPresentationScale)))
 
-                                Text {
+                                Primitives.StyledText {
+                       styleId: "timerCommentFont"
                                     // Keep the original timer value/comment directly next
                                     // to the live countdown. Limit it to 10 characters so
                                     // long timers can never collide with the countdown.
                                     width: root.effectiveTimerCommentWidth
                                     height: parent.height
                                     text: String(timerData.comment || "").slice(0, Config.timerCommentMaxLength)
-                                    color: timerData.color || Config.text
-                                    font.family: "Pixel LCD7"
-                                    font.pixelSize: Config.uiFontSize(15 * root.timerPresentationScale)
+                                    color: String(Config.timerCommentColor || "").trim().length > 0 ? Config.timerCommentColor : (timerData.color || Config.text)
+                                    font.family: Config.resolveFontFamily(Config.timerCommentFont)
+                                    font.pixelSize: Config.uiFontSize(Math.max(6, Config.timerCommentFontSize * root.timerPresentationScale))
+                                    transform: Translate { x: Config.timerCommentX; y: Config.timerCommentY }
                                     horizontalAlignment: Text.AlignRight
                                     verticalAlignment: Text.AlignVCenter
                                 }
@@ -796,7 +979,11 @@ Primitives.ModuleFrame {
                                     property color outlineColor: timerData.color || Config.text
                                     property int displaySize: root.elapsedTimeDisplaySize
                                     property var outlineOffsets: [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]]
+                                    readonly property bool hasSharedOutline: !!((Config.textStyleOutlineSettings || ({})).timerElapsedFont)
                                     property bool hasSign: String(timerData.sign || "") !== ""
+                                    transform: Translate { x: Config.timerElapsedX; y: Config.timerElapsedY }
+                                    readonly property color configuredTextColor: String(Config.timerElapsedColor || "").trim().length > 0
+                                        ? Config.timerElapsedColor : (timerDisplay.hasSign ? Config.black : timerDisplay.outlineColor)
 
                                     TextMetrics {
                                         id: textMetrics
@@ -806,7 +993,7 @@ Primitives.ModuleFrame {
                                     }
 
                                     Repeater {
-                                        model: timerDisplay.hasSign ? timerDisplay.outlineOffsets.length : 0
+                                        model: timerDisplay.hasSign && !timerDisplay.hasSharedOutline ? timerDisplay.outlineOffsets.length : 0
                                         delegate: Text {
                                             x: timerDisplay.outlineOffsets[index][0]
                                             y: timerDisplay.outlineOffsets[index][1]
@@ -821,10 +1008,11 @@ Primitives.ModuleFrame {
                                         }
                                     }
 
-                                    Text {
+                                    Primitives.StyledText {
+                       styleId: "timerElapsedFont"
                                         anchors.fill: parent
                                         text: timerDisplay.displayText
-                                        color: timerDisplay.hasSign ? Config.black : timerDisplay.outlineColor
+                                        color: timerDisplay.configuredTextColor
                                         font.family: Config.timerElapsedFont
                                         font.pixelSize: timerDisplay.displaySize
                                         horizontalAlignment: Text.AlignRight

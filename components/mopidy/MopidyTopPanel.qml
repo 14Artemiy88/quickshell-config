@@ -156,7 +156,8 @@ Item {
                     animationProfile: Config.animationMopidyMorphProfile
                     animationPhase: topPanelRow.queueDurationTargetVisible ? "enter" : "exit"
 
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "mopidyQueueDurationFont"
                         id: queueDurationText
                         width: 60
                         height: parent.height
@@ -181,7 +182,7 @@ Item {
                 accessibleName: "Остановить воспроизведение"
                 iconText: Config.mopidyStopIcon; iconSize: Config.mopidyStopIconSize; iconX: Config.mopidyStopIconX; iconY: Config.mopidyStopIconY
                 visible: Config.mopidyShowStopIcon && controller.queueAvailable && controller.tracks.length > 0
-                baseColor: controller.queueAvailable && !controller.queueBusy ? Config.mopidyControlIconColor : Config.textDisabled
+                baseColor: controller.queueAvailable && !controller.queueBusy ? (Config.mopidyStopIconColor || Config.mopidyControlIconColor) : Config.textDisabled
                 enabledState: controller.queueAvailable && !controller.queueBusy
                 onClicked: controller.stopPlayback()
             }
@@ -192,7 +193,7 @@ Item {
                 accessibleName: "Переключить случайное воспроизведение"
                 iconText: Config.mopidyShuffleIcon; iconSize: Config.mopidyShuffleIconSize; iconX: Config.mopidyShuffleIconX; iconY: Config.mopidyShuffleIconY
                 visible: Config.mopidyShowShuffleIcon && controller.queueAvailable && controller.tracks.length > 0
-                baseColor: controller.mopidyRandom && controller.playbackPrefsAvailable ? Config.accent : (controller.playbackPrefsAvailable ? Config.mopidyControlIconColor : Config.textDisabled)
+                baseColor: controller.mopidyRandom && controller.playbackPrefsAvailable ? Config.accent : (controller.playbackPrefsAvailable ? (Config.mopidyShuffleIconColor || Config.mopidyControlIconColor) : Config.textDisabled)
                 enabledState: controller.playbackPrefsAvailable
                 onClicked: controller.toggleRandom()
             }
@@ -204,7 +205,7 @@ Item {
                 accessibleName: controller.mopidySingle ? "Повтор одного" : (controller.mopidyRepeat ? "Повтор всех" : "Повтор выключен")
                 iconText: Config.mopidyRepeatIcon; iconSize: Config.mopidyRepeatIconSize; iconX: Config.mopidyRepeatIconX; iconY: Config.mopidyRepeatIconY
                 visible: Config.mopidyShowRepeatIcon && controller.queueAvailable && controller.tracks.length > 0
-                baseColor: controller.mopidyRepeat && controller.playbackPrefsAvailable ? Config.accent : (controller.playbackPrefsAvailable ? Config.mopidyControlIconColor : Config.textDisabled)
+                baseColor: controller.mopidyRepeat && controller.playbackPrefsAvailable ? Config.accent : (controller.playbackPrefsAvailable ? (Config.mopidyRepeatIconColor || Config.mopidyControlIconColor) : Config.textDisabled)
                 enabledState: controller.playbackPrefsAvailable
                 toolTipText: controller.mopidySingle ? "Повтор одного" : (controller.mopidyRepeat ? "Повтор всех" : "Повтор выключен")
                 onClicked: controller.cycleRepeat()
@@ -235,17 +236,18 @@ Item {
                     z: 1
                     width: 22
                     height: parent.height
-                    text: controller.mopidyMuted ? Config.mopidyMutedIcon : Config.mopidyVolumeIcon
-                    color: controller.hoverTextColor(volumeControlMouse.containsMouse, controller.mixerAvailable ? Config.mopidyControlIconColor : Config.textDisabled)
+                    text: controller.mopidyMuted && Config.mopidyShowMutedIcon ? Config.mopidyMutedIcon : Config.mopidyVolumeIcon
+                    color: controller.hoverTextColor(volumeControlMouse.containsMouse, controller.mixerAvailable ? ((controller.mopidyMuted && Config.mopidyShowMutedIcon) ? (Config.mopidyMutedIconColor || Config.mopidyControlIconColor) : (Config.mopidyVolumeIconColor || Config.mopidyControlIconColor)) : Config.textDisabled)
                     font.family: Config.font
-                    font.pixelSize: Config.uiFontSize(controller.mopidyMuted ? Config.mopidyMutedIconSize : Config.mopidyVolumeIconSize)
-                    y: controller.mopidyMuted ? Config.mopidyMutedIconY : Config.mopidyVolumeIconY
-                    transform: Translate { x: controller.mopidyMuted ? Config.mopidyMutedIconX : Config.mopidyVolumeIconX }
+                    font.pixelSize: Config.uiFontSize(controller.mopidyMuted && Config.mopidyShowMutedIcon ? Config.mopidyMutedIconSize : Config.mopidyVolumeIconSize)
+                    y: controller.mopidyMuted && Config.mopidyShowMutedIcon ? Config.mopidyMutedIconY : Config.mopidyVolumeIconY
+                    transform: Translate { x: controller.mopidyMuted && Config.mopidyShowMutedIcon ? Config.mopidyMutedIconX : Config.mopidyVolumeIconX }
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }
 
-                Text {
+                Primitives.StyledText {
+                       styleId: "mopidyVolumePercentFont"
                     visible: Config.mopidyShowVolumePercent || volumeControl.normalizedProgress > 0.001
                     anchors.left: volumeIconText.right
                     anchors.leftMargin: 2
@@ -254,9 +256,10 @@ Item {
                     text: controller.mopidyMuted && controller.mopidyRestoreVolume > 0
                         ? String(controller.mopidyRestoreVolume) + "%"
                         : (controller.mopidyVolume >= 0 ? String(controller.mopidyVolume) + "%" : "--")
-                    color: controller.hoverTextColor(volumeControlMouse.containsMouse, controller.mixerAvailable ? Config.mopidyControlIconColor : Config.textDisabled)
-                    font.family: Config.mopidyDurationFont
-                    font.pixelSize: Config.uiFontSize(Config.mopidyDurationFontSize)
+                    color: String(Config.mopidyVolumePercentColor || "").trim().length > 0 ? Config.mopidyVolumePercentColor : controller.hoverTextColor(volumeControlMouse.containsMouse, controller.mixerAvailable ? Config.mopidyControlIconColor : Config.textDisabled)
+                    font.family: Config.mopidyVolumePercentFont
+                    transform: Translate { x: Config.mopidyVolumePercentX; y: Config.mopidyVolumePercentY }
+                    font.pixelSize: Config.uiFontSize(Config.mopidyVolumePercentFontSize)
                     horizontalAlignment: Text.AlignLeft
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -285,7 +288,7 @@ Item {
                 accessibleName: "Обновить очередь"
                 iconText: Config.mopidyRefreshIcon; iconSize: Config.mopidyRefreshIconSize; iconX: Config.mopidyRefreshIconX; iconY: Config.mopidyRefreshIconY
                 visible: Config.mopidyShowRefreshIcon && controller.queueAvailable && controller.tracks.length > 0
-                baseColor: Config.mopidyControlIconColor
+                baseColor: Config.mopidyRefreshIconColor || Config.mopidyControlIconColor
                 enabledState: controller.queueAvailable && !controller.queueBusy
                 onClicked: controller.refreshQueue()
             }
@@ -296,7 +299,7 @@ Item {
                 accessibleName: "Открыть поиск треков"
                 iconText: Config.mopidyOpenAddIcon; iconSize: Config.mopidyOpenAddIconSize; iconX: Config.mopidyOpenAddIconX; iconY: Config.mopidyOpenAddIconY
                 visible: Config.mopidyShowOpenAddIcon && controller.queueAvailable
-                baseColor: controller.searchOpen ? Config.accent : Config.mopidyControlIconColor
+                baseColor: controller.searchOpen ? Config.accent : (Config.mopidyOpenAddIconColor || Config.mopidyControlIconColor)
                 enabledState: controller.queueAvailable && !controller.queueBusy
                 onClicked: controller.toggleSearch()
             }
@@ -307,7 +310,7 @@ Item {
                 accessibleName: "Очистить очередь"
                 iconText: Config.mopidyClearIcon; iconSize: Config.mopidyClearIconSize; iconX: Config.mopidyClearIconX; iconY: Config.mopidyClearIconY
                 visible: Config.mopidyShowClearIcon && controller.queueAvailable && controller.tracks.length > 0
-                baseColor: controller.tracks.length && !controller.queueBusy ? Config.mopidyControlIconColor : Config.textDisabled
+                baseColor: controller.tracks.length && !controller.queueBusy ? (Config.mopidyClearIconColor || Config.mopidyControlIconColor) : Config.textDisabled
                 enabledState: controller.tracks.length > 0 && !controller.queueBusy
                 onClicked: controller.clearQueue()
             }

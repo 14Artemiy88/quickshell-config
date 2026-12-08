@@ -11,6 +11,7 @@ ShellRoot {
     FileView { id: general; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsGeneralSection.qml"); blockLoading: true; printErrors: false }
     FileView { id: controller; path: Qt.resolvedUrl("../../../components/settings/SettingsProfileController.qml"); blockLoading: true; printErrors: false }
     FileView { id: widget; path: Qt.resolvedUrl("../../../components/settings/SettingsWidget.qml"); blockLoading: true; printErrors: false }
+    FileView { id: heading; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsPageHeading.qml"); blockLoading: true; printErrors: false }
     FileView { id: pageHost; path: Qt.resolvedUrl("../../../components/settings/SettingsPageHost.qml"); blockLoading: true; printErrors: false }
     FileView { id: registry; path: Qt.resolvedUrl("../../../js/settings/SettingsPageRegistry.js"); blockLoading: true; printErrors: false }
     FileView { id: windowSection; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsWindowSection.qml"); blockLoading: true; printErrors: false }
@@ -30,18 +31,20 @@ ShellRoot {
             weatherIconSize: 30, weatherToken: "token-before-write", timerRowSpacing: 4,
             activeTheme: "Default", colors: { accent: "#00aacc", text: "#ffffff" },
             settingsNavigationOrder: { groupOrder: ["appearance", "modules", "dashboard", "launcher", "notifications", "general"], pagesByGroup: { appearance: ["themes", "interface", "settingsWindow"], modules: ["modules", "time", "timers", "player", "mopidy", "weather", "cava", "cpuRam", "network", "volume", "osd", "calendar"], dashboard: ["dashboard"], launcher: ["launcher", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications"], notifications: ["notifications", "notificationsDnd"], general: ["general", "hotkeys"] } },
-            settingsNavigationCollapsedGroups: { appearance: false, modules: false, launcher: false, notifications: false },
+            settingsNavigationCollapsedGroups: { appearance: false, modules: false, launcher: false, notifications: false, general: false },
             settingsLastActivePageId: "interface",
             launcherEnabled: true, launcherWidth: 720, launcherHeight: 640,
             launcherItemHeight: 42, launcherItemRadius: 8, launcherRadius: 12,
             launcherBackdropOpacity: 0.72, launcherBackground: "#22334455",
             launcherTitleText: "LAUNCHER", launcherTitleFont: "", launcherTitleFontSize: 18,
-            launcherTitleY: -4, launcherTitleColor: "#aabbcc", launcherTitleLetterSpacing: 0,
+            launcherTitleX: 3, launcherTitleY: -4, launcherTitleColor: "#aabbcc", launcherTitleLetterSpacing: 0,
             launcherTitleBold: true, launcherSearchFont: "", launcherSearchFontSize: 14,
+            launcherSearchTextColor: "#eeeeee", launcherSearchTextX: -5, launcherSearchTextY: 2,
             launcherSearchHeight: 34, launcherSearchRadius: 8, launcherSearchBackground: "#11223344",
             launcherSearchPlaceholder: "Search", launcherDefaultMode: 0, launcherShowResultCount: true,
             launcherVimKeybinds: false, launcherShowNavigationHints: true,
-            launcherNavigationHintsHeight: 24, launcherNavigationHintsFontSize: 11,
+            launcherNavigationHintsHeight: 24, launcherNavigationHintsFont: "", launcherNavigationHintsFontSize: 11,
+            launcherNavigationHintsColor: "", launcherNavigationHintsTextX: 0,
             launcherNavigationHintsTextY: 0, launcherFuzzySearchApps: true,
             launcherFuzzySearchActions: true, launcherFuzzySearchSchemes: true,
             launcherFuzzySearchWallpapers: true, launcherDynamicSchemeVariant: "scheme-tonal-spot",
@@ -332,7 +335,12 @@ ShellRoot {
             Test.check(subtabLine.indexOf("pendingDeleteProfileName = \"\"") >= 0 && subtabLine.indexOf("loadProfile(") < 0 && subtabLine.indexOf("saveProfile(") < 0 && subtabLine.indexOf("deleteProfile(") < 0, "subtab navigation dismisses delete confirmation without mutating profiles")
             Test.same(controller.text().indexOf("function refreshProfileModel()") >= 0, true, "profile controller rebuilds its model")
             Test.same(controller.text().indexOf("function indexOfProfile(name)") >= 0, true, "profile controller resolves profile selection")
-            Test.same(widget.text().indexOf("readonly property bool currentPageResetAvailable:") >= 0, true, "Reset All availability belongs to current page")
+            Test.same(heading.text().indexOf("readonly property bool canResetAll:") >= 0
+                      && heading.text().indexOf("root.host.requestTotalResetConfirmation()") >= 0, true,
+                      "Total Reset availability is shared by every page heading")
+            Test.same(widget.text().indexOf("function requestTotalResetConfirmation()") >= 0
+                      && widget.text().indexOf("onAccepted: root.performTotalReset()") >= 0, true,
+                      "Total Reset is guarded by an explicit confirmation dialog")
             Test.same(pageHost.text().indexOf("root.host.currentPageSubTabs") >= 0, true, "page host renders the current profile-aware subtab model")
             Test.same(registry.text().indexOf('{ id: "general", saveScope: "", subTabs: ["Профили", "Хранилища"] }') >= 0, true, "General profile page retains its explicit subtabs")
             Test.same(windowSection.text().indexOf('currentPageId === "general"') < 0, true, "Settings Window section does not own General profile controls")

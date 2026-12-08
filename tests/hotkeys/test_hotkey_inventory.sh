@@ -6,6 +6,7 @@ REGISTRY="$ROOT/js/hotkeys/HotkeyRegistry.js"
 SHELL_QML="$ROOT/shell.qml"
 SETTINGS="$ROOT/components/settings/SettingsWidget.qml"
 DASHBOARD="$ROOT/components/Dashboard.qml"
+POWER_WINDOW="$ROOT/components/PowerWindow.qml"
 LAUNCHER="$ROOT/components/launcher/Launcher.qml"
 
 fail() { printf 'hotkey inventory: %s\n' "$1" >&2; exit 1; }
@@ -15,8 +16,14 @@ expect() {
 }
 
 shortcut_count=$(grep -Ec '^[[:space:]]*Shortcut[[:space:]]*\{' "$MANAGER")
-[[ "$shortcut_count" -eq 24 ]] || fail "expected 24 centralized local Shortcut declarations, found $shortcut_count"
+[[ "$shortcut_count" -eq 24 ]] || fail "expected 24 ShellRoot-scoped Shortcut declarations after moving Power close into its window, found $shortcut_count"
+shell_shortcut_count=$(grep -Ec '^[[:space:]]*Shortcut[[:space:]]*\{' "$SHELL_QML")
+[[ "$shell_shortcut_count" -eq 1 ]] || fail "expected one Settings-window-scoped close Shortcut in shell.qml, found $shell_shortcut_count"
+expect "$SHELL_QML" 'context: Qt.WindowShortcut' "Settings close shortcut is not scoped to its own window"
+expect "$SHELL_QML" 'hotkeyManager.sequenceFor("settings.close")' "Settings close binding is missing from its window"
 expect "$SHELL_QML" 'HotkeyManager {' "shell does not instantiate the shared hotkey manager"
+expect "$POWER_WINDOW" 'context: Qt.WindowShortcut' "Power close shortcut is not scoped to the Power window"
+expect "$POWER_WINDOW" 'sequence: root.closeSequence' "Power close shortcut is missing from its own window"
 expect "$SHELL_QML" 'settingsHost: settingsWidget' "manager is not connected to Settings"
 expect "$SHELL_QML" 'dashboardHost: dashboardPanel' "manager is not connected to Dashboard"
 expect "$REGISTRY" 'id: "settings.search.next"' "stable Settings search action ID is missing"
@@ -25,7 +32,7 @@ expect "$REGISTRY" 'id: "dashboard.backOrClose"' "stable Dashboard action ID is 
 expect "$REGISTRY" 'id: "dashboard.toggleCardEditMode"' "stable Dashboard card-edit action ID is missing"
 expect "$MANAGER" 'context: Qt.ApplicationShortcut' "local bindings are not scoped to the shell application"
 
-if grep -Eq '^[[:space:]]*Shortcut[[:space:]]*\{' "$SETTINGS" "$DASHBOARD" "$SHELL_QML"; then
+if grep -Eq '^[[:space:]]*Shortcut[[:space:]]*\{' "$SETTINGS" "$DASHBOARD"; then
     fail "legacy component-local Shortcut declaration remains outside the central manager"
 fi
 
@@ -45,6 +52,6 @@ expect "$SHELL_QML" 'function openWindows(): void' "Launcher IPC entry points ch
 expect "$MANAGER" 'kdeGlobalBindingsReady' "KDE global shortcut registration state is missing"
 expect "$MANAGER" 'consumeKdeSignalLine' "KDE global activation signals are not dispatched"
 expect "$MANAGER" 'Qt.ApplicationShortcut' "contextual Quickshell fallback shortcuts are missing"
-expect "$ROOT/scripts/kde_global_hotkeys.sh" 'setShortcutKeys' "KGlobalAccel registration helper is missing"
+expect "$ROOT/scripts/kde_global_hotkeys.sh" 'setShortcut' "KGlobalAccel registration helper is missing"
 
-printf 'central hotkey inventory and local/KDE dispatch routes: OK (%s Shortcut declarations)\n' "$shortcut_count"
+printf 'central hotkey inventory and local/KDE dispatch routes: OK (%s ShellRoot Shortcut declarations)\n' "$shortcut_count"

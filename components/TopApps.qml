@@ -24,11 +24,18 @@ Item {
         ? Number(parent.widthBudget) : Number(root.width)
     readonly property string presentationMode: parent && parent.presentationMode !== undefined
         ? String(parent.presentationMode) : "regular"
-    readonly property string displayFontFamily: Config.resolveFontFamily(Config.topAppsFont)
-    readonly property int displayFontSize: Config.uiFontSize(Config.topAppsFontSize)
-    readonly property int effectiveDisplayFontSize: Math.max(6, Math.min(root.displayFontSize,
-        Math.floor(root.displayFontSize * Math.max(0.5, Math.min(1, root.layoutRowWidth / 260)))))
-    readonly property int displayRowHeight: Math.max(1, root.effectiveDisplayFontSize + 2)
+    readonly property string headerTitleFontFamily: Config.resolveFontFamily(root.sectionType === "ram" ? Config.topAppsRamTitleFont : Config.topAppsCpuTitleFont)
+    readonly property string headerSubtitleFontFamily: Config.resolveFontFamily(root.sectionType === "ram" ? Config.topAppsRamSubtitleFont : Config.topAppsCpuSubtitleFont)
+    readonly property int headerTitleFontSize: Config.uiFontSize(root.sectionType === "ram" ? Config.topAppsRamTitleFontSize : Config.topAppsCpuTitleFontSize)
+    readonly property int headerSubtitleFontSize: Config.uiFontSize(root.sectionType === "ram" ? Config.topAppsRamSubtitleFontSize : Config.topAppsCpuSubtitleFontSize)
+    readonly property string processNameFontFamily: Config.resolveFontFamily(Config.topAppsProcessNameFont)
+    readonly property string processValueFontFamily: Config.resolveFontFamily(Config.topAppsProcessValueFont)
+    readonly property int processNameFontSize: Config.uiFontSize(Config.topAppsProcessNameFontSize)
+    readonly property int processValueFontSize: Config.uiFontSize(Config.topAppsProcessValueFontSize)
+    readonly property real responsiveFontFactor: Math.max(0.5, Math.min(1, root.layoutRowWidth / 260))
+    readonly property int effectiveProcessNameFontSize: Math.max(1, Math.min(root.processNameFontSize, Math.floor(root.processNameFontSize * root.responsiveFontFactor)))
+    readonly property int effectiveProcessValueFontSize: Math.max(1, Math.min(root.processValueFontSize, Math.floor(root.processValueFontSize * root.responsiveFontFactor)))
+    readonly property int displayRowHeight: Math.max(1, Math.max(root.effectiveProcessNameFontSize, root.effectiveProcessValueFontSize) + 2)
     // The contents now follow the actual host width. Bars and values are
     // compressed together when the module is narrower than the saved default.
     readonly property int layoutContentWidth: Math.max(1, Math.round(root.widthBudget))
@@ -56,7 +63,7 @@ Item {
                     maxLength = length
             }
         }
-        return Math.max(72, Math.ceil(maxLength * root.displayFontSize * 0.68 + 8))
+        return Math.max(72, Math.ceil(maxLength * root.processValueFontSize * 0.68 + 8))
     }
 
     Primitives.ModuleFrame {
@@ -80,26 +87,40 @@ Item {
                 Item {
                     width: parent.width
                     height: Config.topAppsShowHeaders ? 12 : 0
-                    clip: true
+                    // Keep the disabled row fully collapsed, but let enabled header text
+                    // honor its independent X/Y offsets without clipping at 12 px.
+                    clip: !Config.topAppsShowHeaders
 
                     Row {
                         anchors.fill: parent
                         spacing: 5
 
-                        Text {
+                        Primitives.StyledText {
+                    styleId: root.sectionType === "ram" ? "topAppsRamTitleFont" : "topAppsCpuTitleFont"
                             text: root.sectionTitle
-                            color: root.sectionFillColor
-                            font.family: root.displayFontFamily
-                            font.pixelSize: Config.uiFontSize(Config.topAppsHeaderTitleFontSize)
+                            color: String((root.sectionType === "ram" ? Config.topAppsRamTitleColor : Config.topAppsCpuTitleColor) || "").trim().length > 0
+                                ? (root.sectionType === "ram" ? Config.topAppsRamTitleColor : Config.topAppsCpuTitleColor) : root.sectionFillColor
+                            font.family: root.headerTitleFontFamily
+                            font.pixelSize: root.headerTitleFontSize
+                            transform: Translate {
+                                x: root.sectionType === "ram" ? Config.topAppsRamTitleX : Config.topAppsCpuTitleX
+                                y: root.sectionType === "ram" ? Config.topAppsRamTitleY : Config.topAppsCpuTitleY
+                            }
                             font.bold: true
                             verticalAlignment: Text.AlignVCenter
                         }
 
-                        Text {
+                        Primitives.StyledText {
+                    styleId: root.sectionType === "ram" ? "topAppsRamSubtitleFont" : "topAppsCpuSubtitleFont"
                             text: root.sectionSubtitle
-                            color: Config.textMuted
-                            font.family: root.displayFontFamily
-                            font.pixelSize: Config.uiFontSize(Config.topAppsHeaderSubtitleFontSize)
+                            color: String((root.sectionType === "ram" ? Config.topAppsRamSubtitleColor : Config.topAppsCpuSubtitleColor) || "").trim().length > 0
+                                ? (root.sectionType === "ram" ? Config.topAppsRamSubtitleColor : Config.topAppsCpuSubtitleColor) : Config.textMuted
+                            font.family: root.headerSubtitleFontFamily
+                            font.pixelSize: root.headerSubtitleFontSize
+                            transform: Translate {
+                                x: root.sectionType === "ram" ? Config.topAppsRamSubtitleX : Config.topAppsCpuSubtitleX
+                                y: root.sectionType === "ram" ? Config.topAppsRamSubtitleY : Config.topAppsCpuSubtitleY
+                            }
                             verticalAlignment: Text.AlignVCenter
                         }
                     }
@@ -121,9 +142,12 @@ Item {
                             property int effectiveBarHeight: Math.max(1, Math.min(root.displayRowHeight, Number(Config.topAppsBarHeight)))
                             width: parent.width
                             height: root.displayRowHeight
-                            clip: true
+                            // Text owns elision; do not clip user-configured X/Y movement
+                            // at the row bounds.
+                            clip: false
 
-                            Text {
+                            Primitives.StyledText {
+                    styleId: "topAppsProcessNameFont"
                                 x: 0
                                 y: 0
                                 width: Config.topAppsShowBars
@@ -132,9 +156,10 @@ Item {
                                        : Math.max(0, root.layoutRowWidth - appRow.valueWidth - 2 * appRow.horizontalGap)
                                 height: parent.height
                                 text: modelData.name ?? ""
-                                color: Config.text
-                                font.family: root.displayFontFamily
-                                font.pixelSize: root.effectiveDisplayFontSize
+                                color: String(Config.topAppsProcessNameColor || "").trim().length > 0 ? Config.topAppsProcessNameColor : Config.text
+                                font.family: root.processNameFontFamily
+                                font.pixelSize: root.effectiveProcessNameFontSize
+                                transform: Translate { x: Config.topAppsProcessNameX; y: Config.topAppsProcessNameY }
                                 verticalAlignment: Text.AlignVCenter
                                 elide: Text.ElideRight
                             }
@@ -157,16 +182,18 @@ Item {
                                 }
                             }
 
-                            Text {
+                            Primitives.StyledText {
+                    styleId: "topAppsProcessValueFont"
                                 // Keep the numeric column anchored to the live module width.
                                 x: root.layoutRowWidth - width
                                 y: 0
                                 width: appRow.valueWidth
                                 height: parent.height
                                 text: modelData.value ?? ""
-                                color: Config.text
-                                font.family: root.displayFontFamily
-                                font.pixelSize: root.effectiveDisplayFontSize
+                                color: String(Config.topAppsProcessValueColor || "").trim().length > 0 ? Config.topAppsProcessValueColor : Config.text
+                                font.family: root.processValueFontFamily
+                                font.pixelSize: root.effectiveProcessValueFontSize
+                                transform: Translate { x: Config.topAppsProcessValueX; y: Config.topAppsProcessValueY }
                                 horizontalAlignment: Text.AlignRight
                                 verticalAlignment: Text.AlignVCenter
                                 // Keep values right-aligned; the column and font contract

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import "../../.."
 import "../primitives"
+import "../groups"
 import "../../primitives"
 
 Column {
@@ -102,12 +103,13 @@ Column {
 
     Component.onCompleted: root.syncPlayerPriorityModel()
 
-    SettingsGroup {
+    SettingsTextGroup {
                 visible: host && host.currentPageId === "player" && host.currentPageSubTabIndex === 1
 settingsSearchSubTabIndex: 1
         width: parent.width
         showFrame: true
-        changeKeys: ({ keys: ["playerFont", "playerSilenceFontSize", "playerSilenceLongFontSize", "playerSilenceText", "playerSilenceWidth", "playerSilenceOutlineColor", "playerSilenceOutlineWidth"] })
+        heading: "Текст без воспроизведения"
+        changeKeys: ({ keys: ["playerFont", "playerSilenceFontSize", "playerSilenceColor", "playerSilenceX", "playerSilenceY", "playerSilenceLongFontSize", "playerSilenceLineSpacing", "playerSilenceText", "playerSilenceWidth", "playerSilenceOutlineColor", "playerSilenceOutlineWidth"] })
         padding: 8
         contentSpacing: 6
 
@@ -149,53 +151,23 @@ settingsSearchSubTabIndex: 1
                     }
                 }
             }
-            SettingsRow {
-                visible: host.currentPageId === "player" && host.currentPageSubTabIndex === 1
+            SettingsTextStyleEditor {
                 width: parent.width
-                height: 34
-                spacing: 8
-                label: "Основной шрифт плеера"
-                labelWidth: 210
-
-                SettingsFontField {
-                    width: 178
-                    height: 30
-                    compact: true
-                    fieldWidth: 140
-                    fieldFontSize: 11
-                    value: Config.playerFont
-                    targetObject: Config
-                    targetProperty: "playerFont"
-                    settingsObject: settings
-                    saveOnEdit: true
-                }
-            }
-            SettingsRow {
-                label: "Размер текста"
-                labelWidth: 210
-                width: parent.width
-                height: 30
-                spacing: 8
-                visible: host.currentPageId === "player" && host.currentPageSubTabIndex === 1
-                SettingsNumberField {
-            id: silenceSizeField
-            width: 72
-            height: 30
-            value: Config.playerSilenceFontSize
-            minimum: 8
-            maximum: 100
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 72
-            fieldFontSize: 11
-            inputMethodHints: Qt.ImhDigitsOnly
-            targetObject: Config
-            targetProperty: "playerSilenceFontSize"
-            settingsObject: root.settings
-            saveOnEdit: true
-        }
+                sectionLabel: "Надпись"
+                showColumnHeaders: true
+                targetObject: Config
+                settingsObject: root.settings
+                fontFamilyProperty: "playerFont"
+                useExplicitFontFamilyValue: true
+                explicitFontFamilyValue: Config.playerFont
+                fontSizeProperty: "playerSilenceFontSize"
+                colorProperty: "playerSilenceColor"
+                offsetXProperty: "playerSilenceX"
+                offsetYProperty: "playerSilenceY"
+                searchPrefix: "player-silence-text"
+                searchKeywords: "player silence fallback status текст без воспроизведения положение x y шрифт размер цвет"
+                fontSizeMinimum: 8
+                fontSizeMaximum: 100
             }
             SettingsRow {
                 label: "Размер длинного текста"
@@ -223,6 +195,33 @@ settingsSearchSubTabIndex: 1
             settingsObject: root.settings
             saveOnEdit: true
         }
+            }
+            SettingsRow {
+                label: "Доп. интервал между строками"
+                labelWidth: 210
+                width: parent.width
+                height: 30
+                spacing: 8
+                visible: host.currentPageId === "player" && host.currentPageSubTabIndex === 1
+                SettingsNumberField {
+                    id: silenceLineSpacingField
+                    width: 72
+                    height: 30
+                    value: Config.playerSilenceLineSpacing
+                    minimum: 0
+                    maximum: 30
+                    step: 1
+                    wheelStep: 1
+                    decimals: 0
+                    compact: true
+                    fieldWidth: 72
+                    fieldFontSize: 11
+                    inputMethodHints: Qt.ImhDigitsOnly
+                    targetObject: Config
+                    targetProperty: "playerSilenceLineSpacing"
+                    settingsObject: root.settings
+                    saveOnEdit: true
+                }
             }
             SettingsRow {
                 label: "Ширина области"
@@ -394,180 +393,60 @@ settingsSearchSubTabIndex: 0
                 }
             }
     }
-    SettingsGroup {
+    SettingsTextGroup {
                 visible: host && host.currentPageId === "player" && host.currentPageSubTabIndex === 2
 settingsSearchSubTabIndex: 2
         width: parent.width
         showFrame: true
-        changeKeys: ({ keys: ["playerTimeFont", "playerTimeFontSize", "playerTimeRightPadding", "playerTimeY"] })
+        heading: "Оставшееся время"
+        changeKeys: ({ keys: ["playerTimeFont", "playerTimeFontSize", "playerTimeColor", "playerTimeX", "playerTimeY"] })
         padding: 8
         contentSpacing: 6
 
-        SettingsRow {
-                label: "Размер"
-                labelWidth: 210
-                visible: host.currentPageId === "player" && host.currentPageSubTabIndex === 2
-                width: parent.width
-                height: 30
-                spacing: 8
-                SettingsNumberField {
-            id: playerTimeFontSizeField
-            width: 72
-            height: 30
-            value: Config.playerTimeFontSize
-            minimum: 8
-            maximum: 48
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 72
-            fieldFontSize: 11
-            inputMethodHints: Qt.ImhDigitsOnly
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Таймкод"
+            showColumnHeaders: true
             targetObject: Config
-            targetProperty: "playerTimeFontSize"
             settingsObject: root.settings
-            saveOnEdit: true
+            fontFamilyProperty: "playerTimeFont"
+            fontSizeProperty: "playerTimeFontSize"
+            colorProperty: "playerTimeColor"
+            offsetXProperty: "playerTimeX"
+            offsetYProperty: "playerTimeY"
+            searchPrefix: "player-time-text"
+            searchKeywords: "player оставшееся время остаток таймкод положение x y шрифт размер цвет"
+            fontSizeMinimum: 8
+            fontSizeMaximum: 48
         }
-            }
-            SettingsRow {
-                label: "Шрифт"
-                labelWidth: 210
-                visible: host.currentPageId === "player" && host.currentPageSubTabIndex === 2
-                width: parent.width
-                height: 30
-                spacing: 8
-                SettingsFontField {
-                    width: 178
-                    height: 30
-                    compact: true
-                    fieldWidth: 140
-                    fieldFontSize: 11
-                    value: Config.playerTimeFont
-                    targetObject: Config
-                    targetProperty: "playerTimeFont"
-                    settingsObject: settings
-                    saveOnEdit: true
-                }
-            }
-            SettingsRow {
-                label: "Смещение по Y"
-                labelWidth: 210
-                visible: host.currentPageId === "player" && host.currentPageSubTabIndex === 2
-                width: parent.width
-                height: 30
-                spacing: 8
-                SettingsNumberField {
-                    id: playerTimeYField
-                    width: 72
-                    height: 30
-                    value: Config.playerTimeY
-                    minimum: -100
-                    maximum: 100
-                    step: 1
-                    wheelStep: 1
-                    decimals: 0
-                    compact: true
-                    fieldWidth: 72
-                    fieldFontSize: 11
-                    inputMethodHints: Qt.ImhFormattedNumbersOnly
-                    targetObject: Config
-                    targetProperty: "playerTimeY"
-                    settingsObject: root.settings
-                    saveOnEdit: true
-                }
-            }
-            SettingsRow {
-                label: "Отступ справа"
-                labelWidth: 210
-                visible: host.currentPageId === "player" && host.currentPageSubTabIndex === 2
-                width: parent.width
-                height: 30
-                spacing: 8
-                SettingsNumberField {
-            id: playerTimeRightPaddingField
-            width: 72
-            height: 30
-            value: Config.playerTimeRightPadding
-            minimum: 0
-            maximum: 100
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 72
-            fieldFontSize: 11
-            inputMethodHints: Qt.ImhDigitsOnly
-            targetObject: Config
-            targetProperty: "playerTimeRightPadding"
-            settingsObject: root.settings
-            saveOnEdit: true
-        }
-            }
+
     }
-    SettingsGroup {
+    SettingsTextGroup {
                 visible: host && host.currentPageId === "player" && host.currentPageSubTabIndex === 3
 settingsSearchSubTabIndex: 3
         width: parent.width
         showFrame: true
-        changeKeys: ({ keys: ["playerBoldArtist", "playerMetaFont", "playerMetaFontSize", "playerMetaLineSpacing", "playerMetaSecondaryFontSize", "playerMetadataXPadding", "playerMetadataY", "playerTextOutlineColor", "playerTextOutlineEnabled"] })
+        heading: "Текст метаданных"
+        changeKeys: ({ keys: ["playerBoldArtist", "playerMetaFont", "playerMetaFontSize", "playerMetaColor", "playerMetaX", "playerMetaY", "playerMetaLineSpacing", "playerMetaSecondaryFontSize", "playerMetadataXPadding", "playerMetadataY", "playerTextOutlineColor", "playerTextOutlineWidth", "playerTextOutlineEnabled"] })
         padding: 8
         contentSpacing: 6
 
-        Row {
-                visible: host.currentPageId === "player" && host.currentPageSubTabIndex === 3
-                width: parent.width
-                height: 34
-                spacing: 8
-
-                Text {
-                    width: 210
-                    height: 30
-                    text: "Шрифт метаданных плеера"
-                    color: Config.text
-                    font.family: Config.settingsFontFamily
-                    font.pixelSize: Config.settingsUiSize(11)
-                    verticalAlignment: Text.AlignVCenter
-                }
-
-                SettingsFontField {
-                    width: 178
-                    height: 30
-                    compact: true
-                    fieldWidth: 140
-                    fieldFontSize: 11
-                    value: Config.playerMetaFont
-                    targetObject: Config
-                    targetProperty: "playerMetaFont"
-                    settingsObject: settings
-                    saveOnEdit: true
-                }
-            }
-            SettingsRow {
-                label: "Размер основной строки метаданных"
-                labelWidth: 210
-                width: parent.width; height: 30; spacing: 8
-                visible: host.currentPageId === "player" && host.currentPageSubTabIndex === 3
-                SettingsNumberField {
-            id: metaSizeField
-            width: 72
-            height: 30
-            value: Config.playerMetaFontSize
-            minimum: 8
-            maximum: 48
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 72
-            fieldFontSize: 11
-            inputMethodHints: Qt.ImhDigitsOnly
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Метаданные"
+            showColumnHeaders: true
             targetObject: Config
-            targetProperty: "playerMetaFontSize"
             settingsObject: root.settings
-            saveOnEdit: true
+            fontFamilyProperty: "playerMetaFont"
+            fontSizeProperty: "playerMetaFontSize"
+            colorProperty: "playerMetaColor"
+            offsetXProperty: "playerMetaX"
+            offsetYProperty: "playerMetaY"
+            searchPrefix: "player-metadata-text"
+            searchKeywords: "player метаданные исполнитель название трека альбом положение x y шрифт размер цвет"
+            fontSizeMinimum: 8
+            fontSizeMaximum: 48
         }
-            }
             SettingsRow {
                 label: "Размер остальных строк"
                 labelWidth: 210
@@ -619,7 +498,7 @@ settingsSearchSubTabIndex: 3
         }
             }
             SettingsRow {
-                label: "Отступ метаданных по X"
+                label: "Внутренний отступ контейнера по X"
                 labelWidth: 210
                 visible: host.currentPageId === "player" && host.currentPageSubTabIndex === 3
                 width: parent.width
@@ -646,7 +525,7 @@ settingsSearchSubTabIndex: 3
         }
             }
             SettingsRow {
-                label: "Положение метаданных по Y"
+                label: "Положение контейнера по Y"
                 labelWidth: 210
                 visible: host.currentPageId === "player" && host.currentPageSubTabIndex === 3
                 width: parent.width
@@ -676,217 +555,121 @@ settingsSearchSubTabIndex: 3
                 visible: host.currentPageId === "player" && host.currentPageSubTabIndex === 3
                 SettingsCheckBox { id: boldArtistBox; width: 210; height: 30; text: "Жирный исполнитель"; checked: Config.playerBoldArtist; onToggled: { Config.playerBoldArtist=checked; settings.save() } }
             }
-            Row {
-                visible: host.currentPageId === "player" && host.currentPageSubTabIndex === 3
-                width: parent.width
-                height: 30
-                spacing: 8
-                SettingsCheckBox {
-                    id: playerTextOutlineBox
-                    width: 210
-                    height: 30
-                    text: "Обводка текста"
-                    checked: Config.playerTextOutlineEnabled
-                    onToggled: { Config.playerTextOutlineEnabled = checked; settings.save() }
-                }
-            }
-            MorphGeometry {
-                id: playerTextOutlineColorMorph
-                width: parent.width
-                enabled: Config.playerTextOutlineEnabled
-                clip: true
-                visible: Config.playerTextOutlineEnabled || normalizedProgress > 0.001
-                fromGeometry: Qt.rect(0, 0, parent.width, 0)
-                toGeometry: Qt.rect(0, 0, parent.width, playerTextOutlineColorContent.implicitHeight)
-                progress: Config.playerTextOutlineEnabled ? 1 : 0
-                animationDuration: Config.animationDuration(180, "appearance")
-                animationEasing: Config.animationEasingType("ease-out", Config.playerTextOutlineEnabled ? "enter" : "exit")
-
-                Column {
-                    id: playerTextOutlineColorContent
-                    width: parent.width
-                    spacing: 6
-
-                    SettingsRow {
-                        label: "Цвет обводки"
-                        labelWidth: 210
-                        width: parent.width
-                        height: 30
-                        spacing: 8
-                        SettingsColorField {
-                            id: playerTextOutlineColorField
-                            width: 120
-                            height: 30
-                            value: Config.playerTextOutlineColor
-                            targetObject: Config
-                            targetProperty: "playerTextOutlineColor"
-                            settingsObject: settings
-                            saveOnEdit: true
-                            allowAlpha: false
-                            allowTransparent: false
-                            compact: true
-                            fieldWidth: 88
-                            swatchSize: 24
-                        }
-                    }
-                }
-            }
     }
     SettingsGroup {
-                visible: host && host.currentPageId === "player" && host.currentPageSubTabIndex === 4
-settingsSearchSubTabIndex: 4
+        visible: host && host.currentPageId === "player" && host.currentPageSubTabIndex === 4
+        settingsSearchSubTabIndex: 4
         width: parent.width
         showFrame: true
-        changeKeys: ({ keys: ["playerNextIcon", "playerNextIconSize", "playerNextIconY", "playerPausedIcon", "playerPausedIconSize", "playerPausedIconY", "playerPlayingIcon", "playerPlayingIconSize", "playerPlayingIconY"] })
+        changeKeys: ({ keys: [
+            "playerPlayingIcon", "playerPlayingIconSize", "playerPlayingIconColor", "playerPlayingIconX", "playerPlayingIconY", "playerPlayingIconEnabled",
+            "playerPausedIcon", "playerPausedIconSize", "playerPausedIconColor", "playerPausedIconX", "playerPausedIconY", "playerPausedIconEnabled",
+            "playerNextIcon", "playerNextIconSize", "playerNextIconColor", "playerNextIconX", "playerNextIconY", "playerNextIconEnabled"
+        ] })
         padding: 8
         contentSpacing: 6
 
-            Text { visible: host.currentPageId === "player" && host.currentPageSubTabIndex === 4; text: "Иконки и управление"; color: Config.settingsSubheading; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10) }
-            Column {
-                visible: host.currentPageId === "player" && host.currentPageSubTabIndex === 4
-                width: parent.width
-                spacing: 4
-                Row {
-                    width: parent.width
-                    height: 18
-                    spacing: 8
-                    Text { width: 58; text: "Иконка"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
-                    Text { width: 58; text: "Размер"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
-                    Text { width: 58; text: "Y"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
-                }
-                Row {
-                    width: parent.width
-                    height: 30
-                    spacing: 8
-                    SettingsTextField { id: playerPlayingIconField; width: 58; height: 30; text: Config.playerPlayingIcon; color: Config.text; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(12); horizontalAlignment: Text.AlignHCenter; activeFocusOnTab: true; background: Rectangle { color: "transparent"; border.color: (playerPlayingIconField.activeFocus || playerPlayingIconField.pointerHovered) ? Config.accent : Config.baseColor; border.width: (Config.inputBordersEnabled || playerPlayingIconField.activeFocus) ? 1 : 0; radius: Config.scaledCornerRadius(Config.settingsUiSize(4)) } onEditingFinished: { Config.playerPlayingIcon=text; settings.save() } Connections { target: Config; function onPlayerPlayingIconChanged(){playerPlayingIconField.text=Config.playerPlayingIcon} } }
-                    SettingsNumberField {
-            id: playerPlayingIconSizeField
-            width: 58
-            height: 30
-            value: Config.playerPlayingIconSize
-            minimum: 8
-            maximum: 64
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 58
-            fieldFontSize: 11
-            inputMethodHints: Qt.ImhDigitsOnly
-            targetObject: Config
-            targetProperty: "playerPlayingIconSize"
-            settingsObject: root.settings
-            saveOnEdit: true
+        Text {
+            visible: host.currentPageId === "player" && host.currentPageSubTabIndex === 4
+            text: "Иконки и управление"
+            color: Config.settingsSubheading
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(10)
         }
-                    SettingsNumberField {
-            id: playerPlayingIconYField
-            width: 58
-            height: 30
-            value: Config.playerPlayingIconY
-            minimum: -100
-            maximum: 100
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 58
-            fieldFontSize: 11
-            inputMethodHints: Qt.ImhFormattedNumbersOnly
-            targetObject: Config
-            targetProperty: "playerPlayingIconY"
-            settingsObject: root.settings
-            saveOnEdit: true
+        Row {
+            visible: host.currentPageId === "player" && host.currentPageSubTabIndex === 4
+            width: parent.width
+            height: 24
+            spacing: 4
+            Text { width: 150; height: parent.height; text: ""; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10) }
+            Text { width: 56; height: parent.height; text: "Иконка"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+            Text { width: 48; height: parent.height; text: "Размер"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+            Text { width: 104; height: parent.height; text: "Цвет"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+            Text { width: 42; height: parent.height; text: "X"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+            Text { width: 42; height: parent.height; text: "Y"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+            Text { width: 30; height: parent.height; text: "Вкл."; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
         }
-                }
-                Row {
-                    width: parent.width
-                    height: 30
-                    spacing: 8
-                    SettingsTextField { id: playerPausedIconField; width: 58; height: 30; text: Config.playerPausedIcon; color: Config.text; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(12); horizontalAlignment: Text.AlignHCenter; activeFocusOnTab: true; background: Rectangle { color: "transparent"; border.color: (playerPausedIconField.activeFocus || playerPausedIconField.pointerHovered) ? Config.accent : Config.baseColor; border.width: (Config.inputBordersEnabled || playerPausedIconField.activeFocus) ? 1 : 0; radius: Config.scaledCornerRadius(Config.settingsUiSize(4)) } onEditingFinished: { Config.playerPausedIcon=text; settings.save() } Connections { target: Config; function onPlayerPausedIconChanged(){playerPausedIconField.text=Config.playerPausedIcon} } }
-                    SettingsNumberField {
-            id: playerPausedIconSizeField
-            width: 58
-            height: 30
-            value: Config.playerPausedIconSize
-            minimum: 8
-            maximum: 64
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 58
-            fieldFontSize: 11
-            inputMethodHints: Qt.ImhDigitsOnly
+        SettingsIconStyleEditor {
+            width: parent.width
+            sectionLabel: "Воспроизведение"
+            iconProperty: "playerPlayingIcon"
+            sizeProperty: "playerPlayingIconSize"
+            colorProperty: "playerPlayingIconColor"
+            offsetXProperty: "playerPlayingIconX"
+            offsetYProperty: "playerPlayingIconY"
+            enabledProperty: "playerPlayingIconEnabled"
             targetObject: Config
-            targetProperty: "playerPausedIconSize"
             settingsObject: root.settings
-            saveOnEdit: true
+            labelWidth: 150
+            iconWidth: 56
+            sizeWidth: 48
+            colorWidth: 104
+            offsetWidth: 42
+            enabledWidth: 30
+            columnSpacing: 4
+            sizeMinimum: 8
+            sizeMaximum: 64
+            offsetMinimum: -100
+            offsetMaximum: 100
+            colorSearchLabel: "Цвет иконки воспроизведения"
+            iconFallback: ""
+            searchPrefix: "player-playing-icon"
+            searchKeywords: "player плеер воспроизведение playing play control иконка"
         }
-                    SettingsNumberField {
-            id: playerPausedIconYField
-            width: 58
-            height: 30
-            value: Config.playerPausedIconY
-            minimum: -100
-            maximum: 100
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 58
-            fieldFontSize: 11
-            inputMethodHints: Qt.ImhFormattedNumbersOnly
+        SettingsIconStyleEditor {
+            width: parent.width
+            sectionLabel: "Пауза"
+            iconProperty: "playerPausedIcon"
+            sizeProperty: "playerPausedIconSize"
+            colorProperty: "playerPausedIconColor"
+            offsetXProperty: "playerPausedIconX"
+            offsetYProperty: "playerPausedIconY"
+            enabledProperty: "playerPausedIconEnabled"
             targetObject: Config
-            targetProperty: "playerPausedIconY"
             settingsObject: root.settings
-            saveOnEdit: true
+            labelWidth: 150
+            iconWidth: 56
+            sizeWidth: 48
+            colorWidth: 104
+            offsetWidth: 42
+            enabledWidth: 30
+            columnSpacing: 4
+            sizeMinimum: 8
+            sizeMaximum: 64
+            offsetMinimum: -100
+            offsetMaximum: 100
+            colorSearchLabel: "Цвет иконки паузы"
+            iconFallback: ""
+            searchPrefix: "player-paused-icon"
+            searchKeywords: "player плеер пауза paused pause control иконка"
         }
-                }
-                Row {
-                    width: parent.width
-                    height: 30
-                    spacing: 8
-                    SettingsTextField { id: playerNextIconField; width: 58; height: 30; text: Config.playerNextIcon; color: Config.text; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(12); horizontalAlignment: Text.AlignHCenter; activeFocusOnTab: true; background: Rectangle { color: "transparent"; border.color: (playerNextIconField.activeFocus || playerNextIconField.pointerHovered) ? Config.accent : Config.baseColor; border.width: (Config.inputBordersEnabled || playerNextIconField.activeFocus) ? 1 : 0; radius: Config.scaledCornerRadius(Config.settingsUiSize(4)) } onEditingFinished: { Config.playerNextIcon=text; settings.save() } Connections { target: Config; function onPlayerNextIconChanged(){playerNextIconField.text=Config.playerNextIcon} } }
-                    SettingsNumberField {
-            id: playerNextIconSizeField
-            width: 58
-            height: 30
-            value: Config.playerNextIconSize
-            minimum: 8
-            maximum: 64
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 58
-            fieldFontSize: 11
-            inputMethodHints: Qt.ImhDigitsOnly
+        SettingsIconStyleEditor {
+            width: parent.width
+            sectionLabel: "Следующий трек"
+            iconProperty: "playerNextIcon"
+            sizeProperty: "playerNextIconSize"
+            colorProperty: "playerNextIconColor"
+            offsetXProperty: "playerNextIconX"
+            offsetYProperty: "playerNextIconY"
+            enabledProperty: "playerNextIconEnabled"
             targetObject: Config
-            targetProperty: "playerNextIconSize"
             settingsObject: root.settings
-            saveOnEdit: true
+            labelWidth: 150
+            iconWidth: 56
+            sizeWidth: 48
+            colorWidth: 104
+            offsetWidth: 42
+            enabledWidth: 30
+            columnSpacing: 4
+            sizeMinimum: 8
+            sizeMaximum: 64
+            offsetMinimum: -100
+            offsetMaximum: 100
+            colorSearchLabel: "Цвет иконки следующего трека"
+            iconFallback: "󰒭"
+            searchPrefix: "player-next-icon"
+            searchKeywords: "player плеер следующий трек next control иконка"
         }
-                    SettingsNumberField {
-            id: playerNextIconYField
-            width: 58
-            height: 30
-            value: Config.playerNextIconY
-            minimum: -100
-            maximum: 100
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 58
-            fieldFontSize: 11
-            inputMethodHints: Qt.ImhFormattedNumbersOnly
-            targetObject: Config
-            targetProperty: "playerNextIconY"
-            settingsObject: root.settings
-            saveOnEdit: true
-        }
-                }
-            }
     }
     SettingsGroup {
                 visible: host && host.currentPageId === "player" && host.currentPageSubTabIndex === 5

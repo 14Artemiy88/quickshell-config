@@ -135,7 +135,7 @@ ShellRoot {
             Test.check(window.indexOf('text: "Блюр окна настроек"') >= 0
                        && window.indexOf('settings.setModuleBlurEnabled("settings", checked)') >= 0,
                        "Settings window has a separate blur control")
-            Test.check(config.indexOf("property int backgroundBlurRadius: 10") >= 0,
+            Test.check(config.indexOf('property int backgroundBlurRadius: SettingsDefaults.value("backgroundBlurRadius")') >= 0,
                        "shared blur radius keeps its baseline")
             Test.check(general.indexOf('targetProperty: "backgroundBlurRadius"') >= 0
                        && general.indexOf('heading: "Размытие фона"') >= 0,

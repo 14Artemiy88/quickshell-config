@@ -7,8 +7,8 @@ SECTION="$ROOT/components/settings/sections/SettingsLauncherSection.qml"
 
 # New preferences have backwards-compatible defaults and are part of the
 # settings snapshot/profile/default reset pipeline.
-grep -q 'property int launcherDefaultMode: 0' "$CONFIG"
-grep -q 'property bool launcherShowResultCount: true' "$CONFIG"
+grep -q 'property int launcherDefaultMode: SettingsDefaults.value("launcherDefaultMode")' "$CONFIG"
+grep -q 'property bool launcherShowResultCount: SettingsDefaults.value("launcherShowResultCount")' "$CONFIG"
 grep -q 'launcherDefaultMode: 0' "$ROOT/js/settings/SettingsDefaults.js"
 grep -q 'launcherShowResultCount: true' "$ROOT/js/settings/SettingsDefaults.js"
 grep -q 'launcherDefaultMode: config.launcherDefaultMode' "$ROOT/js/settings/SettingsPersistence.js"

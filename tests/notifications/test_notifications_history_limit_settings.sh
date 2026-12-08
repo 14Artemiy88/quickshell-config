@@ -11,7 +11,7 @@ RESETS="$ROOT/js/settings/SettingsResets.js"
 SECTION="$ROOT/components/settings/sections/SettingsNotificationsDndSection.qml"
 NAV="$ROOT/js/settings/SettingsSubTabScopes.js"
 
-qsw_assert_contains "$CONFIG" 'property int notificationsHistoryLimit: 30'
+qsw_assert_contains "$CONFIG" 'property int notificationsHistoryLimit: SettingsDefaults.value("notificationsHistoryLimit")'
 qsw_assert_contains "$DEFAULTS" 'notificationsHistoryLimit: 30'
 qsw_assert_contains "$PERSIST" 'notificationsHistoryLimit: config.notificationsHistoryLimit'
 qsw_assert_contains "$APPLY" 'o.notificationsHistoryLimit !== undefined'
@@ -23,7 +23,7 @@ qsw_assert_contains "$SECTION" 'label: "Размер истории"'
 qsw_assert_contains "$SECTION" 'maximum: 200'
 qsw_assert_contains "$SECTION" 'minimum: 1'
 qsw_assert_contains "$NAV" 'notificationsHistoryLimit'
-qsw_assert_contains "$CONFIG" 'property int notificationsHistoryRetentionDays: 0'
+qsw_assert_contains "$CONFIG" 'property int notificationsHistoryRetentionDays: SettingsDefaults.value("notificationsHistoryRetentionDays")'
 qsw_assert_contains "$DEFAULTS" 'notificationsHistoryRetentionDays: 0'
 qsw_assert_contains "$PERSIST" 'notificationsHistoryRetentionDays: config.notificationsHistoryRetentionDays'
 qsw_assert_contains "$APPLY" 'o.notificationsHistoryRetentionDays !== undefined'

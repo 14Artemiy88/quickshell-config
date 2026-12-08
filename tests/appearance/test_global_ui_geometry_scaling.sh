@@ -39,7 +39,7 @@ qsw_assert_contains "$HOST" 'Math.round(5 * root.surfaceScale)' 'Window editor l
 qsw_assert_contains "$MODULE_EDITOR" 'Config.moduleUiScale()' 'Module editor scale'
 qsw_assert_contains "$PROXY" 'Config.moduleUiScale()' 'Layout editor proxy module scale'
 qsw_assert_contains "$LAYOUT_EDITOR" 'Config.settingsUiScaleFactor()' 'Settings layout editor scale'
-qsw_assert_contains "$LAUNCHER" '(entranceReady ? 1.0 : 0.97) * root.launcherEffectiveUiScale' 'Launcher entrance composes with fit scale'
+qsw_assert_contains "$LAUNCHER" 'scale: root.launcherEffectiveUiScale' 'Launcher fit scale is independent of visibility animation'
 qsw_assert_contains "$LAUNCHER" 'Number(mouse.x) * root.layoutDragScale' 'Launcher scaled drag delta'
 qsw_assert_contains "$OSD" 'Config.moduleUiScale()' 'OSD module scale'
 qsw_assert_contains "$SHELL_SCRIPT" 'id: timerOptionsScaleHost' 'Timer options scale host'

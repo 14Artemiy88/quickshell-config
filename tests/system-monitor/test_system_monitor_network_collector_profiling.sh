@@ -73,7 +73,11 @@ grep -q $'^miss-1\tconnections_cache_miss\tconnections_parsed_entries\t2$' "$PRO
 # Bash, locked recheck on older Bash without EPOCHSECONDS).
 now="${EPOCHSECONDS:-}"
 [[ "$now" =~ ^[0-9]+$ ]] || now="$(date +%s)"
-printf '%s\n' "$((now + 60))" > "$TMP/profiled-connections.time"
+# Pin Bash's clock for this fixture so a fresh timestamp cannot cross the
+# two-second TTL boundary while the assertion runs.
+EPOCHSECONDS="$now"
+export EPOCHSECONDS
+printf '%s\n' "$now" > "$TMP/profiled-connections.time"
 export NETWORK_COLLECTOR_PROFILE_RUN_ID=hit-1
 export NETWORK_COLLECTOR_PROFILE_KIND=connections_cache_hit
 hit_result="$(get_network_connections "$TMP/profiled-connections.json" "$TMP/profiled-connections.time")"

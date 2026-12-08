@@ -2,15 +2,17 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$ROOT/tests/lib/assertions.sh"
-C="$ROOT/Config.qml"; D="$ROOT/js/settings/SettingsDefaults.js"; P="$ROOT/js/settings/SettingsPersistence.js"; A="$ROOT/js/settings/SettingsApplyBehaviour.js"; PRO="$ROOT/js/settings/SettingsProfiles.js"; R="$ROOT/js/settings/SettingsResets.js"; SETTINGS="$ROOT/Settings.qml"; RESET_VISIBILITY="$ROOT/js/settings/SettingsResetVisibility.js"; N="$ROOT/js/settings/SettingsSubTabScopes.js"; SEC="$ROOT/components/settings/sections/SettingsTimersSection.qml"; TIMER="$ROOT/components/TimerWidget.qml"; REG="$ROOT/js/settings/SettingsPageRegistry.js"; OPTIONS="$ROOT/components/TimerOptions.qml"
-for token in 'property bool animationTimerMorphEnabled: true' 'property int animationTimerMorphDuration: 220' 'property string animationTimerMorphProfile: "ease-in-out"'; do qsw_assert_contains "$C" "$token"; qsw_assert_contains "$D" "${token##*: }"; done
+C="$ROOT/Config.qml"; D="$ROOT/js/settings/SettingsDefaults.js"; P="$ROOT/js/settings/SettingsPersistence.js"; A="$ROOT/js/settings/SettingsApplyBehaviour.js"; R="$ROOT/js/settings/SettingsResets.js"; SETTINGS="$ROOT/Settings.qml"; RESET_VISIBILITY="$ROOT/js/settings/SettingsResetVisibility.js"; N="$ROOT/js/settings/SettingsSubTabScopes.js"; SEC="$ROOT/components/settings/sections/SettingsTimersSection.qml"; TIMER="$ROOT/components/TimerWidget.qml"; REG="$ROOT/js/settings/SettingsPageRegistry.js"; SCOPE="$ROOT/js/settings/SettingsScopeRegistry.js"; OPTIONS="$ROOT/components/TimerOptions.qml"
+for token in 'property bool animationTimerMorphEnabled: SettingsDefaults.value("animationTimerMorphEnabled")' 'property int animationTimerMorphDuration: SettingsDefaults.value("animationTimerMorphDuration")' 'property string animationTimerMorphProfile: SettingsDefaults.value("animationTimerMorphProfile")'; do qsw_assert_contains "$C" "$token"; done
+qsw_assert_contains "$D" 'animationTimerMorphEnabled: true'
+qsw_assert_contains "$D" 'animationTimerMorphDuration: 220'
+qsw_assert_contains "$D" 'animationTimerMorphProfile: "ease-in-out"'
+
 for key in animationTimerMorphDuration animationTimerMorphProfile; do qsw_assert_contains "$P" "$key: config.$key"; qsw_assert_contains "$R" "\"$key\""; done
 qsw_assert_not_contains "$P" 'animationTimerMorphEnabled: config.animationTimerMorphEnabled'
 for token in 'animationTimerMorphEnabled' 'var legacyTimerMorphEnabled = o.animationTimerMorphEnabled' 'Config.animationTimerMorphEnabled = true' 'if (legacyTimerMorphEnabled === false)' 'Config.animationTimerMorphProfile = "none"' 'Math.max(0, Math.min(5000, Math.round(timerMorphDuration)))' 'applyMorphProfile(Config, o, "animationTimerMorphProfile")'; do qsw_assert_contains "$A" "$token"; done
-qsw_assert_contains "$PRO" 'timer: ["timer"]'
-qsw_assert_contains "$PRO" 'timer: ["timer", "animationTimer"]'
-qsw_assert_contains "$RESET_VISIBILITY" 'weatherDaily: ["weather", "animationWeather"], timer: ["timer"],'
-qsw_assert_contains "$RESET_VISIBILITY" 'timer: ["timer", "animationTimer"]'
+qsw_assert_contains "$SCOPE" 'timer: ["timer", "animationTimer"]'
+qsw_assert_contains "$RESET_VISIBILITY" 'ScopeRegistry.hasChanges(root, scope, argument)'
 qsw_assert_contains "$N" 'prefixes: ["animationTimer", "timerButton"]'
 qsw_assert_contains "$REG" '{ id: "timers", saveScope: "timer", subTabs: ["Основные", "Окно окончания", "Иконки", "Разметка", "Анимации", "Опции таймера"] }'
 for token in 'heading: "Внутренние переходы таймера"' 'SettingsAnimationGroup {' 'duration: Config.animationTimerMorphDuration' 'profile: Config.animationTimerMorphProfile' 'onDurationEdited:' 'onProfileEdited:'; do qsw_assert_contains "$SEC" "$token"; done

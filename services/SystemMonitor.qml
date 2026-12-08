@@ -5,7 +5,12 @@ import ".."
 
 Item {
     id: root
-    readonly property bool enabled: Settings.loaded && (Settings.topAppsCpu || Settings.topAppsRam || Settings.networkStat || Settings.volumes || Settings.networks)
+    readonly property bool enabled: Settings.loaded && !Settings.applying && (Settings.topAppsCpu || Settings.topAppsRam || Settings.networkStat || Settings.volumes || Settings.networks)
+
+    // A completed collector may deliver its final stdout while the module is
+    // being disabled. Generation checks keep that stale snapshot out of the UI.
+    property int pollGeneration: 0
+    property bool stopPending: false
 
     property var data: ({
         top_apps: { cpu: [], mem: [] },
@@ -16,6 +21,7 @@ Item {
 
     Process {
         id: proc
+        property int requestGeneration: -1
         command: [
             "bash",
             Quickshell.shellDir + "/scripts/system_monitor",
@@ -31,8 +37,11 @@ Item {
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
-                try { root.data = JSON.parse(this.text) } catch (e) { console.warn("system_monitor:", e) }
+                if (proc.requestGeneration === root.pollGeneration && root.enabled) {
+                    try { root.data = JSON.parse(this.text) } catch (e) { console.warn("system_monitor:", e) }
+                }
                 proc.running = false
+                root.finishStoppedProcess()
             }
         }
     }
@@ -42,7 +51,7 @@ Item {
         running: root.enabled
         triggeredOnStart: true
         repeat: true
-        onTriggered: if (root.enabled && !proc.running) proc.running = true
+        onTriggered: root.startProcess()
     }
 
     Connections {
@@ -53,6 +62,7 @@ Item {
         function onVolumesChanged() { root.syncProcess() }
         function onNetworksChanged() { root.syncProcess() }
         function onLoadedChanged() { root.syncProcess() }
+        function onApplyingChanged() { root.syncProcess() }
     }
 
     Connections {
@@ -61,10 +71,30 @@ Item {
         function onTopAppsSystemRemainderLabelChanged() { root.syncProcess() }
     }
 
+    function startProcess() {
+        if (!root.enabled || proc.running || root.stopPending)
+            return
+        root.pollGeneration += 1
+        proc.requestGeneration = root.pollGeneration
+        proc.running = true
+    }
+
+    function finishStoppedProcess() {
+        if (!root.stopPending)
+            return
+        root.stopPending = false
+        if (root.enabled) root.startProcess()
+    }
+
     function syncProcess() {
-        if (root.enabled && !proc.running)
-            proc.running = true
-        else if (!root.enabled && proc.running)
-            proc.running = false
+        if (root.enabled) {
+            root.startProcess()
+        } else {
+            root.pollGeneration += 1
+            if (proc.running) {
+                root.stopPending = true
+                proc.running = false
+            }
+        }
     }
 }

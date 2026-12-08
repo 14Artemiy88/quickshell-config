@@ -10,7 +10,7 @@ for item in 'acceptNiriWindows|__NIRI_WINDOWS_REQUEST__|function rebuildWindowMo
   IFS='|' read -r fn marker ending mutation <<< "$item"
   qsw_assert_function_contains "$LAUNCHER" "$fn" "$marker" "$fn retains its request marker"
   qsw_assert_function_contains "$LAUNCHER" "$fn" 'requestGeneration !== root.' "$fn rejects stale generations"
-  qsw_assert_function_contains "$LAUNCHER" "$fn" '!root.visible' "$fn rejects hidden Launcher context"
+  qsw_assert_function_contains "$LAUNCHER" "$fn" '!root.launcherOpen' "$fn rejects hidden Launcher context"
   qsw_assert_function_contains "$LAUNCHER" "$fn" 'root.layoutEditMode' "$fn rejects layout-edit context"
   qsw_assert_function_before "$LAUNCHER" "$fn" 'requestGeneration !== root.' "$mutation" "$fn checks generation before mutating result models"
 done

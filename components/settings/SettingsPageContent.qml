@@ -95,6 +95,12 @@ Item {
                 settings: root.settings
             }
 
+            SettingsPowerWindowSection {
+                objectName: "settings-search-page:powerWindow"
+                host: root.host
+                settings: root.settings
+            }
+
             SettingsPages.SettingsPlayerPage {
                 host: root.host
                 settings: root.settings

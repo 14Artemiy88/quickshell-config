@@ -10,17 +10,18 @@ var NAVIGATION_GROUPS = [
     { id: "dashboard", label: "Dashboard", symbol: "▣", description: "Состав, порядок и размеры карточек панели." },
     { id: "launcher", label: "Лаунчер", symbol: "⌕", description: "Поиск, вкладки, действия и оформление лаунчера." },
     { id: "notifications", label: "Уведомления", symbol: "◉", description: "Уведомления, история и режим Не беспокоить." },
-    { id: "general", label: "Общие", symbol: "⚙", description: "Общие параметры, профили, хранение данных и сочетания клавиш." }
+    { id: "general", label: "Общие", symbol: "⚙", description: "Общие параметры, профили, хранение данных, горячие клавиши и питание." }
 ]
 
 var TAB_DEFINITIONS = [
     { id: "modules", defaultLabel: "Включение модулей", groupId: "modules", description: "Включение и отключение модулей оболочки.", keywords: ["включить модуль", "отключить модуль", "компоненты оболочки", "виджеты", "список модулей"] },
-    { id: "time", defaultLabel: "Часы", groupId: "modules", description: "Отдельные шрифты, размеры, цвета и внутренние отступы времени, даты и дня недели.", keywords: ["часы", "цифровые часы", "время на рабочем столе", "циферблат", "шрифт часов", "размер времени", "шрифт даты", "цвет часов", "цвет даты", "отступы часов", "дата", "день недели", "clock"] },
+    { id: "time", defaultLabel: "Часы", groupId: "modules", description: "Шрифт, размер, цвет и независимое положение времени, даты и дня недели.", keywords: ["часы", "цифровые часы", "время на рабочем столе", "циферблат", "шрифт часов", "размер времени", "шрифт даты", "цвет часов", "цвет даты", "положение текста часов", "дата", "день недели", "clock"] },
     { id: "dashboard", defaultLabel: "Dashboard", groupId: "dashboard", description: "Состав, порядок, видимость, размеры и анимация панели Dashboard.", keywords: ["панель обзора", "главный экран", "карточки панели", "виджеты панели", "обзор системы", "анимация dashboard", "появление панели", "исчезновение панели"] },
     { id: "themes", defaultLabel: "Темы и цвета", groupId: "appearance", description: "Цветовые схемы, палитры, акцентные и пользовательские цвета.", keywords: ["палитра", "цветовая схема", "тема оформления", "акцентный цвет", "цвета интерфейса", "theme", "color scheme"] },
     { id: "interface", defaultLabel: "Интерфейс", groupId: "appearance", description: "Шрифты, масштаб модулей, размытие фона, рамки и скругления.", keywords: ["масштаб интерфейса", "масштаб шрифта", "шрифты модулей", "рамки", "скругления", "блюр", "размытие фона", "типографика", "внешний вид интерфейса"] },
     { id: "general", defaultLabel: "Общие", groupId: "general", description: "Профили настроек и пути хранения данных.", keywords: ["общие параметры", "настройки оболочки", "профили", "пресеты", "хранилище", "пути файлов", "каталог данных"] },
-    { id: "hotkeys", defaultLabel: "Горячие клавиши", groupId: "general", description: "Глобальные и контекстные сочетания для Лаунчера, окна настроек, Dashboard и режима Не беспокоить.", keywords: ["hotkeys", "hotkey", "shortcuts", "shortcut", "keybinds", "keybindings", "сочетания клавиш", "горячие клавиши", "назначение клавиш", "комбинации клавиш", "вкладки лаунчера", "переключение вкладок", "alt+1", "ctrl+0", "открыть лаунчер", "открыть настройки", "открыть dashboard", "dnd", "не беспокоить", "переключить режим тишины"] },
+    { id: "hotkeys", defaultLabel: "Горячие клавиши", groupId: "general", description: "Глобальные и контекстные сочетания для Лаунчера, окна настроек, Dashboard и открытия окна питания.", keywords: ["hotkeys", "hotkey", "shortcuts", "shortcut", "keybinds", "keybindings", "сочетания клавиш", "горячие клавиши", "назначение клавиш", "комбинации клавиш", "вкладки лаунчера", "переключение вкладок", "alt+1", "ctrl+0", "открыть лаунчер", "открыть настройки", "открыть dashboard", "открыть окно питания", "закрыть окно питания", "dnd", "не беспокоить", "переключить режим тишины"] },
+    { id: "powerWindow", defaultLabel: "Окно питания", groupId: "general", description: "Настройка доступных действий и порядка кнопок отдельного окна питания.", keywords: ["power window", "power menu", "питание", "окно питания", "кнопки питания", "блокировка", "спящий режим", "сон", "выключение компьютера", "завершение работы", "перезагрузка компьютера", "порядок кнопок", "видимость действий"] },
     { id: "timers", defaultLabel: "Таймеры", groupId: "modules", description: "Поведение таймеров, оформление, кнопки, подписи и анимации.", keywords: ["обратный отсчет", "отсчет времени", "секундомер", "таймер обратного отсчета", "завершение таймера"] },
     { id: "player", defaultLabel: "Плеер", groupId: "modules", description: "Подключение плеера, метаданные, прогресс, обложка и анимации.", keywords: ["медиаплеер", "музыкальный плеер", "воспроизведение", "трек", "композиция", "музыка", "media player", "обложка трека"] },
     { id: "mopidy", defaultLabel: "Mopidy", groupId: "modules", description: "Настройки Mopidy, отображение состояния, времени и иконок.", keywords: ["музыкальный сервер", "сервер музыки", "управление музыкой", "mopidy server"] },
@@ -36,7 +37,7 @@ var TAB_DEFINITIONS = [
     { id: "launcherTabs", defaultLabel: "Вкладки", groupId: "launcher", description: "Состав, порядок и оформление вкладок лаунчера.", keywords: ["вкладки лаунчера", "разделы лаунчера", "категории лаунчера", "табы"] },
     { id: "launcherProjects", defaultLabel: "Проекты", groupId: "launcher", description: "Проекты и связанные с ними элементы лаунчера.", keywords: ["рабочие проекты", "проекты лаунчера", "наборы проектов"] },
     { id: "launcherActions", defaultLabel: "Действия", groupId: "launcher", description: "Переходы, инструменты и пользовательские действия.", keywords: ["команды", "быстрые действия", "пользовательские команды", "переходы", "запустить действие"] },
-    { id: "launcherAnimation", defaultLabel: "Анимация", groupId: "launcher", description: "Профили и длительность анимаций лаунчера.", keywords: ["плавность", "скорость анимации", "анимация переходов", "эффекты движения"] },
+    { id: "launcherAnimation", defaultLabel: "Анимация", groupId: "launcher", description: "Анимация появления окна и внутренние переходы лаунчера.", keywords: ["плавность", "скорость анимации", "анимация переходов", "появление окна", "сдвиг", "масштаб", "эффекты движения"] },
     { id: "launcherApplications", defaultLabel: "Приложения", groupId: "launcher", description: "Список приложений и параметры их отображения.", keywords: ["список программ", "установленные программы", "программы в меню", "запуск программ"] },
     { id: "notifications", defaultLabel: "Уведомления", groupId: "notifications", description: "Поведение уведомлений и DND, внешний вид карточек, размещение и анимации.", keywords: ["всплывающие сообщения", "попапы", "баннеры", "уведомления приложений", "не беспокоить", "dnd", "режим тишины", "notification", "popup"] },
     { id: "notificationsDnd", defaultLabel: "Правила и история", groupId: "notifications", description: "Исключения DND для приложений и история подавленных уведомлений.", keywords: ["dnd", "do not disturb", "правила приложений", "исключения уведомлений", "белый список", "черный список", "история подавленных уведомлений"] },
@@ -48,7 +49,8 @@ var OTHER_PAGE_DEFINITIONS = [
     { id: "time", saveScope: "clock", subTabs: [] },
     { id: "dashboard", saveScope: "dashboard", subTabs: [] },
     { id: "general", saveScope: "", subTabs: ["Профили", "Хранилища"] },
-    { id: "hotkeys", saveScope: "hotkeys", subTabs: ["Лаунчер", "Окно настроек", "Dashboard"] },
+    { id: "hotkeys", saveScope: "hotkeys", subTabs: ["Лаунчер", "Окно настроек", "Dashboard", "Окно питания"] },
+    { id: "powerWindow", saveScope: "powerWindow", subTabs: [] },
     { id: "interface", saveScope: "general", subTabs: [] },
     { id: "timers", saveScope: "timer", subTabs: ["Основные", "Окно окончания", "Иконки", "Разметка", "Анимации", "Опции таймера"] },
     { id: "player", saveScope: "player", subTabs: ["Общее", "Тишина", "Оставшееся время", "Метаданные", "Иконки", "Прогресс", "Обложка и фон", "Анимация"] },
@@ -113,6 +115,31 @@ function navigationGroupsForOrder(source, labels) {
     var result = []
     for (var orderIndex = 0; orderIndex < normalized.groupOrder.length; ++orderIndex) {
         var groupId = normalized.groupOrder[orderIndex]
+        if (groupId.indexOf("standalone:") === 0) {
+            var standalonePageId = groupId.slice("standalone:".length)
+            if (normalized.standalonePages.indexOf(standalonePageId) < 0)
+                continue
+            var standaloneMetadata = pageMetadataForId(standalonePageId)
+            if (!standaloneMetadata) continue
+            var standaloneConfiguredLabel = labelMap[standalonePageId]
+            var standaloneLabel = standaloneConfiguredLabel === undefined || standaloneConfiguredLabel === null
+                ? "" : String(standaloneConfiguredLabel).trim()
+            result.push({
+                id: "standalone:" + standalonePageId,
+                label: "Вне папки",
+                symbol: "◦",
+                description: "Отдельная вкладка без папки.",
+                standalone: true,
+                items: [{
+                    id: standalonePageId,
+                    label: standaloneLabel || standaloneMetadata.defaultLabel,
+                    groupId: "standalone:" + standalonePageId,
+                    canonicalGroupId: standaloneMetadata.groupId
+                }]
+            })
+            continue
+        }
+
         var definition = null
         for (var definitionIndex = 0; definitionIndex < NAVIGATION_GROUPS.length; ++definitionIndex) {
             if (NAVIGATION_GROUPS[definitionIndex].id === groupId) {
@@ -142,7 +169,47 @@ function navigationGroupsForOrder(source, labels) {
             label: definition.label,
             symbol: definition.symbol,
             description: definition.description,
+            standalone: false,
             items: groupItems
+        })
+    }
+    return result
+}
+
+// The sidebar keeps every standalone page as an independent top-level tab.
+// The order editor, however, must expose all standalone pages through one
+// Repeater so the shared DragReorderHandle can sort them with its normal list
+// algorithm. Treating each page as a one-item list made drag sorting impossible.
+function navigationEditorGroupsForOrder(source, labels) {
+    var groups = navigationGroupsForOrder(source, labels)
+    var result = []
+    var standaloneItems = []
+    for (var groupIndex = 0; groupIndex < groups.length; ++groupIndex) {
+        var group = groups[groupIndex]
+        if (group && group.standalone === true) {
+            var items = Array.isArray(group.items) ? group.items : []
+            for (var itemIndex = 0; itemIndex < items.length; ++itemIndex) {
+                var item = items[itemIndex]
+                if (!item) continue
+                standaloneItems.push({
+                    id: item.id,
+                    label: item.label,
+                    groupId: "standalone-pages",
+                    canonicalGroupId: item.canonicalGroupId
+                })
+            }
+        } else if (group) {
+            result.push(group)
+        }
+    }
+    if (standaloneItems.length > 0) {
+        result.push({
+            id: "standalone-pages",
+            label: "Вне папок",
+            symbol: "◦",
+            description: "Отдельные вкладки без папок. Их порядок можно менять перетаскиванием.",
+            standalone: true,
+            items: standaloneItems
         })
     }
     return result
@@ -164,18 +231,33 @@ function defaultNavigationOrder() {
         if (pagesByGroup[page.groupId])
             pagesByGroup[page.groupId].push(page.id)
     }
-    return { groupOrder: groupOrder, pagesByGroup: pagesByGroup }
+    return { groupOrder: groupOrder, pagesByGroup: pagesByGroup, standalonePages: [] }
 }
 
 function normalizeNavigationOrder(source) {
     var defaults = defaultNavigationOrder()
     var input = source && typeof source === "object" && !Array.isArray(source) ? source : {}
-    var result = { groupOrder: [], pagesByGroup: {} }
+    var result = { groupOrder: [], pagesByGroup: {}, standalonePages: [] }
     var seenGroups = {}
+    var validPages = {}
+    for (var definitionIndex = 0; definitionIndex < TAB_DEFINITIONS.length; ++definitionIndex)
+        validPages[TAB_DEFINITIONS[definitionIndex].id] = true
+    var candidateStandalone = Array.isArray(input.standalonePages) ? input.standalonePages : []
+    var candidateStandaloneSet = {}
+    for (var candidateStandaloneIndex = 0; candidateStandaloneIndex < candidateStandalone.length; ++candidateStandaloneIndex) {
+        var candidateStandaloneId = candidateStandalone[candidateStandaloneIndex]
+        if (typeof candidateStandaloneId === "string" && Object.prototype.hasOwnProperty.call(validPages, candidateStandaloneId))
+            candidateStandaloneSet[candidateStandaloneId] = true
+    }
     var savedGroupOrder = Array.isArray(input.groupOrder) ? input.groupOrder : []
     for (var groupIndex = 0; groupIndex < savedGroupOrder.length; ++groupIndex) {
         var groupId = savedGroupOrder[groupIndex]
-        if (typeof groupId !== "string" || !Object.prototype.hasOwnProperty.call(defaults.pagesByGroup, groupId) || seenGroups[groupId])
+        if (typeof groupId !== "string" || seenGroups[groupId])
+            continue
+        var isFolderGroup = Object.prototype.hasOwnProperty.call(defaults.pagesByGroup, groupId)
+        var standalonePageIdForGroup = groupId.indexOf("standalone:") === 0 ? groupId.slice("standalone:".length) : ""
+        var isStandaloneGroup = standalonePageIdForGroup !== "" && candidateStandaloneSet[standalonePageIdForGroup] === true
+        if (!isFolderGroup && !isStandaloneGroup)
             continue
         seenGroups[groupId] = true
         result.groupOrder.push(groupId)
@@ -184,10 +266,6 @@ function normalizeNavigationOrder(source) {
         var fallbackGroupId = defaults.groupOrder[defaultGroupIndex]
         if (!seenGroups[fallbackGroupId]) result.groupOrder.push(fallbackGroupId)
     }
-
-    var validPages = {}
-    for (var definitionIndex = 0; definitionIndex < TAB_DEFINITIONS.length; ++definitionIndex)
-        validPages[TAB_DEFINITIONS[definitionIndex].id] = true
 
     var savedPages = input.pagesByGroup && typeof input.pagesByGroup === "object" && !Array.isArray(input.pagesByGroup)
         ? input.pagesByGroup : {}
@@ -207,6 +285,19 @@ function normalizeNavigationOrder(source) {
         result.pagesByGroup[pageGroupId] = pages
     }
 
+    // Standalone pages are explicit top-level items, not one-page folders.
+    // Prefer an already accepted folder membership if a stale/corrupt snapshot
+    // lists the same page in both places.
+    for (var standaloneIndex = 0; standaloneIndex < candidateStandalone.length; ++standaloneIndex) {
+        var standalonePageId = candidateStandalone[standaloneIndex]
+        if (typeof standalonePageId !== "string"
+                || !Object.prototype.hasOwnProperty.call(validPages, standalonePageId)
+                || Object.prototype.hasOwnProperty.call(seenPages, standalonePageId))
+            continue
+        seenPages[standalonePageId] = true
+        result.standalonePages.push(standalonePageId)
+    }
+
     // Any page omitted by a partial/old profile returns to its canonical
     // default group. This preserves forward compatibility and guarantees that
     // every registered page appears exactly once after normalization.
@@ -217,6 +308,30 @@ function normalizeNavigationOrder(source) {
             seenPages[fallbackPage.id] = true
         }
     }
+
+    // Each extracted page occupies its own sortable top-level slot beside
+    // folders. Older profiles have standalonePages but no matching groupOrder
+    // token, so append only those missing tokens after the legacy folder order.
+    var normalizedTopLevelOrder = []
+    var seenStandaloneTokens = {}
+    for (var topLevelIndex = 0; topLevelIndex < result.groupOrder.length; ++topLevelIndex) {
+        var topLevelId = result.groupOrder[topLevelIndex]
+        if (topLevelId.indexOf("standalone:") === 0) {
+            var standaloneId = topLevelId.slice("standalone:".length)
+            if (result.standalonePages.indexOf(standaloneId) < 0 || seenStandaloneTokens[standaloneId])
+                continue
+            seenStandaloneTokens[standaloneId] = true
+        }
+        normalizedTopLevelOrder.push(topLevelId)
+    }
+    for (var standaloneTokenIndex = 0; standaloneTokenIndex < result.standalonePages.length; ++standaloneTokenIndex) {
+        var missingStandaloneId = result.standalonePages[standaloneTokenIndex]
+        if (!seenStandaloneTokens[missingStandaloneId]) {
+            normalizedTopLevelOrder.push("standalone:" + missingStandaloneId)
+            seenStandaloneTokens[missingStandaloneId] = true
+        }
+    }
+    result.groupOrder = normalizedTopLevelOrder
     return result
 }
 
@@ -255,6 +370,12 @@ function flattenNavigationOrder(source) {
     var result = []
     for (var groupIndex = 0; groupIndex < normalized.groupOrder.length; ++groupIndex) {
         var groupId = normalized.groupOrder[groupIndex]
+        if (groupId.indexOf("standalone:") === 0) {
+            var standalonePageId = groupId.slice("standalone:".length)
+            if (normalized.standalonePages.indexOf(standalonePageId) >= 0)
+                result.push(standalonePageId)
+            continue
+        }
         var pages = normalized.pagesByGroup[groupId] || []
         for (var pageIndex = 0; pageIndex < pages.length; ++pageIndex)
             result.push(pages[pageIndex])
@@ -265,6 +386,8 @@ function flattenNavigationOrder(source) {
 function navigationGroupIdForTabIdInOrder(source, id) {
     var pageId = String(id === undefined || id === null ? "" : id)
     var normalized = normalizeNavigationOrder(source)
+    if (normalized.standalonePages.indexOf(pageId) >= 0)
+        return "standalone:" + pageId
     for (var groupIndex = 0; groupIndex < normalized.groupOrder.length; ++groupIndex) {
         var groupId = normalized.groupOrder[groupIndex]
         var pages = normalized.pagesByGroup[groupId] || []
@@ -272,6 +395,99 @@ function navigationGroupIdForTabIdInOrder(source, id) {
             return groupId
     }
     return navigationGroupIdForTabId(pageId)
+}
+
+// Keep the individual standalone tokens in the top-level groupOrder slots
+// while matching their identity order to standalonePages. This is used when
+// standalone pages are reordered inside their dedicated page-order list.
+function syncStandaloneTokensToPageOrder(order) {
+    if (!order || !Array.isArray(order.groupOrder) || !Array.isArray(order.standalonePages))
+        return order
+    var positions = []
+    for (var i = 0; i < order.groupOrder.length; ++i) {
+        var id = order.groupOrder[i]
+        if (typeof id === "string" && id.indexOf("standalone:") === 0)
+            positions.push(i)
+    }
+    var groupOrder = order.groupOrder.slice()
+    for (var slot = 0; slot < positions.length; ++slot) {
+        if (slot < order.standalonePages.length)
+            groupOrder[positions[slot]] = "standalone:" + order.standalonePages[slot]
+    }
+    for (var missing = positions.length; missing < order.standalonePages.length; ++missing)
+        groupOrder.push("standalone:" + order.standalonePages[missing])
+    order.groupOrder = groupOrder
+    return order
+}
+
+// Move a page into the top-level standalone list immediately before or after
+// another standalone page. This also reorders two already-extracted pages.
+// Returning null signals an invalid target or a no-op drag.
+function movePageToStandaloneRelativeTo(source, pageIdValue, targetPageIdValue, afterTarget) {
+    var pageId = String(pageIdValue === undefined || pageIdValue === null ? "" : pageIdValue)
+    var targetPageId = String(targetPageIdValue === undefined || targetPageIdValue === null ? "" : targetPageIdValue)
+    if (!pageMetadataForId(pageId) || !pageMetadataForId(targetPageId) || pageId === targetPageId)
+        return null
+
+    var order = normalizeNavigationOrder(source)
+    var standalonePages = order.standalonePages.slice()
+    var targetIndex = standalonePages.indexOf(targetPageId)
+    if (targetIndex < 0)
+        return null
+
+    var sourceGroupId = navigationGroupIdForTabIdInOrder(order, pageId)
+    if (sourceGroupId === "standalone:" + pageId) {
+        var sourceIndex = standalonePages.indexOf(pageId)
+        if (sourceIndex < 0)
+            return null
+        var insertion = targetIndex + (afterTarget === true ? 1 : 0)
+        if (sourceIndex < insertion)
+            insertion -= 1
+        insertion = Math.max(0, Math.min(standalonePages.length - 1, insertion))
+        if (insertion === sourceIndex)
+            return null
+        var movedPage = standalonePages.splice(sourceIndex, 1)[0]
+        standalonePages.splice(insertion, 0, movedPage)
+        order.standalonePages = standalonePages
+        syncStandaloneTokensToPageOrder(order)
+    } else {
+        var sourcePages = (order.pagesByGroup[sourceGroupId] || []).slice()
+        var sourceIndexInGroup = sourcePages.indexOf(pageId)
+        if (sourceIndexInGroup < 0)
+            return null
+        sourcePages.splice(sourceIndexInGroup, 1)
+        order.pagesByGroup[sourceGroupId] = sourcePages
+        var destination = targetIndex + (afterTarget === true ? 1 : 0)
+        standalonePages.splice(destination, 0, pageId)
+        var targetToken = "standalone:" + targetPageId
+        var targetTokenIndex = order.groupOrder.indexOf(targetToken)
+        if (targetTokenIndex < 0)
+            return null
+        order.groupOrder.splice(targetTokenIndex + (afterTarget === true ? 1 : 0), 0, "standalone:" + pageId)
+    }
+
+    order.standalonePages = standalonePages
+    return normalizeNavigationOrder(order)
+}
+
+// Reorder an already-standalone page by its final index after drag removal.
+// Returning null signals an invalid source, destination, or no-op move.
+function moveStandalonePageToIndex(source, pageIdValue, toIndexValue) {
+    var pageId = String(pageIdValue === undefined || pageIdValue === null ? "" : pageIdValue)
+    var order = normalizeNavigationOrder(source)
+    if (navigationGroupIdForTabIdInOrder(order, pageId) !== "standalone:" + pageId)
+        return null
+    var standalonePages = order.standalonePages.slice()
+    var fromIndex = standalonePages.indexOf(pageId)
+    var toIndex = Number(toIndexValue)
+    if (fromIndex < 0 || !isFinite(toIndex) || Math.floor(toIndex) !== toIndex
+            || toIndex < 0 || toIndex >= standalonePages.length || fromIndex === toIndex)
+        return null
+    var moved = standalonePages.splice(fromIndex, 1)[0]
+    standalonePages.splice(toIndex, 0, moved)
+    order.standalonePages = standalonePages
+    syncStandaloneTokensToPageOrder(order)
+    return normalizeNavigationOrder(order)
 }
 
 function navigationGroupIdForTabId(id) {
@@ -292,7 +508,7 @@ function navigationGroupLabelForTabId(id) {
 function navigationGroupLabelForTabIdInOrder(source, id) {
     var groupId = navigationGroupIdForTabIdInOrder(source, id)
     var group = navigationGroupForId(groupId)
-    return group ? group.label : "Общие"
+    return group ? group.label : (String(groupId).indexOf("standalone:") === 0 ? "Вне папки" : "Общие")
 }
 
 function navigationGroupForId(id) {
@@ -348,7 +564,8 @@ var SUBTAB_KEYWORDS = {
     hotkeys: [
         ["показать или скрыть лаунчер", "открыть лаунчер", "переключение вкладок лаунчера", "избранное эмодзи", "команда nix", "добавить пакет"],
         ["открыть настройки", "закрыть окно настроек", "поиск настроек", "следующее совпадение", "перемещение окна настроек"],
-        ["открыть dashboard", "панель dashboard", "история уведомлений", "открыть историю уведомлений", "открыть историю", "вернуться из истории", "закрыть dashboard", "редактирование карточек", "режим редактирования карточек", "не беспокоить", "dnd", "режим тишины", "переключить уведомления"]
+        ["открыть dashboard", "панель dashboard", "история уведомлений", "открыть историю уведомлений", "открыть историю", "вернуться из истории", "закрыть dashboard", "редактирование карточек", "режим редактирования карточек", "не беспокоить", "dnd", "режим тишины", "переключить уведомления"],
+        ["открыть окно питания", "закрыть окно питания", "показать меню питания"]
     ],
     general: [
         ["наборы настроек", "предустановки", "переключить профиль", "presets"],

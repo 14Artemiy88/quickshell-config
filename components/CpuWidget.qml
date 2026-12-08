@@ -15,7 +15,6 @@ Primitives.ModuleFrame {
     property var trackColors: [Config.cpu1Track, Config.cpu2Track, Config.cpu3Track, Config.cpu4Track, Config.cpu5Track, Config.cpu6Track, Config.cpu7Track, Config.cpu8Track]
     readonly property real cpuPresentationScale: compactPresentation ? 0.9 : widePresentation ? 1.05 : 1
     readonly property int effectiveCpuRowHeight: compactPresentation ? Math.max(14, Math.round(Config.cpuRowHeight * cpuPresentationScale)) : widePresentation ? Math.round(Config.cpuRowHeight * cpuPresentationScale) : Config.cpuRowHeight
-    readonly property int effectiveCpuLabelFontSize: compactPresentation ? 11 : 12
     readonly property int effectiveCpuHorizontalMargin: compactPresentation ? 7 : 5
     readonly property int effectiveCpuBarRightSafety: compactPresentation ? 8 : 5
     readonly property int effectiveCpuBarOffset: compactPresentation
@@ -95,14 +94,20 @@ Primitives.ModuleFrame {
             Repeater {
                 model: Config.cpuShowRam ? 9 : 8
                 delegate: MetricBar {
-                    label: index === 8 ? " " : " "
+                    label: index === 8 ? Config.cpuRamIcon : Config.cpuCoreIcon
+                    labelFontSize: Math.max(6, Math.round((index === 8 ? Config.cpuRamIconSize : Config.cpuCoreIconSize) * (root.compactPresentation ? 11 / 12 : 1)))
+                    labelColor: index === 8
+                        ? (String(Config.cpuRamIconColor || "").trim().length > 0 ? Config.cpuRamIconColor : Config.text)
+                        : (String(Config.cpuCoreIconColor || "").trim().length > 0 ? Config.cpuCoreIconColor : Config.text)
+                    labelOffsetX: index === 8 ? Config.cpuRamIconX : Config.cpuCoreIconX
+                    labelOffsetY: index === 8 ? Config.cpuRamIconY : Config.cpuCoreIconY
+                    labelEnabled: index === 8 ? Config.cpuRamIconEnabled : Config.cpuCoreIconEnabled
                     value: index === 8 ? root.ramValue : Number(root.stats.cpu && root.stats.cpu.length > index ? root.stats.cpu[index] : 0)
                     valueAnimationDuration: index === 8 ? 0 : root.cpuBarAnimationDuration
                     valueAnimationProfile: Config.animationCpuMorphProfile
                     fillColor: index === 8 ? Config.ram : root.colors[index % root.colors.length]
                     trackColor: index === 8 ? Config.ramTrack : root.trackColors[index % root.trackColors.length]
                     rowHeight: root.effectiveCpuRowHeight
-                    labelFontSize: root.effectiveCpuLabelFontSize
                     barOffset: root.effectiveCpuBarOffset
                     barWidth: root.effectiveCpuBarWidth
                     labelPadding: root.effectiveCpuLabelPadding
@@ -128,14 +133,20 @@ Primitives.ModuleFrame {
                     verticalGauge: true
                     width: (parent.width - parent.spacing * ((Config.cpuShowRam ? 9 : 8) - 1)) / (Config.cpuShowRam ? 9 : 8)
                     height: parent.height
-                    label: index === 8 ? "" : ""
+                    label: index === 8 ? Config.cpuRamIcon : Config.cpuCoreIcon
+                    labelFontSize: index === 8 ? Config.cpuRamIconSize : Config.cpuCoreIconSize
+                    labelColor: index === 8
+                        ? (String(Config.cpuRamIconColor || "").trim().length > 0 ? Config.cpuRamIconColor : Config.text)
+                        : (String(Config.cpuCoreIconColor || "").trim().length > 0 ? Config.cpuCoreIconColor : Config.text)
+                    labelOffsetX: index === 8 ? Config.cpuRamIconX : Config.cpuCoreIconX
+                    labelOffsetY: index === 8 ? Config.cpuRamIconY : Config.cpuCoreIconY
+                    labelEnabled: index === 8 ? Config.cpuRamIconEnabled : Config.cpuCoreIconEnabled
                     value: index === 8 ? root.ramValue : Number(root.stats.cpu && root.stats.cpu.length > index ? root.stats.cpu[index] : 0)
                     valueAnimationDuration: index === 8 ? 0 : root.cpuBarAnimationDuration
                     valueAnimationProfile: Config.animationCpuMorphProfile
                     fillColor: index === 8 ? Config.ram : root.colors[index % root.colors.length]
                     trackColor: index === 8 ? Config.ramTrack : root.trackColors[index % root.trackColors.length]
                     rowHeight: root.effectiveCpuRowHeight
-                    labelFontSize: root.effectiveCpuLabelFontSize
                     barOffset: root.effectiveCpuBarOffset
                     barWidth: root.effectiveCpuBarWidth
                     labelPadding: root.effectiveCpuLabelPadding

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import "../primitives"
+import "../groups"
 import "../../.."
 
 // Shared home for system OSD controls and the optional notifications-style presentation.
@@ -53,6 +54,162 @@ Column {
         visible: root.visible && root.selectedMode === 0
         width: parent.width
         showFrame: true
+        heading: "Компактное отображение громкости"
+        changeKeys: ({ keys: ["volumeOsdCompactMode"] })
+        padding: 8
+        contentSpacing: 6
+
+        SettingsCheckBox {
+            id: volumeOsdCompactModeCheck
+            width: parent.width
+            height: 30
+            text: "Компактный режим OSD громкости"
+            checked: Config.volumeOsdCompactMode
+            settingsSearchId: "volume-osd-compact-mode"
+            settingsSearchLabel: "Компактный режим OSD громкости"
+            settingsSearchKeywords: "osd компактный плотный размер отступы volume громкость"
+            settingsSearchSubTabIndex: 0
+            onToggled: { Config.volumeOsdCompactMode = checked; root.settings.save() }
+            Connections { target: Config; function onVolumeOsdCompactModeChanged() { volumeOsdCompactModeCheck.checked = Config.volumeOsdCompactMode } }
+        }
+        SettingsDescription {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            text: "Уменьшает только OSD громкости."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
+        }
+    }
+
+    SettingsGroup {
+        visible: root.visible && root.selectedMode === 1
+        width: parent.width
+        showFrame: true
+        heading: "Компактное отображение плеера"
+        changeKeys: ({ keys: ["playerOsdCompactMode"] })
+        padding: 8
+        contentSpacing: 6
+
+        SettingsCheckBox {
+            id: playerOsdCompactModeCheck
+            width: parent.width
+            height: 30
+            text: "Компактный режим OSD плеера"
+            checked: Config.playerOsdCompactMode
+            settingsSearchId: "player-osd-compact-mode"
+            settingsSearchLabel: "Компактный режим OSD плеера"
+            settingsSearchKeywords: "osd компактный плотный размер отступы player плеер media"
+            settingsSearchSubTabIndex: 1
+            onToggled: { Config.playerOsdCompactMode = checked; root.settings.save() }
+            Connections { target: Config; function onPlayerOsdCompactModeChanged() { playerOsdCompactModeCheck.checked = Config.playerOsdCompactMode } }
+        }
+        SettingsDescription {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            text: "Уменьшает только OSD плеера."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
+        }
+    }
+
+    SettingsGroup {
+        visible: root.visible && root.selectedMode === 2
+        width: parent.width
+        showFrame: true
+        heading: "Компактное отображение режима Не беспокоить"
+        changeKeys: ({ keys: ["notificationsDndOsdCompactMode"] })
+        padding: 8
+        contentSpacing: 6
+
+        SettingsCheckBox {
+            id: notificationsDndOsdCompactModeCheck
+            width: parent.width
+            height: 30
+            text: "Компактный режим OSD Не беспокоить"
+            checked: Config.notificationsDndOsdCompactMode
+            settingsSearchId: "notifications-dnd-osd-compact-mode"
+            settingsSearchLabel: "Компактный режим OSD Не беспокоить"
+            settingsSearchKeywords: "osd компактный плотный размер отступы dnd режим не беспокоить"
+            settingsSearchSubTabIndex: 2
+            onToggled: { Config.notificationsDndOsdCompactMode = checked; root.settings.save() }
+            Connections { target: Config; function onNotificationsDndOsdCompactModeChanged() { notificationsDndOsdCompactModeCheck.checked = Config.notificationsDndOsdCompactMode } }
+        }
+        SettingsDescription {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            text: "Уменьшает только OSD режима Не беспокоить."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
+        }
+    }
+
+    SettingsOsdTimeoutIndicatorGroup {
+        host: root.host
+        settings: root.settings
+        configPrefix: "volumeOsd"
+        subTabIndex: 0
+        presentationDescription: "Эти настройки применяются только к OSD громкости."
+        indicatorEnabled: Config.volumeOsdShowTimeoutIndicator
+        indicatorColor: Config.volumeOsdTimeoutIndicatorColor
+        indicatorStyle: Config.volumeOsdTimeoutIndicatorStyle
+        indicatorDirection: Config.volumeOsdTimeoutIndicatorDirection
+        backgroundMode: Config.volumeOsdTimeoutBackgroundMode
+        backgroundDirection: Config.volumeOsdTimeoutBackgroundDirection
+        onIndicatorEnabledEdited: value => { Config.volumeOsdShowTimeoutIndicator = value; root.settings.save() }
+        onIndicatorColorEdited: value => { Config.volumeOsdTimeoutIndicatorColor = value; root.settings.save() }
+        onIndicatorStyleEdited: value => { Config.volumeOsdTimeoutIndicatorStyle = value; root.settings.save() }
+        onIndicatorDirectionEdited: value => { Config.volumeOsdTimeoutIndicatorDirection = value; root.settings.save() }
+        onBackgroundModeEdited: value => { Config.volumeOsdTimeoutBackgroundMode = value; root.settings.save() }
+        onBackgroundDirectionEdited: value => { Config.volumeOsdTimeoutBackgroundDirection = value; root.settings.save() }
+    }
+
+    SettingsOsdTimeoutIndicatorGroup {
+        host: root.host
+        settings: root.settings
+        configPrefix: "playerOsd"
+        subTabIndex: 1
+        presentationDescription: "Эти настройки применяются только к OSD плеера."
+        indicatorEnabled: Config.playerOsdShowTimeoutIndicator
+        indicatorColor: Config.playerOsdTimeoutIndicatorColor
+        indicatorStyle: Config.playerOsdTimeoutIndicatorStyle
+        indicatorDirection: Config.playerOsdTimeoutIndicatorDirection
+        backgroundMode: Config.playerOsdTimeoutBackgroundMode
+        backgroundDirection: Config.playerOsdTimeoutBackgroundDirection
+        onIndicatorEnabledEdited: value => { Config.playerOsdShowTimeoutIndicator = value; root.settings.save() }
+        onIndicatorColorEdited: value => { Config.playerOsdTimeoutIndicatorColor = value; root.settings.save() }
+        onIndicatorStyleEdited: value => { Config.playerOsdTimeoutIndicatorStyle = value; root.settings.save() }
+        onIndicatorDirectionEdited: value => { Config.playerOsdTimeoutIndicatorDirection = value; root.settings.save() }
+        onBackgroundModeEdited: value => { Config.playerOsdTimeoutBackgroundMode = value; root.settings.save() }
+        onBackgroundDirectionEdited: value => { Config.playerOsdTimeoutBackgroundDirection = value; root.settings.save() }
+    }
+
+    SettingsOsdTimeoutIndicatorGroup {
+        host: root.host
+        settings: root.settings
+        configPrefix: "notificationsDndOsd"
+        subTabIndex: 2
+        presentationDescription: "Эти настройки применяются только к OSD режима Не беспокоить."
+        indicatorEnabled: Config.notificationsDndOsdShowTimeoutIndicator
+        indicatorColor: Config.notificationsDndOsdTimeoutIndicatorColor
+        indicatorStyle: Config.notificationsDndOsdTimeoutIndicatorStyle
+        indicatorDirection: Config.notificationsDndOsdTimeoutIndicatorDirection
+        backgroundMode: Config.notificationsDndOsdTimeoutBackgroundMode
+        backgroundDirection: Config.notificationsDndOsdTimeoutBackgroundDirection
+        onIndicatorEnabledEdited: value => { Config.notificationsDndOsdShowTimeoutIndicator = value; root.settings.save() }
+        onIndicatorColorEdited: value => { Config.notificationsDndOsdTimeoutIndicatorColor = value; root.settings.save() }
+        onIndicatorStyleEdited: value => { Config.notificationsDndOsdTimeoutIndicatorStyle = value; root.settings.save() }
+        onIndicatorDirectionEdited: value => { Config.notificationsDndOsdTimeoutIndicatorDirection = value; root.settings.save() }
+        onBackgroundModeEdited: value => { Config.notificationsDndOsdTimeoutBackgroundMode = value; root.settings.save() }
+        onBackgroundDirectionEdited: value => { Config.notificationsDndOsdTimeoutBackgroundDirection = value; root.settings.save() }
+    }
+
+    SettingsGroup {
+        visible: root.visible && root.selectedMode === 0
+        width: parent.width
+        showFrame: true
         heading: "Экранный индикатор громкости"
         changeKeys: ({ keys: ["volumeOsdEnabled", "volumeOsdHideDelay", "volumeOsdAnimationDuration", "animationVolumeOsdMorphProfile"] })
         padding: 8
@@ -78,6 +235,14 @@ Column {
             width: parent.width
             wrapMode: Text.WordWrap
             text: "Индикатор реагирует на изменения системного выхода PipeWire, в том числе на аппаратные клавиши и управление из виджета громкости. Он не зависит от видимости самого виджета."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
+        }
+        SettingsDescription {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            text: "При смене USB-, Bluetooth- или HDMI-выхода OSD показывает название нового устройства. Если одновременно появляется второй индикатор Plasma, отключите системные OSD в «Системные настройки → Общее поведение → Разрешить Plasma показывать OSD-всплывающие окна»."
             color: Config.textMuted
             font.family: Config.settingsFontFamily
             font.pixelSize: Config.settingsUiSize(9)
@@ -133,7 +298,7 @@ Column {
         width: parent.width
         showFrame: true
         heading: "Экранный индикатор плеера"
-        changeKeys: ({ keys: ["playerOsdEnabled", "playerOsdHideDelay", "playerOsdAnimationDuration", "animationPlayerOsdMorphProfile"] })
+        changeKeys: ({ keys: ["playerOsdEnabled", "playerOsdHideDelay", "playerOsdAnimationDuration", "animationPlayerOsdMorphProfile", "playerOsdFallbackIcon", "playerOsdFallbackIconSize", "playerOsdFallbackIconColor", "playerOsdFallbackIconX", "playerOsdFallbackIconY", "playerOsdFallbackIconEnabled"] })
         padding: 8
         contentSpacing: 6
         SettingsCheckBox {
@@ -155,10 +320,51 @@ Column {
         SettingsDescription {
             width: parent.width
             wrapMode: Text.WordWrap
-            text: "Показывает обложку, название композиции, исполнителя и источник воспроизведения. Первый снимок при запуске не вызывает OSD; индикатор появляется при последующей смене трека или активного backend."
+            text: "Показывает обложку, название композиции, исполнителя и источник воспроизведения. Первый снимок при запуске не вызывает OSD; индикатор появляется при последующей смене трека или активного backend. Настройки Glyph применяются только когда обложка отсутствует."
             color: Config.textMuted
             font.family: Config.settingsFontFamily
             font.pixelSize: Config.settingsUiSize(10)
+        }
+        Row {
+            width: parent.width
+            height: 24
+            spacing: 4
+            Text { width: 150; height: parent.height; text: ""; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10) }
+            Text { width: 56; height: parent.height; text: "Иконка"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+            Text { width: 48; height: parent.height; text: "Размер"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+            Text { width: 104; height: parent.height; text: "Цвет"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+            Text { width: 42; height: parent.height; text: "X"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+            Text { width: 42; height: parent.height; text: "Y"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+            Text { width: 30; height: parent.height; text: "Вкл."; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+        }
+        SettingsIconStyleEditor {
+            width: parent.width
+            sectionLabel: "Без обложки"
+            iconProperty: "playerOsdFallbackIcon"
+            sizeProperty: "playerOsdFallbackIconSize"
+            colorProperty: "playerOsdFallbackIconColor"
+            offsetXProperty: "playerOsdFallbackIconX"
+            offsetYProperty: "playerOsdFallbackIconY"
+            enabledProperty: "playerOsdFallbackIconEnabled"
+            targetObject: Config
+            settingsObject: root.settings
+            labelWidth: 150
+            iconWidth: 56
+            sizeWidth: 48
+            colorWidth: 104
+            offsetWidth: 42
+            enabledWidth: 30
+            columnSpacing: 4
+            sizeMinimum: 6
+            sizeMaximum: 64
+            offsetMinimum: -100
+            offsetMaximum: 100
+            colorFallback: Config.osdIntegrateWithNotifications ? Config.text : Config.textMuted
+            iconFallback: "\uF001"
+            searchPrefix: "player-osd-fallback-icon"
+            searchKeywords: "player плеер osd обложка artwork fallback иконка glyph значок музыка"
+            iconSearchId: "player-osd-fallback-icon-glyph"
+            colorSearchLabel: "Цвет запасной иконки OSD плеера"
         }
         SettingsRow {
             width: parent.width

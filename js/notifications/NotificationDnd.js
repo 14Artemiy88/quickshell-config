@@ -122,6 +122,40 @@ function snapshot(notification, receivedAt) {
     }
 }
 
+// Timer remaining-time notifications keep one D-Bus ID and are replaced on
+// every progress tick. Refresh their bounded DND snapshot in place so a long
+// countdown does not become artificially newer than actual suppressed events.
+function upsertTimerRemainingSnapshot(history, snapshot, limit) {
+    var source = Array.isArray(history) ? history : []
+    if (!snapshot || snapshot.id === undefined || snapshot.id === null || String(snapshot.id) === "")
+        return source.slice()
+
+    var id = String(snapshot.id)
+    var result = []
+    var previous = null
+    var inserted = false
+    for (var i = 0; i < source.length; ++i) {
+        var entry = source[i]
+        if (entry && String(entry.id) === id) {
+            if (inserted) continue
+            previous = entry
+            var replacement = Object.assign({}, snapshot)
+            var receivedAt = Number(previous.receivedAt)
+            if (isFinite(receivedAt) && receivedAt >= 0)
+                replacement.receivedAt = receivedAt
+            result.push(replacement)
+            inserted = true
+            continue
+        }
+        result.push(entry)
+    }
+
+    if (!inserted) result.push(snapshot)
+    var maxItems = Math.max(1, Math.min(200, Math.round(Number(limit) || 200)))
+    if (result.length > maxItems) result.splice(0, result.length - maxItems)
+    return result
+}
+
 function trackedIdSet(values) {
     var result = ({})
     var source = arrayLikeValues(values)

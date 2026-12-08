@@ -25,6 +25,33 @@ function splitLegacyTopAppsGeometry(geometry) {
 }
 
 function apply(owner, Config, o, moduleNames, defaultModuleFrames, defaultModuleBackgrounds, colorNames, defaultModuleBlurEnabled) {
+        // Remove an obsolete Player time-padding override after TimerPlayer has
+        // already folded it into the effective X value for this legacy snapshot.
+        if (owner.resetOverrides && Object.prototype.hasOwnProperty.call(owner.resetOverrides, "playerTimeRightPadding")) {
+            var migratedPlayerOverrides = Object.assign({}, owner.resetOverrides)
+            migratedPlayerOverrides.playerTimeX = Number(Config.playerTimeX)
+            delete migratedPlayerOverrides.playerTimeRightPadding
+            owner.resetOverrides = migratedPlayerOverrides
+            owner.profileMigrationPending = true
+        }
+
+        // v1781 temporarily forced the Clock frame off and persisted that value.
+        // Restore the pre-existing frame behavior once when loading schema v1.
+        var restoreClockFrame = Number(o.settingsSchemaVersion || 0) === 1
+        if (restoreClockFrame) {
+            owner.profileMigrationPending = true
+            var cachedOverrides = Object.assign({}, owner.resetOverrides || {})
+            if (cachedOverrides.moduleFrames && typeof cachedOverrides.moduleFrames === "object") {
+                var frameOverrides = Object.assign({}, cachedOverrides.moduleFrames)
+                delete frameOverrides.time
+                if (Object.keys(frameOverrides).length > 0)
+                    cachedOverrides.moduleFrames = frameOverrides
+                else
+                    delete cachedOverrides.moduleFrames
+            }
+            owner.resetOverrides = cachedOverrides
+        }
+
         // Old full-snapshot files can still carry this UI-only preference inside
         // their named profiles. Recover the active value before stripping it so
         // profile migration does not change the user's expanded navigation state.
@@ -60,6 +87,10 @@ function apply(owner, Config, o, moduleNames, defaultModuleFrames, defaultModule
         var frames = Object.assign({}, defaultModuleFrames)
         var savedFrames = migrateLegacyTopAppsMap(o.moduleFrames || {})
         for (var fi=0; fi<moduleNames.length; ++fi) if (savedFrames[moduleNames[fi]] !== undefined) frames[moduleNames[fi]] = !!savedFrames[moduleNames[fi]]
+        if (restoreClockFrame) {
+            frames.time = true
+            owner.profileMigrationPending = true
+        }
         // The launcher is a separate window, but shares the module-level frame toggle.
         if (savedFrames.launcher !== undefined) frames.launcher = !!savedFrames.launcher
         owner.moduleFrames = frames
@@ -150,10 +181,34 @@ function apply(owner, Config, o, moduleNames, defaultModuleFrames, defaultModule
         }
         if (o.profiles !== undefined && o.profiles && typeof o.profiles === "object") {
             var sparseProfiles = String(o.profileStorageFormat || "") === Profiles.SPARSE_FORMAT
+            var hasLegacyPlayerTimePadding = false
+            for (var playerProfileName in o.profiles) {
+                if (!Object.prototype.hasOwnProperty.call(o.profiles, playerProfileName)) continue
+                var playerProfile = o.profiles[playerProfileName]
+                if (playerProfile && Object.prototype.hasOwnProperty.call(playerProfile, "playerTimeRightPadding")) {
+                    hasLegacyPlayerTimePadding = true
+                    break
+                }
+            }
             var normalizedProfiles = Schema.normalizeProfiles(o.profiles, sparseProfiles)
+            if (hasLegacyPlayerTimePadding) owner.profileMigrationPending = true
             if (sparseProfiles) {
-                owner.profiles = normalizedProfiles
                 owner.profileStorageFormat = Profiles.SPARSE_FORMAT
+                if (restoreClockFrame) {
+                    var frameRestoredProfiles = {}
+                    for (var frameProfileName in normalizedProfiles) {
+                        if (!Object.prototype.hasOwnProperty.call(normalizedProfiles, frameProfileName)) continue
+                        var expandedFrameProfile = Profiles.expandProfile(owner, normalizedProfiles[frameProfileName])
+                        if (!expandedFrameProfile) continue
+                        var profileFrames = Object.assign({}, expandedFrameProfile.moduleFrames || {})
+                        profileFrames.time = true
+                        expandedFrameProfile.moduleFrames = profileFrames
+                        Profiles.setOwn(frameRestoredProfiles, frameProfileName, Profiles.sparseProfile(owner, expandedFrameProfile))
+                    }
+                    normalizedProfiles = frameRestoredProfiles
+                    owner.profileMigrationPending = true
+                }
+                owner.profiles = normalizedProfiles
 
                 // Upgrade existing sparse profiles that omit colors. Older
                 // sparse profiles inherited these values from release defaults;
@@ -199,6 +254,12 @@ function apply(owner, Config, o, moduleNames, defaultModuleFrames, defaultModule
                     delete legacyProfileSource.settingsNavigationCollapsedGroups
                     var completedLegacyProfile = Profiles.completeLegacySnapshot(
                         owner.profileDefaults || {}, legacyProfileSource)
+                    if (restoreClockFrame) {
+                        var legacyProfileFrames = Object.assign({}, completedLegacyProfile.moduleFrames || {})
+                        legacyProfileFrames.time = true
+                        completedLegacyProfile.moduleFrames = legacyProfileFrames
+                        owner.profileMigrationPending = true
+                    }
                     if (Number(o.settingsSchemaVersion || 0) < 1
                             && normalizedProfiles[legacyProfileName].animationTimerOptionsVisibilityStyle === undefined) {
                         completedLegacyProfile.animationTimerOptionsVisibilityStyle = String(

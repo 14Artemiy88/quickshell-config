@@ -16,9 +16,6 @@ ShellRoot {
     FileView { id: geometrySource; path: Qt.resolvedUrl("../../../js/settings/SettingsGeometry.js"); blockLoading: true; printErrors: false }
     FileView { id: resetsSource; path: Qt.resolvedUrl("../../../js/settings/SettingsResets.js"); blockLoading: true; printErrors: false }
 
-    function has(source, token, label) {
-        Test.check(String(source).indexOf(token) >= 0, label || token)
-    }
 
     Component.onCompleted: {
         Test.begin()
@@ -73,24 +70,24 @@ ShellRoot {
             var modulesText = modulesSource.text(), launcherText = launcherSource.text()
             var shellText = shellSource.text(), applyText = applyStateSource.text(), geometryText = geometrySource.text()
             var resetText = resetsSource.text()
-            has(settingsText, "launcher: [-999999,-999999,720,640]", "Settings default launcher geometry")
-            has(metadataText, '"launcher":[-999999,-999999,720,640]', "metadata default launcher geometry")
-            has(modulesText, "function launcherDefaultCoordinate(index)", "module coordinate default helper")
-            has(modulesText, "function writeLauncherCoordinate(index, value)", "module coordinate writer")
-            has(modulesText, "settings.geometry = geometry", "module coordinate state update")
-            has(modulesText, "settings.save()", "module coordinate persistence")
-            has(launcherText, 'Settings.geometryForLayout("launcher")', "Launcher geometry lookup")
-            has(launcherText, "screen: root.resolveLauncherScreen()", "Launcher monitor selection")
-            has(launcherText, "function beginLayoutEdit()", "Launcher smart-edit begin")
-            has(launcherText, "function endLayoutEdit()", "Launcher smart-edit end")
-            has(launcherText, "function beginLauncherDrag(mouse)", "Launcher drag entry point")
-            has(launcherText, "Settings.endGeometryDrag(\"launcher\"", "Launcher drag commits to Settings")
-            has(shellText, "item.layoutEditor = moduleLayoutEditorWindow", "shell injects layout editor")
-            has(shellText, "item.beginLayoutEdit()", "shell forwards edit begin")
-            has(applyText, "savedMonitors.launcher", "settings reload migrates launcher monitor")
-            has(geometryText, "function geometryForLayout(owner, moduleName)", "shared geometry helper")
-            has(resetText, "geometry.launcher = profile.geometry && profile.geometry.launcher", "profile reset restores geometry")
-            has(resetText, "delete monitors.launcher", "profile reset clears an inherited monitor override")
+            Test.includesText(settingsText, "launcher: [-999999,-999999,720,640]", "Settings default launcher geometry")
+            Test.includesText(metadataText, '"launcher":[-999999,-999999,720,640]', "metadata default launcher geometry")
+            Test.includesText(modulesText, "function launcherDefaultCoordinate(index)", "module coordinate default helper")
+            Test.includesText(modulesText, "function writeLauncherCoordinate(index, value)", "module coordinate writer")
+            Test.includesText(modulesText, "settings.geometry = geometry", "module coordinate state update")
+            Test.includesText(modulesText, "settings.save()", "module coordinate persistence")
+            Test.includesText(launcherText, 'Settings.geometryForLayout("launcher")', "Launcher geometry lookup")
+            Test.includesText(launcherText, "screen: root.resolveLauncherScreen()", "Launcher monitor selection")
+            Test.includesText(launcherText, "function beginLayoutEdit()", "Launcher smart-edit begin")
+            Test.includesText(launcherText, "function endLayoutEdit()", "Launcher smart-edit end")
+            Test.includesText(launcherText, "function beginLauncherDrag(mouse)", "Launcher drag entry point")
+            Test.includesText(launcherText, "Settings.endGeometryDrag(\"launcher\"", "Launcher drag commits to Settings")
+            Test.includesText(shellText, "item.layoutEditor = moduleLayoutEditorWindow", "shell injects layout editor")
+            Test.includesText(shellText, "item.beginLayoutEdit()", "shell forwards edit begin")
+            Test.includesText(applyText, "savedMonitors.launcher", "settings reload migrates launcher monitor")
+            Test.includesText(geometryText, "function geometryForLayout(owner, moduleName)", "shared geometry helper")
+            Test.includesText(resetText, "geometry.launcher = profile.geometry && profile.geometry.launcher", "profile reset restores geometry")
+            Test.includesText(resetText, "delete monitors.launcher", "profile reset clears an inherited monitor override")
         })
 
         Test.finish("launcher-geometry-smart-edit", 1)

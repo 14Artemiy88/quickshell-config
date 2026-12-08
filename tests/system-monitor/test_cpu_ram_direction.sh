@@ -7,7 +7,7 @@ fail() { printf 'CPU/RAM direction: FAIL: %s\n' "$*" >&2; exit 1; }
 for f in Config.qml js/settings/SettingsDefaults.js js/settings/SettingsPersistence.js js/settings/SettingsApplySystemVisual.js js/settings/SettingsResets.js components/MetricBar.qml components/primitives/ProgressTrack.qml components/CpuWidget.qml components/settings/sections/SettingsCpuRamSection.qml; do
     [[ -f "$ROOT/$f" ]] || fail "missing $f"
 done
-qsw_assert_contains "$ROOT/Config.qml" 'property string cpuBarDirection: "leftToRight"' 'missing Config default'
+qsw_assert_contains "$ROOT/Config.qml" 'property string cpuBarDirection: SettingsDefaults.value("cpuBarDirection")' 'missing Config default'
 qsw_assert_contains "$ROOT/js/settings/SettingsDefaults.js" 'cpuBarDirection: "leftToRight"' 'missing settings default'
 qsw_assert_contains "$ROOT/js/settings/SettingsPersistence.js" 'cpuBarDirection: config.cpuBarDirection' 'direction not persisted'
 qsw_assert_contains "$ROOT/js/settings/SettingsApplySystemVisual.js" 'Config.cpuBarDirection = ["leftToRight", "rightToLeft", "topToBottom", "bottomToTop"].indexOf(cbd) >= 0 ? cbd : "leftToRight"' 'direction not loaded/validated'

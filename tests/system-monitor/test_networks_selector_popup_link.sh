@@ -31,7 +31,7 @@ grep -Fq 'backgroundBlurItem: networksVisibility.blurRegionItem' "$SHELL"
 grep -Fq 'shown: Config.networksAlwaysVisible || shell.networksVisible || shell.layoutEditMode' "$SHELL"
 
 # Always-visible mode is persisted, editable, and participates in reset/profile scopes.
-grep -Fq 'property bool networksAlwaysVisible: false' "$CONFIG"
+grep -Fq 'property bool networksAlwaysVisible: SettingsDefaults.value("networksAlwaysVisible")' "$CONFIG"
 grep -Fq 'networksAlwaysVisible: false' "$DEFAULTS"
 grep -Fq 'if (o.networksAlwaysVisible !== undefined) Config.networksAlwaysVisible = !!o.networksAlwaysVisible' "$APPLY"
 grep -Fq 'networksAlwaysVisible: config.networksAlwaysVisible' "$PERSIST"

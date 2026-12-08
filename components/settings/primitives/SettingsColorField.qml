@@ -14,6 +14,7 @@ Item {
     property string settingsSearchId: ""
     property string settingsSearchLabel: ""
     property string settingsSearchKeywords: ""
+    property int settingsSearchSubTabIndex: -1
 
     property string label: ""
     property string value: ""
@@ -21,6 +22,7 @@ Item {
     property string targetProperty: ""
     property var settingsObject: null
     property bool saveOnEdit: false
+    property string externalValueRevision: ""
     property bool allowAlpha: true
     property bool allowTransparent: true
     property int labelWidth: 210
@@ -39,18 +41,31 @@ Item {
 
     function validate(raw) {
         var v = String(raw ?? "").trim()
+        // Qt color strings with alpha use #AARRGGBB. Accept exactly RGB or ARGB,
+        // never a malformed seven-digit value.
+        // The shared color field accepts both #RRGGBB and RRGGBB. The
+        // leading hash is added on commit so users do not have to type it.
+        var hexValue = v.charAt(0) === "#" ? v.slice(1) : v
         var hexPattern = root.allowAlpha
-            ? /^#[0-9a-fA-F]{6,8}$/
-            : /^#[0-9a-fA-F]{6}$/
+            ? /^(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/
+            : /^[0-9a-fA-F]{6}$/
 
-        if (hexPattern.test(v))
-            return v
+        if (hexPattern.test(hexValue))
+            return "#" + hexValue
 
         if (root.allowTransparent && v === "transparent")
             return v
 
         return ""
     }
+
+    function syncFromValue() {
+        field.text = String(root.value)
+        field.userEdited = false
+    }
+
+    onValueChanged: root.syncFromValue()
+    onExternalValueRevisionChanged: root.syncFromValue()
 
     function commit(raw) {
         var v = root.validate(raw)
@@ -63,6 +78,7 @@ Item {
         if (root.targetObject && root.targetProperty !== "")
             root.targetObject[root.targetProperty] = v
 
+        field.userEdited = false
         field.text = v
         root.valueEdited(v)
 
@@ -120,17 +136,13 @@ Item {
             accessibleLabel: root.label || root.settingsSearchLabel
             activeFocusOnTab: true
 
-            Binding {
-                target: field
-                property: "text"
-                value: String(root.value)
-                when: !field.activeFocus
-            }
-
-            // Focus changes and programmatic text synchronization must never
-            // apply a color. Only a real user edit may commit on Enter/focus loss.
+            // Keep the editor synchronized with profile loads and either Reset
+            // action. Programmatic updates are never treated as user edits.
             property bool userEdited: false
             onTextEdited: userEdited = true
+            onActiveFocusChanged: {
+                if (activeFocus) root.syncFromValue()
+            }
             onEditingFinished: {
                 if (!userEdited) {
                     field.text = String(root.value)
@@ -141,4 +153,5 @@ Item {
             }
         }
     }
+
 }

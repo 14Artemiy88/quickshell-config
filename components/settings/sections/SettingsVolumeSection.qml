@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import "../../.."
 import "../primitives"
+import "../groups"
 import "../../primitives"
 
 Column {
@@ -20,24 +21,83 @@ Column {
 settingsSearchSubTabIndex: 0
         width: parent.width
         showFrame: true
-        changeKeys: ({ keys: ["volumeIcon", "volumeMutedIcon"] })
+        changeKeys: ({ keys: [
+            "volumeIcon", "volumeIconSize", "volumeIconColor", "volumeIconX", "volumeIconY", "volumeIconEnabled",
+            "volumeMutedIcon", "volumeMutedIconSize", "volumeMutedIconColor", "volumeMutedIconX", "volumeMutedIconY", "volumeMutedIconEnabled"
+        ] })
         padding: 8
         contentSpacing: 6
 
         Text { visible: host.currentPageId === "volume" && host.currentPageSubTabIndex === 0; text: "Иконки громкости"; color: Config.settingsSubheading; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10) }
-        SettingsRow {
-            label: "Громкость"
-            labelWidth: 210
-            visible: host.currentPageId === "volume" && host.currentPageSubTabIndex === 0; width: parent.width; height: 30; spacing: 8
-            
-            SettingsTextField { id: volumeIconField; width: 100; height: 30; text: Config.volumeIcon; color: Config.text; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(12); horizontalAlignment: Text.AlignHCenter; activeFocusOnTab: true; background: Rectangle { color: "transparent"; border.color: (volumeIconField.activeFocus || volumeIconField.pointerHovered) ? Config.accent : Config.baseColor; border.width: (Config.inputBordersEnabled || volumeIconField.activeFocus) ? 1 : 0; radius: Config.scaledCornerRadius(Config.settingsUiSize(4)) } onEditingFinished: { Config.volumeIcon=text; settings.save() } Connections { target: Config; function onVolumeIconChanged(){volumeIconField.text=Config.volumeIcon} } }
+        Row {
+            width: parent.width
+            height: 20
+            spacing: 3
+            Text { width: 64; text: ""; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10) }
+            Text { width: 40; text: "Иконка"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+            Text { width: 38; text: "Размер"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+            Text { width: 140; text: "Цвет"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+            Text { width: 29; text: "X"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+            Text { width: 29; text: "Y"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+            Text { width: 24; text: "Вкл."; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
         }
-        SettingsRow {
-            label: "Без звука"
-            labelWidth: 210
-            visible: host.currentPageId === "volume" && host.currentPageSubTabIndex === 0; width: parent.width; height: 30; spacing: 8
-            
-            SettingsTextField { id: volumeMutedIconField; width: 100; height: 30; text: Config.volumeMutedIcon; color: Config.text; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(12); horizontalAlignment: Text.AlignHCenter; activeFocusOnTab: true; background: Rectangle { color: "transparent"; border.color: (volumeMutedIconField.activeFocus || volumeMutedIconField.pointerHovered) ? Config.accent : Config.baseColor; border.width: (Config.inputBordersEnabled || volumeMutedIconField.activeFocus) ? 1 : 0; radius: Config.scaledCornerRadius(Config.settingsUiSize(4)) } onEditingFinished: { Config.volumeMutedIcon=text; settings.save() } Connections { target: Config; function onVolumeMutedIconChanged(){volumeMutedIconField.text=Config.volumeMutedIcon} } }
+        SettingsIconStyleEditor {
+            width: parent.width
+            sectionLabel: "Громкость"
+            iconProperty: "volumeIcon"
+            sizeProperty: "volumeIconSize"
+            colorProperty: "volumeIconColor"
+            offsetXProperty: "volumeIconX"
+            offsetYProperty: "volumeIconY"
+            enabledProperty: "volumeIconEnabled"
+            targetObject: Config
+            settingsObject: root.settings
+            labelWidth: 64
+            iconWidth: 40
+            sizeWidth: 38
+            offsetWidth: 29
+            enabledWidth: 24
+            columnSpacing: 3
+            sizeMinimum: 6
+            sizeMaximum: 64
+            offsetMinimum: -20
+            offsetMaximum: 20
+            colorLabel: "Цвет"
+            colorLabelWidth: 42
+            colorSearchLabel: "Цвет иконки громкости"
+            iconFallback: "󰕾"
+            iconSearchId: "volume-main-icon"
+            searchPrefix: "volume-main-icon"
+            searchKeywords: "громкость volume звук audio значок иконка"
+        }
+        SettingsIconStyleEditor {
+            width: parent.width
+            sectionLabel: "Без звука"
+            iconProperty: "volumeMutedIcon"
+            sizeProperty: "volumeMutedIconSize"
+            colorProperty: "volumeMutedIconColor"
+            offsetXProperty: "volumeMutedIconX"
+            offsetYProperty: "volumeMutedIconY"
+            enabledProperty: "volumeMutedIconEnabled"
+            targetObject: Config
+            settingsObject: root.settings
+            labelWidth: 64
+            iconWidth: 40
+            sizeWidth: 38
+            offsetWidth: 29
+            enabledWidth: 24
+            columnSpacing: 3
+            sizeMinimum: 6
+            sizeMaximum: 64
+            offsetMinimum: -20
+            offsetMaximum: 20
+            colorLabel: "Цвет"
+            colorLabelWidth: 42
+            colorSearchLabel: "Цвет иконки без звука"
+            iconFallback: "󰖁"
+            iconSearchId: "volume-muted-icon"
+            searchPrefix: "volume-muted-icon"
+            searchKeywords: "громкость без звука выключено mute muted audio значок иконка"
         }
     }
     SettingsGroup {
@@ -292,7 +352,7 @@ settingsSearchSubTabIndex: 2
 settingsSearchSubTabIndex: 3
         width: parent.width
         showFrame: true
-        changeKeys: ({ keys: ["volumeMainIconWidth", "volumeShowStreams", "volumeStreamLabelFont", "volumeStreamLabelFontSize", "volumeStreamTrackOffsetY", "volumeTrackRadius"] })
+        changeKeys: ({ keys: ["volumeMainIconWidth", "volumeShowStreams", "volumeStreamLabelFont", "volumeStreamLabelFontSize", "volumeStreamLabelColor", "volumeStreamLabelX", "volumeStreamLabelY", "volumeStreamTrackOffsetY", "volumeTrackRadius"] })
         padding: 8
         contentSpacing: 6
 
@@ -379,48 +439,24 @@ settingsSearchSubTabIndex: 3
                 width: parent.width
                 spacing: 6
 
-                SettingsFontField {
+                SettingsTextStyleEditor {
+                    id: volumeStreamLabelStyleEditor
                     width: parent.width
-                    height: 30
-                    label: "Шрифт названий потоков"
-                    labelWidth: 210
-                    fieldWidth: 150
-                    fieldFontSize: 11
-                    value: Config.volumeStreamLabelFont
-                    placeholderText: "Системный шрифт"
-                    settingsSearchId: "volume-stream-font"
-                    settingsSearchLabel: "Шрифт названий потоков"
-                    settingsSearchKeywords: "громкость аудио приложения потоки семейство типографика"
                     targetObject: Config
-                    targetProperty: "volumeStreamLabelFont"
                     settingsObject: settings
-                    saveOnEdit: true
-                }
-
-                SettingsRow {
-                    id: volumeStreamLabelFontSizeContent
-                    label: "Размер текста потоков"
-                    labelWidth: 210
-                    width: parent.width
-                    height: 30
-                    spacing: 8
-
-                    SettingsNumberField {
-                        id: volumeStreamLabelFontField
-                        label: ""
-                        value: Config.volumeStreamLabelFontSize
-                        minimum: 8
-                        maximum: 32
-                        step: 1
-                        wheelStep: 1
-                        labelWidth: 0
-                        fieldWidth: 100
-                        compact: true
-                        targetObject: Config
-                        targetProperty: "volumeStreamLabelFontSize"
-                        settingsObject: settings
-                        saveOnEdit: true
-                    }
+                    sectionLabel: "Название потока"
+                    fontFamilyProperty: "volumeStreamLabelFont"
+                    fontSizeProperty: "volumeStreamLabelFontSize"
+                    colorProperty: "volumeStreamLabelColor"
+                    offsetXProperty: "volumeStreamLabelX"
+                    offsetYProperty: "volumeStreamLabelY"
+                    colorFallback: Config.text
+                    fontPlaceholderText: "Системный шрифт"
+                    fontSizeMinimum: 8
+                    fontSizeMaximum: 32
+                    searchPrefix: "volume-stream-label"
+                    searchKeywords: "громкость аудио приложение поток название"
+                    showColumnHeaders: true
                 }
             }
         }

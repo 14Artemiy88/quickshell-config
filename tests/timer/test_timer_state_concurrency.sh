@@ -23,7 +23,7 @@ timer_ensure_dirs
 
 fail() { printf 'timer concurrency test failed: %s\n' "$1" >&2; exit 1; }
 
-now=$(date '+%s')
+now=$(timer_boottime)
 end=$((now + 3600))
 file="$TIMER_DIR/concurrent-timer"
 printf '10 %s 0 aabbcc 0 initial\n' "$end" > "$file"
@@ -63,14 +63,14 @@ IFS=' ' read -r total_time end_time ding color paused_at comment < "$file"
 
 # The daemon entry must read the latest state even when several writes happen
 # in the same wall-clock second (the previous implementation cached by mtime).
-json=$(timer_process_entry "$file" "$(date '+%s')")
+json=$(timer_process_entry "$file" "$(timer_boottime)")
 jq -e --arg comment "$comment" '.comment == $comment and .ding == 0' <<< "$json" >/dev/null || fail 'daemon returned stale timer state'
 
 # If an expiring timer is extended at the same time as the daemon processes it,
 # serialization must leave the newer extension intact instead of restoring a
 # stale expired record.
 race_file="$TIMER_DIR/expiry-race"
-race_now=$(date '+%s')
+race_now=$(timer_boottime)
 printf '5 %s 0 ccddee 0 race\n' "$((race_now - 15))" > "$race_file"
 (
     batch_json=''
@@ -83,13 +83,13 @@ wait "$daemon_pid" || fail 'batched daemon expiry transition failed'
 wait "$action_pid" || fail 'concurrent extension failed'
 IFS=' ' read -r total_time end_time ding color paused_at comment < "$race_file"
 [[ "$total_time" == 6 ]] || fail 'concurrent expiry overwrote the extended duration'
-[[ "$end_time" -gt "$(date '+%s')" ]] || fail 'concurrent expiry restored an expired end time'
+[[ "$end_time" -gt "$(timer_boottime)" ]] || fail 'concurrent expiry restored an expired end time'
 [[ "$ding" == 0 ]] || fail 'concurrent expiry restored a stale alarm state'
 
 # A daemon expiry transition returns plain JSON and performs speech only after
 # the lock was released. Exactly one pass changes ding from 0 to 1.
 expired_file="$TIMER_DIR/expired-timer"
-expired_now=$(date '+%s')
+expired_now=$(timer_boottime)
 printf '3 %s 0 ddeeff 0 expired\n' "$((expired_now - 5))" > "$expired_file"
 : > "$SAY_LOG"
 expired_json=$(timer_process_entry "$expired_file" "$expired_now")

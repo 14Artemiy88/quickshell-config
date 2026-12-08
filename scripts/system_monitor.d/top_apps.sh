@@ -178,6 +178,7 @@ calculate_system_load_percent() {
 _get_process_snapshot_unlocked() {
     local want_cpu="${1:-1}"
     local runtime_dir="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}"
+    local snapshot_tmp_dir="${2:-$runtime_dir}"
     local uid="${UID:-$(id -u)}"
     local state_file="$runtime_dir/quickshell-top-apps-cpu-${uid}.tsv"
     local previous_file="" current_file="" next_state previous_file_is_temp=0 ram_rows=0
@@ -209,13 +210,13 @@ _get_process_snapshot_unlocked() {
         if [[ -r "$state_file" ]]; then
             previous_file="$state_file"
         else
-            if (( profile_enabled )); then _top_apps_profile_exec mktemp; fi
-            previous_file="$(mktemp "$runtime_dir/top-apps-previous.XXXXXX")" || return 1
+            previous_file="$snapshot_tmp_dir/top-apps-previous"
+            : > "$previous_file" || return 1
             previous_file_is_temp=1
             printf 'T\t-1\n' > "$previous_file"
         fi
-        if (( profile_enabled )); then _top_apps_profile_exec mktemp; fi
-        current_file="$(mktemp "$runtime_dir/top-apps-current.XXXXXX")" || {
+        current_file="$snapshot_tmp_dir/top-apps-current"
+        : > "$current_file" || {
             if [[ "$previous_file_is_temp" == "1" ]]; then
                 if (( profile_enabled )); then _top_apps_profile_exec rm; fi
                 rm -f "$previous_file"
@@ -223,8 +224,8 @@ _get_process_snapshot_unlocked() {
             return 1
         }
     fi
-    if (( profile_enabled )); then _top_apps_profile_exec mktemp; fi
-    next_state="$(mktemp "$runtime_dir/top-apps-state.XXXXXX")" || {
+    next_state="$snapshot_tmp_dir/top-apps-state"
+    : > "$next_state" || {
         if [[ "$previous_file_is_temp" == "1" ]]; then
             if (( profile_enabled )); then _top_apps_profile_exec rm; fi
             rm -f "$previous_file"
@@ -420,7 +421,7 @@ _get_process_snapshot_unlocked() {
     # Replace the prior sample only after collecting a complete new snapshot.
     if {
         [[ "$want_cpu" == "1" && -s "$current_file" ]] ||
-        [[ "$want_cpu" != "1" && "$ram_rows" -gt 0 ]]
+        [[ "$want_cpu" != "1" ]]
     }; then
         if (( profile_enabled )); then _top_apps_profile_exec mv; fi
         mv -f -- "$next_state" "$state_file"
@@ -446,22 +447,39 @@ get_process_snapshot() {
     [[ -d "$runtime_dir" && -w "$runtime_dir" ]] || runtime_dir="/tmp"
     state_file="$runtime_dir/quickshell-top-apps-cpu-${uid}.tsv"
 
-    # Keep interval sampling single-writer: two overlapping polls must not both
-    # compare against the same previous sample and then double-count the interval.
-    if command -v flock >/dev/null 2>&1; then
-        (
-            # Keep the per-poll lock private when it is first created, without
-            # spawning chmod for every CPU/RAM snapshot. Previous versions
-            # already created this persistent lock at mode 0600.
-            umask 077
-            exec 9>"${state_file}.lock" || exit 1
+    # Keep all per-poll temporary files in one private directory. Its EXIT trap
+    # removes partial snapshots when Quickshell cancels the owning Process,
+    # including while waiting for the state lock or reading the process table.
+    (
+        local snapshot_tmp_dir=''
+        _top_apps_cleanup_snapshot_workspace() {
+            local status=$?
+            trap - EXIT
+            if [[ -n "$snapshot_tmp_dir" ]]; then
+                rm -rf -- "$snapshot_tmp_dir" 2>/dev/null || true
+            fi
+            exit "$status"
+        }
+        trap '_top_apps_cleanup_snapshot_workspace' EXIT
+        trap 'exit 129' HUP
+        trap 'exit 130' INT
+        trap 'exit 143' TERM
+
+        umask 077
+        if _top_apps_profile_enabled; then _top_apps_profile_exec mktemp; fi
+        snapshot_tmp_dir="$(mktemp -d "$runtime_dir/top-apps-snapshot.XXXXXX")" || exit 1
+
+        # Keep interval sampling single-writer: two overlapping polls must not
+        # compare against the same previous sample and double-count the interval.
+        if command -v flock >/dev/null 2>&1; then
+            # The restrictive umask keeps the persistent per-user lock private
+            # without spawning chmod on every CPU/RAM snapshot.
+            exec 9>>"${state_file}.lock" || exit 1
             if _top_apps_profile_enabled; then _top_apps_profile_exec flock; fi
             flock -x 9 || exit 1
-            _get_process_snapshot_unlocked "$want_cpu"
-        )
-    else
-        _get_process_snapshot_unlocked "$want_cpu"
-    fi
+        fi
+        _get_process_snapshot_unlocked "$want_cpu" "$snapshot_tmp_dir"
+    )
 }
 
 # Aggregate rows by application group. Most programs are grouped by comm as

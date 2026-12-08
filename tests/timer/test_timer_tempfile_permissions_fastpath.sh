@@ -17,7 +17,7 @@ fi
 
 timer_file="$TIMER_DIR/permission-writer-test"
 total_time=5
-end_time=2000000000
+end_time=$(($(timer_boottime) + 3600))
 ding=0
 color=aabbcc
 paused_at=0
@@ -27,7 +27,7 @@ mode=$(stat -c '%a' -- "$timer_file")
 [[ "$mode" == 600 ]] || fail "written timer mode is $mode, expected 600"
 
 created_file="$TIMER_DIR/permission-create-test"
-timer_create_file "$created_file" '5 2000000000 0 aabbcc 0 created' || fail 'atomic timer create failed'
+timer_create_file "$created_file" "5 $((end_time + 3600)) 0 aabbcc 0 created" || fail 'atomic timer create failed'
 mode=$(stat -c '%a' -- "$created_file")
 [[ "$mode" == 600 ]] || fail "created timer mode is $mode, expected 600"
 

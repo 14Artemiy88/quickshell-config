@@ -1,6 +1,7 @@
 import QtQuick
 import "../../.."
 import "../primitives"
+import "../groups"
 
 Column {
     id: root
@@ -13,8 +14,8 @@ Column {
     spacing: 10
 
     SettingsGroup {
-                visible: host && host.currentPageId === "network" && host.currentPageSubTabIndex === 0
-settingsSearchSubTabIndex: 0
+        visible: host && host.currentPageId === "network" && host.currentPageSubTabIndex === 0
+        settingsSearchSubTabIndex: 0
         width: parent.width
         showFrame: true
         changeKeys: ({ keys: ["systemMonitorInterval"] })
@@ -35,8 +36,6 @@ settingsSearchSubTabIndex: 0
             width: parent.width
             height: 30
             spacing: 8
-
-            
 
             SettingsNumberField {
                 width: 100
@@ -60,8 +59,8 @@ settingsSearchSubTabIndex: 0
     }
 
     SettingsGroup {
-                visible: host && host.currentPageId === "network" && host.currentPageSubTabIndex === 1
-settingsSearchSubTabIndex: 1
+        visible: host && host.currentPageId === "network" && host.currentPageSubTabIndex === 1
+        settingsSearchSubTabIndex: 1
         width: parent.width
         showFrame: true
         heading: "Показ"
@@ -89,6 +88,7 @@ settingsSearchSubTabIndex: 1
     }
 
     SettingsGroup {
+        id: networkRowOrderSettingsGroup
         visible: host && host.currentPageId === "network" && host.currentPageSubTabIndex === 1
         settingsSearchSubTabIndex: 1
         width: parent.width
@@ -98,32 +98,31 @@ settingsSearchSubTabIndex: 1
         padding: 8
         contentSpacing: 6
 
-        SettingsRow {
-            label: "Сначала отображать"
-            labelWidth: 210
+        SettingsSortOrder {
             width: parent.width
-            height: 30
-            spacing: 8
-
-            SettingsComboBox {
-                id: networkOrderBox
-                width: 180
-                height: 30
-                model: ["Upload, затем Download", "Download, затем Upload"]
-                currentIndex: Config.networkUploadFirst ? 0 : 1
-                settingsSearchId: "network-row-order"
-                settingsSearchLabel: "Порядок Upload и Download"
-                settingsSearchKeywords: "сеть загрузка скачивание upload download порядок строки первой второй"
-                onItemChosen: function(index) {
-                    Config.networkUploadFirst = index === 0
-                    root.settings.save()
-                }
-                Connections {
-                    target: Config
-                    function onNetworkUploadFirstChanged() {
-                        networkOrderBox.currentIndex = Config.networkUploadFirst ? 0 : 1
-                    }
-                }
+            dropIndicatorHost: networkRowOrderSettingsGroup
+            items: [
+                { id: "upload", label: "Upload" },
+                { id: "download", label: "Download" }
+            ]
+            orderIds: Config.networkUploadFirst ? ["upload", "download"] : ["download", "upload"]
+            settingsSearchId: "network-row-order"
+            settingsSearchLabel: "Порядок строк Upload и Download"
+            settingsSearchKeywords: "сеть загрузка скачивание upload download порядок строки сортировка первая вторая"
+            moveHandler: function(fromIndex, toIndex, nextOrderIds) {
+                var currentOrder = Config.networkUploadFirst
+                    ? ["upload", "download"] : ["download", "upload"]
+                if (fromIndex < 0 || fromIndex >= currentOrder.length
+                        || toIndex < 0 || toIndex >= currentOrder.length
+                        || fromIndex === toIndex)
+                    return
+                var movedId = currentOrder.splice(fromIndex, 1)[0]
+                currentOrder.splice(toIndex, 0, movedId)
+                var uploadFirst = currentOrder[0] === "upload"
+                if (Config.networkUploadFirst === uploadFirst)
+                    return
+                Config.networkUploadFirst = uploadFirst
+                root.settings.save()
             }
         }
     }
@@ -134,7 +133,11 @@ settingsSearchSubTabIndex: 1
         width: parent.width
         showFrame: true
         heading: "Upload"
-        changeKeys: ({ keys: ["networkShowUpload", "networkUploadIcon", "networkUploadIconOffsetY"], nested: { colors: ["networkUpload"] } })
+        changeKeys: ({ keys: [
+            "networkShowUpload", "networkUploadIcon", "networkUploadIconSize", "networkUploadIconColor",
+            "networkUploadIconX", "networkUploadIconY", "networkUploadIconEnabled",
+            "networkUploadTextFont", "networkUploadTextFontSize", "networkUploadTextColor", "networkUploadTextX", "networkUploadTextY"
+        ], nested: { colors: ["networkUpload"] } })
         padding: 8
         contentSpacing: 6
 
@@ -149,87 +152,52 @@ settingsSearchSubTabIndex: 1
             }
         }
 
-        SettingsRow {
-            label: "Иконка Upload"
-            labelWidth: 210
+        Row {
             width: parent.width
-            height: 30
-            spacing: 8
-            SettingsTextField {
-                id: networkUploadIconField
-                width: 76
-                height: 30
-                text: Config.networkUploadIcon
-                color: Config.text
-                font.family: Config.settingsFontFamily
-                font.pixelSize: Config.settingsUiSize(12)
-                horizontalAlignment: Text.AlignHCenter
-                activeFocusOnTab: true
-                settingsSearchId: "network-upload-icon"
-                settingsSearchLabel: "Иконка Upload"
-                settingsSearchKeywords: "сеть upload загрузка значок символ glyph nerd font"
-                background: Rectangle {
-                    color: "transparent"
-                    border.color: (networkUploadIconField.activeFocus || networkUploadIconField.pointerHovered) ? Config.accent : Config.baseColor
-                    border.width: (Config.inputBordersEnabled || networkUploadIconField.activeFocus) ? 1 : 0
-                    radius: Config.scaledCornerRadius(Config.settingsUiSize(4))
-                }
-                onEditingFinished: {
-                    Config.networkUploadIcon = String(text).replace(/[\r\n\t]/g, " ").slice(0, 32) || ""
-                    root.settings.save()
-                }
-                Connections {
-                    target: Config
-                    function onNetworkUploadIconChanged() {
-                        if (!networkUploadIconField.activeFocus) networkUploadIconField.text = Config.networkUploadIcon
-                    }
-                }
-            }
+            height: 18
+            spacing: 4
+            Text { width: 88; text: ""; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10) }
+            Text { width: 58; text: "Иконка"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+            Text { width: 54; text: "Размер"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+            Text { width: 104; text: "Цвет"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+            Text { width: 42; text: "X"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+            Text { width: 42; text: "Y"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+            Text { width: 30; text: "Вкл."; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
         }
 
-        SettingsRow {
-            label: "Смещение иконки Upload по Y"
-            labelWidth: 210
+        SettingsIconStyleEditor {
             width: parent.width
-            height: 30
-            spacing: 8
-            SettingsNumberField {
-                width: 90
-                height: 30
-                value: Config.networkUploadIconOffsetY
-                minimum: -24
-                maximum: 24
-                step: 1
-                wheelStep: 1
-                decimals: 0
-                compact: true
-                fieldWidth: 90
-                fieldFontSize: 11
-                targetObject: Config
-                targetProperty: "networkUploadIconOffsetY"
-                settingsObject: root.settings
-                saveOnEdit: true
-                settingsSearchId: "network-upload-icon-y"
-                settingsSearchLabel: "Смещение иконки Upload по Y"
-                settingsSearchKeywords: "сеть upload иконка вертикально вверх вниз y offset"
-            }
-        }
-
-        SettingsColorField {
-            width: parent.width
-            label: "Цвет Upload"
-            value: String(Config.networkUpload)
+            sectionLabel: "Иконка"
+            iconProperty: "networkUploadIcon"
+            sizeProperty: "networkUploadIconSize"
+            colorProperty: "networkUploadIconColor"
+            offsetXProperty: "networkUploadIconX"
+            offsetYProperty: "networkUploadIconY"
+            enabledProperty: "networkUploadIconEnabled"
             targetObject: Config
-            targetProperty: "networkUpload"
             settingsObject: root.settings
-            saveOnEdit: true
-            allowAlpha: false
-            allowTransparent: false
-            labelWidth: 210
-            fieldWidth: 120
-            settingsSearchId: "network-upload-color"
-            settingsSearchLabel: "Цвет Upload"
-            settingsSearchKeywords: "сеть upload загрузка цвет цветовой акцент"
+            labelWidth: 88
+            iconWidth: 58
+            sizeWidth: 54
+            offsetWidth: 42
+            enabledWidth: 30
+            columnSpacing: 4
+            sizeMinimum: 8
+            sizeMaximum: 40
+            offsetMinimum: -24
+            offsetMaximum: 24
+            colorFallback: Config.networkUpload
+            colorLabel: "Цвет"
+            colorSearchLabel: "Цвет иконки Upload"
+            iconFallback: ""
+            iconSearchId: "network-upload-icon"
+            sizeSearchId: "network-upload-icon-size"
+            colorSearchId: "network-upload-color"
+            offsetXSearchId: "network-upload-icon-x"
+            offsetYSearchId: "network-upload-icon-y"
+            enabledSearchId: "network-upload-icon-enabled"
+            searchPrefix: "network-upload"
+            searchKeywords: "сеть network upload отправка иконка значок цвет размер положение смещение"
         }
     }
 
@@ -239,7 +207,11 @@ settingsSearchSubTabIndex: 1
         width: parent.width
         showFrame: true
         heading: "Download"
-        changeKeys: ({ keys: ["networkShowDownload", "networkDownloadIcon", "networkDownloadIconOffsetY"], nested: { colors: ["networkDownload"] } })
+        changeKeys: ({ keys: [
+            "networkShowDownload", "networkDownloadIcon", "networkDownloadIconSize", "networkDownloadIconColor",
+            "networkDownloadIconX", "networkDownloadIconY", "networkDownloadIconEnabled",
+            "networkDownloadTextFont", "networkDownloadTextFontSize", "networkDownloadTextColor", "networkDownloadTextX", "networkDownloadTextY"
+        ], nested: { colors: ["networkDownload"] } })
         padding: 8
         contentSpacing: 6
 
@@ -254,87 +226,52 @@ settingsSearchSubTabIndex: 1
             }
         }
 
-        SettingsRow {
-            label: "Иконка Download"
-            labelWidth: 210
+        Row {
             width: parent.width
-            height: 30
-            spacing: 8
-            SettingsTextField {
-                id: networkDownloadIconField
-                width: 76
-                height: 30
-                text: Config.networkDownloadIcon
-                color: Config.text
-                font.family: Config.settingsFontFamily
-                font.pixelSize: Config.settingsUiSize(12)
-                horizontalAlignment: Text.AlignHCenter
-                activeFocusOnTab: true
-                settingsSearchId: "network-download-icon"
-                settingsSearchLabel: "Иконка Download"
-                settingsSearchKeywords: "сеть download скачивание значок символ glyph nerd font"
-                background: Rectangle {
-                    color: "transparent"
-                    border.color: (networkDownloadIconField.activeFocus || networkDownloadIconField.pointerHovered) ? Config.accent : Config.baseColor
-                    border.width: (Config.inputBordersEnabled || networkDownloadIconField.activeFocus) ? 1 : 0
-                    radius: Config.scaledCornerRadius(Config.settingsUiSize(4))
-                }
-                onEditingFinished: {
-                    Config.networkDownloadIcon = String(text).replace(/[\r\n\t]/g, " ").slice(0, 32) || ""
-                    root.settings.save()
-                }
-                Connections {
-                    target: Config
-                    function onNetworkDownloadIconChanged() {
-                        if (!networkDownloadIconField.activeFocus) networkDownloadIconField.text = Config.networkDownloadIcon
-                    }
-                }
-            }
+            height: 18
+            spacing: 4
+            Text { width: 88; text: ""; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10) }
+            Text { width: 58; text: "Иконка"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+            Text { width: 54; text: "Размер"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+            Text { width: 104; text: "Цвет"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+            Text { width: 42; text: "X"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+            Text { width: 42; text: "Y"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+            Text { width: 30; text: "Вкл."; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
         }
 
-        SettingsRow {
-            label: "Смещение иконки Download по Y"
-            labelWidth: 210
+        SettingsIconStyleEditor {
             width: parent.width
-            height: 30
-            spacing: 8
-            SettingsNumberField {
-                width: 90
-                height: 30
-                value: Config.networkDownloadIconOffsetY
-                minimum: -24
-                maximum: 24
-                step: 1
-                wheelStep: 1
-                decimals: 0
-                compact: true
-                fieldWidth: 90
-                fieldFontSize: 11
-                targetObject: Config
-                targetProperty: "networkDownloadIconOffsetY"
-                settingsObject: root.settings
-                saveOnEdit: true
-                settingsSearchId: "network-download-icon-y"
-                settingsSearchLabel: "Смещение иконки Download по Y"
-                settingsSearchKeywords: "сеть download иконка вертикально вверх вниз y offset"
-            }
-        }
-
-        SettingsColorField {
-            width: parent.width
-            label: "Цвет Download"
-            value: String(Config.networkDownload)
+            sectionLabel: "Иконка"
+            iconProperty: "networkDownloadIcon"
+            sizeProperty: "networkDownloadIconSize"
+            colorProperty: "networkDownloadIconColor"
+            offsetXProperty: "networkDownloadIconX"
+            offsetYProperty: "networkDownloadIconY"
+            enabledProperty: "networkDownloadIconEnabled"
             targetObject: Config
-            targetProperty: "networkDownload"
             settingsObject: root.settings
-            saveOnEdit: true
-            allowAlpha: false
-            allowTransparent: false
-            labelWidth: 210
-            fieldWidth: 120
-            settingsSearchId: "network-download-color"
-            settingsSearchLabel: "Цвет Download"
-            settingsSearchKeywords: "сеть download скачивание цвет цветовой акцент"
+            labelWidth: 88
+            iconWidth: 58
+            sizeWidth: 54
+            offsetWidth: 42
+            enabledWidth: 30
+            columnSpacing: 4
+            sizeMinimum: 8
+            sizeMaximum: 40
+            offsetMinimum: -24
+            offsetMaximum: 24
+            colorFallback: Config.networkDownload
+            colorLabel: "Цвет"
+            colorSearchLabel: "Цвет иконки Download"
+            iconFallback: ""
+            iconSearchId: "network-download-icon"
+            sizeSearchId: "network-download-icon-size"
+            colorSearchId: "network-download-color"
+            offsetXSearchId: "network-download-icon-x"
+            offsetYSearchId: "network-download-icon-y"
+            enabledSearchId: "network-download-icon-enabled"
+            searchPrefix: "network-download"
+            searchKeywords: "сеть network download получение иконка значок цвет размер положение смещение"
         }
     }
 
@@ -435,38 +372,13 @@ settingsSearchSubTabIndex: 1
         settingsSearchSubTabIndex: 1
         width: parent.width
         showFrame: true
-        heading: "Общие иконки"
-        changeKeys: ({ keys: ["networkIconLeftPadding", "networkIconSize"] })
+        heading: "Компоновка иконок"
+        changeKeys: ({ keys: ["networkIconLeftPadding"] })
         padding: 8
         contentSpacing: 6
 
         SettingsRow {
-            label: "Размер иконок"
-            labelWidth: 210
-            width: parent.width
-            height: 30
-            spacing: 8
-            SettingsNumberField {
-                width: 100
-                height: 30
-                value: Config.networkIconSize
-                minimum: 8
-                maximum: 40
-                step: 1
-                wheelStep: 1
-                decimals: 0
-                compact: true
-                fieldWidth: 100
-                fieldFontSize: 11
-                targetObject: Config
-                targetProperty: "networkIconSize"
-                settingsObject: root.settings
-                saveOnEdit: true
-            }
-        }
-
-        SettingsRow {
-            label: "Отступ иконок слева"
+            label: "Отступ колонки слева"
             labelWidth: 210
             width: parent.width
             height: 30
@@ -487,61 +399,55 @@ settingsSearchSubTabIndex: 1
                 targetProperty: "networkIconLeftPadding"
                 settingsObject: root.settings
                 saveOnEdit: true
+                settingsSearchId: "network-icon-column-padding"
+                settingsSearchLabel: "Отступ колонки иконок слева"
+                settingsSearchKeywords: "network сеть иконки колонка отступ слева положение"
             }
         }
     }
 
-    SettingsGroup {
+    SettingsTextGroup {
                 visible: host && host.currentPageId === "network" && host.currentPageSubTabIndex === 1
 settingsSearchSubTabIndex: 1
         width: parent.width
         showFrame: true
         heading: "Текст"
-        changeKeys: ({ keys: ["networkFont", "networkValueFontSize"] })
+        changeKeys: ({ keys: ["networkUploadTextFont", "networkUploadTextFontSize", "networkUploadTextColor", "networkUploadTextX", "networkUploadTextY", "networkDownloadTextFont", "networkDownloadTextFontSize", "networkDownloadTextColor", "networkDownloadTextX", "networkDownloadTextY"] })
         padding: 8
         contentSpacing: 6
 
-        SettingsFontField {
+        SettingsTextStyleEditor {
             width: parent.width
-            height: 30
-            label: "Семейство шрифта"
-            labelWidth: 130
-            fieldWidth: 160
-            fieldFontSize: 11
-            value: Config.networkFont
+            sectionLabel: "Иконка"
+            showColumnHeaders: true
             targetObject: Config
-            targetProperty: "networkFont"
             settingsObject: root.settings
-            saveOnEdit: true
+            fontFamilyProperty: "networkUploadTextFont"
+            fontSizeProperty: "networkUploadTextFontSize"
+            colorProperty: "networkUploadTextColor"
+            offsetXProperty: "networkUploadTextX"
+            offsetYProperty: "networkUploadTextY"
+            colorFallback: Config.networkUpload
+            searchPrefix: "network-upload-text"
+            searchKeywords: "network upload отправка отправлено скорость объём строка font size color x y"
+            fontSizeMinimum: 8
+            fontSizeMaximum: 32
         }
-
-        SettingsRow {
-            label: "Размер текста"
-            labelWidth: 210
+        SettingsTextStyleEditor {
             width: parent.width
-            height: 30
-            spacing: 8
-
-            
-
-            SettingsNumberField {
-                width: 100
-                height: 30
-                value: Config.networkValueFontSize
-                minimum: 8
-                maximum: 32
-                step: 1
-                wheelStep: 1
-                decimals: 0
-                compact: true
-                fieldWidth: 100
-                fieldFontSize: 11
-                inputMethodHints: Qt.ImhDigitsOnly
-                targetObject: Config
-                targetProperty: "networkValueFontSize"
-                settingsObject: root.settings
-                saveOnEdit: true
-            }
+            sectionLabel: "Иконка"
+            targetObject: Config
+            settingsObject: root.settings
+            fontFamilyProperty: "networkDownloadTextFont"
+            fontSizeProperty: "networkDownloadTextFontSize"
+            colorProperty: "networkDownloadTextColor"
+            offsetXProperty: "networkDownloadTextX"
+            offsetYProperty: "networkDownloadTextY"
+            colorFallback: Config.networkDownload
+            searchPrefix: "network-download-text"
+            searchKeywords: "network download получение скачивание получено скорость объём строка font size color x y"
+            fontSizeMinimum: 8
+            fontSizeMaximum: 32
         }
     }
 

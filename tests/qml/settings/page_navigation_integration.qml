@@ -16,6 +16,7 @@ ShellRoot {
     FileView { id: searchController; path: Qt.resolvedUrl("../../../components/settings/SettingsSearchController.qml"); blockLoading: true; printErrors: false }
     FileView { id: navigationController; path: Qt.resolvedUrl("../../../components/settings/SettingsNavigationController.qml"); blockLoading: true; printErrors: false }
     FileView { id: widget; path: Qt.resolvedUrl("../../../components/settings/SettingsWidget.qml"); blockLoading: true; printErrors: false }
+    FileView { id: heading; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsPageHeading.qml"); blockLoading: true; printErrors: false }
     FileView { id: settingsButton; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsButton.qml"); blockLoading: true; printErrors: false }
     FileView { id: settingsTextField; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsTextField.qml"); blockLoading: true; printErrors: false }
 
@@ -57,8 +58,12 @@ ShellRoot {
                        && general.indexOf("settingsSearchSubTabIndex: 1") >= 0,
                        "profile and storage controls keep distinct search subtab routes")
             Test.check(general.indexOf("function syncProfileComboToActiveProfile()") >= 0
-                       && general.indexOf("settings.resetAllSettings()") >= 0,
-                       "General owns profile lifecycle and explicit Reset All")
+                       && general.indexOf("host.profileController.loadProfile(profileCombo.currentText)") >= 0
+                       && general.indexOf("settings.resetAllSettings()") < 0,
+                       "General owns profile lifecycle without a duplicate global reset action")
+            Test.check(heading.text().indexOf('root.host.requestTotalResetConfirmation()') >= 0
+                       && widget.text().indexOf('function performTotalReset()') >= 0,
+                       "Total Reset is exposed from the shared page heading and confirmed by SettingsWidget")
             Test.check(window.indexOf("profileController") < 0 && window.indexOf("pendingDeleteProfileName") < 0,
                        "Settings Window no longer owns General profile state")
             Test.check(notifications.indexOf("SettingsNotificationsDndSection {") >= 0
@@ -142,7 +147,11 @@ ShellRoot {
             Test.check(compactNav.indexOf('case "notificationsDnd": case "notifications": settings.resetNotificationsSettings(); break') >= 0,
                        "DND reset still targets the shared Notifications profile state")
             Test.check(widget.text().indexOf('root.currentPageId !== "general"') >= 0,
-                       "General keeps explicit Reset All rather than a page-level Reset")
+                       "General keeps explicit profile controls rather than a page-level Reset")
+            Test.check(heading.text().indexOf('root.host.requestTotalResetConfirmation()') >= 0
+                       && widget.text().indexOf('function performTotalReset()') >= 0
+                       && generalSection.text().indexOf('settings.resetAllSettings()') < 0,
+                       "Total Reset is a confirmed global action shared by every page heading")
             for (var pairIndex = 0; pairIndex < 2; ++pairIndex) {
                 var source = pairIndex === 0 ? settingsButton.text() : settingsTextField.text()
                 if (pairIndex === 0) {

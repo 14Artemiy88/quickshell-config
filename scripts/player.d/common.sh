@@ -19,6 +19,15 @@ declare -A icons=(
 
 declare -A cover_cache
 
+# Every metadata backend is queried by a short-lived Player poll. A broken
+# local IPC/CLI endpoint must not hold the shared Player/Dashboard poll queue
+# forever. Keep the timeout in the caller's process group so cancelling the
+# owning Quickshell Process also cancels the command; the kill-after bound
+# handles CLIs that ignore the initial TERM.
+player_run_bounded() {
+    timeout --foreground --kill-after=1s 2s "$@"
+}
+
 # mpv frame snapshots use source-keyed, versioned filenames. A unique filename
 # for every successful capture is important because QtQuick.Image may cache a
 # local image by URL and otherwise keep showing an old frame after its file is
@@ -133,7 +142,7 @@ create_mpv_snapshot() {
 
     # Decode at most 15s and publish atomically: a failed/partial capture must
     # never replace the last known-good frame.
-    if timeout 15s ffmpeg -nostdin -hide_banner -loglevel error \
+    if timeout --foreground --kill-after=1s 15s ffmpeg -nostdin -hide_banner -loglevel error \
         -ss "$position" -i "$source_path" -frames:v 1 -y "$temp_path" \
         </dev/null >/dev/null 2>&1 && [[ -s "$temp_path" ]]; then
         if mv -f -- "$temp_path" "$final_path"; then
@@ -308,7 +317,7 @@ get_album_img() {
 }
 
 get_image() {
-    local img_url="${1:-}" requested_player="${2:-}" image_path key tmp_path converted_path attempt_path lock_path lock_fd
+    local img_url="${1:-}" requested_player="${2:-}" image_path key tmp_path converted_path attempt_path lock_path lock_fd local_file_path cache_identity
     local attempt_modified now curl_output
 
     # Some backends can omit artUrl even when playerctl has it. When the caller
@@ -317,11 +326,11 @@ get_image() {
     # mix covers when, for example, Spotify and a browser play simultaneously.
     if [[ -z "$img_url" ]]; then
         if [[ -n "$requested_player" ]]; then
-            img_url=$(playerctl -p "$requested_player" metadata -f '{{ mpris:artUrl }}' 2>/dev/null) || img_url=""
+            img_url=$(player_run_bounded playerctl -p "$requested_player" metadata -f '{{ mpris:artUrl }}' 2>/dev/null) || img_url=""
         else
             # Keep the legacy unqualified lookup for callers that do not know a
             # backend, but all MPRIS metadata calls pass their selected player.
-            img_url=$(playerctl metadata -f '{{ mpris:artUrl }}' 2>/dev/null) || img_url=""
+            img_url=$(player_run_bounded playerctl metadata -f '{{ mpris:artUrl }}' 2>/dev/null) || img_url=""
         fi
         [[ -n "$img_url" ]] || { printf '%s\n' "$DEFAULT_IMG"; return 0; }
     fi
@@ -341,7 +350,17 @@ get_image() {
     # frequently publish images named cover.jpg, and query strings may contain
     # distinct artwork versions or tokens.
     local url_digest=""
-    url_digest=$(printf '%s' "$img_url" | sha256sum) || {
+    cache_identity="$img_url"
+    # Plasma browser integration can reuse one file:// URL while replacing
+    # the artwork contents. Include file size, high-resolution mtime, ctime and inode in
+    # the cache identity so a reused temporary path cannot pin an old cover.
+    if [[ "$img_url" == file://* ]]; then
+        local_file_path="${img_url#file://}"
+        if [[ -f "$local_file_path" ]]; then
+            cache_identity+="|$(stat -c '%s:%y:%z:%i' -- "$local_file_path" 2>/dev/null || true)"
+        fi
+    fi
+    url_digest=$(printf '%s' "$cache_identity" | sha256sum) || {
         printf '%s\n' "$DEFAULT_IMG"
         return 0
     }
@@ -371,7 +390,7 @@ get_image() {
     # Multiple Player backends/polls can resolve the same URL simultaneously.
     # Use a non-blocking per-URL lock so only one process performs curl and
     # ImageMagick work. Other callers never wait behind a slow art host.
-    if ! command -v flock >/dev/null 2>&1 || ! exec {lock_fd}>"$lock_path"; then
+    if ! command -v flock >/dev/null 2>&1 || ! exec {lock_fd}>>"$lock_path"; then
         printf '%s\n' "$DEFAULT_IMG"
         return 0
     fi
@@ -423,7 +442,7 @@ get_image() {
 
     # A timeout is important here: this function runs while producing player
     # metadata and a slow cover host must not stall the whole player poll.
-    if timeout 5s curl --proto '=http,https,file' -fLsS \
+    if timeout --foreground --kill-after=1s 5s curl --proto '=http,https,file' -fLsS \
         --connect-timeout 2 --max-time 4 \
         --output "$tmp_path" "$img_url" 2>/dev/null && [[ -s "$tmp_path" ]] &&
         command -v mogrify >/dev/null 2>&1; then

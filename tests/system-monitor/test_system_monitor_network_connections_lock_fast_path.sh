@@ -29,7 +29,11 @@ cache="$TMP/connections.json"
 cache_time="$TMP/connections-time"
 payload='[{"name":"cached connection","type":"wifi","status":"on"}]'
 printf '%s\n' "$payload" > "$cache"
-printf '%s\n' "$(( ${EPOCHSECONDS:-0} + 60 ))" > "$cache_time"
+# Keep the fixture clock fixed instead of using a future timestamp: future
+# timestamps must expire after a wall-clock correction.
+EPOCHSECONDS=1000
+export EPOCHSECONDS
+printf '%s\n' "$EPOCHSECONDS" > "$cache_time"
 result="$(get_network_connections "$cache" "$cache_time")"
 [[ "$result" == "$payload" ]] || fail "fresh cache payload changed: $result"
 [[ ! -s "$PROCESS_LOG" ]] || fail "fresh cache hit launched processes: $(tr '\n' ' ' < "$PROCESS_LOG")"

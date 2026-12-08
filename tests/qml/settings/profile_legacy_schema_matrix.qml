@@ -19,7 +19,7 @@ ShellRoot {
             mopidyShowMoveUpIcon: true, mopidyShowMoveDownIcon: true, mopidyAlbumBold: true,
             launcherItemRadius: 11, launcherTitleY: 0, launcherTitleColor: "#ffffff",
             modules: { player: true, mopidy: true, topAppsCpu: true, topAppsRam: true },
-            moduleFrames: { player: true, mopidy: true, topAppsCpu: true, topAppsRam: true },
+            moduleFrames: { time: true, player: true, mopidy: true, topAppsCpu: true, topAppsRam: true },
             moduleBackgrounds: { player: true, mopidy: true, topAppsCpu: true, topAppsRam: true },
             moduleMonitors: ({}),
             geometry: {
@@ -46,7 +46,7 @@ ShellRoot {
                 profileStorageFormat: "legacy", profileMigrationPending: false,
                 profiles: ({}), profileList: [], profilesRevision: 0, activeProfile: "stale-before-load",
                 timerPresetDefaults: [5, 7, 15], timerPresets: [5, 7, 15],
-                moduleFrames: { player: true, mopidy: true, topAppsCpu: true, topAppsRam: true },
+                moduleFrames: { time: true, player: true, mopidy: true, topAppsCpu: true, topAppsRam: true },
                 moduleBackgrounds: { player: true, mopidy: true, topAppsCpu: true, topAppsRam: true },
                 moduleMonitors: ({}), geometry: JSON.parse(JSON.stringify(currentDefaults.geometry)),
                 settingsGeometry: [0, 0, 600, 800], settingsMonitorName: "", customThemes: ({}),
@@ -63,11 +63,13 @@ ShellRoot {
         var owner = createOwner()
         var legacyRootSnapshot = {
             modules: { topApps: false, player: true },
-            moduleFrames: { topApps: false, player: true },
+            settingsSchemaVersion: 1,
+            moduleFrames: { time: false, topApps: false, player: true },
             moduleBackgrounds: { topApps: false, player: true },
             moduleMonitors: { topApps: "Legacy-Monitor" },
             geometry: { topApps: [12, 20, 301, 198], mopidy: [330, 730, 300, 150] },
             timerPresets: [3, 8, 14], timerIconX: 67, timerAlarmIconX: 12, timerFinishedImageTopMargin: 19,
+            playerTimeX: 14, playerTimeRightPadding: 22,
             profiles: { "Legacy v839": v839Profile, "Removed Profile": null },
             activeProfile: "Removed Profile", colors: { accent: "#AABBCC", text: "#fefefe" }, activeTheme: "14 Theme"
         }
@@ -81,6 +83,7 @@ ShellRoot {
             Test.deepSame(owner.geometry.topAppsRam, [12, 121, 301, 96], "legacy root Top Apps geometry splits into RAM")
             Test.deepSame(owner.geometry.mopidy, [330, 865, 300, 150], "legacy root Mopidy default is migrated")
             Test.deepSame(owner.timerPresetDefaults, [3, 8, 14], "root timerPresets alias is migrated")
+            Test.same(config.playerTimeX, -8, "legacy root Player time padding is folded into X")
         })
 
         Test.runCase("legacy root timer aliases preserve the historical icon position mapping", function() {
@@ -113,6 +116,136 @@ ShellRoot {
             Test.same(expanded.modules.topAppsRam, false, "legacy Top Apps toggle maps to RAM")
         })
 
+        Test.runCase("Player remaining-time right padding migrates into X without changing placement", function() {
+            var oldFull = Schema.normalizeProfile({ playerTimeX: 14, playerTimeRightPadding: 22 }, false)
+            Test.same(oldFull.playerTimeX, -8, "legacy full profile folds right padding into X")
+            Test.check(!Object.prototype.hasOwnProperty.call(oldFull, "playerTimeRightPadding"),
+                       "legacy full profile drops the obsolete right-padding key")
+
+            var oldSparse = Schema.normalizeProfile({ playerTimeX: -4, playerTimeRightPadding: 7 }, true)
+            Test.same(oldSparse.playerTimeX, -11, "legacy sparse profile preserves the combined horizontal shift")
+            Test.check(!Object.prototype.hasOwnProperty.call(oldSparse, "playerTimeRightPadding"),
+                       "legacy sparse profile drops the obsolete right-padding key")
+
+            var migrationOwner = createOwner()
+            migrationOwner.profileStorageFormat = "sparse-v1"
+            var migratedOverrideSnapshot = Profiles.expandStoredSettings(migrationOwner, {
+                settingsPersistenceFormat: "profile-overrides-v1",
+                profileStorageFormat: "sparse-v1",
+                activeProfile: "Work",
+                profiles: { Work: { playerTimeX: 12, playerTimeRightPadding: 20 } },
+                profileOverrides: { playerTimeX: 4 },
+                customThemes: {}
+            })
+            Test.same(migratedOverrideSnapshot.playerTimeX, -16,
+                      "an explicit X override also inherits the old active-profile padding")
+            Test.same(migrationOwner.resetOverrides.playerTimeX, -16,
+                      "the reset/dirty override cache receives the migrated X value")
+            Test.check(!Object.prototype.hasOwnProperty.call(migrationOwner.resetOverrides, "playerTimeRightPadding"),
+                       "the reset/dirty override cache drops the obsolete key")
+            Test.same(migrationOwner.profileMigrationPending, true,
+                      "one-time profile migration schedules a settings rewrite")
+        })
+
+        Test.runCase("malformed sparse profile entries are removed before schema migration", function() {
+            var malformedOwner = createOwner()
+            malformedOwner.profileStorageFormat = "sparse-v1"
+            malformedOwner.profileMigrationPending = false
+            var malformedSnapshot = Profiles.expandStoredSettings(malformedOwner, {
+                settingsPersistenceFormat: "profile-overrides-v1",
+                settingsSchemaVersion: 2,
+                profileStorageFormat: "sparse-v1",
+                activeProfile: "BrokenNull",
+                profiles: {
+                    Work: { fontSize: 18 },
+                    BrokenNull: null,
+                    BrokenArray: [],
+                    BrokenScalar: "not-a-profile"
+                },
+                profileOverrides: { fontSize: 19 },
+                customThemes: {}
+            })
+            Test.deepSame(Object.keys(malformedSnapshot.profiles).sort(), ["Work"],
+                          "only valid object profiles survive sparse catalog normalization")
+            Test.same(malformedSnapshot.activeProfile, "",
+                      "an invalid active profile is cleared rather than crashing startup")
+            Test.same(malformedSnapshot.fontSize, 19,
+                      "global sparse overrides still apply after an invalid active profile is removed")
+            Test.same(malformedOwner.profileMigrationPending, true,
+                      "removing malformed catalog entries schedules a canonical writeback")
+            malformedOwner.profiles = malformedSnapshot.profiles
+            Test.same(Profiles.expandedProfileByName(malformedOwner, "Work").fontSize, 18,
+                      "valid sibling profiles remain loadable")
+
+            var malformedContainerOwner = createOwner()
+            malformedContainerOwner.profileStorageFormat = "sparse-v1"
+            malformedContainerOwner.profileMigrationPending = false
+            var malformedContainerSnapshot = Profiles.expandStoredSettings(malformedContainerOwner, {
+                settingsPersistenceFormat: "profile-overrides-v1",
+                settingsSchemaVersion: 2,
+                profileStorageFormat: "sparse-v1",
+                profiles: ["not", "a", "profile-map"],
+                profileOverrides: { fontSize: 21 },
+                customThemes: {}
+            })
+            Test.deepSame(Object.keys(malformedContainerSnapshot.profiles), [],
+                          "a non-object profile catalog is normalized to an empty catalog")
+            Test.same(malformedContainerOwner.profileMigrationPending, true,
+                      "a malformed catalog container also schedules canonical writeback")
+            Test.same(malformedContainerSnapshot.fontSize, 21,
+                      "settings overrides survive malformed catalog-container recovery")
+
+            var mixedOwner = createOwner()
+            mixedOwner.profileStorageFormat = "sparse-v1"
+            mixedOwner.profileMigrationPending = false
+            var mixedSnapshot = Profiles.expandStoredSettings(mixedOwner, {
+                settingsPersistenceFormat: "profile-overrides-v1",
+                settingsSchemaVersion: 2,
+                profileStorageFormat: "sparse-v1",
+                activeProfile: "Work",
+                profiles: { Work: { fontSize: 18 }, Broken: null },
+                profileOverrides: {},
+                customThemes: {}
+            })
+            Test.same(mixedSnapshot.activeProfile, "Work",
+                      "a valid active profile remains selected while malformed siblings are removed")
+            Test.same(mixedSnapshot.profileStorageFormat, "sparse-v1",
+                      "catalog sanitation preserves the sparse storage format")
+            var cleanOwner = createOwner()
+            cleanOwner.profileStorageFormat = "sparse-v1"
+            cleanOwner.profileMigrationPending = false
+            Profiles.expandStoredSettings(cleanOwner, {
+                settingsPersistenceFormat: "profile-overrides-v1",
+                settingsSchemaVersion: 2,
+                profileStorageFormat: "sparse-v1",
+                activeProfile: "Work",
+                profiles: mixedSnapshot.profiles,
+                profileOverrides: {},
+                customThemes: {}
+            })
+            Test.same(cleanOwner.profileMigrationPending, false,
+                      "a second load of the sanitized catalog does not schedule another migration")
+
+            var malformedOverridesOwner = createOwner()
+            malformedOverridesOwner.profileStorageFormat = "sparse-v1"
+            malformedOverridesOwner.profileMigrationPending = false
+            var malformedOverridesSnapshot = Profiles.expandStoredSettings(malformedOverridesOwner, {
+                settingsPersistenceFormat: "profile-overrides-v1",
+                settingsSchemaVersion: 2,
+                profileStorageFormat: "sparse-v1",
+                activeProfile: "Work",
+                profiles: { Work: { fontSize: 18 } },
+                profileOverrides: ["invalid", "override-map"],
+                customThemes: {}
+            })
+            Test.same(malformedOverridesSnapshot.fontSize, 18,
+                      "malformed overrides are ignored without damaging the active profile")
+            Test.same(malformedOverridesOwner.profileMigrationPending, true,
+                      "a malformed override container schedules canonical writeback")
+            Test.deepSame(malformedOverridesOwner.resetOverrides, {},
+                          "reset cache is rebuilt from the sanitized override map")
+        })
+
         Test.runCase("modern full and sparse profiles avoid legacy value rewrites", function() {
             var modern = Schema.normalizeProfile({
                 launcherItemRadius: 18, launcherTitleY: -12, launcherTitleColor: "#abcdef",
@@ -132,6 +265,43 @@ ShellRoot {
             Test.deepSame(sparse.geometry.mopidy, [330, 730, 300, 150], "intentional sparse geometry remains unchanged")
         })
 
-        Test.finish("settings-profile-legacy-schema-matrix", 5)
+        Test.runCase("v1781 sparse settings restore the Clock frame in root and every profile", function() {
+            var sparseOwner = createOwner()
+            sparseOwner.profileStorageFormat = "sparse-v1"
+            sparseOwner.moduleFrames.time = false
+            var sparseConfig = Object.assign({}, Themes.palette("14 Theme", {}), JSON.parse(JSON.stringify(Defaults.defaultConfig)))
+            sparseConfig.normalizeAnimationProfile = function(value) { return Profiles.normalizeAnimationProfileValue(value) }
+            var storedSparseSnapshot = {
+                settingsPersistenceFormat: "profile-overrides-v1",
+                settingsSchemaVersion: 1,
+                profileStorageFormat: "sparse-v1",
+                activeProfile: "Work",
+                profiles: {
+                    Work: { moduleFrames: { time: false }, clockDateOffsetX: 19 },
+                    Other: { moduleFrames: { time: false } }
+                },
+                profileOverrides: { moduleFrames: { time: false } },
+                customThemes: {}
+            }
+            var sparseSnapshot = Profiles.expandStoredSettings(sparseOwner, storedSparseSnapshot)
+            Test.same(sparseSnapshot.settingsSchemaVersion, 1, "disk schema version passes through sparse expansion")
+            Test.same(sparseOwner.resetOverrides.moduleFrames.time, false,
+                      "v1781 frame override is present before ApplyState migration")
+            Apply.applyObject(sparseOwner, sparseConfig, sparseSnapshot, Metadata.moduleNames,
+                              Metadata.defaultModuleFrames, Metadata.defaultModuleBackgrounds,
+                              Metadata.colorNames, Metadata.defaultModuleBlurEnabled)
+            Test.same(sparseOwner.moduleFrames.time, true, "root Clock frame is restored from v1781's forced false value")
+            Test.same(Profiles.expandedProfileByName(sparseOwner, "Work").moduleFrames.time, true,
+                      "active sparse profile restores the Clock frame")
+            Test.same(Profiles.expandedProfileByName(sparseOwner, "Other").moduleFrames.time, true,
+                      "inactive sparse profiles restore the Clock frame too")
+            Test.same(Profiles.expandedProfileByName(sparseOwner, "Work").clockDateOffsetX, 19,
+                      "Clock text-position override is preserved during migration")
+            Test.same(sparseOwner.resetOverrides.moduleFrames, undefined,
+                      "the forced frame override is cleared from the dirty-state cache")
+            Test.same(sparseOwner.profileMigrationPending, true, "one-time schema migration schedules a new settings save")
+        })
+
+        Test.finish("settings-profile-legacy-schema-matrix", 8)
     }
 }

@@ -118,8 +118,9 @@ expected='[{"name":"Office WiFi","type":"󰖩","kind":"wifi","status":"on","devi
 STAT_SOURCE="$ROOT/scripts/system_monitor.d/network_stat.sh"
 MONITOR_QML="$ROOT/services/SystemMonitor.qml"
 grep -Fq 'flock -x 9' "$STAT_SOURCE" || fail 'Network Stat lock missing'
-grep -Fq 'exec 9>"${state_file}.lock"' "$STAT_SOURCE" || fail 'Network Stat lock file missing'
-grep -Fq 'onTriggered: if (root.enabled && !proc.running) proc.running = true' "$MONITOR_QML" || fail 'SystemMonitor timer can overlap its existing Process'
-grep -Fq 'if (root.enabled && !proc.running)' "$MONITOR_QML" || fail 'SystemMonitor setting sync can overlap its existing Process'
+grep -Fq 'exec 9>>"${state_file}.lock"' "$STAT_SOURCE" || fail 'Network Stat lock file missing'
+grep -Fq 'onTriggered: root.startProcess()' "$MONITOR_QML" || fail 'SystemMonitor timer bypasses the single-flight process starter'
+grep -Fq '!root.enabled || proc.running || root.stopPending' "$MONITOR_QML" || fail 'SystemMonitor starter can overlap or restart before prior stdout closes'
+grep -Fq 'root.startProcess()' "$MONITOR_QML" || fail 'SystemMonitor setting sync does not use the single-flight process starter'
 
 echo 'System monitor network timeout/overlap: OK (bounded nmcli, stale fallback, cooldown, single-flight, Network Stat lock, QML process guard)'

@@ -25,6 +25,20 @@ for file in .settings.json.bak .secrets.json.bak secrets.json; do [[ -f "$DIR/$f
 # With only three snapshots, no further deletion is allowed.
 "$ROOT/scripts/cleanup_storage" >/dev/null
 [[ "$(find "$DIR" -maxdepth 1 -type f -name 'settings.json.before-launcher-project-recovery-*' | wc -l)" -eq 3 ]]
+# A normal launch with only the retained three snapshots must not spawn the
+# discovery/sort pipeline just to learn that there is nothing to prune.
+REAL_FIND="$(command -v find)"
+mkdir -p "$TMP/bin"
+cat > "$TMP/bin/find" <<'STUB'
+#!/usr/bin/env bash
+printf 'find\n' >> "$STORAGE_CLEANUP_FIND_LOG"
+exec "$STORAGE_CLEANUP_REAL_FIND" "$@"
+STUB
+chmod +x "$TMP/bin/find"
+: > "$TMP/find.log"
+STORAGE_CLEANUP_FIND_LOG="$TMP/find.log" STORAGE_CLEANUP_REAL_FIND="$REAL_FIND" \
+  PATH="$TMP/bin:$PATH" "$ROOT/scripts/cleanup_storage" >/dev/null
+[[ ! -s "$TMP/find.log" ]] || { echo 'no-op cleanup launched find despite having only three snapshots' >&2; exit 1; }
 # Syntax and ignore rules are part of the contract.
 bash -n "$ROOT/scripts/cleanup_storage"
 grep -Fxq '.secrets.json*' "$ROOT/.gitignore"

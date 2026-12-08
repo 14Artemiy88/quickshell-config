@@ -10,7 +10,7 @@ PERSIST="$ROOT/js/settings/SettingsPersistence.js"
 RESETS="$ROOT/js/settings/SettingsResets.js"
 source "$ROOT/tests/lib/assertions.sh"
 
-grep -Eq 'property int weatherIconX:[[:space:]]*113([;[:space:]]|$)' "$CONFIG" || { echo 'Config.qml must define a compatible default X position' >&2; exit 1; }
+grep -Fq 'property int weatherIconX: SettingsDefaults.value("weatherIconX")' "$CONFIG" || { echo 'Config.qml must define a compatible default X position' >&2; exit 1; }
 grep -Eq 'weatherIconX:[[:space:]]*113([,[:space:]]|$)' "$DEFAULTS" || { echo 'settings defaults must include weatherIconX' >&2; exit 1; }
 qsw_assert_contains "$WEATHER" 'Config.weatherIconX + root.blockOffset' 'center placement uses weatherIconX as its block origin'
 qsw_assert_contains "$SECTION" 'text: "X"' 'settings exposes the X position editor'

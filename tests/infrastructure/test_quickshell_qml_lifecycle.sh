@@ -123,4 +123,74 @@ if QUICKSHELL_BIN="$MOCK_QS_EMPTY" "$RUNNER" "$INDEX" >/dev/null 2>&1; then
     fail 'runner accepted a runtime that exited without a result marker'
 fi
 
-printf 'Quickshell QML lifecycle: marker-driven shutdown, PID-specific IPC, timeout and result validation: OK\n'
+# Invalid timeout configuration must be rejected before starting Quickshell.
+MOCK_QS_INVALID_TIMEOUT="$MOCK_DIR/quickshell-mock-invalid-timeout"
+MOCK_LAUNCH_LOG="$MOCK_DIR/invalid-timeout-launched"
+cat > "$MOCK_QS_INVALID_TIMEOUT" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+printf 'launched\n' > "$QSW_FAKE_LAUNCH_LOG"
+MOCK
+chmod +x "$MOCK_QS_INVALID_TIMEOUT"
+if QSW_QML_TIMEOUT_SECONDS=0 QSW_FAKE_LAUNCH_LOG="$MOCK_LAUNCH_LOG" \
+    QUICKSHELL_BIN="$MOCK_QS_INVALID_TIMEOUT" "$RUNNER" "$INDEX" >/dev/null 2>&1; then
+    fail 'runner accepted a zero QML timeout'
+else
+    invalid_timeout_status=$?
+    [[ "$invalid_timeout_status" -eq 2 ]] ||
+        fail "invalid timeout returned $invalid_timeout_status instead of 2"
+fi
+[[ ! -e "$MOCK_LAUNCH_LOG" ]] || fail 'runner launched Quickshell before validating its timeout setting'
+
+# An external TERM must use PID-specific IPC and finish cleanup before exit.
+MOCK_QS_SIGNAL="$MOCK_DIR/quickshell-mock-signal"
+MOCK_SIGNAL_PID="$MOCK_DIR/signal-runtime.pid"
+MOCK_SIGNAL_STOPPED="$MOCK_DIR/signal-runtime.stopped"
+MOCK_SIGNAL_KILL_LOG="$MOCK_DIR/signal-kill.log"
+MOCK_SIGNAL_STAGE="$MOCK_DIR/signal-stage.path"
+cat > "$MOCK_QS_SIGNAL" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${1:-}" == kill ]]; then
+    [[ "${2:-}" == --pid && -n "${3:-}" ]]
+    printf '%s\n' "$3" >> "$QSW_FAKE_SIGNAL_KILL_LOG"
+    kill -TERM "$3"
+    exit 0
+fi
+[[ "$1" == --no-color && "$2" == -v && "$3" == --path ]]
+printf '%s\n' "$$" > "$QSW_FAKE_SIGNAL_PID"
+printf '%s\n' "$4" > "$QSW_FAKE_SIGNAL_STAGE"
+trap 'printf stopped > "$QSW_FAKE_SIGNAL_STOPPED"; exit 0' TERM
+while :; do sleep 0.05; done
+MOCK
+chmod +x "$MOCK_QS_SIGNAL"
+QSW_FAKE_SIGNAL_PID="$MOCK_SIGNAL_PID" \
+QSW_FAKE_SIGNAL_STOPPED="$MOCK_SIGNAL_STOPPED" \
+QSW_FAKE_SIGNAL_KILL_LOG="$MOCK_SIGNAL_KILL_LOG" \
+QSW_FAKE_SIGNAL_STAGE="$MOCK_SIGNAL_STAGE" \
+QUICKSHELL_BIN="$MOCK_QS_SIGNAL" "$RUNNER" "$INDEX" >"$MOCK_DIR/signal-runner.log" 2>&1 &
+SIGNAL_RUNNER_PID=$!
+for ((attempt = 0; attempt < 100; attempt++)); do
+    [[ -s "$MOCK_SIGNAL_PID" ]] && break
+    sleep 0.05
+done
+[[ -s "$MOCK_SIGNAL_PID" ]] || {
+    kill -TERM "$SIGNAL_RUNNER_PID" 2>/dev/null || true
+    wait "$SIGNAL_RUNNER_PID" 2>/dev/null || true
+    fail 'signal lifecycle mock runtime did not start'
+}
+kill -TERM "$SIGNAL_RUNNER_PID"
+if wait "$SIGNAL_RUNNER_PID"; then
+    fail 'runner ignored an external TERM signal'
+else
+    signal_status=$?
+    [[ "$signal_status" -eq 143 ]] || fail "TERM shutdown returned $signal_status instead of 143"
+fi
+[[ -s "$MOCK_SIGNAL_KILL_LOG" ]] || fail 'TERM cleanup did not request PID-specific Quickshell shutdown'
+[[ "$(cat "$MOCK_SIGNAL_KILL_LOG")" == "$(cat "$MOCK_SIGNAL_PID")" ]] ||
+    fail 'TERM cleanup targeted a different PID than the launched runtime'
+[[ -f "$MOCK_SIGNAL_STOPPED" ]] || fail 'TERM cleanup did not stop the mock runtime process'
+SIGNAL_STAGE_DIR="$(cat "$MOCK_SIGNAL_STAGE")"
+[[ ! -d "$SIGNAL_STAGE_DIR" ]] || fail 'TERM cleanup left the staged QML config directory behind'
+
+printf 'Quickshell QML lifecycle: marker-driven shutdown, PID-specific IPC, timeout, invalid config and signal cleanup: OK\n'

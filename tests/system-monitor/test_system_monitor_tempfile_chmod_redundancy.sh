@@ -12,7 +12,7 @@ if grep -Eq 'chmod[[:space:]]+600.*(previous_file|current_file|next_state|state_
     fail "redundant chmod for a freshly-created temporary file returned"
 fi
 
-grep -Fq 'mktemp "$runtime_dir/top-apps-current.XXXXXX"' "$ROOT/scripts/system_monitor.d/top_apps.sh" || fail "Top Apps no longer uses mktemp for snapshot temp files"
+grep -Fq 'mktemp -d "$runtime_dir/top-apps-snapshot.XXXXXX"' "$ROOT/scripts/system_monitor.d/top_apps.sh" || fail "Top Apps snapshot workspace is not created with mktemp -d"
 grep -Fq 'mktemp "${state_file}.tmp.XXXXXX"' "$ROOT/scripts/system_monitor.d/network_stat.sh" || fail "network-stat atomic temp file missing"
 grep -Fq 'mktemp "${cache_file}.tmp.XXXXXX"' "$ROOT/scripts/system_monitor.d/network_connections.sh" || fail "network cache atomic temp file missing"
 

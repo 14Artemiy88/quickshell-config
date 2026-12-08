@@ -12,7 +12,10 @@ ShellRoot {
         var defaults = {
             font: "Default Font", fontSize: 12,
             launcherWidth: 720, launcherHeight: 640, launcherItemRadius: 11,
-            launcherTitleY: 0, launcherTitleColor: "#ffffff",
+            launcherTitleX: 0, launcherTitleY: 0, launcherTitleColor: "#ffffff",
+            launcherSearchTextColor: "", launcherSearchTextX: 0, launcherSearchTextY: 0,
+            launcherNavigationHintsFont: "", launcherNavigationHintsColor: "",
+            launcherNavigationHintsTextX: 0, launcherNavigationHintsTextY: 0,
             launcherCrossSearchProjects: true, launcherCrossSearchRunHistory: true,
             launcherTabVisible: [true, true, true, true, true, true, true, true, true],
             launcherProjects: [],
@@ -83,8 +86,16 @@ ShellRoot {
             Test.same(expanded.fontSize, 16, "explicit legacy scalar is retained")
             Test.same(expanded.launcherWidth, 910, "explicit launcher width is retained")
             Test.same(expanded.launcherItemRadius, 11, "new launcher radius inherits current default")
+            Test.same(expanded.launcherTitleX, 0, "new launcher title X inherits current default")
             Test.same(expanded.launcherTitleY, 0, "new launcher title Y inherits current default")
             Test.same(expanded.launcherTitleColor, "#ffffff", "new launcher title color inherits current default")
+            Test.same(expanded.launcherSearchTextColor, "", "new launcher search color inherits theme fallback")
+            Test.same(expanded.launcherSearchTextX, 0, "new launcher search X inherits neutral position")
+            Test.same(expanded.launcherSearchTextY, 0, "new launcher search Y inherits neutral position")
+            Test.same(expanded.launcherNavigationHintsFont, "", "new launcher hints font inherits system UI font")
+            Test.same(expanded.launcherNavigationHintsColor, "", "new launcher hints color inherits theme fallback")
+            Test.same(expanded.launcherNavigationHintsTextX, 0, "new launcher hints X inherits neutral position")
+            Test.same(expanded.launcherNavigationHintsTextY, 0, "new launcher hints Y inherits neutral position")
         })
 
         Test.runCase("new nested module and geometry values inherit while old values survive", function() {

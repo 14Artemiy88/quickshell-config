@@ -85,7 +85,7 @@ ShellRoot {
                        "settings UI binds project rows to the canonical Config model")
             Test.check(config.indexOf('import "js/settings/SettingsLauncherProjects.js" as LauncherProjects') >= 0,
                        "Config imports the canonical projects model")
-            Test.check(config.indexOf("property var launcherProjects: LauncherProjects.defaults()") >= 0,
+            Test.check(config.indexOf("property var launcherProjects: SettingsDefaults.value(\"launcherProjects\")") >= 0,
                        "Config initializes projects from canonical model defaults")
             Test.check(defaults.indexOf("launcherProjects: LauncherProjects.defaults()") >= 0,
                        "settings defaults use the canonical projects model")

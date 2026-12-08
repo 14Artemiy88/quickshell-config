@@ -22,11 +22,15 @@ Item {
     property string targetProperty: ""
     property var settingsObject: null
     property bool saveOnEdit: false
+    property string externalValueRevision: ""
+    property string lastCommittedValue: ""
+    property bool initialized: false
     property int labelWidth: 210
     property int fieldWidth: 160
     property int fieldHeight: 30
     property int fieldFontSize: 11
     property bool compact: false
+    property bool showResetButton: true
     property string placeholderText: "Системный шрифт"
     property string resetTooltip: "Сбросить на системный шрифт"
     readonly property bool pointerHovered: field.pointerHovered
@@ -34,7 +38,7 @@ Item {
     signal valueEdited(string value)
 
     width: root.compact
-        ? root.fieldWidth + 8 + 30
+        ? root.fieldWidth + (root.showResetButton ? 8 + 30 : 0)
         : (parent ? parent.width : root.labelWidth + 8 + root.fieldWidth + 8 + 30)
     height: root.fieldHeight
 
@@ -52,6 +56,7 @@ Item {
             root.targetObject[root.targetProperty] = family
 
         field.text = family
+        root.lastCommittedValue = family
         root.valueEdited(family)
 
         if (
@@ -62,6 +67,23 @@ Item {
             root.settingsObject.save()
         }
     }
+
+    function syncFromValue() {
+        if (!root.initialized) return
+        // The editor value is profile-backed. Always replace stale local text
+        // after Reset/profile changes, including while the field has focus.
+        var next = root.normalizedFamily(root.value)
+        field.text = next
+        root.lastCommittedValue = next
+    }
+
+    Component.onCompleted: {
+        root.lastCommittedValue = root.normalizedFamily(root.value)
+        root.initialized = true
+    }
+
+    onValueChanged: root.syncFromValue()
+    onExternalValueRevisionChanged: root.syncFromValue()
 
     SettingsSearchHighlight {
         anchors.fill: parent
@@ -109,11 +131,22 @@ Item {
                 when: !field.activeFocus
             }
 
-            onEditingFinished: root.commit(text)
+            onActiveFocusChanged: {
+                if (activeFocus) root.syncFromValue()
+            }
+
+            onEditingFinished: {
+                var next = root.normalizedFamily(text)
+                if (next !== root.lastCommittedValue)
+                    root.commit(next)
+                else
+                    field.text = root.normalizedFamily(root.value)
+            }
         }
 
         SettingsResetButton {
-            width: 30
+            visible: root.showResetButton
+            width: visible ? 30 : 0
             height: root.fieldHeight
             tooltip: root.resetTooltip
             actionAvailable: root.normalizedFamily(root.value) !== ""

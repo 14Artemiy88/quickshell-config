@@ -19,9 +19,6 @@ ShellRoot {
     FileView { id: section; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsNotificationsSection.qml"); blockLoading: true; printErrors: false }
     FileView { id: notifications; path: Qt.resolvedUrl("../../../components/notifications/Notifications.qml"); blockLoading: true; printErrors: false }
 
-    function has(source, token, label) {
-        Test.check(String(source).indexOf(token) >= 0, label || token)
-    }
 
     Component.onCompleted: {
         Test.begin()
@@ -33,16 +30,16 @@ ShellRoot {
             var persistText = persistence.text()
             var sectionText = section.text()
             var source = notifications.text()
-            has(configText, 'property string animationNotificationsVisibilityStyle: "fade"', "notification style defaults to fade")
-            has(defaultText, 'animationNotificationsVisibilityStyle: "fade"', "new profiles default to fade")
-            has(persistText, 'animationNotificationsVisibilityStyle: config.animationNotificationsVisibilityStyle', "notification style is persisted")
-            has(applySource.text(), 'allowedNotificationsVisibilityStyles = ["none", "fade", "slideLeft", "slideRight", "slideUp", "slideDown"]', "all six notification visibility styles are valid")
-            has(applySource.text(), "Config.animationNotificationsVisibilityStyle = notificationsVisibilityStyle", "valid notification style applies to Config")
-            has(resets.text(), "animationNotificationsVisibilityStyle", "visibility style participates in reset")
-            has(navigation.text(), "animationNotificationsVisibilityStyle", "visibility style participates in dirty/search state")
-            has(sectionText, 'model: ["Нет", "Плавное затухание", "Слева", "Справа", "Сверху", "Снизу"]', "UI exposes all six visibility labels")
-            has(sectionText, 'property var values: ["none", "fade", "slideLeft", "slideRight", "slideUp", "slideDown"]', "UI values map to all six styles")
-            has(sectionText, "root.settings.save()", "visibility changes save settings")
+            Test.includesText(configText, 'property string animationNotificationsVisibilityStyle: SettingsDefaults.value("animationNotificationsVisibilityStyle")', "notification style defaults to fade")
+            Test.includesText(defaultText, 'animationNotificationsVisibilityStyle: "fade"', "new profiles default to fade")
+            Test.includesText(persistText, 'animationNotificationsVisibilityStyle: config.animationNotificationsVisibilityStyle', "notification style is persisted")
+            Test.includesText(applySource.text(), 'allowedNotificationsVisibilityStyles = ["none", "fade", "slideLeft", "slideRight", "slideUp", "slideDown"]', "all six notification visibility styles are valid")
+            Test.includesText(applySource.text(), "Config.animationNotificationsVisibilityStyle = notificationsVisibilityStyle", "valid notification style applies to Config")
+            Test.includesText(resets.text(), "animationNotificationsVisibilityStyle", "visibility style participates in reset")
+            Test.includesText(navigation.text(), "animationNotificationsVisibilityStyle", "visibility style participates in dirty/search state")
+            Test.includesText(sectionText, 'model: ["Нет", "Плавное затухание", "Слева", "Справа", "Сверху", "Снизу"]', "UI exposes all six visibility labels")
+            Test.includesText(sectionText, 'property var values: ["none", "fade", "slideLeft", "slideRight", "slideUp", "slideDown"]', "UI values map to all six styles")
+            Test.includesText(sectionText, "root.settings.save()", "visibility changes save settings")
             var runtimeTokens = [
                 "readonly property string notificationCardAnimationStyle:", "readonly property int notificationCardVisibilityDuration:",
                 "function startNotificationEntry()", "ListView.onAdd: card.startNotificationEntry()", "NotificationAnimation.effectiveStyle(",
@@ -50,10 +47,10 @@ ShellRoot {
                 "property: \"transitionProgress\"", "opacity: animatedOpacity", "NotificationAnimation.opacityForProgress(",
                 "NotificationAnimation.motionOffsetXForProgress(", "NotificationAnimation.motionOffsetYForProgress(",
                 "ListView.onRemove: card.startNotificationExit(\"listview-remove\")", "ListView.delayRemove = true",
-                "ListView.delayRemove = false", "root.activeNotificationExitCount += 1", "expirationTimer.stop()"
+                "ListView.delayRemove = false", "root.activeNotificationExitCount += 1", "root.isBulkDismissNotification(notification)"
             ]
             for (var ti = 0; ti < runtimeTokens.length; ++ti)
-                has(source, runtimeTokens[ti], "notification animation runtime: " + runtimeTokens[ti])
+                Test.includesText(source, runtimeTokens[ti], "notification animation runtime: " + runtimeTokens[ti])
             Test.check(source.indexOf("populate: Transition {") < 0 && source.indexOf("add: Transition {") < 0 && source.indexOf("remove: Transition {") < 0,
                        "card entry/exit are delegate-owned rather than duplicate ListView transitions")
 
@@ -116,22 +113,22 @@ ShellRoot {
             var runtime = notifications.text()
             for (var i = 0; i < 4; ++i) {
                 var source = [configText, defaultText, persistText, applyText][i]
-                has(source, "animationNotificationsMorphDuration", "morph duration is declared in Config/defaults/persistence/apply")
-                has(source, "animationNotificationsMorphProfile", "morph profile is declared in Config/defaults/persistence/apply")
+                Test.includesText(source, "animationNotificationsMorphDuration", "morph duration is declared in Config/defaults/persistence/apply")
+                Test.includesText(source, "animationNotificationsMorphProfile", "morph profile is declared in Config/defaults/persistence/apply")
             }
-            has(configText, 'animationNotificationsMorphDuration: 180', "Config morph duration default")
-            has(configText, 'animationNotificationsMorphProfile: "ease-in-out"', "Config morph profile default")
-            has(defaultText, 'animationNotificationsMorphDuration: 180', "profile morph duration default")
-            has(defaultText, 'animationNotificationsMorphProfile: "ease-in-out"', "profile morph profile default")
-            has(applyText, 'Math.max(0, Math.min(5000, Math.round(notificationsMorphDuration)))', "morph duration clamps to 0..5000ms")
-            has(applyText, 'applyMorphProfile(Config, o, "animationNotificationsMorphProfile")', "morph curve normalizes during settings load")
-            has(profileText, 'notifications: ["notifications", "animationNotifications"]', "Notifications profile scope includes animation")
-            has(registryText, 'subTabs: ["Поведение", "Внешний вид", "Размещение", "Анимация"]', "Notifications registry exposes Animation subtab")
-            has(navText, '{ keys: ["animationNotificationsMorphDuration", "animationNotificationsMorphProfile", "animationNotificationsVisibilityStyle", "animationNotificationsVisibilityProfile"] }', "Animation subtab has independent dirty keys")
-            has(uiText, "SettingsAnimationGroup {", "Animation controls use shared SettingsAnimationGroup")
-            has(uiText, "currentPageSubTabIndex === 3", "Animation controls occupy the fourth subtab")
-            has(uiText, "onDurationEdited:", "duration edits are wired")
-            has(uiText, "onProfileEdited:", "profile edits are wired")
+            Test.includesText(configText, 'animationNotificationsMorphDuration: 180', "Config morph duration default")
+            Test.includesText(configText, 'animationNotificationsMorphProfile: "ease-in-out"', "Config morph profile default")
+            Test.includesText(defaultText, 'animationNotificationsMorphDuration: 180', "profile morph duration default")
+            Test.includesText(defaultText, 'animationNotificationsMorphProfile: "ease-in-out"', "profile morph profile default")
+            Test.includesText(applyText, 'Math.max(0, Math.min(5000, Math.round(notificationsMorphDuration)))', "morph duration clamps to 0..5000ms")
+            Test.includesText(applyText, 'applyMorphProfile(Config, o, "animationNotificationsMorphProfile")', "morph curve normalizes during settings load")
+            Test.includesText(profileText, 'notifications: ["notifications", "animationNotifications"]', "Notifications profile scope includes animation")
+            Test.includesText(registryText, 'subTabs: ["Поведение", "Внешний вид", "Размещение", "Анимация"]', "Notifications registry exposes Animation subtab")
+            Test.includesText(navText, '{ keys: ["animationNotificationsMorphDuration", "animationNotificationsMorphProfile", "animationNotificationsVisibilityStyle", "animationNotificationsVisibilityProfile"] }', "Animation subtab has independent dirty keys")
+            Test.includesText(uiText, "SettingsAnimationGroup {", "Animation controls use shared SettingsAnimationGroup")
+            Test.includesText(uiText, "currentPageSubTabIndex === 3", "Animation controls occupy the fourth subtab")
+            Test.includesText(uiText, "onDurationEdited:", "duration edits are wired")
+            Test.includesText(uiText, "onProfileEdited:", "profile edits are wired")
             var config = { animationNotificationsMorphDuration: 180, animationNotificationsMorphProfile: "expressive", normalizeAnimationProfile: Curves.normalizeProfile }
             ApplyBehaviour.apply(config, { animationNotificationsMorphDuration: 240, animationNotificationsMorphProfile: "none" })
             Test.same(config.animationNotificationsMorphDuration, 240, "valid morph duration applies")
@@ -143,10 +140,10 @@ ShellRoot {
             Test.check(Profiles.profileSavePathMatches({}, "notifications", null, ["animationNotificationsMorphDuration"]), "Notifications page save scope includes morph duration")
             Test.check(Profiles.modulePathMatches(["animationNotificationsMorphProfile"], "notifications"), "module reset scope includes morph profile")
             Test.same(Profiles.profileSavePathMatches({}, "notifications", null, ["notificationsCardWidth"]), false, "moved module width is not saved on Notifications page")
-            has(runtime, "notificationTransitionDuration: Config.animationDurationForProfile(", "card transition duration uses the configured profile")
-            has(runtime, "ListView.onAdd: card.startNotificationEntry()", "notification entries are animated by their delegate")
-            has(runtime, "ListView.delayRemove = true", "exit animation retains the delegate until completion")
-            has(runtime, "ListView.delayRemove = false", "delegate is released after exit animation")
+            Test.includesText(runtime, "notificationTransitionDuration: Config.animationDurationForProfile(", "card transition duration uses the configured profile")
+            Test.includesText(runtime, "ListView.onAdd: card.startNotificationEntry()", "notification entries are animated by their delegate")
+            Test.includesText(runtime, "ListView.delayRemove = true", "exit animation retains the delegate until completion")
+            Test.includesText(runtime, "ListView.delayRemove = false", "delegate is released after exit animation")
             Test.check(runtime.indexOf("populate: Transition {") < 0 && runtime.indexOf("add: Transition {") < 0 && runtime.indexOf("remove: Transition {") < 0,
                        "entry/exit transitions are not duplicated at ListView level")
         })
@@ -159,21 +156,21 @@ ShellRoot {
             var blur = blurStart >= 0 && blurEnd > blurStart ? source.substring(blurStart, blurEnd) : ""
             var blurTokens = ["Settings.moduleBlurEnabled.notifications === true", "? notificationList", "root.notificationBlurRegionActive", "root.layoutEditMode ? layoutEditPreview : null", " : null"]
             for (var bi = 0; bi < blurTokens.length; ++bi)
-                has(blur, blurTokens[bi], "blur region contract: " + blurTokens[bi])
+                Test.includesText(blur, blurTokens[bi], "blur region contract: " + blurTokens[bi])
             Test.check(blur.indexOf("activeNotificationExitCount > 0") < 0, "exit-only delegates do not prolong blur lifetime")
             Test.check(blur.indexOf(" : layoutEditPreview") < 0, "idle hidden preview is not a blur target")
             var displacedStart = source.indexOf("displaced: Transition {")
             var displacedEnd = source.indexOf("\n                }", displacedStart)
             var displaced = displacedStart >= 0 && displacedEnd > displacedStart ? source.substring(displacedStart, displacedEnd) : ""
-            has(displaced, 'property: "y"', "queue reflow animates vertical displacement")
-            has(displaced, "duration: root.notificationCardVisibilityDuration", "queue reflow uses effective visibility duration")
+            Test.includesText(displaced, 'property: "y"', "queue reflow animates vertical displacement")
+            Test.includesText(displaced, "duration: root.notificationCardVisibilityDuration", "queue reflow uses effective visibility duration")
             Test.check(displaced.indexOf("duration: root.notificationTransitionDuration") < 0, "queue reflow does not use profile-only duration")
-            has(source, "readonly property int notificationCardVisibilityDuration:", "effective card visibility duration exists")
-            has(source, "NotificationAnimation.visibilityDuration(", "effective duration uses the shared helper")
+            Test.includesText(source, "readonly property int notificationCardVisibilityDuration:", "effective card visibility duration exists")
+            Test.includesText(source, "NotificationAnimation.visibilityDuration(", "effective duration uses the shared helper")
             var activeStart = source.indexOf("readonly property bool notificationBlurRegionActive:")
             var activeEnd = source.indexOf("readonly property int layoutPreviewHeight", activeStart)
             var activeBlock = activeStart >= 0 && activeEnd > activeStart ? source.substring(activeStart, activeEnd) : ""
-            has(activeBlock, "visibleNotificationCount > 0", "blur remains while visible notifications exist")
+            Test.includesText(activeBlock, "visibleNotificationCount > 0", "blur remains while visible notifications exist")
             Test.check(activeBlock.indexOf("activeNotificationExitCount") < 0, "exit retention does not keep blur active")
             Test.same(Animation.visibilityDuration("none", 180), 0, "none style disables queue reflow duration")
             Test.same(Animation.visibilityDuration("fade", 0), 0, "zero duration disables queue reflow")

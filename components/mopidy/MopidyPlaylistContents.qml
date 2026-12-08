@@ -53,13 +53,15 @@ Column {
         height: 22
         spacing: 4
 
-        Text {
+        Primitives.StyledText {
+                       styleId: "mopidyAlbumFont"
             width: Math.max(0, parent.width - 56)
             height: parent.height
             text: controller.playlistsBusy ? "Загрузка…"
                 : (controller.playlistContentMoveBusy ? "Сохранение порядка…" : controller.playlistTitle)
-            color: Config.accent
+            color: String(Config.mopidyAlbumColor || "").trim().length > 0 ? Config.mopidyAlbumColor : Config.accent
             font.family: Config.mopidyAlbumFont
+            transform: Translate { x: Config.mopidyAlbumX; y: Config.mopidyAlbumY }
             font.pixelSize: Config.uiFontSize(controller.mopidyFontSize(Config.mopidyAlbumFontSize))
             font.bold: Config.mopidyAlbumBold
             elide: Text.ElideRight
@@ -69,10 +71,13 @@ Column {
         MopidyWidgets.MopidyHoverIcon {
             width: 24
             height: parent.height
+            visible: Config.mopidyShowAddIcon
             iconText: Config.mopidyAddIcon
             accessibleName: "Добавить треки в плейлист"
             iconSize: Config.mopidyAddIconSize
-            baseColor: Config.mopidyControlIconColor
+            iconX: Config.mopidyAddIconX
+            iconY: Config.mopidyAddIconY
+            baseColor: Config.mopidyAddIconColor || Config.mopidyControlIconColor
             enabledState: !controller.playlistsBusy && !controller.playlistContentMoveBusy
                 && !controller.playlistContentActionBusy && !controller.addingToPlaylist
                 && !controller.playlistContentReorderDragging && !!controller.playlistUri
@@ -82,10 +87,13 @@ Column {
         MopidyWidgets.MopidyHoverIcon {
             width: 24
             height: parent.height
-            iconText: ""
+            visible: Config.mopidyShowPlaylistRenameIcon
+            iconText: Config.mopidyPlaylistRenameIcon
             accessibleName: "Переименовать плейлист"
-            iconSize: Config.fontSize
-            baseColor: Config.mopidyControlIconColor
+            iconSize: Config.mopidyPlaylistRenameIconSize
+            iconX: Config.mopidyPlaylistRenameIconX
+            iconY: Config.mopidyPlaylistRenameIconY
+            baseColor: Config.mopidyPlaylistRenameIconColor || Config.mopidyAddIconColor || Config.mopidyControlIconColor
             enabledState: !controller.playlistsBusy && !controller.playlistContentMoveBusy
                 && !controller.playlistContentActionBusy && !controller.playlistContentReorderDragging
                 && !!controller.playlistUri
@@ -95,10 +103,13 @@ Column {
         MopidyWidgets.MopidyHoverIcon {
             width: 24
             height: parent.height
-            iconText: ""
+            visible: Config.mopidyShowPlaylistHeaderDeleteIcon
+            iconText: Config.mopidyPlaylistHeaderDeleteIcon
             accessibleName: "Удалить плейлист"
-            iconSize: Config.fontSize
-            baseColor: Config.mopidyControlIconColor
+            iconSize: Config.mopidyPlaylistHeaderDeleteIconSize
+            iconX: Config.mopidyPlaylistHeaderDeleteIconX
+            iconY: Config.mopidyPlaylistHeaderDeleteIconY
+            baseColor: Config.mopidyPlaylistHeaderDeleteIconColor || Config.mopidyAddIconColor || Config.mopidyControlIconColor
             enabledState: !controller.playlistsBusy && !controller.playlistContentMoveBusy
                 && !controller.playlistContentActionBusy && !controller.playlistContentReorderDragging
                 && !!controller.playlistUri
@@ -139,27 +150,31 @@ Column {
             readonly property int playlistMoveWidth: controller.playlistItems.length > 1 ? 30 : 0
             readonly property int playlistDeleteWidth: Config.mopidyShowPlaylistDeleteIcon ? 33 : 0
 
-            Text {
+            Primitives.StyledText {
+                       styleId: "mopidyTrackFont"
                 x: 5
                 width: Math.max(0, parent.width - 5 - playlistMoveWidth - playlistDeleteWidth - 43)
                 height: parent.height
                 text: modelData.name || "Без названия"
-                color: controller.hoverTextColor(playlistItemMouse.containsMouse, Config.text)
+                color: String(Config.mopidyTrackColor || "").trim().length > 0 ? Config.mopidyTrackColor : controller.hoverTextColor(playlistItemMouse.containsMouse, Config.text)
                 font.family: Config.mopidyTrackFont
+                transform: Translate { x: Config.mopidyTrackX; y: Config.mopidyTrackY }
                 font.pixelSize: Config.uiFontSize(controller.mopidyFontSize(Config.mopidyTrackFontSize))
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
             }
 
-            Text {
+            Primitives.StyledText {
+                       styleId: "mopidyDurationFont"
                 readonly property int rightControlGap: playlistMoveWidth > 0 || Config.mopidyShowPlaylistDeleteIcon ? 2 : 0
                 anchors.right: playlistMoveWidth > 0 ? playlistContentMoveButtons.left : (Config.mopidyShowPlaylistDeleteIcon ? playlistContentDeleteButton.left : parent.right)
                 anchors.rightMargin: 1 + rightControlGap
                 anchors.verticalCenter: parent.verticalCenter
                 width: 38
                 text: controller.formatDuration(modelData.duration)
-                color: controller.hoverTextColor(playlistItemMouse.containsMouse, Config.textMuted)
+                color: String(Config.mopidyDurationColor || "").trim().length > 0 ? Config.mopidyDurationColor : controller.hoverTextColor(playlistItemMouse.containsMouse, Config.textMuted)
                 font.family: Config.mopidyDurationFont
+                transform: Translate { x: Config.mopidyDurationX; y: Config.mopidyDurationY }
                 font.pixelSize: Config.uiFontSize(controller.mopidyFontSize(Config.mopidyDurationFontSize))
                 horizontalAlignment: Text.AlignRight
             }
@@ -225,7 +240,7 @@ Column {
                     width: Math.max(1, implicitWidth)
                     height: Math.max(1, implicitHeight)
                     text: Config.mopidyPlaylistDeleteIcon
-                    color: controller.playlistDeleteIconColor(playlistContentDeleteButton.hovered)
+                    color: controller.playlistDeleteIconColor(playlistContentDeleteButton.hovered, Config.mopidyPlaylistDeleteIconColor || Config.mopidyControlIconColor)
                     font.family: Config.font
                     font.pixelSize: Config.uiFontSize(Config.mopidyPlaylistDeleteIconSize)
                     horizontalAlignment: Text.AlignHCenter

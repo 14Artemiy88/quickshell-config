@@ -31,6 +31,7 @@ ShellRoot {
         Test.runCase("Dashboard action scope remains separate from Settings and shell-only defaults", function() {
             Test.same(HotkeyRegistry.contextFor("dashboard.openNotificationHistory"), "dashboard", "history action uses Dashboard context")
             Test.same(HotkeyRegistry.contextFor("dashboard.backOrClose"), "dashboard", "back/close action uses Dashboard context")
+            Test.same(HotkeyRegistry.sequenceFor({}, "dashboard.backOrClose"), "Esc", "Escape is the default Dashboard back/close binding")
             Test.same(HotkeyRegistry.contextFor("settings.close"), "settings", "Settings close uses Settings context")
             Test.same(HotkeyRegistry.contextsOverlap("dashboard", "settings"), false, "Dashboard and Settings may reuse context-specific bindings")
             Test.same(HotkeyRegistry.contextsOverlap("dashboard", "shell"), false,
@@ -45,10 +46,30 @@ ShellRoot {
             Test.check(!!hotkeysPage, "Hotkeys page metadata is registered")
             Test.same(hotkeysPage.groupId, "general", "Hotkeys page remains in General folder")
             Test.same(SettingsPageRegistry.saveScopeForPageId("hotkeys", 0), "hotkeys", "Hotkeys page retains its save scope")
-            Test.check(managerSource.text().indexOf("dashboard.openNotificationHistory") >= 0,
+            var managerText = managerSource.text()
+            Test.check(managerText.indexOf("dashboard.openNotificationHistory") >= 0,
                        "HotkeyManager knows the notification-history action")
-            Test.check(managerSource.text().indexOf("dashboard.toggleCardEditMode") >= 0,
+            Test.check(managerText.indexOf("dashboard.toggleCardEditMode") >= 0,
                        "HotkeyManager knows the card-edit action")
+            var settingsContextStart = managerText.indexOf("function inSettingsContext()")
+            var dashboardContextStart = managerText.indexOf("function inDashboardContext()")
+            var launcherContextStart = managerText.indexOf("function inLauncherContext()")
+            var settingsContext = managerText.slice(settingsContextStart, dashboardContextStart)
+            var dashboardContext = managerText.slice(dashboardContextStart, launcherContextStart)
+            Test.check(settingsContext.indexOf("!shellHost.dashboardVisible") >= 0,
+                       "Settings shortcuts yield while Dashboard is the active overlay")
+            Test.check(dashboardContext.indexOf("shellHost.settingsVisible") < 0,
+                       "Dashboard shortcuts remain active while Settings is retained underneath")
+            Test.check(dashboardContext.indexOf("dashboardHost.open") >= 0,
+                       "Dashboard shortcut ownership still requires the Dashboard to be open")
+            var backRouteStart = managerText.indexOf('case "dashboard.backOrClose":')
+            var backRouteEnd = managerText.indexOf('case "dashboard.toggleCardEditMode":', backRouteStart)
+            var backRoute = managerText.slice(backRouteStart, backRouteEnd)
+            Test.check(backRoute.indexOf("dashboardHost.historyViewActive") >= 0
+                       && backRoute.indexOf("dashboardHost.historyViewActive = false") >= 0,
+                       "Escape returns from notification history to Dashboard")
+            Test.check(backRoute.indexOf("shellHost.dashboardVisible = false") >= 0,
+                       "Escape closes Dashboard after leaving notification history")
             Test.check(hotkeySettingsSource.text().indexOf("dashboard.openNotificationHistory") >= 0,
                        "Settings expose the history shortcut")
             Test.check(hotkeySettingsSource.text().indexOf("dashboard.toggleCardEditMode") >= 0,

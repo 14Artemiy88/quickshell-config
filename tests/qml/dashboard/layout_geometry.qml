@@ -37,6 +37,58 @@ ShellRoot {
             Test.same(DashboardCards.resolveDashboardLayout([], "auto", 800, {}, 8).kind, "empty", "empty selection has explicit empty state")
         })
 
+        Test.runCase("Dashboard lead span adapts when the visible card count changes", function() {
+            var fiveCards = [
+                { id: "today" }, { id: "system" }, { id: "network" },
+                { id: "weather" }, { id: "media" }
+            ]
+            var fiveCardLayout = DashboardCards.resolveDashboardLayout(fiveCards, "two", 560, {}, 8)
+            Test.same(fiveCardLayout.kind, "wide-lead-horizontal", "all five cards use the wide lead Bento")
+            Test.same(fiveCardLayout.lead.length, 1, "five-card composition has one full-width lead")
+            Test.same(fiveCardLayout.peers.length, 4, "five-card peers split evenly into two columns")
+            var fivePeerColumns = DashboardCards.wideLeadPeerColumns(fiveCardLayout.peers, {}, 8)
+            Test.same(fivePeerColumns.left.length, 2, "five-card Bento keeps two peers in the left stack")
+            Test.same(fivePeerColumns.right.length, 2, "five-card Bento keeps two peers in the right stack")
+
+            var fourCards = fiveCards.slice(0, 4)
+            var fourCardLayout = DashboardCards.resolveDashboardLayout(fourCards, "two", 560, {}, 8)
+            Test.same(fourCardLayout.kind, "balanced", "removing one card removes the full-width lead")
+            Test.same(fourCardLayout.left.length + fourCardLayout.right.length, 4, "four visible cards are split across both columns")
+            Test.same(fourCardLayout.left.length, 2, "four-card layout fills the left column evenly")
+            Test.same(fourCardLayout.right.length, 2, "four-card layout fills the right column evenly")
+            Test.same(fourCardLayout.lead.length + fourCardLayout.peers.length, 0, "four-card layout has no stale lead or peer model")
+            var fourIds = fourCardLayout.left.concat(fourCardLayout.right).map(function(item) { return item.id }).sort()
+            Test.deepSame(fourIds, ["network", "system", "today", "weather"], "four-card layout preserves the exact visible selection")
+
+            var restoredLayout = DashboardCards.resolveDashboardLayout(fiveCards, "two", 560, {}, 8)
+            Test.same(restoredLayout.kind, "wide-lead-horizontal", "adding the fifth card restores the Bento lead")
+        })
+
+        Test.runCase("Dashboard Media progress remains bounded beside long track metadata", function() {
+            var dashboard = dashboardSource.text()
+            var compactStart = dashboard.indexOf("// Compact wide Media:")
+            var compactEnd = dashboard.indexOf("// Wide System lead:", compactStart)
+            var compactMedia = compactStart >= 0 && compactEnd > compactStart
+                ? dashboard.slice(compactStart, compactEnd) : ""
+            var expandedStart = dashboard.indexOf("// Wide Media lead separates track identity")
+            var expandedEnd = dashboard.indexOf("HoverHandler {", expandedStart)
+            var expandedMedia = expandedStart >= 0 && expandedEnd > expandedStart
+                ? dashboard.slice(expandedStart, expandedEnd) : ""
+
+            Test.check(compactMedia.indexOf("Layout.minimumWidth: 0") >= 0,
+                       "compact wide Media grid permits its columns to shrink")
+            Test.check(compactMedia.indexOf("Layout.minimumWidth: 36") >= 0,
+                       "compact seek track retains a useful minimum hit width")
+            Test.check(compactMedia.indexOf("wrapMode: Text.WrapAtWordBoundaryOrAnywhere") >= 0,
+                       "compact track metadata wraps even when a title has no spaces")
+            Test.check(expandedMedia.indexOf("Layout.minimumWidth: 0") >= 0,
+                       "expanded Media columns do not inherit long text as a minimum width")
+            Test.check(expandedMedia.indexOf("Layout.minimumWidth: 36") >= 0,
+                       "expanded seek track retains a useful minimum hit width")
+            Test.check(expandedMedia.indexOf("wrapMode: Text.WrapAtWordBoundaryOrAnywhere") >= 0,
+                       "expanded track metadata can break long unspaced titles")
+        })
+
         Test.runCase("Dashboard card sizes and balanced columns preserve all visible IDs", function() {
             var sizes = DashboardCards.normalizeCardSizes({ today: "expanded", media: "expanded", system: "bad" })
             Test.same(DashboardCards.cardHeight("today", sizes), 208, "expanded Today card uses expanded height")
@@ -75,6 +127,6 @@ ShellRoot {
             Test.check(dashboardSource.text().indexOf("DashboardCards.resolveDashboardLayout(") >= 0, "Dashboard consumes the shared layout resolver")
         })
 
-        Test.finish("dashboard-layout-geometry", 5)
+        Test.finish("dashboard-layout-geometry", 7)
     }
 }

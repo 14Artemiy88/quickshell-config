@@ -7,7 +7,7 @@ CONFIG="$ROOT/Config.qml"; DEFAULTS="$ROOT/js/settings/SettingsDefaults.js"
 SETTINGS_DIR="$ROOT/components/settings"; APPLY_DIR="$ROOT/js/settings"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 qsw_extract_brace_block "$PERSISTENCE" 'function snapshotObject(owner, config)' > "$TMP/snapshot.js"
-qsw_extract_brace_block "$PERSISTENCE" 'function payloadObject(owner, config)' > "$TMP/payload.js"
+qsw_extract_brace_block "$PERSISTENCE" 'function payloadObject(owner, config, currentSnapshot)' > "$TMP/payload.js"
 sed -n '/var colorNames[[:space:]]*=/,/]/p' "$METADATA" > "$TMP/colors.js"
 cat "$APPLY_DIR"/SettingsApply*.js > "$TMP/apply.js"
 # Keep the original audit's exact field families: direct config reads in the
@@ -23,6 +23,49 @@ grep -RhoE 'Config\.[A-Za-z_][A-Za-z_0-9]*[[:space:]]*=' "$SETTINGS_DIR" --inclu
   if grep -Fq 'weatherWindDirectionKeys' "$TMP/apply.js"; then
     for direction in Calm N NE E SE S SW W NW; do
       for suffix in Icon Font; do printf 'weatherWind%s%s\n' "$direction" "$suffix"; done
+    done
+  fi
+  if grep -Fq 'mopidyTextStyleRoles' "$TMP/apply.js"; then
+    for role in mopidyAlbum mopidyTrack mopidyArtist mopidyDuration mopidyStatus mopidyVolumePercent; do
+      for suffix in Color X Y; do printf '%s%s\n' "$role" "$suffix"; done
+    done
+  fi
+  if grep -Fq 'mopidyBrowserAndPlaylistIconRoles' "$TMP/apply.js"; then
+    for role in mopidyBrowseParentIcon mopidyBrowseFolderIcon mopidyBrowseTrackIcon mopidyPlaylistRenameIcon mopidyPlaylistHeaderDeleteIcon; do
+      for suffix in Size X Y; do printf '%s%s\n' "$role" "$suffix"; done
+      printf 'mopidyShow%s\n' "${role#mopidy}"
+    done
+  fi
+  if grep -Fq 'weatherTextRoles' "$TMP/apply.js"; then
+    for role in Temperature Comfort WindSpeed WindUnit Pressure PressureUnit Description; do
+      for suffix in Font Color; do printf 'weatherNow%s%s\n' "$role" "$suffix"; done
+    done
+  fi
+  if grep -Fq 'weatherForecastTextRoles' "$TMP/apply.js"; then
+    for role in weatherHourlyDay weatherHourlyTemp weatherDailyDay weatherDailyHighTemp weatherDailyLowTemp; do
+      for suffix in Font Color; do printf '%s%s\n' "$role" "$suffix"; done
+    done
+  fi
+  if grep -Fq 'weatherPlaceholderRoles' "$TMP/apply.js"; then
+    for role in weatherPlaceholderMessage weatherPlaceholderButton; do
+      for suffix in Font Color; do printf '%s%s\n' "$role" "$suffix"; done
+    done
+  fi
+  if grep -Fq 'networkTextRoles' "$TMP/apply.js"; then
+    for role in networkUploadText networkDownloadText; do
+      for suffix in Font FontSize Color X Y; do printf '%s%s\n' "$role" "$suffix"; done
+    done
+  fi
+  if grep -Fq 'var compactModePrefixes' "$TMP/apply.js"; then
+    for prefix in volumeOsd playerOsd notificationsDndOsd; do
+      printf '%sCompactMode\n' "$prefix"
+    done
+  fi
+  if grep -Fq 'var osdIndicatorPrefixes' "$TMP/apply.js"; then
+    for prefix in volumeOsd playerOsd notificationsDndOsd; do
+      for suffix in ShowTimeoutIndicator TimeoutIndicatorColor TimeoutIndicatorStyle TimeoutIndicatorDirection TimeoutBackgroundMode TimeoutBackgroundDirection; do
+        printf '%s%s\n' "$prefix" "$suffix"
+      done
     done
   fi
 } | sort -u > "$TMP/loadable"

@@ -7,9 +7,10 @@ NAV="$ROOT/components/settings/SettingsNavigation.qml"
 fail() { echo "Settings navigation folder card: FAIL: $*" >&2; exit 1; }
 [[ -f "$FOLDER" ]] || fail 'folder primitive is missing'
 for fragment in \
-  'visible: !root.collapsed || navigationItems.height > 0.5' \
+  'visible: true' \
   'anchors.fill: parent' \
   'border.width: Config.cardBordersEnabled ? 1 : 0' \
+  'rotation: root.collapsed ? 0 : 180' \
   'radius: Config.scaledCornerRadius(Config.frameRadius)' \
   'spacing: 2' \
   'root.collapsed ? root.width : root.expandedContentWidth' \

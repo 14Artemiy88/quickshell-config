@@ -9,6 +9,7 @@ Column {
     property string profile: "ease-out"
     property string label: "Кривая сглаживания"
     property int labelWidth: 210
+    property string descriptionText: ""
     property string searchId: ""
     property string searchLabel: ""
     property string searchKeywords: ""
@@ -76,9 +77,10 @@ Column {
     SettingsDescription {
         width: parent.width
         wrapMode: Text.WordWrap
-        text: root.customBezierVisible
-            ? "CSS cubic-bezier(x1, y1, x2, y2). X1 и X2 находятся в диапазоне от 0 до 1; Y1 и Y2 могут выходить за эти границы и создавать эффект перелёта."
-            : "CSS-функция «" + root.selectedProfileOption + "» применяется к движению модуля при открытии и закрытии."
+        text: root.descriptionText !== "" ? root.descriptionText
+            : (root.customBezierVisible
+                ? "CSS cubic-bezier(x1, y1, x2, y2). X1 и X2 находятся в диапазоне от 0 до 1; Y1 и Y2 могут выходить за эти границы и создавать эффект перелёта."
+                : "CSS-функция «" + root.selectedProfileOption + "» применяется к движению модуля при открытии и закрытии.")
     }
 
     SettingsRow {

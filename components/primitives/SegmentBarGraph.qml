@@ -45,17 +45,40 @@ Item {
                         : 0)
                 height: barRow.height
 
+                // Keep the fill at its full calculated size. Rectangle borders
+                // are painted inside their own bounds, so the outline gets a
+                // separate, expanded rectangle whose inner edge meets the fill.
+                readonly property real renderedBarWidth: root.barWidthRatio > 0
+                    ? Math.max(1, Math.round(width * root.barWidthRatio))
+                    : root.barWidth
+                readonly property real renderedBarHeight: root.barHeightFor(value, parent.height)
+                readonly property real renderedBarX: (width - renderedBarWidth) / 2
+                readonly property real renderedBarY: root.direction === "up"
+                    ? height - renderedBarHeight : 0
+                readonly property real outlineExpansion: Math.max(0, root.barBorderWidth)
+                readonly property bool renderedBarVisible: !root.hideZeroBars || renderedBarHeight > 0
+
                 Rectangle {
-                    width: root.barWidthRatio > 0
-                        ? Math.max(1, Math.round(parent.width * root.barWidthRatio))
-                        : root.barWidth
-                    height: root.barHeightFor(value, parent.height)
-                    visible: !root.hideZeroBars || height > 0
-                    x: (parent.width - width) / 2
-                    y: root.direction === "up" ? parent.height - height : 0
+                    id: barFill
+                    x: parent.renderedBarX
+                    y: parent.renderedBarY
+                    width: parent.renderedBarWidth
+                    height: parent.renderedBarHeight
+                    visible: parent.renderedBarVisible
                     color: root.barColor
+                }
+
+                Rectangle {
+                    id: barOutline
+                    x: parent.renderedBarX - parent.outlineExpansion
+                    y: parent.renderedBarY - parent.outlineExpansion
+                    width: parent.renderedBarWidth + parent.outlineExpansion * 2
+                    height: parent.renderedBarHeight + parent.outlineExpansion * 2
+                    visible: parent.renderedBarVisible && parent.outlineExpansion > 0
+                    color: "transparent"
                     border.color: root.barBorderColor
-                    border.width: root.barBorderWidth
+                    border.width: parent.outlineExpansion
+                    z: 1
                 }
             }
         }

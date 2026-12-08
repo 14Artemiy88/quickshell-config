@@ -11,7 +11,7 @@ apply="$ROOT/js/settings/SettingsApplyTimerPlayer.js"
 resets="$ROOT/js/settings/SettingsResets.js"
 
 # The option is opt-in to preserve the current per-row adaptive spacing by default.
-grep -Fq 'property bool timerCommentAlignFurthest: false' "$config" || fail 'Config default missing'
+grep -Fq 'property bool timerCommentAlignFurthest: SettingsDefaults.value("timerCommentAlignFurthest")' "$config" || fail 'Config default missing'
 grep -Fq 'timerCommentAlignFurthest: false' "$defaults" || fail 'settings default missing'
 # Save/load/profile reset must carry the new field.
 grep -Fq 'timerCommentAlignFurthest: config.timerCommentAlignFurthest' "$persist" || fail 'snapshot persistence missing'

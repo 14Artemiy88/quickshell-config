@@ -14,14 +14,18 @@ Button {
     property color hoverColor: Config.accent
     property real cornerRadius: 4
     property string textFontFamily: Config.settingsFontFamily
+    property string textStyleId: ""
     readonly property string resolvedTextFontFamily: Config.resolveFontFamily(root.textFontFamily)
     property int textFontPixelSize: Config.settingsUiSize(11)
+    property real textOffsetX: 0
+    property real textOffsetY: 0
 
     hoverEnabled: true
     font.family: root.resolvedTextFontFamily
     font.pixelSize: Config.uiFontSize(root.textFontPixelSize)
 
-    contentItem: Text {
+    contentItem: StyledText {
+        styleId: root.textStyleId
         text: root.text
         color: root.hovered && root.hoverMode === "text" ? root.hoverColor : root.textColor
         font.family: root.resolvedTextFontFamily
@@ -29,6 +33,7 @@ Button {
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideNone
+        transform: Translate { x: root.textOffsetX; y: root.textOffsetY }
     }
 
     background: Rectangle {

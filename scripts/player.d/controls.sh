@@ -6,11 +6,11 @@ source "$PLAYER_SCRIPT_DIR/../mopidy/player_backend.sh"
 
 declare -r MPV_SOCKET="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/mpvsocket"
 declare -A PLAYER_COMMANDS=(
-    ["mpv"]='echo "{ \"command\": [\"cycle\", \"pause\"] }" | socat - "$MPV_SOCKET"'
-    ["org.telegram.desktop"]="playerctl -p \"%s\" play-pause"
-    ["plasma-browser-integration"]="playerctl -p %s play-pause"
-    ["spotify"]="playerctl -p %s play-pause"
-    ['deadbeef']="deadbeef --toggle-pause"
+    ["mpv"]='echo "{ \"command\": [\"cycle\", \"pause\"] }" | player_run_bounded socat - "$MPV_SOCKET"'
+    ["org.telegram.desktop"]="player_run_bounded playerctl -p \"%s\" play-pause"
+    ["plasma-browser-integration"]="player_run_bounded playerctl -p %s play-pause"
+    ["spotify"]="player_run_bounded playerctl -p %s play-pause"
+    ['deadbeef']="player_run_bounded deadbeef --toggle-pause"
 )
 
 # Функция для получения свойств MPV за один вызов
@@ -20,7 +20,7 @@ get_mpv_properties() {
     for prop in "${properties[@]}"; do
         commands+=('{ "command": ["get_property", "'"$prop"'"] }')
     done
-    printf "%s\n" "${commands[@]}" | socat - "$MPV_SOCKET" | jq -r '.data'
+    printf "%s\n" "${commands[@]}" | player_run_bounded socat - "$MPV_SOCKET" | jq -r '.data'
 }
 
 # Capture a fresh mpv frame on pause/seek. Uses the same source-keyed cache
@@ -54,8 +54,12 @@ pause() {
             path="${props[1]}"
             position="${props[2]%%.*}"
 
-            create_image "$title" "$path" "$position"
-            eval "${PLAYER_COMMANDS[mpv]}"
+            # Send the transport command before decoding a preview frame. The
+            # snapshot is bounded but can still take several seconds on slow
+            # media; it must not delay the user's pause action.
+            if eval "${PLAYER_COMMANDS[mpv]}"; then
+                create_image "$title" "$path" "$position"
+            fi
             ;;
         *)
             local command_template="${PLAYER_COMMANDS[$backend]:-}"
@@ -72,7 +76,7 @@ next() {
     if [[ "$1" == "mopidy" ]]; then
         mopidy_next
     else
-        playerctl -p "$1" next
+        player_run_bounded playerctl -p "$1" next
     fi
     exit 0
 }
@@ -82,7 +86,7 @@ prev() {
     if [[ "$1" == "mopidy" ]]; then
         mopidy_prev
     else
-        playerctl -p "$1" prev
+        player_run_bounded playerctl -p "$1" prev
     fi
     exit 0
 }
@@ -110,10 +114,12 @@ position() {
         path="${props[2]}"
 
         pos_seconds=$(awk -v p="$pos_percent" -v d="$duration" 'BEGIN {print d * p / 100}')
-        create_image "$title" "$path" "$pos_seconds"
-
-        echo "{ \"command\": [\"set_property\", \"time-pos\", $pos_seconds] }" | \
-            socat - "$MPV_SOCKET" >/dev/null
+        # Apply seek first; the image extraction below is presentation work
+        # and must not hold the actual transport operation behind FFmpeg.
+        if echo "{ \"command\": [\"set_property\", \"time-pos\", $pos_seconds] }" | \
+            player_run_bounded socat - "$MPV_SOCKET" >/dev/null; then
+            create_image "$title" "$path" "$pos_seconds"
+        fi
         exit 0
     fi
 
@@ -130,7 +136,7 @@ position() {
 
         local deadbeef_mpris_player="DeaDBeeF"
         local deadbeef_length_us="" deadbeef_target_seconds=""
-        deadbeef_length_us=$(playerctl -p "$deadbeef_mpris_player" metadata mpris:length 2>/dev/null || true)
+        deadbeef_length_us=$(player_run_bounded playerctl -p "$deadbeef_mpris_player" metadata mpris:length 2>/dev/null || true)
 
         if [[ "$deadbeef_length_us" =~ ^[0-9]+$ ]] && (( deadbeef_length_us > 0 )); then
             deadbeef_target_seconds=$(awk -v p="$pos_percent" -v l="$deadbeef_length_us" 'BEGIN {printf "%.6f", (p * l) / 100000000}')
@@ -143,7 +149,7 @@ position() {
 
         # playerctl sends MPRIS SetPosition with DeaDBeeF's current track ID.
         # This avoids targeting a non-existent lowercase MPRIS player alias.
-        playerctl -p "$deadbeef_mpris_player" position "$deadbeef_target_seconds" >/dev/null 2>&1 || true
+        player_run_bounded playerctl -p "$deadbeef_mpris_player" position "$deadbeef_target_seconds" >/dev/null 2>&1 || true
         exit 0
     fi
 
@@ -151,8 +157,8 @@ position() {
     # использовался для чтения metadata. Не выполняем повторный discovery через
     # playerctl -l: он может вернуть несколько alias-вариантов одного сервиса.
     if [[ -n "$player_name" ]] && command -v playerctl >/dev/null 2>&1; then
-        local length_us target_seconds current_seconds delta_seconds seek_value
-        length_us=$(playerctl -p "$player_name" metadata mpris:length 2>/dev/null || true)
+        local length_us target_seconds current_seconds delta_seconds seek_value seek_status
+        length_us=$(player_run_bounded playerctl -p "$player_name" metadata mpris:length 2>/dev/null || true)
         if [[ ! "$length_us" =~ ^[0-9]+$ ]] || (( length_us <= 0 )); then
             # The MPRIS backend stores mpris:length in root.player.duration
             # in microseconds. Preserve that unit rather than multiplying by
@@ -168,13 +174,21 @@ position() {
 
         # A bare playerctl position argument sets an absolute position in
         # seconds; +/- suffixes are reserved for relative seeks.
-        if playerctl -p "$player_name" position "$target_seconds" >/dev/null 2>&1; then
+        if player_run_bounded playerctl -p "$player_name" position "$target_seconds" >/dev/null 2>&1; then
             exit 0
+        else
+            seek_status=$?
+            # A timeout means the backend is not responding. Do not stack
+            # another position query and relative seek behind a dead command.
+            # Keep the legacy fallback only for a quick, explicit rejection.
+            if (( seek_status == 124 || seek_status == 137 )); then
+                exit 0
+            fi
         fi
 
         # Fallback for players that reject absolute position commands but
         # implement MPRIS Seek: calculate a relative offset from fresh position.
-        current_seconds=$(playerctl -p "$player_name" position 2>/dev/null || true)
+        current_seconds=$(player_run_bounded playerctl -p "$player_name" position 2>/dev/null || true)
         if [[ "$current_seconds" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
             delta_seconds=$(awk -v target="$target_seconds" -v current="$current_seconds" 'BEGIN { printf "%.3f", target - current }')
             if ! awk -v d="$delta_seconds" 'BEGIN { exit !(d > -0.005 && d < 0.005) }'; then
@@ -183,17 +197,17 @@ position() {
                 else
                     seek_value="${delta_seconds}+"
                 fi
-                playerctl -p "$player_name" position "$seek_value" >/dev/null 2>&1 || true
+                player_run_bounded playerctl -p "$player_name" position "$seek_value" >/dev/null 2>&1 || true
             fi
         fi
         exit 0
     fi
 
     # Совместимость со старыми вызовами без имени player.
-    length=$(playerctl -p plasma-browser-integration metadata -f '{{ mpris:length }}' 2>/dev/null)
+    length=$(player_run_bounded playerctl -p plasma-browser-integration metadata -f '{{ mpris:length }}' 2>/dev/null)
     if [[ -n "$length" ]]; then
         position=$((pos_percent * length / 100000000))
-        playerctl -p plasma-browser-integration position "$position" >/dev/null 2>&1
+        player_run_bounded playerctl -p plasma-browser-integration position "$position" >/dev/null 2>&1
     fi
     exit 0
 }

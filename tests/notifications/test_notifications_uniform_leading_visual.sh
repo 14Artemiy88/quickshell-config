@@ -15,7 +15,7 @@ qsw_assert_section_contains "$source_file" 'readonly property bool hasLeadingIma
 qsw_assert_contains "$source_file" 'readonly property bool hasLeadingVisual: hasLeadingImage || hasAppIcon'
 qsw_assert_contains "$source_file" 'visible: card.hasLeadingVisual'
 qsw_assert_contains "$source_file" 'anchors.leftMargin: card.textColumnLeftMargin'
-qsw_assert_contains "$source_file" 'hasLeadingVisual ? root.notificationLeadingVisualSize + root.notificationCardPadding * 3 : root.notificationCardPadding * 2'
+qsw_assert_contains "$source_file" 'hasLeadingVisual ? effectiveLeadingVisualSize + effectiveCardPadding * 3 : effectiveCardPadding * 2'
 qsw_assert_section_contains "$source_file" 'readonly property bool hasNotificationImage:' 'function startNotificationEntry()' '!hasLeadingImage'
 qsw_assert_contains "$source_file" 'return String(notification.image || "").trim()'
 qsw_assert_contains "$source_file" 'visible: card.hasNotificationImage && status === Image.Ready'

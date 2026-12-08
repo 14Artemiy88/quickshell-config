@@ -20,9 +20,11 @@ timer_up_locked() {
     (( step > 60 )) && step=60
     read_timer_file "$file" || return 1
     end_time=$((end_time + 60 * step))
-    local now
-    now=$(date '+%s')
-    ding=$((end_time - now <= 0))
+    local now base_now
+    timer_boottime_into now || return 1
+    base_now=$now
+    (( paused_at > 0 )) && base_now=$paused_at
+    ding=$((end_time - base_now <= 0))
     total_time=$((total_time + step))
     write_timer_file "$file"
 }
@@ -35,9 +37,11 @@ timer_down_locked() {
     read_timer_file "$file" || return 1
     end_time=$((end_time - 60 * step))
     total_time=$((total_time - step))
-    local now
-    now=$(date '+%s')
-    if (( end_time > now )); then
+    local now base_now
+    timer_boottime_into now || return 1
+    base_now=$now
+    (( paused_at > 0 )) && base_now=$paused_at
+    if (( end_time > base_now )); then
         write_timer_file "$file"
     else
         return 0
@@ -49,11 +53,12 @@ timer_down_locked() {
 # the new interval starts at zero without resetting the total session time.
 timer_restart_interval_locked() {
     local file="$1" new_total="$2" base_now seconds_left interval_elapsed new_offset
-    local old_total="$total_time" old_end="$end_time" old_ding="$ding" old_offset="$timer_elapsed_offset"
+    local old_total="$total_time" old_end="$end_time" old_ding="$ding"
 
-    base_now=$(date '+%s')
     if (( paused_at > 0 )); then
         base_now=$paused_at
+    else
+        timer_boottime_into base_now || return 1
     fi
 
     seconds_left=$((end_time - base_now))
@@ -65,17 +70,15 @@ timer_restart_interval_locked() {
     end_time=$((base_now + new_total * 60))
     ding=0
 
-    if ! write_timer_elapsed_offset "$file" "$new_offset"; then
+    if ! timer_commit_interval_transaction_locked \
+        "$file" "$new_offset" "$total_time" "$end_time" "$ding" \
+        "$color" "$paused_at" "$comment"; then
+        # If the journal was committed but applying one of its files failed,
+        # leave it in place for the next locked read to replay. Only restore
+        # caller variables; never roll back a durable transaction by hand.
         total_time=$old_total
         end_time=$old_end
         ding=$old_ding
-        return 1
-    fi
-    if ! write_timer_file "$file"; then
-        total_time=$old_total
-        end_time=$old_end
-        ding=$old_ding
-        write_timer_elapsed_offset "$file" "$old_offset" || true
         return 1
     fi
 }
@@ -92,32 +95,35 @@ timer_set_duration_locked() {
 }
 
 timer_delete_locked() {
-    local file="$1"
-    rm -f -- "$file" "$TIMER_DIR/.elapsed-${file##*/}"
+    local file="$1" journal
+    timer_interval_transaction_path_into journal "$file"
+    rm -f -- "$file" "$TIMER_DIR/.elapsed-${file##*/}" "$journal"
 }
 
 timer_add_at_locked() {
     local target="$1" color_mode="${2:-full}" color_min="${3:-#000000}" color_max="${4:-#ffffff}"
     [[ "$target" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || return 1
 
-    local now target_epoch delta minutes file contents
-    now=$(date '+%s')
+    local wall_now boot_now target_epoch delta minutes file contents
+    timer_wall_now_into wall_now || return 1
+    timer_boottime_into boot_now || return 1
     target_epoch=$(date -d "today $target" '+%s') || return 1
-    if (( target_epoch <= now )); then
+    if (( target_epoch <= wall_now )); then
         target_epoch=$(date -d "tomorrow $target" '+%s') || return 1
     fi
-    delta=$((target_epoch - now))
+    delta=$((target_epoch - wall_now))
+    (( delta > 0 )) || return 1
     minutes=$(( (delta + 59) / 60 ))
-    file="$TIMER_DIR/${now}_$RANDOM"
-    contents="$minutes $target_epoch 0 $(get_color "$color_mode" "$color_min" "$color_max") 0 $target"
+    file="$TIMER_DIR/${boot_now}_$RANDOM"
+    contents="$minutes $((boot_now + delta)) 0 $(get_color "$color_mode" "$color_min" "$color_max") 0 $target"
     timer_create_file "$file" "$contents"
 }
 
 timer_add_locked() {
     local minutes="$1" comment="$2" color_mode="${3:-full}" color_min="${4:-#000000}" color_max="${5:-#ffffff}" now file end contents
     [[ "$minutes" =~ ^[0-9]+$ ]] || return 1
-    now=$(date '+%s')
-    end=$(date -d "+$minutes min" +%s) || return 1
+    timer_boottime_into now || return 1
+    end=$((now + minutes * 60))
     file="$TIMER_DIR/${now}_$RANDOM"
     contents="$minutes $end 0 $(get_color "$color_mode" "$color_min" "$color_max") 0 $comment"
     timer_create_file "$file" "$contents"
@@ -168,7 +174,7 @@ toggle_pause_locked() {
     local file="$1"
     read_timer_file "$file" || return 1
     local now
-    now=$(date '+%s')
+    timer_boottime_into now || return 1
     if (( paused_at == 0 )); then
         paused_at=$now
     else

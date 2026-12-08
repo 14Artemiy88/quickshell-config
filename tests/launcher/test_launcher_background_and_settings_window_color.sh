@@ -12,7 +12,7 @@ APPLY="$ROOT/js/settings/SettingsApplySystemVisual.js"
 RESETS="$ROOT/js/settings/SettingsResets.js"
 DEFAULTS="$ROOT/js/settings/SettingsDefaults.js"
 
-grep -Fq 'property color launcherBackground: "#e6000000"' "$CONFIG"
+grep -Fq 'property color launcherBackground: SettingsDefaults.value("launcherBackground")' "$CONFIG"
 grep -Fq 'readonly property color launcherBackground: Config.launcherBackground' "$THEME"
 grep -Fq '? theme.launcherBackground : theme.transparent' "$LAUNCHER"
 grep -Fq 'targetProperty: "launcherBackground"' "$SECTION"

@@ -11,7 +11,7 @@ SECTION="$ROOT/components/settings/sections/SettingsLauncherSection.qml"
 LAUNCHER="$ROOT/components/launcher/Launcher.qml"
 
 # The rounding option has defaults, persistence, validation, and profile-reset wiring.
-qsw_assert_contains "$CONFIG" 'property int launcherItemRadius: 11' 'launcher radius Config default'
+qsw_assert_contains "$CONFIG" 'property int launcherItemRadius: SettingsDefaults.value("launcherItemRadius")' 'launcher radius Config default'
 qsw_assert_contains "$DEFAULTS" 'launcherItemRadius: 11' 'launcher radius profile default'
 qsw_assert_contains "$PERSIST" 'launcherItemRadius: config.launcherItemRadius' 'launcher radius snapshot'
 qsw_assert_contains "$APPLY" '["launcherItemRadius", 0, 30]' 'launcher radius validation bounds'
@@ -36,7 +36,7 @@ qsw_assert_count "$LAUNCHER" 'radius: Config.scaledCornerRadius(Config.launcherI
 
 # Closing clears the query; switching tabs must preserve it.
 qsw_assert_section_contains "$LAUNCHER" 'function hideLauncher() {' 'function setMode(newMode) {' 'searchField.text = ""' 'launcher close clears search'
-qsw_assert_section_before "$LAUNCHER" 'function hideLauncher() {' 'function setMode(newMode) {' 'searchField.text = ""' 'root.visible = false' 'search clears before launcher becomes hidden'
+qsw_assert_section_before "$LAUNCHER" 'function hideLauncher() {' 'function setMode(newMode) {' 'searchField.text = ""' 'root.launcherOpen = false' 'search clears before launcher becomes hidden'
 qsw_assert_section_contains "$LAUNCHER" 'function setMode(newMode) {' 'function activeListForMode' 'Keep a single query while switching tabs' 'tab switching documents query preservation'
 qsw_assert_section_not_contains "$LAUNCHER" 'function setMode(newMode) {' 'function activeListForMode' 'searchField.text = ""' 'tab switching must not clear search'
 

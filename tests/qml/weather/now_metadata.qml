@@ -99,7 +99,7 @@ ShellRoot {
                        "Weather settings expose a searchable font field")
             Test.check(weatherDefaultsSource.text().indexOf('weatherFont: ""') >= 0 && weatherPersistenceSource.text().indexOf('weatherFont: config.weatherFont') >= 0,
                        "font override is defaulted and persisted")
-            Test.check(configSource.text().indexOf('property string weatherFont: ""') >= 0, "Config default keeps inherited font behavior")
+            Test.check(configSource.text().indexOf('property string weatherFont: SettingsDefaults.value("weatherFont")') >= 0, "Config default keeps inherited font behavior")
         })
 
         // Port of test_cpu_track_colors.sh.

@@ -11,7 +11,7 @@ get_mpv_player_metadata() {
     local mpv_data title position duration path remaining timeleft field
     local -a mpv_fields=()
 
-    mpv_data=$(socat - "$mpvsocket" <<< $'{"command": ["get_property_string", "media-title"], "request_id": 1}\n{"command": ["get_property", "time-pos"], "request_id": 2}\n{"command": ["get_property", "duration"], "request_id": 3}\n{"command": ["get_property", "path"], "request_id": 4}')
+    mpv_data=$(player_run_bounded socat - "$mpvsocket" <<< $'{"command": ["get_property_string", "media-title"], "request_id": 1}\n{"command": ["get_property", "time-pos"], "request_id": 2}\n{"command": ["get_property", "duration"], "request_id": 3}\n{"command": ["get_property", "path"], "request_id": 4}')
 
     # mpv returns four independent JSON documents. Extract them in one jq
     # process, emitting NUL-delimited fields so whitespace/newlines in titles

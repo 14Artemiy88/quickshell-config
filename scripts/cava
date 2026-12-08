@@ -40,6 +40,63 @@ CAVA
 # Keeping the final output flush preserves the low-latency stream consumed by
 # Quickshell, while combining sed+awk avoids an extra process for the lifetime
 # of this high-frequency audio visualizer.
-cava_config \
-    | cava -p /dev/stdin \
-    | awk '{ sub(/;$/, ""); gsub(/;/, ","); print "[" $0 "]"; fflush() }'
+# Keep both long-lived pipeline processes as direct children of this script.
+# Quickshell stops the owning Process, so explicitly terminate and reap CAVA and
+# the stream filter before removing the private FIFO/config directory.
+cava_tmp_dir=""
+cava_pid=""
+filter_pid=""
+cleanup_cava_children() {
+    local pid needs_escalation=false
+    [[ -n "$cava_pid" ]] && kill -TERM "$cava_pid" 2>/dev/null || true
+    [[ -n "$filter_pid" ]] && kill -TERM "$filter_pid" 2>/dev/null || true
+    # Usually both direct children exit immediately after TERM. Do not wait
+    # forever, though: a misbehaving CAVA backend or filter must not keep the
+    # owning Quickshell Process (and its FIFO directory) alive indefinitely.
+    for pid in "$cava_pid" "$filter_pid"; do
+        [[ -n "$pid" ]] || continue
+        if kill -0 "$pid" 2>/dev/null; then
+            needs_escalation=true
+        fi
+    done
+    if [[ "$needs_escalation" == true ]]; then
+        sleep 0.25 2>/dev/null || true
+        for pid in "$cava_pid" "$filter_pid"; do
+            [[ -n "$pid" ]] || continue
+            kill -KILL "$pid" 2>/dev/null || true
+        done
+    fi
+    [[ -n "$cava_pid" ]] && wait "$cava_pid" 2>/dev/null || true
+    [[ -n "$filter_pid" ]] && wait "$filter_pid" 2>/dev/null || true
+    [[ -n "$cava_tmp_dir" ]] && rm -rf -- "$cava_tmp_dir"
+    cava_pid=""
+    filter_pid=""
+    cava_tmp_dir=""
+}
+
+trap 'exit 143' TERM
+trap 'exit 130' INT
+trap 'exit 129' HUP
+trap cleanup_cava_children EXIT
+
+cava_tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/qsw-cava.XXXXXX")" || exit 1
+cava_config > "$cava_tmp_dir/config" || exit 1
+mkfifo "$cava_tmp_dir/raw" || exit 1
+
+# Opening the FIFO is coordinated by the two child processes. They remain
+# independently addressable so cleanup can kill and reap each one directly.
+cava -p "$cava_tmp_dir/config" > "$cava_tmp_dir/raw" &
+cava_pid=$!
+awk '{ sub(/;$/, ""); gsub(/;/, ","); print "[" $0 "]"; fflush() }' \
+    < "$cava_tmp_dir/raw" &
+filter_pid=$!
+
+wait "$cava_pid" 2>/dev/null || true
+wait "$filter_pid"
+filter_status=$?
+cava_pid=""
+filter_pid=""
+
+# Match the former pipeline's status contract: the AWK filter was its final
+# command, so its status remains the script's normal-completion status.
+exit "$filter_status"

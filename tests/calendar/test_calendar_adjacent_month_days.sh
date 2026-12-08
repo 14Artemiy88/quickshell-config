@@ -16,7 +16,7 @@ for path in "$CONFIG" "$DEFAULTS" "$PERSIST" "$APPLY" "$RESETS" "$CALENDAR" "$SE
     test -f "$path"
 done
 
-grep -Fq 'property string calendarAdjacentDaysColor: "#777777"' "$CONFIG"
+grep -Fq 'property string calendarAdjacentDaysColor: SettingsDefaults.value("calendarAdjacentDaysColor")' "$CONFIG"
 grep -Fq 'calendarAdjacentDaysColor: "#777777"' "$DEFAULTS"
 grep -Fq 'calendarAdjacentDaysColor: config.calendarAdjacentDaysColor' "$PERSIST"
 grep -Fq 'if (o.calendarAdjacentDaysColor !== undefined)' "$APPLY"

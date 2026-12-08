@@ -13,7 +13,6 @@ ShellRoot {
             if (items[i].path === path && items[i].screenName === screenName) return items[i]
         return null
     }
-    function has(source, token, label) { Test.check(String(source).indexOf(token) >= 0, label || token) }
 
     Component.onCompleted: {
         Test.begin()
@@ -144,7 +143,7 @@ ShellRoot {
                 "__LAUNCHER_WALLPAPER_DATA_REQUEST__", "root.wallpaperPickerPendingMutations", "root.wallpaperPickerWriteQueuedPayload",
                 "mouse.x >= width - 46 && mouse.y <= 46"
             ]
-            for (var t = 0; t < tokens.length; ++t) has(launcherText, tokens[t], "wallpaper preference integration: " + tokens[t])
+            for (var t = 0; t < tokens.length; ++t) Test.includesText(launcherText, tokens[t], "wallpaper preference integration: " + tokens[t])
         })
 
         Test.finish("launcher-wallpaper-preferences", 1)

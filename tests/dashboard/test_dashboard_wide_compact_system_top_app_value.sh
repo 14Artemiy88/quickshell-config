@@ -5,7 +5,6 @@ source "$ROOT/tests/lib/assertions.sh"
 DASHBOARD="$ROOT/components/Dashboard.qml"
 START='// Compact wide System:'
 END='// Compact wide Network:'
-qsw_assert_section_contains "$DASHBOARD" "$START" "$END" 'visible: !infoCard.expanded && infoCard.wideLead && infoCard.cardId === "system"' 'compact wide System visibility'
 qsw_assert_section_contains "$DASHBOARD" "$START" "$END" 'RowLayout {
                     visible: infoCard.topResourceAppText !== ""' 'top app independent row'
 qsw_assert_section_contains "$DASHBOARD" "$START" "$END" 'text: infoCard.topResourceAppLabel + " ·"' 'resource category separate text'

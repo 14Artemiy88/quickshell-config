@@ -27,7 +27,7 @@ read_field() {
 # Active timer: 10-minute interval, 2 minutes already elapsed. Editing it to
 # 15 minutes starts a fresh 15-minute countdown, while the overall counter
 # keeps the previous 2 minutes.
-now=$(date '+%s')
+now=$(timer_boottime)
 file="$TIMER_DIR/active"
 printf '10 %s 0 aabbcc 0 active\n' "$((now + 8 * 60))" > "$file"
 "$ROOT/scripts/timer" set_duration "$file" 15 || fail 'active duration update failed'
@@ -52,7 +52,7 @@ expected_active_plus_minute=$(format_time "$((active_offset + 60))")
 
 # Paused timers retain their frozen accumulated time and restart the interval
 # relative to paused_at, not the wall clock.
-paused_at=$(date '+%s')
+paused_at=$(timer_boottime)
 printf '10 %s 0 aabbcc %s paused\n' "$((paused_at + 8 * 60))" "$paused_at" > "$TIMER_DIR/paused"
 "$ROOT/scripts/timer" set_duration "$TIMER_DIR/paused" 20 || fail 'paused duration update failed'
 read -r total end ding color paused comment < "$TIMER_DIR/paused"
@@ -63,7 +63,7 @@ json=$(timer_process_entry "$TIMER_DIR/paused" "$((paused_at + 600))")
 
 # Completed timer: 5 minutes plus 2 minutes overdue. Editing to 10 minutes
 # starts a fresh 10-minute interval while the overall counter remains 7:00.
-now=$(date '+%s')
+now=$(timer_boottime)
 printf '5 %s 1 aabbcc 0 completed\n' "$((now - 2 * 60))" > "$TIMER_DIR/completed"
 "$ROOT/scripts/timer" set_duration "$TIMER_DIR/completed" 10 || fail 'completed duration update failed'
 read -r total end ding color paused comment < "$TIMER_DIR/completed"
@@ -78,7 +78,7 @@ json=$(timer_process_entry "$TIMER_DIR/completed" "$completed_restart_at")
 
 # The visible restart action has the same two-clock semantics: a new interval,
 # but cumulative elapsed time continues.
-now=$(date '+%s')
+now=$(timer_boottime)
 printf '5 %s 1 aabbcc 0 restart\n' "$((now - 2 * 60))" > "$TIMER_DIR/restart"
 "$ROOT/scripts/timer" refresh "$TIMER_DIR/restart" || fail 'refresh action failed'
 read -r restart_total restart_end _ < "$TIMER_DIR/restart"
@@ -90,7 +90,7 @@ json=$(timer_process_entry "$TIMER_DIR/restart" "$restart_at")
 
 # Legacy timer files without sidecars remain readable and start with offset 0.
 legacy="$TIMER_DIR/legacy"
-now=$(date '+%s')
+now=$(timer_boottime)
 printf '10 %s 0 aabbcc 0 legacy\n' "$((now + 8 * 60))" > "$legacy"
 json=$(timer_process_entry "$legacy" "$now")
 [[ "$(read_field time_passed "$json")" == '02:00' ]] || fail "legacy timer was not compatible: $json"

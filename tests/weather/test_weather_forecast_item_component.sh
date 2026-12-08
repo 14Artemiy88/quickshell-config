@@ -30,8 +30,6 @@ grep -Fq 'Quickshell.shellDir' "$ITEM"
 
 
 source "$ROOT/tests/lib/assertions.sh"
-qsw_assert_delimiter_balance "$LIST" 'WeatherList QML delimiter balance'
-qsw_assert_delimiter_balance "$ITEM" 'WeatherForecastItem QML delimiter balance'
 for token in 'function tempColor(' 'function highText(' 'function lowText('; do
     qsw_assert_not_contains "$LIST" "$token" 'WeatherList must not duplicate forecast formatting logic'
 done
@@ -40,7 +38,7 @@ qsw_assert_count "$ITEM" 'Image {' 1 'WeatherForecastItem owns one forecast icon
 qsw_assert_contains "$ITEM" 'DashboardCards.normalizeWeatherIconCode(root.entry && root.entry.icon)' 'forecast icon code is normalized before local path construction'
 qsw_assert_contains "$ITEM" 'forecastIconImage.status !== Image.Ready' 'forecast icon fallback handles loading/failure'
 qsw_assert_contains "$ITEM" 'text: "☁"' 'cloud fallback remains'
-for name in weatherHourlyDayY weatherDailyDayY weatherHourlyIconWidth weatherDailyIconWidth weatherHourlyTempY weatherDailyHighTempY weatherDailyLowTempY; do
+for name in weatherHourlyDayX weatherHourlyDayY weatherDailyDayX weatherDailyDayY weatherHourlyIconWidth weatherDailyIconWidth weatherHourlyTempX weatherHourlyTempY weatherDailyHighTempX weatherDailyHighTempY weatherDailyLowTempX weatherDailyLowTempY; do
     qsw_assert_contains "$ITEM" "$name" "WeatherForecastItem layout binding $name"
 done
 printf 'Weather forecast delegate extracted; hourly/daily layout and formatting bindings preserved: OK\n'

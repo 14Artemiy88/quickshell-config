@@ -1,5 +1,7 @@
 .pragma library
 
+.import "SettingsScopeRegistry.js" as ScopeRegistry
+
 
 
 function normalizeAnimationProfileValue(value) {
@@ -31,6 +33,123 @@ var SPARSE_FORMAT = "sparse-v1"
 var PROFILE_SETTINGS_SCHEMA_VERSION = 1
 var REPLACE_MARKER = "__profile_replace__"
 var MAX_PROFILE_NAME_LENGTH = 32
+
+
+// v1864: calendar arrows now have independent Y offsets. Preserve the former
+// shared offset for both arrows unless a profile/override already has a more
+// specific value, then remove the obsolete shared key.
+function migrateLegacyCalendarArrowY(target) {
+    if (!isObject(target) || !Object.prototype.hasOwnProperty.call(target, "calendarArrowY"))
+        return false
+    var legacyY = Number(target.calendarArrowY)
+    if (isFinite(legacyY)) {
+        var normalizedY = Math.max(-20, Math.min(20, Math.round(legacyY)))
+        if (target.calendarPreviousY === undefined) target.calendarPreviousY = normalizedY
+        if (target.calendarNextY === undefined) target.calendarNextY = normalizedY
+    }
+    delete target.calendarArrowY
+    return true
+}
+
+// Power Window used Dashboard's visibility animation until settings schema
+// v5. Migrate only when loading an older persisted document; doing this during
+// every profile normalization would incorrectly couple new sparse profiles.
+function migratePowerWindowVisibilityFromDashboard(target) {
+    if (!isObject(target)) return false
+    var pairs = [
+        ["animationPowerWindowVisibilityStyle", "animationDashboardVisibilityStyle"],
+        ["animationPowerWindowVisibilityProfile", "animationDashboardVisibilityProfile"],
+        ["animationPowerWindowVisibilityDuration", "animationDashboardVisibilityDuration"]
+    ]
+    var changed = false
+    for (var i = 0; i < pairs.length; ++i) {
+        var destination = pairs[i][0]
+        var source = pairs[i][1]
+        if (!Object.prototype.hasOwnProperty.call(target, destination)
+                && Object.prototype.hasOwnProperty.call(target, source)) {
+            target[destination] = clone(target[source])
+            changed = true
+        }
+    }
+    return changed
+}
+
+// v1872: Network Upload/Download icons now own independent complete styles.
+// Preserve the former shared size and per-direction Y offsets in profile,
+// override and legacy snapshot layers before defaults are merged into them.
+function migrateLegacyNetworkIconStyle(target) {
+    if (!isObject(target)) return false
+    var changed = false
+    var hasLegacySize = Object.prototype.hasOwnProperty.call(target, "networkIconSize")
+    var legacySize = Number(target.networkIconSize)
+    var roles = ["networkUpload", "networkDownload"]
+    for (var i = 0; i < roles.length; ++i) {
+        var role = roles[i]
+        var sizeKey = role + "IconSize"
+        var yKey = role + "IconY"
+        var legacyYKey = role + "IconOffsetY"
+        if (hasLegacySize && target[sizeKey] === undefined && isFinite(legacySize))
+            target[sizeKey] = Math.max(8, Math.min(40, Math.round(legacySize)))
+        if (Object.prototype.hasOwnProperty.call(target, legacyYKey)) {
+            var legacyY = Number(target[legacyYKey])
+            if (target[yKey] === undefined && isFinite(legacyY))
+                target[yKey] = Math.max(-24, Math.min(24, Math.round(legacyY)))
+            delete target[legacyYKey]
+            changed = true
+        }
+    }
+    if (hasLegacySize) {
+        delete target.networkIconSize
+        changed = true
+    }
+    return changed
+}
+
+// v1851: Player time's old right padding is now the same control as X.
+// Preserve the displayed right edge by folding the old padding into X, then
+// drop the obsolete key from every profile/override snapshot.
+function migrateLegacyPlayerTimeRightPadding(target) {
+    if (!isObject(target) || !Object.prototype.hasOwnProperty.call(target, "playerTimeRightPadding"))
+        return false
+    var padding = Number(target.playerTimeRightPadding)
+    var offsetX = target.playerTimeX === undefined ? 0 : Number(target.playerTimeX)
+    if (isFinite(padding) && isFinite(offsetX))
+        target.playerTimeX = Math.max(-100, Math.min(100, Math.round(offsetX - padding)))
+    delete target.playerTimeRightPadding
+    return true
+}
+
+// v1819 migration: a single OSD timeout-indicator preference previously drove
+// Volume, Player and DND together. Fan out that legacy value while retaining any
+// explicit per-presentation overrides already present in the profile.
+function migrateLegacyOsdTimeoutIndicatorSettings(target) {
+    if (!isObject(target)) return false
+    var legacyKeys = ["osdShowTimeoutIndicator", "osdTimeoutIndicatorColor", "osdTimeoutIndicatorStyle", "osdTimeoutIndicatorDirection"]
+    var suffixes = ["ShowTimeoutIndicator", "TimeoutIndicatorColor", "TimeoutIndicatorStyle", "TimeoutIndicatorDirection"]
+    var changed = false
+    var hasLegacy = false
+    for (var li = 0; li < legacyKeys.length; ++li)
+        if (Object.prototype.hasOwnProperty.call(target, legacyKeys[li])) hasLegacy = true
+    if (!hasLegacy) return false
+    var prefixes = ["volumeOsd", "playerOsd", "notificationsDndOsd"]
+    for (var pi = 0; pi < prefixes.length; ++pi) {
+        for (var si = 0; si < suffixes.length; ++si) {
+            var legacyKey = legacyKeys[si]
+            var nextKey = prefixes[pi] + suffixes[si]
+            if (target[nextKey] === undefined && target[legacyKey] !== undefined) {
+                target[nextKey] = clone(target[legacyKey])
+                changed = true
+            }
+        }
+    }
+    for (var di = 0; di < legacyKeys.length; ++di) {
+        if (Object.prototype.hasOwnProperty.call(target, legacyKeys[di])) {
+            delete target[legacyKeys[di]]
+            changed = true
+        }
+    }
+    return changed
+}
 
 // Profile catalogs are dictionaries keyed by user-controlled names. Define
 // keys explicitly so names such as "__proto__" remain ordinary JSON keys
@@ -86,6 +205,35 @@ function sameValue(a, b) {
         return true
     }
     return false
+}
+
+// UI dirty-state needs path-level deletions. The persisted profile diff uses a
+// whole-object replacement marker when a map key is removed, but that loses
+// which module row changed and causes every scoped Save/Reset indicator to
+// become ambiguous. This cache-only diff keeps deleted children explicit.
+function diffResetVisibilityValue(base, current) {
+    if (sameValue(base, current)) return undefined
+    if (isObject(base) && isObject(current)) {
+        var out = {}
+        var baseKeys = Object.keys(base)
+        var currentKeys = Object.keys(current)
+        for (var i = 0; i < baseKeys.length; ++i) {
+            var key = baseKeys[i]
+            if (!Object.prototype.hasOwnProperty.call(current, key)) {
+                out[key] = { __reset_deleted__: true }
+                continue
+            }
+            var delta = diffResetVisibilityValue(base[key], current[key])
+            if (delta !== undefined) out[key] = delta
+        }
+        for (var j = 0; j < currentKeys.length; ++j) {
+            var currentKey = currentKeys[j]
+            if (!Object.prototype.hasOwnProperty.call(base, currentKey))
+                out[currentKey] = clone(current[currentKey])
+        }
+        return out
+    }
+    return clone(current)
 }
 
 // Return only values that differ from the captured application defaults.
@@ -153,48 +301,99 @@ function fallbackNavigationOrder(source) {
         dashboard: ["dashboard"],
         launcher: ["launcher", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications"],
         notifications: ["notifications", "notificationsDnd"],
-        general: ["general", "hotkeys"]
+        general: ["general", "hotkeys", "powerWindow"]
     }
-    var input = isObject(source) ? source : {}
-    var result = { groupOrder: [], pagesByGroup: {} }
+    var input = source && typeof source === "object" && !Array.isArray(source) ? source : {}
+    var result = { groupOrder: [], pagesByGroup: {}, standalonePages: [] }
     var seenGroups = {}
-    var groups = Array.isArray(input.groupOrder) ? input.groupOrder : []
-    for (var i = 0; i < groups.length; ++i) {
-        var groupId = groups[i]
-        if (typeof groupId === "string" && defaults[groupId] && !seenGroups[groupId]) {
+    var savedStandaloneCandidates = Array.isArray(input.standalonePages) ? input.standalonePages : []
+    var validNavigationPages = {}
+    for (var validNavigationGroupIndex = 0; validNavigationGroupIndex < groupOrder.length; ++validNavigationGroupIndex) {
+        var validNavigationGroupId = groupOrder[validNavigationGroupIndex]
+        for (var validNavigationPageIndex = 0; validNavigationPageIndex < defaults[validNavigationGroupId].length; ++validNavigationPageIndex)
+            validNavigationPages[defaults[validNavigationGroupId][validNavigationPageIndex]] = true
+    }
+    var standaloneCandidateSet = {}
+    for (var standaloneCandidateIndex = 0; standaloneCandidateIndex < savedStandaloneCandidates.length; ++standaloneCandidateIndex) {
+        var standaloneCandidateId = savedStandaloneCandidates[standaloneCandidateIndex]
+        if (typeof standaloneCandidateId === "string" && validNavigationPages[standaloneCandidateId] === true)
+            standaloneCandidateSet[standaloneCandidateId] = true
+    }
+    var savedGroups = Array.isArray(input.groupOrder) ? input.groupOrder : []
+    for (var g = 0; g < savedGroups.length; ++g) {
+        var groupId = savedGroups[g]
+        var standalonePageId = typeof groupId === "string" && groupId.indexOf("standalone:") === 0
+            ? groupId.slice("standalone:".length) : ""
+        var validFolder = typeof groupId === "string" && !!defaults[groupId]
+        var validStandalone = standalonePageId !== "" && standaloneCandidateSet[standalonePageId] === true
+        if ((validFolder || validStandalone) && !seenGroups[groupId]) {
             seenGroups[groupId] = true
             result.groupOrder.push(groupId)
         }
     }
-    for (var j = 0; j < groupOrder.length; ++j)
-        if (!seenGroups[groupOrder[j]]) result.groupOrder.push(groupOrder[j])
-    var savedPages = isObject(input.pagesByGroup) ? input.pagesByGroup : {}
+    for (var dg = 0; dg < groupOrder.length; ++dg)
+        if (!seenGroups[groupOrder[dg]]) result.groupOrder.push(groupOrder[dg])
+    var savedPages = input.pagesByGroup && typeof input.pagesByGroup === "object" && !Array.isArray(input.pagesByGroup) ? input.pagesByGroup : {}
     var validPages = {}
     for (var validGroupIndex = 0; validGroupIndex < groupOrder.length; ++validGroupIndex) {
-        var validGroupPages = defaults[groupOrder[validGroupIndex]]
-        for (var validPageIndex = 0; validPageIndex < validGroupPages.length; ++validPageIndex)
-            validPages[validGroupPages[validPageIndex]] = true
+        var validGroupId = groupOrder[validGroupIndex]
+        for (var validPageIndex = 0; validPageIndex < defaults[validGroupId].length; ++validPageIndex)
+            validPages[defaults[validGroupId][validPageIndex]] = true
     }
-    var seenAllPages = {}
-    for (var g = 0; g < groupOrder.length; ++g) {
-        var id = groupOrder[g], pageList = []
+    var seenPages = {}
+    for (var p = 0; p < groupOrder.length; ++p) {
+        var id = groupOrder[p]
+        var pages = []
         var candidates = Array.isArray(savedPages[id]) ? savedPages[id] : []
-        for (var p = 0; p < candidates.length; ++p) {
-            var pageId = candidates[p]
-            if (typeof pageId === "string" && validPages[pageId] && !seenAllPages[pageId]) {
-                seenAllPages[pageId] = true
-                pageList.push(pageId)
+        for (var c = 0; c < candidates.length; ++c) {
+            var pageId = candidates[c]
+            if (typeof pageId === "string" && validPages[pageId] && !seenPages[pageId]) {
+                seenPages[pageId] = true
+                pages.push(pageId)
             }
         }
-        for (var d = 0; d < defaults[id].length; ++d) {
-            var defaultPageId = defaults[id][d]
-            if (!seenAllPages[defaultPageId]) {
-                pageList.push(defaultPageId)
-                seenAllPages[defaultPageId] = true
-            }
-        }
-        result.pagesByGroup[id] = pageList
+        result.pagesByGroup[id] = pages
     }
+    var savedStandalone = savedStandaloneCandidates
+    for (var standaloneIndex = 0; standaloneIndex < savedStandalone.length; ++standaloneIndex) {
+        var standalonePageId = savedStandalone[standaloneIndex]
+        if (typeof standalonePageId === "string" && validPages[standalonePageId] && !seenPages[standalonePageId]) {
+            seenPages[standalonePageId] = true
+            result.standalonePages.push(standalonePageId)
+        }
+    }
+    for (var defaultGroupIndex = 0; defaultGroupIndex < groupOrder.length; ++defaultGroupIndex) {
+        var defaultGroupId = groupOrder[defaultGroupIndex]
+        for (var d = 0; d < defaults[defaultGroupId].length; ++d) {
+            var defaultPageId = defaults[defaultGroupId][d]
+            if (!seenPages[defaultPageId]) {
+                result.pagesByGroup[defaultGroupId].push(defaultPageId)
+                seenPages[defaultPageId] = true
+            }
+        }
+    }
+    // Preserve sortable top-level slots for standalone tabs. Profiles saved
+    // before mixed folder/tab ordering are upgraded by appending missing slots.
+    var normalizedTopLevelOrder = []
+    var seenStandaloneTokens = {}
+    for (var topLevelIndex = 0; topLevelIndex < result.groupOrder.length; ++topLevelIndex) {
+        var topLevelId = result.groupOrder[topLevelIndex]
+        if (topLevelId.indexOf("standalone:") === 0) {
+            var tokenPageId = topLevelId.slice("standalone:".length)
+            if (result.standalonePages.indexOf(tokenPageId) < 0 || seenStandaloneTokens[tokenPageId])
+                continue
+            seenStandaloneTokens[tokenPageId] = true
+        }
+        normalizedTopLevelOrder.push(topLevelId)
+    }
+    for (var tokenIndex = 0; tokenIndex < result.standalonePages.length; ++tokenIndex) {
+        var missingTokenPageId = result.standalonePages[tokenIndex]
+        if (!seenStandaloneTokens[missingTokenPageId]) {
+            normalizedTopLevelOrder.push("standalone:" + missingTokenPageId)
+            seenStandaloneTokens[missingTokenPageId] = true
+        }
+    }
+    result.groupOrder = normalizedTopLevelOrder
     return result
 }
 
@@ -243,14 +442,117 @@ function migrateLegacyNavigationOrderObject(owner, value) {
 }
 
 function expandStoredSettings(owner, stored) {
-    if (!stored || typeof stored !== "object" || stored.settingsPersistenceFormat !== STORAGE_FORMAT)
-        return clone(stored)
+    if (!stored || typeof stored !== "object") return clone(stored)
+    if (stored.settingsPersistenceFormat !== STORAGE_FORMAT) {
+        var legacySnapshot = clone(stored)
+        var legacySnapshotMigrated = migrateLegacyCalendarArrowY(legacySnapshot)
+        if (migrateLegacyNetworkIconStyle(legacySnapshot)) legacySnapshotMigrated = true
+        if (Number(stored.settingsSchemaVersion || 0) < 5) {
+            if (migratePowerWindowVisibilityFromDashboard(legacySnapshot)) legacySnapshotMigrated = true
+            if (isObject(legacySnapshot.profileOverrides)
+                    && migratePowerWindowVisibilityFromDashboard(legacySnapshot.profileOverrides))
+                legacySnapshotMigrated = true
+            if (isObject(legacySnapshot.profiles)) {
+                for (var legacyPowerProfileName in legacySnapshot.profiles) {
+                    if (!Object.prototype.hasOwnProperty.call(legacySnapshot.profiles, legacyPowerProfileName)) continue
+                    if (migratePowerWindowVisibilityFromDashboard(legacySnapshot.profiles[legacyPowerProfileName]))
+                        legacySnapshotMigrated = true
+                }
+            }
+        }
+        if (legacySnapshotMigrated && owner) owner.profileMigrationPending = true
+        return legacySnapshot
+    }
 
     var defaults = profileBase(owner)
-    var profiles = copyProfileMap(stored.profiles || {})
-    var sparse = String(stored.profileStorageFormat || "") === SPARSE_FORMAT
+    var storedProfiles = stored.profiles
+    var profiles = copyProfileMap(storedProfiles || {})
+    // A sparse catalog can be interrupted or hand-edited independently from
+    // settings.json. Reject non-object entries before migration code reads
+    // profile fields; otherwise a null/array/scalar entry crashes startup while
+    // normalizing animation and schema keys. Keep valid own keys (including
+    // prototype-sensitive names) and schedule one canonical rewrite.
+    var invalidProfileEntriesMigrationPending = storedProfiles !== undefined && !isObject(storedProfiles)
+    var profileEntryNames = Object.keys(profiles)
+    for (var profileEntryIndex = 0; profileEntryIndex < profileEntryNames.length; ++profileEntryIndex) {
+        var profileEntryName = profileEntryNames[profileEntryIndex]
+        if (!isObject(profiles[profileEntryName])) {
+            delete profiles[profileEntryName]
+            invalidProfileEntriesMigrationPending = true
+        }
+    }
     var requestedProfileName = String(stored.activeProfile || "").trim()
+    var originalActiveProfile = profiles[requestedProfileName] && isObject(profiles[requestedProfileName])
+        ? clone(profiles[requestedProfileName]) : {}
+    var inheritedLegacyPlayerTimePadding = Object.prototype.hasOwnProperty.call(originalActiveProfile, "playerTimeRightPadding")
+        ? Number(originalActiveProfile.playerTimeRightPadding) : 0
+    var inheritedLegacyPlayerTimeX = originalActiveProfile.playerTimeX !== undefined
+        ? Number(originalActiveProfile.playerTimeX) : Number(defaults.playerTimeX || 0)
+    var playerTimeProfileMigrationPending = false
+    for (var playerTimeProfileName in profiles) {
+        if (!Object.prototype.hasOwnProperty.call(profiles, playerTimeProfileName)) continue
+        if (migrateLegacyPlayerTimeRightPadding(profiles[playerTimeProfileName]))
+            playerTimeProfileMigrationPending = true
+    }
+    var calendarProfileMigrationPending = false
+    for (var calendarProfileName in profiles) {
+        if (!Object.prototype.hasOwnProperty.call(profiles, calendarProfileName)) continue
+        if (migrateLegacyCalendarArrowY(profiles[calendarProfileName]))
+            calendarProfileMigrationPending = true
+    }
+    var networkProfileMigrationPending = false
+    for (var networkProfileName in profiles) {
+        if (!Object.prototype.hasOwnProperty.call(profiles, networkProfileName)) continue
+        if (migrateLegacyNetworkIconStyle(profiles[networkProfileName]))
+            networkProfileMigrationPending = true
+    }
+    var osdProfileMigrationPending = false
+    for (var osdProfileName in profiles) {
+        if (!Object.prototype.hasOwnProperty.call(profiles, osdProfileName)) continue
+        if (migrateLegacyOsdTimeoutIndicatorSettings(profiles[osdProfileName]))
+            osdProfileMigrationPending = true
+    }
+    var sparse = String(stored.profileStorageFormat || "") === SPARSE_FORMAT
+    var invalidProfileOverridesMigrationPending = stored.profileOverrides !== undefined
+        && !isObject(stored.profileOverrides)
     var legacyOverrides = isObject(stored.profileOverrides) ? clone(stored.profileOverrides) : {}
+    var originalLegacyOverrideTimeX = legacyOverrides.playerTimeX !== undefined
+        ? Number(legacyOverrides.playerTimeX) : NaN
+    var playerTimeOverrideMigrationPending = false
+    if (Object.prototype.hasOwnProperty.call(legacyOverrides, "playerTimeRightPadding")) {
+        // An override padding replaced the active profile padding in the old
+        // merge model. Materialize the effective X into the override layer.
+        var overridePadding = Number(legacyOverrides.playerTimeRightPadding)
+        var overrideBaseX = legacyOverrides.playerTimeX !== undefined
+            ? Number(legacyOverrides.playerTimeX) : inheritedLegacyPlayerTimeX
+        if (isFinite(overridePadding) && isFinite(overrideBaseX))
+            legacyOverrides.playerTimeX = Math.max(-100, Math.min(100, Math.round(overrideBaseX - overridePadding)))
+        delete legacyOverrides.playerTimeRightPadding
+        playerTimeOverrideMigrationPending = true
+    } else if (legacyOverrides.playerTimeX !== undefined && isFinite(inheritedLegacyPlayerTimePadding)
+            && inheritedLegacyPlayerTimePadding !== 0) {
+        // X overrides used to inherit the profile's separate right padding.
+        var overrideXWithInheritedPadding = Number(legacyOverrides.playerTimeX)
+        if (isFinite(overrideXWithInheritedPadding)) {
+            legacyOverrides.playerTimeX = Math.max(-100, Math.min(100,
+                Math.round(overrideXWithInheritedPadding - inheritedLegacyPlayerTimePadding)))
+            playerTimeOverrideMigrationPending = true
+        }
+    }
+    var osdOverrideMigrationPending = migrateLegacyOsdTimeoutIndicatorSettings(legacyOverrides)
+    var calendarOverrideMigrationPending = migrateLegacyCalendarArrowY(legacyOverrides)
+    var networkOverrideMigrationPending = migrateLegacyNetworkIconStyle(legacyOverrides)
+    var rootPlayerTimeMigrationPending = false
+    if (Object.prototype.hasOwnProperty.call(stored, "playerTimeRightPadding")) {
+        // This top-level legacy key was merged after both the profile and
+        // profileOverrides, so it replaced (rather than added to) inherited padding.
+        var rootTimeX = stored.playerTimeX !== undefined ? Number(stored.playerTimeX)
+            : (isFinite(originalLegacyOverrideTimeX) ? originalLegacyOverrideTimeX : inheritedLegacyPlayerTimeX)
+        var rootTimePadding = Number(stored.playerTimeRightPadding)
+        if (isFinite(rootTimeX) && isFinite(rootTimePadding))
+            legacyOverrides.playerTimeX = Math.max(-100, Math.min(100, Math.round(rootTimeX - rootTimePadding)))
+        rootPlayerTimeMigrationPending = true
+    }
     var navigationOrderMigrationPending = migrateLegacyNavigationOrderObject(owner, legacyOverrides)
     var legacyRootNavigationOrder = stored.settingsNavigationOrder !== undefined
         ? normalizeNavigationOrderForOwner(owner, stored.settingsNavigationOrder)
@@ -286,8 +588,13 @@ function expandStoredSettings(owner, stored) {
             navigationGroupState = clone(requestedProfile.settingsNavigationCollapsedGroups)
     }
     if (navigationGroupState === undefined)
-        navigationGroupState = { appearance: false, modules: false, launcher: false, notifications: false }
-    if ((hasLegacyNavigationState || navigationOrderMigrationPending) && owner)
+        navigationGroupState = { appearance: false, modules: false, dashboard: false, launcher: false, notifications: false, general: false }
+    if ((invalidProfileEntriesMigrationPending || invalidProfileOverridesMigrationPending
+            || hasLegacyNavigationState || navigationOrderMigrationPending
+            || osdOverrideMigrationPending || osdProfileMigrationPending
+            || playerTimeProfileMigrationPending || playerTimeOverrideMigrationPending || rootPlayerTimeMigrationPending
+            || calendarProfileMigrationPending || calendarOverrideMigrationPending
+            || networkProfileMigrationPending || networkOverrideMigrationPending) && owner)
         owner.profileMigrationPending = true
 
     if (sparse) {
@@ -315,6 +622,27 @@ function expandStoredSettings(owner, stored) {
             setOwn(migrated, legacyName, sparseProfile(owner, completed))
         }
         profiles = migrated
+    }
+
+    // Schema v5 separates Power Window visibility animation from Dashboard.
+    // Copy the old effective settings into sparse profile overrides exactly
+    // once. On current-schema documents, Dashboard changes must not leak into
+    // a Power Window profile that intentionally inherits its own defaults.
+    var needsPowerWindowVisibilityMigration = Number(stored.settingsSchemaVersion || 0) < 5
+    if (needsPowerWindowVisibilityMigration) {
+        var migratedPowerWindowProfiles = {}
+        var powerWindowProfileMigrationPending = false
+        for (var powerWindowProfileName in profiles) {
+            if (!Object.prototype.hasOwnProperty.call(profiles, powerWindowProfileName)) continue
+            var powerWindowProfile = clone(profiles[powerWindowProfileName])
+            if (migratePowerWindowVisibilityFromDashboard(powerWindowProfile))
+                powerWindowProfileMigrationPending = true
+            setOwn(migratedPowerWindowProfiles, powerWindowProfileName, powerWindowProfile)
+        }
+        profiles = migratedPowerWindowProfiles
+        var powerWindowOverrideMigrationPending = migratePowerWindowVisibilityFromDashboard(legacyOverrides)
+        if ((powerWindowProfileMigrationPending || powerWindowOverrideMigrationPending) && owner)
+            owner.profileMigrationPending = true
     }
 
     // Prior releases used animationTimerVisibilityStyle for both the timer
@@ -366,7 +694,7 @@ function expandStoredSettings(owner, stored) {
         "animationWeatherMorphProfile", "animationTimerMorphProfile",
         "animationNetworkMorphProfile", "animationCavaMorphProfile",
         "animationCalendarMorphProfile", "animationCpuMorphProfile",
-        "animationLauncherMorphProfile", "animationVolumeMorphProfile",
+        "animationLauncherMorphProfile", "animationLauncherEntranceProfile", "animationVolumeMorphProfile",
         "animationVolumeOsdMorphProfile", "animationPlayerOsdMorphProfile"
     ]
     var normalizedCurveProfiles = {}
@@ -396,7 +724,8 @@ function expandStoredSettings(owner, stored) {
     var reserved = [
         "settingsPersistenceFormat", "profileOverrides", "managedKeys", "managedNestedKeys",
         "settingsNavigationCollapsedGroups", "settingsTabOrder", "settingsNavigationOrder",
-        "weatherToken", "profiles", "profileStorageFormat", "activeProfile", "customThemes", "settingsSchemaVersion"
+        "weatherToken", "profiles", "profileStorageFormat", "activeProfile", "customThemes", "settingsSchemaVersion",
+        "playerTimeRightPadding"
     ]
     // Preserve unrecognized top-level fields from newer app versions. They
     // are passthrough extensions, not part of this version's active schema.
@@ -404,6 +733,105 @@ function expandStoredSettings(owner, stored) {
     for (var key in stored) {
         if (!Object.prototype.hasOwnProperty.call(stored, key) || reserved.indexOf(key) >= 0) continue
         extras[key] = clone(stored[key])
+    }
+    if (rootPlayerTimeMigrationPending)
+        delete extras.playerTimeX
+
+    // Old compact files may contain scalar settings in the root passthrough
+    // layer. Preserve their previous Power Window behavior without overriding
+    // an explicit value already migrated from the active profile/override.
+    if (needsPowerWindowVisibilityMigration
+            && migratePowerWindowVisibilityFromDashboard(extras) && owner)
+        owner.profileMigrationPending = true
+
+    // The old shared OSD keys could survive as top-level passthrough values in
+    // settings.json. They are only a fallback for typed settings that are not
+    // explicitly present in either the active profile or profileOverrides.
+    // Applying them as ordinary extras would merge them *after* the profile
+    // and overwrite the user's newly independent Volume/Player/DND values on
+    // every restart, recreating the cross-mode behavior the migration removes.
+    var legacyRootOsdKeys = [
+        "osdShowTimeoutIndicator", "osdTimeoutIndicatorColor",
+        "osdTimeoutIndicatorStyle", "osdTimeoutIndicatorDirection"
+    ]
+    var osdIndicatorSuffixes = [
+        "ShowTimeoutIndicator", "TimeoutIndicatorColor",
+        "TimeoutIndicatorStyle", "TimeoutIndicatorDirection"
+    ]
+    var osdIndicatorPrefixes = ["volumeOsd", "playerOsd", "notificationsDndOsd"]
+    var activeProfileData = active && isObject(profiles[active]) ? profiles[active] : ({})
+    var networkRootMigrationPending = false
+    if (Object.prototype.hasOwnProperty.call(extras, "networkIconSize")) {
+        var rootLegacyNetworkSize = Number(extras.networkIconSize)
+        if (isFinite(rootLegacyNetworkSize)) {
+            var rootNetworkSize = Math.max(8, Math.min(40, Math.round(rootLegacyNetworkSize)))
+            var rootSizeRoles = ["networkUpload", "networkDownload"]
+            for (var rootSizeIndex = 0; rootSizeIndex < rootSizeRoles.length; ++rootSizeIndex) {
+                var rootSizeKey = rootSizeRoles[rootSizeIndex] + "IconSize"
+                if (extras[rootSizeKey] === undefined
+                        && !Object.prototype.hasOwnProperty.call(activeProfileData, rootSizeKey)
+                        && !Object.prototype.hasOwnProperty.call(overrides, rootSizeKey))
+                    overrides[rootSizeKey] = rootNetworkSize
+            }
+        }
+        delete extras.networkIconSize
+        networkRootMigrationPending = true
+    }
+    var rootNetworkYRoles = ["networkUpload", "networkDownload"]
+    for (var rootNetworkYIndex = 0; rootNetworkYIndex < rootNetworkYRoles.length; ++rootNetworkYIndex) {
+        var rootNetworkRole = rootNetworkYRoles[rootNetworkYIndex]
+        var rootLegacyYKey = rootNetworkRole + "IconOffsetY"
+        if (!Object.prototype.hasOwnProperty.call(extras, rootLegacyYKey)) continue
+        var rootLegacyY = Number(extras[rootLegacyYKey])
+        var rootModernYKey = rootNetworkRole + "IconY"
+        if (isFinite(rootLegacyY) && extras[rootModernYKey] === undefined
+                && !Object.prototype.hasOwnProperty.call(activeProfileData, rootModernYKey)
+                && !Object.prototype.hasOwnProperty.call(overrides, rootModernYKey))
+            overrides[rootModernYKey] = Math.max(-24, Math.min(24, Math.round(rootLegacyY)))
+        delete extras[rootLegacyYKey]
+        networkRootMigrationPending = true
+    }
+    if (networkRootMigrationPending && owner) {
+        owner.profileMigrationPending = true
+        owner.resetOverrides = clone(overrides)
+    }
+    var calendarRootMigrationPending = false
+    if (Object.prototype.hasOwnProperty.call(extras, "calendarArrowY")) {
+        var rootCalendarArrowY = Number(extras.calendarArrowY)
+        if (isFinite(rootCalendarArrowY)) {
+            var normalizedRootCalendarArrowY = Math.max(-20, Math.min(20, Math.round(rootCalendarArrowY)))
+            if (!Object.prototype.hasOwnProperty.call(activeProfileData, "calendarPreviousY")
+                    && !Object.prototype.hasOwnProperty.call(overrides, "calendarPreviousY"))
+                overrides.calendarPreviousY = normalizedRootCalendarArrowY
+            if (!Object.prototype.hasOwnProperty.call(activeProfileData, "calendarNextY")
+                    && !Object.prototype.hasOwnProperty.call(overrides, "calendarNextY"))
+                overrides.calendarNextY = normalizedRootCalendarArrowY
+        }
+        delete extras.calendarArrowY
+        calendarRootMigrationPending = true
+    }
+    if (calendarRootMigrationPending && owner) {
+        owner.profileMigrationPending = true
+        owner.resetOverrides = clone(overrides)
+    }
+    var rootOsdMigrationPending = false
+    for (var legacyIndex = 0; legacyIndex < legacyRootOsdKeys.length; ++legacyIndex) {
+        var legacyRootKey = legacyRootOsdKeys[legacyIndex]
+        if (!Object.prototype.hasOwnProperty.call(extras, legacyRootKey)) continue
+        var legacyRootValue = clone(extras[legacyRootKey])
+        for (var prefixIndex = 0; prefixIndex < osdIndicatorPrefixes.length; ++prefixIndex) {
+            var typedRootKey = osdIndicatorPrefixes[prefixIndex] + osdIndicatorSuffixes[legacyIndex]
+            var explicitInProfile = Object.prototype.hasOwnProperty.call(activeProfileData, typedRootKey)
+            var explicitInOverrides = Object.prototype.hasOwnProperty.call(overrides, typedRootKey)
+            if (!explicitInProfile && !explicitInOverrides)
+                overrides[typedRootKey] = clone(legacyRootValue)
+        }
+        delete extras[legacyRootKey]
+        rootOsdMigrationPending = true
+    }
+    if (rootOsdMigrationPending && owner) {
+        owner.profileMigrationPending = true
+        owner.resetOverrides = clone(overrides)
     }
 
     var effective = mergeValue(base, overrides)
@@ -421,6 +849,9 @@ function expandStoredSettings(owner, stored) {
     effective.profileStorageFormat = SPARSE_FORMAT
     effective.activeProfile = active
     effective.customThemes = clone(stored.customThemes || {})
+    // Pass the on-disk schema through the expanded snapshot so ApplyState can
+    // perform migrations that affect both the active state and named profiles.
+    effective.settingsSchemaVersion = Number(stored.settingsSchemaVersion || 0)
     return effective
 }
 
@@ -493,7 +924,7 @@ function sparsifyProfiles(owner, fullProfiles) {
 function expandProfile(owner, profile) {
     if (!profile || typeof profile !== "object") return null
     var normalizedProfile = clone(profile)
-    // Profiles created before v1353 may still contain the flat tab order.
+    // Older profiles may still contain the flat tab order.
     // Convert it before merging sparse data with the new hierarchical defaults.
     migrateLegacyNavigationOrderObject(owner, normalizedProfile)
     var expanded
@@ -519,7 +950,7 @@ function updateResetOverrideCache(owner, profileBaseline, currentSnapshot) {
     if (!owner) return
     var current = clone(currentSnapshot || owner.snapshotObject() || {})
     delete current.weatherToken
-    var next = diffValue(profileBaseline || {}, current) || {}
+    var next = diffResetVisibilityValue(profileBaseline || {}, current) || {}
     var existing = isObject(owner.resetOverrides) ? owner.resetOverrides : {}
     if (!sameValue(existing, next)) owner.resetOverrides = clone(next)
 }
@@ -560,107 +991,38 @@ function collectChangedPaths(delta, path, output) {
     output.push(path.slice())
 }
 
-function startsWithAny(value, prefixes) {
-    for (var i = 0; i < prefixes.length; ++i)
-        if (String(value).indexOf(prefixes[i]) === 0) return true
+function changedPathsFromDelta(delta) {
+    var output = []
+    collectChangedPaths(delta, [], output)
+    return output
+}
+
+// Save and Reset availability share SettingsScopeRegistry's canonical path
+// ownership rules. Scoped persistence also uses the same registry matcher.
+// The cached resetOverrides tree contains leaf-level changes and deletions.
+function hasSaveChanges(owner, scope, argument) {
+    if (!owner) return false
+    var overrides = isObject(owner.resetOverrides) ? owner.resetOverrides : {}
+    // Settings.qml materializes this once per resetOverrides update so a
+    // Settings page with many row buttons does not repeatedly walk the full
+    // sparse-diff tree from each visible binding.
+    var paths = Array.isArray(owner.resetOverridePaths)
+        ? owner.resetOverridePaths : changedPathsFromDelta(overrides)
+    for (var i = 0; i < paths.length; ++i)
+        if (profileSavePathMatches(owner, String(scope || ""), argument, paths[i])) return true
     return false
+}
+
+function startsWithAny(value, prefixes) {
+    return ScopeRegistry.startsWithAny(value, prefixes)
 }
 
 function modulePathMatches(path, moduleName) {
-    var root = path[0]
-    var mapRoots = ["modules", "moduleFrames", "moduleBackgrounds", "moduleBlurEnabled", "moduleMonitors", "geometry"]
-    if (mapRoots.indexOf(root) >= 0)
-        return path.length > 1 && String(path[1]) === String(moduleName)
-
-    var prefixes = {
-        calendar: ["calendar", "animationCalendar"],
-        time: ["clock"],
-        cpu: ["cpu", "animationCpu"],
-        cpuGraph: ["cpuGraph"],
-        topAppsCpu: ["topApps"], topAppsRam: ["topApps"],
-        networkStat: ["network", "systemMonitor"], networks: ["network", "systemMonitor", "animationNetwork"],
-        weatherNow: ["weather", "animationWeather"], weatherHourly: ["weather", "animationWeather"], weatherDaily: ["weather", "animationWeather"],
-        timer: ["timer"], volumes: ["volume", "animationVolume"], player: ["player", "animationPlayer"],
-        mopidy: ["mopidy", "animationMopidy"], cava: ["cava", "animationCava"], launcher: ["launcher", "animationLauncher"], notifications: ["notifications", "animationNotifications"]
-    }[String(moduleName)] || []
-    if (String(moduleName) === "cpu" && root === "cpuGraphMode") return false
-    if (String(moduleName) === "volumes" && startsWithAny(root, ["volumeOsd", "animationVolumeOsd"])) return false
-    if (String(moduleName) === "player" && startsWithAny(root, ["playerOsd", "animationPlayerOsd"])) return false
-    if (String(moduleName) === "notifications" && startsWithAny(root, ["notificationsDndOsd", "animationNotificationsDndOsd"])) return false
-    return startsWithAny(root, prefixes)
+    return ScopeRegistry.modulePathMatches(path, moduleName)
 }
 
 function profileSavePathMatches(owner, scope, argument, path) {
-    if (!path || !path.length || path[0] === "weatherToken") return false
-    var root = String(path[0])
-    var child = path.length > 1 ? String(path[1]) : ""
-
-    if (scope === "all") return true
-    if (scope === "themes") return root === "activeTheme" || root === "colors"
-    if (scope === "colors") {
-        if (root !== "colors") return false
-        if (path.length < 2) return true
-        return Array.isArray(argument) && argument.indexOf(child) >= 0
-    }
-    if (scope === "modules") {
-        if (["modules", "moduleFrames", "moduleBackgrounds", "moduleMonitors", "geometry"].indexOf(root) >= 0)
-            return true
-        if (root === "notificationsCardWidth") return true
-        if (root === "moduleBlurEnabled") return path.length < 2 || child !== "settings"
-        return false
-    }
-    if (scope === "module") return modulePathMatches(path, argument)
-    if (scope === "clock") return startsWithAny(root, ["clock"])
-    if (scope === "osd") return root === "osdIntegrateWithNotifications"
-        || startsWithAny(root, ["volumeOsd", "animationVolumeOsd", "playerOsd", "animationPlayerOsd", "notificationsDndOsd", "animationNotificationsDndOsd"])
-    if (scope === "dashboard") return root === "dashboardVisibleCards" || root === "dashboardCardOrder" || root === "dashboardColumnsMode" || root === "dashboardCardSizes" || root === "animationDashboardVisibilityStyle" || root === "animationDashboardVisibilityProfile" || root === "animationDashboardVisibilityDuration"
-    if (scope === "dashboardModule") {
-        if (root === "modules" || root === "moduleFrames" || root === "moduleBackgrounds"
-                || root === "moduleBlurEnabled" || root === "moduleMonitors" || root === "geometry")
-            return path.length > 1 && child === "dashboard"
-        return root === "dashboardVisibleCards" || root === "dashboardCardOrder"
-            || root === "dashboardColumnsMode" || root === "dashboardCardSizes"
-            || root === "animationDashboardVisibilityStyle" || root === "animationDashboardVisibilityProfile" || root === "animationDashboardVisibilityDuration"
-    }
-    if (scope === "launcher") {
-        if (["modules", "moduleFrames", "moduleBackgrounds", "moduleBlurEnabled", "moduleMonitors", "geometry"].indexOf(root) >= 0)
-            return path.length < 2 || child === "launcher"
-        return startsWithAny(root, ["launcher", "animationLauncher"])
-    }
-    if (scope === "settingsWindow") {
-        if (root === "colors") return path.length < 2 || ["settingsBackground", "settingsBorder"].indexOf(child) >= 0
-        if (root === "moduleBlurEnabled") return path.length < 2 || child === "settings"
-        return startsWithAny(root, ["settingsGeometry", "settingsMonitorName", "settingsFont", "settingsFontSize", "settingsFontScale", "settingsUiScale", "settingsPadding", "settingsSpacing", "settingsSearchHighlightColor", "settingsSearchHighlightBorderWidth", "settingsSearchMatchCountFontSize", "settingsSearchVisible", "settingsNavigationOrder", "settingsTabLabels", "animationSettings"])
-    }
-    if (scope === "general")
-        return ["font", "fontSize", "fontScale", "uiScale", "ledFont", "frameBorderWidth", "frameRadius", "cornerRadiusScale", "buttonBordersEnabled", "inputBordersEnabled", "popupBordersEnabled", "cardBordersEnabled", "backgroundBlurRadius"].indexOf(root) >= 0
-    if (scope === "hotkeys") return root === "hotkeyBindings"
-
-    if (scope === "cpu" && root === "colors")
-        return ["topAppsCpuBarColor", "topAppsCpuBarTrackColor", "topAppsRamBarColor", "topAppsRamBarTrackColor"].indexOf(child) >= 0
-
-    if (scope === "player")
-        return startsWithAny(root, ["player", "animationPlayer"])
-            && !startsWithAny(root, ["playerOsd", "animationPlayerOsd"])
-    if (scope === "volume")
-        return startsWithAny(root, ["volume", "animationVolume"])
-            && !startsWithAny(root, ["volumeOsd", "animationVolumeOsd"])
-    if (scope === "notifications")
-        return root !== "notificationsCardWidth"
-            && startsWithAny(root, ["notifications", "animationNotifications"])
-            && !startsWithAny(root, ["notificationsDndOsd", "animationNotificationsDndOsd"])
-    if (scope === "network" && root === "colors")
-        return ["networkUpload", "networkDownload"].indexOf(child) >= 0
-
-    var prefixesByScope = {
-        timer: ["timer", "animationTimer"], weather: ["weather", "animationWeather"],
-        cava: ["cava", "animationCava"], cpu: ["cpu", "cpuGraph", "topApps", "animationCpu"],
-        network: ["network", "systemMonitor", "animationNetwork"],
-        calendar: ["calendar", "animationCalendar"], mopidy: ["mopidy", "animationMopidy"]
-    }
-    var prefixes = prefixesByScope[scope]
-    if (prefixes) return startsWithAny(root, prefixes)
-    return false
+    return ScopeRegistry.pathMatches(owner, scope, argument, path)
 }
 
 function currentValueAtPath(value, path) {
@@ -698,7 +1060,34 @@ function expandRootReplacementPaths(owner, scope, argument, path, current, outpu
             if (currentMap && Object.prototype.hasOwnProperty.call(currentMap, names[c])) output.push(["colors", names[c]])
         return
     }
+    if (root === "textStyleOutlineSettings") {
+        var baseProfile = expandedProfileByName(owner, owner && owner.activeProfile ? owner.activeProfile : "") || profileBase(owner)
+        var baseMap = baseProfile && baseProfile.textStyleOutlineSettings ? baseProfile.textStyleOutlineSettings : ({})
+        var roleCandidates = Object.keys(currentMap || ({}))
+        var previousRoles = Object.keys(baseMap || ({}))
+        for (var roleIndex = 0; roleIndex < previousRoles.length; ++roleIndex)
+            if (roleCandidates.indexOf(previousRoles[roleIndex]) < 0) roleCandidates.push(previousRoles[roleIndex])
+        for (var roleCandidate = 0; roleCandidate < roleCandidates.length; ++roleCandidate) {
+            var outlineRole = roleCandidates[roleCandidate]
+            if (profileSavePathMatches(owner, scope, argument, [root, outlineRole]))
+                output.push([root, outlineRole])
+        }
+        return
+    }
     if (mapRoots.indexOf(root) >= 0) {
+        if (scope === "moduleRow") {
+            var rowName = String(argument || "")
+            var rowNames = Array.isArray(owner && owner.moduleOverviewNames)
+                ? owner.moduleOverviewNames : (Array.isArray(owner && owner.moduleNames) ? owner.moduleNames.concat(["launcher"]) : ["launcher"])
+            if (rowNames.indexOf(rowName) >= 0
+                    && !(root === "modules" && rowName === "launcher")
+                    && !(root === "moduleBlurEnabled" && rowName === "settings"))
+                // Emit the path even when the map key was removed from the
+                // current snapshot. Assigning undefined to the updated profile
+                // clears a saved monitor/override instead of silently retaining it.
+                output.push([root, rowName])
+            return
+        }
         if (scope === "dashboardModule" && currentMap
                 && Object.prototype.hasOwnProperty.call(currentMap, "dashboard")) {
             output.push([root, "dashboard"])
@@ -714,9 +1103,14 @@ function expandRootReplacementPaths(owner, scope, argument, path, current, outpu
             return
         }
         if (scope === "modules" && currentMap) {
-            var keys = Object.keys(currentMap)
-            for (var m = 0; m < keys.length; ++m)
-                if (root !== "moduleBlurEnabled" || keys[m] !== "settings") output.push([root, keys[m]])
+            var overviewNames = Array.isArray(owner && owner.moduleOverviewNames)
+                ? owner.moduleOverviewNames : (Array.isArray(owner && owner.moduleNames) ? owner.moduleNames.concat(["launcher"]) : ["launcher"])
+            for (var m = 0; m < overviewNames.length; ++m) {
+                var overviewName = String(overviewNames[m])
+                if (root === "modules" && overviewName === "launcher") continue
+                if (root !== "moduleBlurEnabled" || overviewName !== "settings")
+                    output.push([root, overviewName])
+            }
             return
         }
     }

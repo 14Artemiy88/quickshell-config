@@ -1,757 +1,1123 @@
 pragma Singleton
 import QtQuick
-import "js/settings/SettingsLauncherProjects.js" as LauncherProjects
-import "js/settings/SettingsLauncherActions.js" as LauncherActions
+import "js/settings/SettingsDefaults.js" as SettingsDefaults
 import "js/settings/AppearanceGeometry.js" as AppearanceGeometry
 import "js/AnimationCurves.js" as AnimationCurves
 
 QtObject {
     // Core palette
-    property color baseColor: "#006666"
-    property color accent: "#00cccc"
-    property color currentWeather: "#00cccc"
-    property color background: "#4d000000"
-    property color text: "#ffffff"
-    property color textMuted: "#dddddd"
-    property color textDim: "#cccccc"
-    property color textDisabled: "#999999"
-    property color black: "#000000"
-    property color transparent: "transparent"
+    property color baseColor: SettingsDefaults.value("baseColor")
+    property color accent: SettingsDefaults.value("accent")
+    property color currentWeather: SettingsDefaults.value("currentWeather")
+    property color background: SettingsDefaults.value("background")
+    property color text: SettingsDefaults.value("text")
+    property color textMuted: SettingsDefaults.value("textMuted")
+    property color textDim: SettingsDefaults.value("textDim")
+    property color textDisabled: SettingsDefaults.value("textDisabled")
+    property color black: SettingsDefaults.value("black")
+    property color transparent: SettingsDefaults.value("transparent")
 
     // Surfaces / overlays
-    property color playerOverlay: "#18000000"
-    property color playerProgressTrack: "#33ffffff"
-    property color playerProgressFill: "#00cccc"
-    property color activeNetworkBackground: "#1a323232"
-    property color calendarBackground: "#cc000000"
+    property color playerOverlay: SettingsDefaults.value("playerOverlay")
+    property color playerProgressTrack: SettingsDefaults.value("playerProgressTrack")
+    property color playerProgressFill: SettingsDefaults.value("playerProgressFill")
+    property color activeNetworkBackground: SettingsDefaults.value("activeNetworkBackground")
+    property color calendarBackground: SettingsDefaults.value("calendarBackground")
     // Keep Mopidy background as a plain string so its exact #AARRGGBB value
     // survives JSON snapshots, profile copies and reloads without QColor conversion.
-    property string mopidyBackground: "#cc000000"
+    property string mopidyBackground: SettingsDefaults.value("mopidyBackground")
     // Calendar appearance / navigation
-    property string calendarPreviousIcon: "←"
-    property string calendarNextIcon: "→"
-    property int calendarPreviousSize: 18
-    property int calendarNextSize: 18
-    property int calendarArrowY: 0
-    property int calendarPreviousX: 0
-    property int calendarNextX: 0
-    property int calendarTitleFontSize: 20
-    property int calendarTitleY: 0
-    property string calendarTitleFont: "LED"
-    property int calendarWeekdayFontSize: 12
-    property int calendarWeekdayY: 0
-    property string calendarWeekdayFont: "JetBrainsMono Nerd Font"
-    property int calendarDayFontSize: 14
-    property int calendarDayY: 0
-    property string calendarDayFont: "JetBrainsMono Nerd Font"
-    property string calendarAdjacentDaysColor: "#777777"
-    property string calendarWeekendColor: "#d98282"
-    property bool calendarPastDaysColorEnabled: false
-    property bool calendarAlwaysVisible: false
-    property string calendarPastDaysColor: "#888888"
-    property string calendarNoteMarkerStyle: "dot"
-    property string calendarNoteMarkerPosition: "bottomCenter"
-    property color calendarNoteFrameColor: "#00cccc"
-    property color volumeTrack: "#99006666"
-    property color volumeFill: "#006666"
-    property color settingsBackground: "#e6000000"
-    property color settingsBorder: "#00cccc"
-    property color settingsSearchHighlightColor: "#ffbf47"
-    property int settingsSearchHighlightBorderWidth: 2
-    property int settingsSearchMatchCountFontSize: 8
-    property bool settingsSearchVisible: true
-    property color settingsSubheading: "#00cccc"
+    property string calendarPreviousIcon: SettingsDefaults.value("calendarPreviousIcon")
+    property string calendarNextIcon: SettingsDefaults.value("calendarNextIcon")
+    property int calendarPreviousSize: SettingsDefaults.value("calendarPreviousSize")
+    property int calendarNextSize: SettingsDefaults.value("calendarNextSize")
+    property string calendarPreviousColor: SettingsDefaults.value("calendarPreviousColor")
+    property string calendarNextColor: SettingsDefaults.value("calendarNextColor")
+    property int calendarPreviousX: SettingsDefaults.value("calendarPreviousX")
+    property int calendarNextX: SettingsDefaults.value("calendarNextX")
+    property int calendarPreviousY: SettingsDefaults.value("calendarPreviousY")
+    property int calendarNextY: SettingsDefaults.value("calendarNextY")
+    property bool calendarPreviousEnabled: SettingsDefaults.value("calendarPreviousEnabled")
+    property bool calendarNextEnabled: SettingsDefaults.value("calendarNextEnabled")
+    property int calendarTitleFontSize: SettingsDefaults.value("calendarTitleFontSize")
+    property int calendarTitleX: SettingsDefaults.value("calendarTitleX")
+    property int calendarTitleY: SettingsDefaults.value("calendarTitleY")
+    property string calendarTitleFont: SettingsDefaults.value("calendarTitleFont")
+    property string calendarTitleColor: SettingsDefaults.value("calendarTitleColor")
+    property int calendarWeekdayFontSize: SettingsDefaults.value("calendarWeekdayFontSize")
+    property int calendarWeekdayX: SettingsDefaults.value("calendarWeekdayX")
+    property int calendarWeekdayY: SettingsDefaults.value("calendarWeekdayY")
+    property string calendarWeekdayFont: SettingsDefaults.value("calendarWeekdayFont")
+    property string calendarWeekdayColor: SettingsDefaults.value("calendarWeekdayColor")
+    property int calendarDayFontSize: SettingsDefaults.value("calendarDayFontSize")
+    property int calendarDayX: SettingsDefaults.value("calendarDayX")
+    property int calendarDayY: SettingsDefaults.value("calendarDayY")
+    property string calendarDayFont: SettingsDefaults.value("calendarDayFont")
+    property string calendarDayColor: SettingsDefaults.value("calendarDayColor")
+    property string calendarAdjacentDaysColor: SettingsDefaults.value("calendarAdjacentDaysColor")
+    property string calendarWeekendColor: SettingsDefaults.value("calendarWeekendColor")
+    property bool calendarPastDaysColorEnabled: SettingsDefaults.value("calendarPastDaysColorEnabled")
+    property bool calendarAlwaysVisible: SettingsDefaults.value("calendarAlwaysVisible")
+    property string calendarPastDaysColor: SettingsDefaults.value("calendarPastDaysColor")
+    property string calendarNoteMarkerStyle: SettingsDefaults.value("calendarNoteMarkerStyle")
+    property string calendarNoteMarkerPosition: SettingsDefaults.value("calendarNoteMarkerPosition")
+    // The note-style marker is a Glyph icon; an empty color keeps the existing
+    // per-date accent/past-day marker color behavior.
+    property string calendarNoteMarkerIcon: SettingsDefaults.value("calendarNoteMarkerIcon")
+    property int calendarNoteMarkerIconSize: SettingsDefaults.value("calendarNoteMarkerIconSize")
+    property string calendarNoteMarkerIconColor: SettingsDefaults.value("calendarNoteMarkerIconColor")
+    property int calendarNoteMarkerIconX: SettingsDefaults.value("calendarNoteMarkerIconX")
+    property int calendarNoteMarkerIconY: SettingsDefaults.value("calendarNoteMarkerIconY")
+    property bool calendarNoteMarkerIconEnabled: SettingsDefaults.value("calendarNoteMarkerIconEnabled")
+    property color calendarNoteFrameColor: SettingsDefaults.value("calendarNoteFrameColor")
+    property color volumeTrack: SettingsDefaults.value("volumeTrack")
+    property color volumeFill: SettingsDefaults.value("volumeFill")
+    property color settingsBackground: SettingsDefaults.value("settingsBackground")
+    property color settingsBorder: SettingsDefaults.value("settingsBorder")
+    property color settingsSearchHighlightColor: SettingsDefaults.value("settingsSearchHighlightColor")
+    property int settingsSearchHighlightBorderWidth: SettingsDefaults.value("settingsSearchHighlightBorderWidth")
+    property int settingsSearchMatchCountFontSize: SettingsDefaults.value("settingsSearchMatchCountFontSize")
+    // Per-role outline controls shared by every SettingsTextStyleEditor instance.
+    property var textStyleOutlineSettings: SettingsDefaults.value("textStyleOutlineSettings")
+    property bool settingsSearchVisible: SettingsDefaults.value("settingsSearchVisible")
+    property color settingsSubheading: SettingsDefaults.value("settingsSubheading")
 
     // Native notification server presentation and timeout preferences.
     // Timeouts are milliseconds; zero means no automatic expiry.
-    property int notificationsDefaultTimeout: 5000
+    property int notificationsDefaultTimeout: SettingsDefaults.value("notificationsDefaultTimeout")
     // DND suppresses visible toasts while keeping received items in a bounded in-memory buffer.
-    property bool notificationsDoNotDisturb: false
+    property bool notificationsDoNotDisturb: SettingsDefaults.value("notificationsDoNotDisturb")
     // A compact OSD confirms runtime changes to the DND state.
-    property bool notificationsDndOsdEnabled: true
-    property int notificationsDndOsdHideDelay: 1800
-    property int notificationsDndOsdAnimationDuration: 180
-    property string animationNotificationsDndOsdMorphProfile: "ease-in-out"
+    property bool notificationsDndOsdEnabled: SettingsDefaults.value("notificationsDndOsdEnabled")
+    property int notificationsDndOsdHideDelay: SettingsDefaults.value("notificationsDndOsdHideDelay")
+    property int notificationsDndOsdAnimationDuration: SettingsDefaults.value("notificationsDndOsdAnimationDuration")
+    property string animationNotificationsDndOsdMorphProfile: SettingsDefaults.value("animationNotificationsDndOsdMorphProfile")
     // Comma/semicolon-separated desktop-entry IDs or exact app names allowed through DND.
-    property string notificationsDndAllowedApps: ""
+    property string notificationsDndAllowedApps: SettingsDefaults.value("notificationsDndAllowedApps")
     // Applications suppressed while DND is off; desktop-entry IDs or exact app names.
-    property string notificationsDndBlockedApps: ""
+    property string notificationsDndBlockedApps: SettingsDefaults.value("notificationsDndBlockedApps")
     // Applications whose notifications must not be added to in-memory history.
     // This is independent of popup visibility and both DND rule sets.
-    property string notificationsHistoryIgnoredApps: ""
+    property string notificationsHistoryIgnoredApps: SettingsDefaults.value("notificationsHistoryIgnoredApps")
     // Runtime-only sender catalog populated by actual NotificationServer events.
     // Deliberately excluded from settings persistence: only app identifiers and
     // desktop metadata live in memory, never notification contents.
-    property var notificationsSeenSenders: []
+    property var notificationsSeenSenders: SettingsDefaults.value("notificationsSeenSenders")
     // Maximum number of recent notification snapshots retained in memory.
-    property int notificationsHistoryLimit: 30
+    property int notificationsHistoryLimit: SettingsDefaults.value("notificationsHistoryLimit")
     // Zero disables age-based expiry; the item-count limit still applies.
-    property int notificationsHistoryRetentionDays: 0
-    property int notificationsCriticalTimeout: 0
+    property int notificationsHistoryRetentionDays: SettingsDefaults.value("notificationsHistoryRetentionDays")
+    property int notificationsCriticalTimeout: SettingsDefaults.value("notificationsCriticalTimeout")
     // Optional countdown bar; disabled by default to preserve the existing card appearance.
-    property bool notificationsShowTimeoutIndicator: false
-    property string notificationsTimeoutIndicatorColor: ""
-    property string notificationsTimeoutIndicatorStyle: "bar"
-    property string notificationsTimeoutIndicatorDirection: "clockwise"
+    property bool notificationsShowTimeoutIndicator: SettingsDefaults.value("notificationsShowTimeoutIndicator")
+    property string notificationsTimeoutIndicatorColor: SettingsDefaults.value("notificationsTimeoutIndicatorColor")
+    property string notificationsTimeoutIndicatorStyle: SettingsDefaults.value("notificationsTimeoutIndicatorStyle")
+    property string notificationsTimeoutIndicatorDirection: SettingsDefaults.value("notificationsTimeoutIndicatorDirection")
+    property string notificationsTimeoutBackgroundMode: SettingsDefaults.value("notificationsTimeoutBackgroundMode")
+    property string notificationsTimeoutBackgroundDirection: SettingsDefaults.value("notificationsTimeoutBackgroundDirection")
     // Vertical edge used by the notification surface; X remains measured from the left.
-    property string notificationsVerticalAnchor: "top"
+    property string notificationsVerticalAnchor: SettingsDefaults.value("notificationsVerticalAnchor")
     // Legacy corner placement is read only during one-time migration to module X/Y geometry.
     // These values are deliberately excluded from defaults and persistence snapshots.
-    property string notificationsLegacyPosition: ""
-    property int notificationsLegacyOffsetX: 16
-    property int notificationsLegacyOffsetY: 16
-    property int notificationsCardWidth: 380
-    property int notificationsCardSpacing: 8
-    property int notificationsImageHeight: 112
+    property string notificationsLegacyPosition: SettingsDefaults.value("notificationsLegacyPosition")
+    property int notificationsLegacyOffsetX: SettingsDefaults.value("notificationsLegacyOffsetX")
+    property int notificationsLegacyOffsetY: SettingsDefaults.value("notificationsLegacyOffsetY")
+    property int notificationsCardWidth: SettingsDefaults.value("notificationsCardWidth")
+    property int notificationsCardSpacing: SettingsDefaults.value("notificationsCardSpacing")
+    property int notificationsImageHeight: SettingsDefaults.value("notificationsImageHeight")
     // Notifications use their own surface color instead of the global module background.
-    property color notificationsBackgroundColor: "#4d000000"
+    property color notificationsBackgroundColor: SettingsDefaults.value("notificationsBackgroundColor")
     // Summary is the notification heading; empty font family keeps the system default.
-    property string notificationsSummaryFont: ""
-    property int notificationsSummaryFontSize: 14
-    property string notificationsSummaryColor: ""
+    property string notificationsSummaryFont: SettingsDefaults.value("notificationsSummaryFont")
+    property int notificationsSummaryFontSize: SettingsDefaults.value("notificationsSummaryFontSize")
+    property string notificationsSummaryColor: SettingsDefaults.value("notificationsSummaryColor")
+    property int notificationsSummaryX: SettingsDefaults.value("notificationsSummaryX")
+    property int notificationsSummaryY: SettingsDefaults.value("notificationsSummaryY")
     // Application name uses an independent typographic style; empty font/color inherit.
-    property string notificationsAppNameFont: ""
-    property int notificationsAppNameFontSize: 11
-    property string notificationsAppNameColor: ""
-    property bool notificationsAppNameBold: false
+    property string notificationsAppNameFont: SettingsDefaults.value("notificationsAppNameFont")
+    property int notificationsAppNameFontSize: SettingsDefaults.value("notificationsAppNameFontSize")
+    property string notificationsAppNameColor: SettingsDefaults.value("notificationsAppNameColor")
+    property int notificationsAppNameX: SettingsDefaults.value("notificationsAppNameX")
+    property int notificationsAppNameY: SettingsDefaults.value("notificationsAppNameY")
+    property bool notificationsAppNameBold: SettingsDefaults.value("notificationsAppNameBold")
+    property bool notificationsShowAppName: SettingsDefaults.value("notificationsShowAppName")
     // Leading icon/avatar frame appearance.
-    property int notificationsLeadingVisualSize: 48
-    property int notificationsLeadingVisualRadius: 10
+    property int notificationsLeadingVisualSize: SettingsDefaults.value("notificationsLeadingVisualSize")
+    property int notificationsLeadingVisualRadius: SettingsDefaults.value("notificationsLeadingVisualRadius")
     // Uniform inset between notification content and the card edge.
-    property int notificationsCardPadding: 12
+    property int notificationsCardPadding: SettingsDefaults.value("notificationsCardPadding")
+    // Close control Glyph styling; blank color inherits the active text color.
+    property string notificationsCloseIcon: SettingsDefaults.value("notificationsCloseIcon")
+    property int notificationsCloseIconSize: SettingsDefaults.value("notificationsCloseIconSize")
+    property string notificationsCloseIconColor: SettingsDefaults.value("notificationsCloseIconColor")
+    property int notificationsCloseIconX: SettingsDefaults.value("notificationsCloseIconX")
+    property int notificationsCloseIconY: SettingsDefaults.value("notificationsCloseIconY")
+    property bool notificationsCloseIconEnabled: SettingsDefaults.value("notificationsCloseIconEnabled")
     // Body text appearance; empty font/color keep the system font and active theme defaults.
-    property string notificationsBodyFont: ""
-    property int notificationsBodyFontSize: 12
-    property string notificationsBodyColor: ""
-    property bool notificationsShowAppIcon: true
-    property bool notificationsShowAppIconBackground: true
-    property bool notificationsShowBodyImages: true
-    property bool notificationsShowProgress: true
+    property string notificationsBodyFont: SettingsDefaults.value("notificationsBodyFont")
+    property int notificationsBodyFontSize: SettingsDefaults.value("notificationsBodyFontSize")
+    property string notificationsBodyColor: SettingsDefaults.value("notificationsBodyColor")
+    property int notificationsBodyX: SettingsDefaults.value("notificationsBodyX")
+    property int notificationsBodyY: SettingsDefaults.value("notificationsBodyY")
+    property bool notificationsShowAppIcon: SettingsDefaults.value("notificationsShowAppIcon")
+    property bool notificationsShowAppIconBackground: SettingsDefaults.value("notificationsShowAppIconBackground")
+    property bool notificationsShowBodyImages: SettingsDefaults.value("notificationsShowBodyImages")
+    property bool notificationsShowProgress: SettingsDefaults.value("notificationsShowProgress")
     // Notification cards animate independently when the queue changes.
-    property int animationNotificationsMorphDuration: 180
-    property string animationNotificationsMorphProfile: "ease-in-out"
-    property string animationNotificationsVisibilityStyle: "fade"
-    property string animationNotificationsVisibilityProfile: "ease-out"
+    property int animationNotificationsMorphDuration: SettingsDefaults.value("animationNotificationsMorphDuration")
+    property string animationNotificationsMorphProfile: SettingsDefaults.value("animationNotificationsMorphProfile")
+    property string animationNotificationsVisibilityStyle: SettingsDefaults.value("animationNotificationsVisibilityStyle")
+    property string animationNotificationsVisibilityProfile: SettingsDefaults.value("animationNotificationsVisibilityProfile")
 
     // Customizable Settings sidebar names/order. Stable IDs keep internal section routing unchanged.
     // Hierarchical navigation order: independent frame order and per-frame page order.
-    property var settingsNavigationOrder: ({
-        groupOrder: ["appearance", "modules", "dashboard", "launcher", "notifications", "general"],
-        pagesByGroup: ({
-            appearance: ["themes", "interface", "settingsWindow"],
-            modules: ["modules", "time", "timers", "player", "mopidy", "weather", "cava", "cpuRam", "network", "volume", "calendar"],
-            dashboard: ["dashboard"],
-            launcher: ["launcher", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications"],
-            notifications: ["notifications", "notificationsDnd"],
-            general: ["general", "hotkeys"]
-        })
-    })
-    property var settingsTabLabels: ({
-        modules: "Модули", time: "Часы", dashboard: "Dashboard", themes: "Темы", interface: "Интерфейс", general: "Общие", hotkeys: "Горячие клавиши", timers: "Таймеры",
-        player: "Плеер", mopidy: "Mopidy", weather: "Погода", cava: "CAVA",
-        cpuRam: "CPU/RAM", network: "Сеть", volume: "Громкость", osd: "OSD", calendar: "Календарь",
-        launcher: "Общее", launcherSearch: "Поиск", launcherTabs: "Вкладки", launcherProjects: "Проекты", launcherActions: "Действия", launcherAnimation: "Анимация", launcherApplications: "Приложения", notifications: "Уведомления", notificationsDnd: "Не беспокоить", settingsWindow: "Окно настроек"
-    })
+    property var settingsNavigationOrder: SettingsDefaults.value("settingsNavigationOrder")
+    property var settingsTabLabels: SettingsDefaults.value("settingsTabLabels")
     // Remember expanded/collapsed state for the multi-page sidebar groups.
-    property var settingsNavigationCollapsedGroups: ({ appearance: false, modules: false, launcher: false, notifications: false })
+    property var settingsNavigationCollapsedGroups: SettingsDefaults.value("settingsNavigationCollapsedGroups")
     // User-editable local action bindings; empty means keep each registry default.
-    property var hotkeyBindings: ({})
+    property var hotkeyBindings: SettingsDefaults.value("hotkeyBindings")
+    // Power-window composition is profile-aware: visibility is independent from order.
+    property var powerWindowEnabledActions: SettingsDefaults.value("powerWindowEnabledActions")
+    property var powerWindowActionOrder: SettingsDefaults.value("powerWindowActionOrder")
+    property string animationPowerWindowVisibilityStyle: SettingsDefaults.value("animationPowerWindowVisibilityStyle")
+    property string animationPowerWindowVisibilityProfile: SettingsDefaults.value("animationPowerWindowVisibilityProfile")
+    property int animationPowerWindowVisibilityDuration: SettingsDefaults.value("animationPowerWindowVisibilityDuration")
     // Last selected Settings page is a standalone UI preference, not a profile setting.
-    property string settingsLastActivePageId: "interface"
+    property string settingsLastActivePageId: SettingsDefaults.value("settingsLastActivePageId")
     // Shared compositor blur radius used by every independently enabled module.
-    property int backgroundBlurRadius: 10
+    property int backgroundBlurRadius: SettingsDefaults.value("backgroundBlurRadius")
 
     // Launcher layout and dedicated window background; text, accent, and borders use the shared theme.
-    property var dashboardVisibleCards: ["today", "system", "network", "weather", "media"]
-    property var dashboardCardOrder: ["today", "system", "network", "weather", "media"]
-    property string dashboardColumnsMode: "auto"
-    property var dashboardCardSizes: ({ today: "compact", system: "compact", network: "compact", weather: "compact", media: "compact" })
+    property var dashboardVisibleCards: SettingsDefaults.value("dashboardVisibleCards")
+    property var dashboardCardOrder: SettingsDefaults.value("dashboardCardOrder")
+    property string dashboardColumnsMode: SettingsDefaults.value("dashboardColumnsMode")
+    property var dashboardCardSizes: SettingsDefaults.value("dashboardCardSizes")
 
-    property bool launcherEnabled: true
-    property int launcherWidth: 720
-    property int launcherHeight: 640
-    property int launcherItemHeight: 56
-    property int launcherItemRadius: 11
-    property int launcherRadius: 22
-    property real launcherBackdropOpacity: 0.55
-    property color launcherBackground: "#e6000000"
-    property string launcherTitleText: "LAUNCHER"
-    property string launcherTitleFont: ""
-    property int launcherTitleFontSize: 13
-    property int launcherTitleY: 0
-    property color launcherTitleColor: "#ffffff"
-    property int launcherTitleLetterSpacing: 2
-    property bool launcherTitleBold: true
-    property string launcherSearchFont: ""
-    property string launcherSearchPlaceholder: "Search..."
-    property int launcherSearchFontSize: 17
-    property int launcherSearchHeight: 58
-    property int launcherSearchRadius: 14
-    property color launcherSearchBackground: "transparent"
-    property int launcherDefaultMode: 0
+    // Dashboard text styles: empty font/color inherit the role's original theme defaults.
+    property string dashboardHeaderFont: SettingsDefaults.value("dashboardHeaderFont")
+    property int dashboardHeaderFontSize: SettingsDefaults.value("dashboardHeaderFontSize")
+    property string dashboardHeaderColor: SettingsDefaults.value("dashboardHeaderColor")
+    property int dashboardHeaderX: SettingsDefaults.value("dashboardHeaderX")
+    property int dashboardHeaderY: SettingsDefaults.value("dashboardHeaderY")
+    property string dashboardCardTitleFont: SettingsDefaults.value("dashboardCardTitleFont")
+    property int dashboardCardTitleFontSize: SettingsDefaults.value("dashboardCardTitleFontSize")
+    property string dashboardCardTitleColor: SettingsDefaults.value("dashboardCardTitleColor")
+    property int dashboardCardTitleX: SettingsDefaults.value("dashboardCardTitleX")
+    property int dashboardCardTitleY: SettingsDefaults.value("dashboardCardTitleY")
+    property string dashboardTodayTimeFont: SettingsDefaults.value("dashboardTodayTimeFont")
+    property int dashboardTodayTimeFontSize: SettingsDefaults.value("dashboardTodayTimeFontSize")
+    property string dashboardTodayTimeColor: SettingsDefaults.value("dashboardTodayTimeColor")
+    property int dashboardTodayTimeX: SettingsDefaults.value("dashboardTodayTimeX")
+    property int dashboardTodayTimeY: SettingsDefaults.value("dashboardTodayTimeY")
+    property string dashboardTodayDateFont: SettingsDefaults.value("dashboardTodayDateFont")
+    property int dashboardTodayDateFontSize: SettingsDefaults.value("dashboardTodayDateFontSize")
+    property string dashboardTodayDateColor: SettingsDefaults.value("dashboardTodayDateColor")
+    property int dashboardTodayDateX: SettingsDefaults.value("dashboardTodayDateX")
+    property int dashboardTodayDateY: SettingsDefaults.value("dashboardTodayDateY")
+    property string dashboardCardPrimaryFont: SettingsDefaults.value("dashboardCardPrimaryFont")
+    property int dashboardCardPrimaryFontSize: SettingsDefaults.value("dashboardCardPrimaryFontSize")
+    property string dashboardCardPrimaryColor: SettingsDefaults.value("dashboardCardPrimaryColor")
+    property int dashboardCardPrimaryX: SettingsDefaults.value("dashboardCardPrimaryX")
+    property int dashboardCardPrimaryY: SettingsDefaults.value("dashboardCardPrimaryY")
+    property string dashboardCardSecondaryFont: SettingsDefaults.value("dashboardCardSecondaryFont")
+    property int dashboardCardSecondaryFontSize: SettingsDefaults.value("dashboardCardSecondaryFontSize")
+    property string dashboardCardSecondaryColor: SettingsDefaults.value("dashboardCardSecondaryColor")
+    property int dashboardCardSecondaryX: SettingsDefaults.value("dashboardCardSecondaryX")
+    property int dashboardCardSecondaryY: SettingsDefaults.value("dashboardCardSecondaryY")
+    property string dashboardCardMicroFont: SettingsDefaults.value("dashboardCardMicroFont")
+    property int dashboardCardMicroFontSize: SettingsDefaults.value("dashboardCardMicroFontSize")
+    property string dashboardCardMicroColor: SettingsDefaults.value("dashboardCardMicroColor")
+    property int dashboardCardMicroX: SettingsDefaults.value("dashboardCardMicroX")
+    property int dashboardCardMicroY: SettingsDefaults.value("dashboardCardMicroY")
+    property string dashboardCardDetailFont: SettingsDefaults.value("dashboardCardDetailFont")
+    property int dashboardCardDetailFontSize: SettingsDefaults.value("dashboardCardDetailFontSize")
+    property string dashboardCardDetailColor: SettingsDefaults.value("dashboardCardDetailColor")
+    property int dashboardCardDetailX: SettingsDefaults.value("dashboardCardDetailX")
+    property int dashboardCardDetailY: SettingsDefaults.value("dashboardCardDetailY")
+    // Large numeric readings in dedicated Dashboard layouts (CPU/RAM %, network rates, weather temperature).
+    property string dashboardCardMetricFont: SettingsDefaults.value("dashboardCardMetricFont")
+    property int dashboardCardMetricFontSize: SettingsDefaults.value("dashboardCardMetricFontSize")
+    property string dashboardCardMetricColor: SettingsDefaults.value("dashboardCardMetricColor")
+    property int dashboardCardMetricX: SettingsDefaults.value("dashboardCardMetricX")
+    property int dashboardCardMetricY: SettingsDefaults.value("dashboardCardMetricY")
+
+    property bool launcherEnabled: SettingsDefaults.value("launcherEnabled")
+    property int launcherWidth: SettingsDefaults.value("launcherWidth")
+    property int launcherHeight: SettingsDefaults.value("launcherHeight")
+    property int launcherItemHeight: SettingsDefaults.value("launcherItemHeight")
+    property int launcherItemRadius: SettingsDefaults.value("launcherItemRadius")
+    property int launcherRadius: SettingsDefaults.value("launcherRadius")
+    property real launcherBackdropOpacity: SettingsDefaults.value("launcherBackdropOpacity")
+    property string launcherEntranceStyle: SettingsDefaults.value("launcherEntranceStyle")
+    property color launcherBackground: SettingsDefaults.value("launcherBackground")
+    property string launcherTitleText: SettingsDefaults.value("launcherTitleText")
+    property string launcherTitleFont: SettingsDefaults.value("launcherTitleFont")
+    property int launcherTitleFontSize: SettingsDefaults.value("launcherTitleFontSize")
+    property int launcherTitleX: SettingsDefaults.value("launcherTitleX")
+    property int launcherTitleY: SettingsDefaults.value("launcherTitleY")
+    property color launcherTitleColor: SettingsDefaults.value("launcherTitleColor")
+    property int launcherTitleLetterSpacing: SettingsDefaults.value("launcherTitleLetterSpacing")
+    property bool launcherTitleBold: SettingsDefaults.value("launcherTitleBold")
+    property string launcherSearchFont: SettingsDefaults.value("launcherSearchFont")
+    property string launcherSearchPlaceholder: SettingsDefaults.value("launcherSearchPlaceholder")
+    property int launcherSearchFontSize: SettingsDefaults.value("launcherSearchFontSize")
+    // Empty text color follows the Launcher's current white text tone.
+    property string launcherSearchTextColor: SettingsDefaults.value("launcherSearchTextColor")
+    property int launcherSearchTextX: SettingsDefaults.value("launcherSearchTextX")
+    property int launcherSearchTextY: SettingsDefaults.value("launcherSearchTextY")
+    property int launcherSearchHeight: SettingsDefaults.value("launcherSearchHeight")
+    property int launcherSearchRadius: SettingsDefaults.value("launcherSearchRadius")
+    property color launcherSearchBackground: SettingsDefaults.value("launcherSearchBackground")
+    property int launcherDefaultMode: SettingsDefaults.value("launcherDefaultMode")
     // Keep subsequence matching for app names/metadata optional; default preserves the existing fuzzy search.
-    property bool launcherFuzzySearchApps: true
+    property bool launcherFuzzySearchApps: SettingsDefaults.value("launcherFuzzySearchApps")
     // Keep fuzzy matching for saved user actions independently configurable.
-    property bool launcherFuzzySearchActions: true
+    property bool launcherFuzzySearchActions: SettingsDefaults.value("launcherFuzzySearchActions")
     // Keep theme and wallpaper catalogue matching independently configurable.
-    property bool launcherFuzzySearchSchemes: true
-    property bool launcherFuzzySearchWallpapers: true
+    property bool launcherFuzzySearchSchemes: SettingsDefaults.value("launcherFuzzySearchSchemes")
+    property bool launcherFuzzySearchWallpapers: SettingsDefaults.value("launcherFuzzySearchWallpapers")
     // Material You variant used when generating Wallpaper Dynamic from a selected monitor wallpaper.
-    property string launcherDynamicSchemeVariant: "scheme-tonal-spot"
+    property string launcherDynamicSchemeVariant: SettingsDefaults.value("launcherDynamicSchemeVariant")
     // Empty uses ~/Pictures/Wallpapers; accepts ~ and $HOME prefixes.
-    property string launcherWallpaperDirectory: ""
-    property bool launcherShowResultCount: true
+    property string launcherWallpaperDirectory: SettingsDefaults.value("launcherWallpaperDirectory")
+    property bool launcherShowResultCount: SettingsDefaults.value("launcherShowResultCount")
     // Optional Caelestia-inspired Ctrl+J/N and Ctrl+K/P list navigation.
-    property bool launcherVimKeybinds: false
-    property bool launcherShowNavigationHints: true
-    property int launcherNavigationHintsHeight: 24
-    property int launcherNavigationHintsFontSize: 11
-    property int launcherNavigationHintsTextY: 0
-    property bool launcherCrossSearchProjects: true
-    property bool launcherCrossSearchRunHistory: true
-    property bool launcherCrossSearchCalculator: true
-    property var launcherTabOrder: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
-    property var launcherTabVisible: [true, true, true, true, true, true, true, true, true, true]
-    property var launcherTabLabels: ["Apps", "Run", "Windows", "Clipboard", "Power", "Network", "Packages", "Pass", "Projects", "Calculator"]
-    property var launcherTabIcons: ["󰀻", "", "󰖯", "󰅇", "", "󰖩", "󱄅", "󰌋", "", "󰃬"]
+    property bool launcherVimKeybinds: SettingsDefaults.value("launcherVimKeybinds")
+    property bool launcherShowNavigationHints: SettingsDefaults.value("launcherShowNavigationHints")
+    property int launcherNavigationHintsHeight: SettingsDefaults.value("launcherNavigationHintsHeight")
+    property string launcherNavigationHintsFont: SettingsDefaults.value("launcherNavigationHintsFont")
+    property int launcherNavigationHintsFontSize: SettingsDefaults.value("launcherNavigationHintsFontSize")
+    // Empty color follows the Launcher's subdued hint text tone.
+    property string launcherNavigationHintsColor: SettingsDefaults.value("launcherNavigationHintsColor")
+    property int launcherNavigationHintsTextX: SettingsDefaults.value("launcherNavigationHintsTextX")
+    property int launcherNavigationHintsTextY: SettingsDefaults.value("launcherNavigationHintsTextY")
+    property bool launcherCrossSearchProjects: SettingsDefaults.value("launcherCrossSearchProjects")
+    property bool launcherCrossSearchRunHistory: SettingsDefaults.value("launcherCrossSearchRunHistory")
+    property bool launcherCrossSearchCalculator: SettingsDefaults.value("launcherCrossSearchCalculator")
+    property var launcherTabOrder: SettingsDefaults.value("launcherTabOrder")
+    property var launcherTabVisible: SettingsDefaults.value("launcherTabVisible")
+    property var launcherTabLabels: SettingsDefaults.value("launcherTabLabels")
+    property var launcherTabIcons: SettingsDefaults.value("launcherTabIcons")
     // Stable IDs of built-in commands hidden from the Launcher `>` palette only.
-    property var launcherDisabledBuiltinActions: []
-    property var launcherProjects: LauncherProjects.defaults()
-    property var launcherCustomActions: LauncherActions.normalize([])
+    property var launcherDisabledBuiltinActions: SettingsDefaults.value("launcherDisabledBuiltinActions")
+    property var launcherProjects: SettingsDefaults.value("launcherProjects")
+    property var launcherCustomActions: SettingsDefaults.value("launcherCustomActions")
     // Application IDs for Launcher favorites and hidden entries.
-    property var launcherFavoriteApps: []
-    property var launcherHiddenApps: []
+    property var launcherFavoriteApps: SettingsDefaults.value("launcherFavoriteApps")
+    property var launcherHiddenApps: SettingsDefaults.value("launcherHiddenApps")
 
     // Adaptive module minimum heights
-    property int timerMinHeight: 72
-    property int volumeMinHeight: 85
-    property int volumeMaxHeight: 1200
-    property int cavaBars: 75
-    property int cavaFramerate: 30
-    property int cavaRowSpacing: 1
-    property real cavaBarWidthRatio: 0.45
-    property string cavaMode: "both"
-    property bool cavaHideWhenSilent: false
-    property bool cavaHideZeroBars: false
+    property int timerMinHeight: SettingsDefaults.value("timerMinHeight")
+    property int volumeMinHeight: SettingsDefaults.value("volumeMinHeight")
+    property int volumeMaxHeight: SettingsDefaults.value("volumeMaxHeight")
+    property int cavaBars: SettingsDefaults.value("cavaBars")
+    // Empty fill inherits the active base palette until the user sets an override.
+    property string cavaBarColor: SettingsDefaults.value("cavaBarColor")
+    property string cavaBarOutlineColor: SettingsDefaults.value("cavaBarOutlineColor")
+    property int cavaBarOutlineWidth: SettingsDefaults.value("cavaBarOutlineWidth")
+    property int cavaFramerate: SettingsDefaults.value("cavaFramerate")
+    property int cavaRowSpacing: SettingsDefaults.value("cavaRowSpacing")
+    property real cavaBarWidthRatio: SettingsDefaults.value("cavaBarWidthRatio")
+    property string cavaMode: SettingsDefaults.value("cavaMode")
+    property bool cavaHideWhenSilent: SettingsDefaults.value("cavaHideWhenSilent")
+    property bool cavaHideZeroBars: SettingsDefaults.value("cavaHideZeroBars")
 
     // Per-module appearance/disappearance styles. Legacy MorphEnabled flags
     // remain only as compatibility inputs for profiles created before the
     // "none" curve profile replaced the separate checkbox.
     // Dashboard defaults to the nearest horizontal edge so its drawer enters
     // from the side where it is placed on the selected monitor.
-    property string animationDashboardVisibilityStyle: "auto"
-    property string animationDashboardVisibilityProfile: "ease-out"
-    property int animationDashboardVisibilityDuration: 300
-    property string animationCalendarVisibilityStyle: "fade"
-    property string animationCalendarVisibilityProfile: "ease-out"
-    property string animationMopidyVisibilityStyle: "fade"
-    property string animationMopidyVisibilityProfile: "ease-out"
-    property bool animationMopidyMorphEnabled: true
-    property int animationMopidyMorphDuration: 180
-    property string animationMopidyMorphProfile: "ease-in-out"
-    property bool animationPlayerMorphEnabled: true
-    property int animationPlayerMorphDuration: 180
-    property string animationPlayerMorphProfile: "ease-in-out"
-    property bool animationWeatherMorphEnabled: true
-    property int animationWeatherMorphDuration: 180
-    property int animationWeatherHourlyDuration: 220
-    property string animationWeatherMorphProfile: "ease-in-out"
-    property bool animationTimerMorphEnabled: true
-    property int animationTimerMorphDuration: 220
-    property string animationTimerMorphProfile: "ease-in-out"
-    property string animationNetworkVisibilityStyle: "fade"
-    property string animationNetworkVisibilityProfile: "ease-out"
-    property int animationNetworkVisibilityDuration: 250
-    property int animationNetworkMorphDuration: 220
-    property string animationNetworkMorphProfile: "ease-in-out"
-    property int animationCavaMorphDuration: 180
-    property string animationCavaMorphProfile: "ease-in-out"
-    property int animationCalendarMorphDuration: 180
-    property string animationCalendarMorphProfile: "ease-in-out"
-    property int animationCpuMorphDuration: 260
-    property string animationCpuMorphProfile: "ease-in-out"
-    property int animationLauncherMorphDuration: 120
-    property string animationLauncherMorphProfile: "ease-in-out"
-    property string animationTimerVisibilityStyle: "fade"
-    property string animationTimerVisibilityProfile: "ease-out"
-    property string animationTimerOptionsVisibilityStyle: "fade"
-    property string animationTimerOptionsVisibilityProfile: "ease-out"
-    property string animationSettingsVisibilityStyle: "fade"
-    property string animationSettingsVisibilityProfile: "ease-out"
-    property string animationVolumeStreamsVisibilityStyle: "fade"
-    property string animationVolumeStreamsVisibilityProfile: "ease-out"
-    property string animationVolumeMorphProfile: "ease-in-out"
-    property int animationTimerOptionsDuration: 280
-    property int volumeStreamsAnimationDuration: 250
-    property int animationCalendarSlideDuration: 350
-    property int animationCalendarFadeDuration: 250
-    property int systemMonitorInterval: 1000
-    property int cpuUpdateInterval: 1000
-    property int playerUpdateInterval: 1000
-    property int weatherNowIntervalMinutes: 20
-    property int weatherHourlyIntervalMinutes: 60
-    property int weatherDailyIntervalMinutes: 60
-    property int weatherRetryDelayMinutes: 10
-    property int weatherManualRefreshCooldownSeconds: 30
+    property string animationDashboardVisibilityStyle: SettingsDefaults.value("animationDashboardVisibilityStyle")
+    property string animationDashboardVisibilityProfile: SettingsDefaults.value("animationDashboardVisibilityProfile")
+    property int animationDashboardVisibilityDuration: SettingsDefaults.value("animationDashboardVisibilityDuration")
+    property string animationCalendarVisibilityStyle: SettingsDefaults.value("animationCalendarVisibilityStyle")
+    property string animationCalendarVisibilityProfile: SettingsDefaults.value("animationCalendarVisibilityProfile")
+    property string animationMopidyVisibilityStyle: SettingsDefaults.value("animationMopidyVisibilityStyle")
+    property string animationMopidyVisibilityProfile: SettingsDefaults.value("animationMopidyVisibilityProfile")
+    property bool animationMopidyMorphEnabled: SettingsDefaults.value("animationMopidyMorphEnabled")
+    property int animationMopidyMorphDuration: SettingsDefaults.value("animationMopidyMorphDuration")
+    property string animationMopidyMorphProfile: SettingsDefaults.value("animationMopidyMorphProfile")
+    property bool animationPlayerMorphEnabled: SettingsDefaults.value("animationPlayerMorphEnabled")
+    property int animationPlayerMorphDuration: SettingsDefaults.value("animationPlayerMorphDuration")
+    property string animationPlayerMorphProfile: SettingsDefaults.value("animationPlayerMorphProfile")
+    property bool animationWeatherMorphEnabled: SettingsDefaults.value("animationWeatherMorphEnabled")
+    property int animationWeatherMorphDuration: SettingsDefaults.value("animationWeatherMorphDuration")
+    property int animationWeatherHourlyDuration: SettingsDefaults.value("animationWeatherHourlyDuration")
+    property string animationWeatherMorphProfile: SettingsDefaults.value("animationWeatherMorphProfile")
+    property bool animationTimerMorphEnabled: SettingsDefaults.value("animationTimerMorphEnabled")
+    property int animationTimerMorphDuration: SettingsDefaults.value("animationTimerMorphDuration")
+    property string animationTimerMorphProfile: SettingsDefaults.value("animationTimerMorphProfile")
+    property string animationNetworkVisibilityStyle: SettingsDefaults.value("animationNetworkVisibilityStyle")
+    property string animationNetworkVisibilityProfile: SettingsDefaults.value("animationNetworkVisibilityProfile")
+    property int animationNetworkVisibilityDuration: SettingsDefaults.value("animationNetworkVisibilityDuration")
+    property int animationNetworkMorphDuration: SettingsDefaults.value("animationNetworkMorphDuration")
+    property string animationNetworkMorphProfile: SettingsDefaults.value("animationNetworkMorphProfile")
+    property int animationCavaMorphDuration: SettingsDefaults.value("animationCavaMorphDuration")
+    property string animationCavaMorphProfile: SettingsDefaults.value("animationCavaMorphProfile")
+    property int animationCalendarMorphDuration: SettingsDefaults.value("animationCalendarMorphDuration")
+    property string animationCalendarMorphProfile: SettingsDefaults.value("animationCalendarMorphProfile")
+    property int animationCpuMorphDuration: SettingsDefaults.value("animationCpuMorphDuration")
+    property string animationCpuMorphProfile: SettingsDefaults.value("animationCpuMorphProfile")
+    property int animationLauncherMorphDuration: SettingsDefaults.value("animationLauncherMorphDuration")
+    property string animationLauncherMorphProfile: SettingsDefaults.value("animationLauncherMorphProfile")
+    property int animationLauncherEntranceDuration: SettingsDefaults.value("animationLauncherEntranceDuration")
+    property string animationLauncherEntranceProfile: SettingsDefaults.value("animationLauncherEntranceProfile")
+    property string animationTimerVisibilityStyle: SettingsDefaults.value("animationTimerVisibilityStyle")
+    property string animationTimerVisibilityProfile: SettingsDefaults.value("animationTimerVisibilityProfile")
+    property string animationTimerOptionsVisibilityStyle: SettingsDefaults.value("animationTimerOptionsVisibilityStyle")
+    property string animationTimerOptionsVisibilityProfile: SettingsDefaults.value("animationTimerOptionsVisibilityProfile")
+    property string animationSettingsVisibilityStyle: SettingsDefaults.value("animationSettingsVisibilityStyle")
+    property string animationSettingsVisibilityProfile: SettingsDefaults.value("animationSettingsVisibilityProfile")
+    property string animationVolumeStreamsVisibilityStyle: SettingsDefaults.value("animationVolumeStreamsVisibilityStyle")
+    property string animationVolumeStreamsVisibilityProfile: SettingsDefaults.value("animationVolumeStreamsVisibilityProfile")
+    property string animationVolumeMorphProfile: SettingsDefaults.value("animationVolumeMorphProfile")
+    property int animationTimerOptionsDuration: SettingsDefaults.value("animationTimerOptionsDuration")
+    property int volumeStreamsAnimationDuration: SettingsDefaults.value("volumeStreamsAnimationDuration")
+    property int animationCalendarSlideDuration: SettingsDefaults.value("animationCalendarSlideDuration")
+    property int animationCalendarFadeDuration: SettingsDefaults.value("animationCalendarFadeDuration")
+    property int systemMonitorInterval: SettingsDefaults.value("systemMonitorInterval")
+    property int cpuUpdateInterval: SettingsDefaults.value("cpuUpdateInterval")
+    property int playerUpdateInterval: SettingsDefaults.value("playerUpdateInterval")
+    property int weatherNowIntervalMinutes: SettingsDefaults.value("weatherNowIntervalMinutes")
+    property int weatherHourlyIntervalMinutes: SettingsDefaults.value("weatherHourlyIntervalMinutes")
+    property int weatherDailyIntervalMinutes: SettingsDefaults.value("weatherDailyIntervalMinutes")
+    property int weatherRetryDelayMinutes: SettingsDefaults.value("weatherRetryDelayMinutes")
+    property int weatherManualRefreshCooldownSeconds: SettingsDefaults.value("weatherManualRefreshCooldownSeconds")
 
     // Timer tuning
-    property string timerElapsedFont: "LED"
-    property int timerElapsedFontSize: 35
-    property int timerWheelStep: 1
-    property int timerCommentWidth: 90
-    property int timerCommentMaxLength: 10
-    property int timerCommentGap: 14
-    property bool timerCommentAlignFurthest: false
-    property int timerRowSpacing: 0
-    property int timerRowTopMargin: 10
-    property int timerRowRightMargin: 10
-    property int timerButtonFadeDuration: 450
-    property int timerButtonSlideDuration: 700
-    property int timerButtonIconFadeDuration: 550
-    property string timerIcon: "󰁫"
+    property string timerElapsedFont: SettingsDefaults.value("timerElapsedFont")
+    property int timerElapsedFontSize: SettingsDefaults.value("timerElapsedFontSize")
+    // Empty color keeps the live per-timer color; offsets move only the text.
+    property string timerElapsedColor: SettingsDefaults.value("timerElapsedColor")
+    property int timerElapsedX: SettingsDefaults.value("timerElapsedX")
+    property int timerElapsedY: SettingsDefaults.value("timerElapsedY")
+    property string timerCommentFont: SettingsDefaults.value("timerCommentFont")
+    property int timerCommentFontSize: SettingsDefaults.value("timerCommentFontSize")
+    property string timerCommentColor: SettingsDefaults.value("timerCommentColor")
+    property int timerCommentX: SettingsDefaults.value("timerCommentX")
+    property int timerCommentY: SettingsDefaults.value("timerCommentY")
+    property int timerWheelStep: SettingsDefaults.value("timerWheelStep")
+    property int timerCommentWidth: SettingsDefaults.value("timerCommentWidth")
+    property int timerCommentMaxLength: SettingsDefaults.value("timerCommentMaxLength")
+    property int timerCommentGap: SettingsDefaults.value("timerCommentGap")
+    property bool timerCommentAlignFurthest: SettingsDefaults.value("timerCommentAlignFurthest")
+    property int timerRowSpacing: SettingsDefaults.value("timerRowSpacing")
+    property int timerRowTopMargin: SettingsDefaults.value("timerRowTopMargin")
+    property int timerRowRightMargin: SettingsDefaults.value("timerRowRightMargin")
+    property int timerButtonFadeDuration: SettingsDefaults.value("timerButtonFadeDuration")
+    property int timerButtonSlideDuration: SettingsDefaults.value("timerButtonSlideDuration")
+    property int timerButtonIconFadeDuration: SettingsDefaults.value("timerButtonIconFadeDuration")
+    property string timerIcon: SettingsDefaults.value("timerIcon")
     // Visibility flags are Config properties so QML bindings and change signals
     // stay reactive when settings are loaded or toggled at runtime.
-    property bool timerIconEnabled: true
-    property string timerIconOrder: "alarm-left"
-    property int timerIconSize: 27
-    property int timerIconX: 45
-    property int timerIconY: 0
-    property string timerAlarmIcon: "󰀠"
-    property bool timerAlarmIconEnabled: true
-    property int timerAlarmIconSize: 23
-    property int timerAlarmIconX: 8
-    property int timerAlarmIconY: 0
+    property bool timerIconEnabled: SettingsDefaults.value("timerIconEnabled")
+    property string timerIconOrder: SettingsDefaults.value("timerIconOrder")
+    property int timerIconSize: SettingsDefaults.value("timerIconSize")
+    property int timerIconX: SettingsDefaults.value("timerIconX")
+    property int timerIconY: SettingsDefaults.value("timerIconY")
+    property string timerIconColor: SettingsDefaults.value("timerIconColor")
+    property string timerAlarmIcon: SettingsDefaults.value("timerAlarmIcon")
+    property bool timerAlarmIconEnabled: SettingsDefaults.value("timerAlarmIconEnabled")
+    property int timerAlarmIconSize: SettingsDefaults.value("timerAlarmIconSize")
+    property int timerAlarmIconX: SettingsDefaults.value("timerAlarmIconX")
+    property int timerAlarmIconY: SettingsDefaults.value("timerAlarmIconY")
+    property string timerAlarmIconColor: SettingsDefaults.value("timerAlarmIconColor")
 
     // Actions shown inside the selected timer's options popup.
-    property string timerOptionsCommentIcon: "󰃉"
-    property bool timerOptionsCommentIconEnabled: true
-    property int timerOptionsCommentIconSize: 22
-    property string timerOptionsDurationIcon: "󰏫"
-    property bool timerOptionsDurationIconEnabled: true
-    property int timerOptionsDurationIconSize: 22
-    property string timerOptionsRefreshIcon: ""
-    property bool timerOptionsRefreshIconEnabled: true
-    property int timerOptionsRefreshIconSize: 22
-    property string timerOptionsPauseIcon: "󰏤"
-    property bool timerOptionsPauseIconEnabled: true
-    property int timerOptionsPauseIconSize: 22
-    property string timerOptionsColorIcon: "󰏘"
-    property bool timerOptionsColorIconEnabled: true
-    property int timerOptionsColorIconSize: 22
-    property var timerOptionsActionIconOrder: ["comment", "duration", "refresh", "toggle_pause", "color"]
+    property string timerOptionsCommentIcon: SettingsDefaults.value("timerOptionsCommentIcon")
+    property bool timerOptionsCommentIconEnabled: SettingsDefaults.value("timerOptionsCommentIconEnabled")
+    property int timerOptionsCommentIconSize: SettingsDefaults.value("timerOptionsCommentIconSize")
+    property string timerOptionsCommentIconColor: SettingsDefaults.value("timerOptionsCommentIconColor")
+    property int timerOptionsCommentIconX: SettingsDefaults.value("timerOptionsCommentIconX")
+    property int timerOptionsCommentIconY: SettingsDefaults.value("timerOptionsCommentIconY")
+    property string timerOptionsDurationIcon: SettingsDefaults.value("timerOptionsDurationIcon")
+    property bool timerOptionsDurationIconEnabled: SettingsDefaults.value("timerOptionsDurationIconEnabled")
+    property int timerOptionsDurationIconSize: SettingsDefaults.value("timerOptionsDurationIconSize")
+    property string timerOptionsDurationIconColor: SettingsDefaults.value("timerOptionsDurationIconColor")
+    property int timerOptionsDurationIconX: SettingsDefaults.value("timerOptionsDurationIconX")
+    property int timerOptionsDurationIconY: SettingsDefaults.value("timerOptionsDurationIconY")
+    property string timerOptionsRefreshIcon: SettingsDefaults.value("timerOptionsRefreshIcon")
+    property bool timerOptionsRefreshIconEnabled: SettingsDefaults.value("timerOptionsRefreshIconEnabled")
+    property int timerOptionsRefreshIconSize: SettingsDefaults.value("timerOptionsRefreshIconSize")
+    property string timerOptionsRefreshIconColor: SettingsDefaults.value("timerOptionsRefreshIconColor")
+    property int timerOptionsRefreshIconX: SettingsDefaults.value("timerOptionsRefreshIconX")
+    property int timerOptionsRefreshIconY: SettingsDefaults.value("timerOptionsRefreshIconY")
+    property string timerOptionsPauseIcon: SettingsDefaults.value("timerOptionsPauseIcon")
+    property bool timerOptionsPauseIconEnabled: SettingsDefaults.value("timerOptionsPauseIconEnabled")
+    property int timerOptionsPauseIconSize: SettingsDefaults.value("timerOptionsPauseIconSize")
+    property string timerOptionsPauseIconColor: SettingsDefaults.value("timerOptionsPauseIconColor")
+    property int timerOptionsPauseIconX: SettingsDefaults.value("timerOptionsPauseIconX")
+    property int timerOptionsPauseIconY: SettingsDefaults.value("timerOptionsPauseIconY")
+    property string timerOptionsColorIcon: SettingsDefaults.value("timerOptionsColorIcon")
+    property bool timerOptionsColorIconEnabled: SettingsDefaults.value("timerOptionsColorIconEnabled")
+    property int timerOptionsColorIconSize: SettingsDefaults.value("timerOptionsColorIconSize")
+    property string timerOptionsColorIconColor: SettingsDefaults.value("timerOptionsColorIconColor")
+    property int timerOptionsColorIconX: SettingsDefaults.value("timerOptionsColorIconX")
+    property int timerOptionsColorIconY: SettingsDefaults.value("timerOptionsColorIconY")
+    property var timerOptionsActionIconOrder: SettingsDefaults.value("timerOptionsActionIconOrder")
 
     // Random timer colors: full black-to-white range by default.
-    property string timerRandomColorMode: "full"
-    property color timerRandomColorMin: "#000000"
-    property color timerRandomColorMax: "#ffffff"
+    property string timerRandomColorMode: SettingsDefaults.value("timerRandomColorMode")
+    property color timerRandomColorMin: SettingsDefaults.value("timerRandomColorMin")
+    property color timerRandomColorMax: SettingsDefaults.value("timerRandomColorMax")
 
-    property bool timerFinishedImageEnabled: false
-    property string timerFinishedImagePath: ""
-    property bool timerFinishedBorderUsesTimerColor: true
-    property bool timerFinishedBackgroundUsesTimerColor: false
-    property color timerFinishedBackgroundColor: "#4d000000"
-    property int timerFinishedImageWidth: 280
-    property int timerFinishedImageMargin: 10
+    // Preserve the custom completion popup by default; users can route timer
+    // expiration to the desktop notification service or use both surfaces.
+    property string timerFinishedNotificationMode: SettingsDefaults.value("timerFinishedNotificationMode")
+    // Every active timer owns one persistent system notification. The visual
+    // style is rendered by our Notifications surface from dedicated hints.
+    property bool timerRemainingNotificationEnabled: SettingsDefaults.value("timerRemainingNotificationEnabled")
+    property string timerRemainingIndicatorStyle: SettingsDefaults.value("timerRemainingIndicatorStyle")
+    property string timerRemainingIndicatorColor: SettingsDefaults.value("timerRemainingIndicatorColor")
+    property string timerRemainingIndicatorDirection: SettingsDefaults.value("timerRemainingIndicatorDirection")
+    // Background countdown can either shrink like a fill bar or fade like OSD.
+    property string timerRemainingBackgroundMode: SettingsDefaults.value("timerRemainingBackgroundMode")
+    property string timerRemainingBackgroundDirection: SettingsDefaults.value("timerRemainingBackgroundDirection")
+    // Compact presentation applies only to timer remaining-time notification cards.
+    property bool timerRemainingNotificationCompact: SettingsDefaults.value("timerRemainingNotificationCompact")
+    property bool timerFinishedImageEnabled: SettingsDefaults.value("timerFinishedImageEnabled")
+    property string timerFinishedImagePath: SettingsDefaults.value("timerFinishedImagePath")
+    property bool timerFinishedBorderUsesTimerColor: SettingsDefaults.value("timerFinishedBorderUsesTimerColor")
+    property bool timerFinishedBackgroundUsesTimerColor: SettingsDefaults.value("timerFinishedBackgroundUsesTimerColor")
+    property color timerFinishedBackgroundColor: SettingsDefaults.value("timerFinishedBackgroundColor")
+    property int timerFinishedImageWidth: SettingsDefaults.value("timerFinishedImageWidth")
+    property int timerFinishedImageMargin: SettingsDefaults.value("timerFinishedImageMargin")
     // Legacy aliases kept for settings/profile compatibility.
-    property bool timerFinishedTitleUsesTimerColor: true
-    property color timerFinishedTitleColor: "#ffffff"
-    property int timerFinishedTitleFontSize: 18
-    property string timerFinishedTitleFont: "JetBrainsMono Nerd Font"
-    property int timerFinishedTitleAlignment: 1
+    property bool timerFinishedTitleUsesTimerColor: SettingsDefaults.value("timerFinishedTitleUsesTimerColor")
+    property color timerFinishedTitleColor: SettingsDefaults.value("timerFinishedTitleColor")
+    property string timerFinishedTitleTextColor: SettingsDefaults.value("timerFinishedTitleTextColor")
+    property int timerFinishedTitleTextX: SettingsDefaults.value("timerFinishedTitleTextX")
+    property int timerFinishedTitleTextY: SettingsDefaults.value("timerFinishedTitleTextY")
+    property int timerFinishedTitleFontSize: SettingsDefaults.value("timerFinishedTitleFontSize")
+    property string timerFinishedTitleFont: SettingsDefaults.value("timerFinishedTitleFont")
+    property int timerFinishedTitleAlignment: SettingsDefaults.value("timerFinishedTitleAlignment")
 
     // CPU / RAM tuning
-    property int cpuBarThickness: 8
-    property int cpuBarWidth: 267
-    property int cpuRowHeight: 17
-    property int cpuRowSpacing: 0
-    property int cpuLabelLeftPadding: 10
-    property int cpuBarLeftOffset: 35
-    property int cpuBarRadius: 8
-    property string cpuBarDirection: "leftToRight"
-    property int cpuGraphSegmentSlotWidth: 6
-    property int cpuGraphBarWidth: 2
-    property string cpuGraphMode: "both"
-    property bool cpuShowRam: true
+    property int cpuBarThickness: SettingsDefaults.value("cpuBarThickness")
+    property int cpuBarWidth: SettingsDefaults.value("cpuBarWidth")
+    property int cpuRowHeight: SettingsDefaults.value("cpuRowHeight")
+    property int cpuRowSpacing: SettingsDefaults.value("cpuRowSpacing")
+    property int cpuLabelLeftPadding: SettingsDefaults.value("cpuLabelLeftPadding")
+    property int cpuBarLeftOffset: SettingsDefaults.value("cpuBarLeftOffset")
+    property int cpuBarRadius: SettingsDefaults.value("cpuBarRadius")
+    property string cpuBarDirection: SettingsDefaults.value("cpuBarDirection")
+    property string cpuCoreIcon: SettingsDefaults.value("cpuCoreIcon")
+    property int cpuCoreIconSize: SettingsDefaults.value("cpuCoreIconSize")
+    property string cpuCoreIconColor: SettingsDefaults.value("cpuCoreIconColor")
+    property int cpuCoreIconX: SettingsDefaults.value("cpuCoreIconX")
+    property int cpuCoreIconY: SettingsDefaults.value("cpuCoreIconY")
+    property bool cpuCoreIconEnabled: SettingsDefaults.value("cpuCoreIconEnabled")
+    property string cpuRamIcon: SettingsDefaults.value("cpuRamIcon")
+    property int cpuRamIconSize: SettingsDefaults.value("cpuRamIconSize")
+    property string cpuRamIconColor: SettingsDefaults.value("cpuRamIconColor")
+    property int cpuRamIconX: SettingsDefaults.value("cpuRamIconX")
+    property int cpuRamIconY: SettingsDefaults.value("cpuRamIconY")
+    property bool cpuRamIconEnabled: SettingsDefaults.value("cpuRamIconEnabled")
+    property int cpuGraphSegmentSlotWidth: SettingsDefaults.value("cpuGraphSegmentSlotWidth")
+    property int cpuGraphBarWidth: SettingsDefaults.value("cpuGraphBarWidth")
+    property string cpuGraphMode: SettingsDefaults.value("cpuGraphMode")
+    property bool cpuShowRam: SettingsDefaults.value("cpuShowRam")
     // Top Apps presentation
-    property bool topAppsShowHeaders: true
-    property string topAppsCpuHeaderTitle: "CPU"
-    property string topAppsCpuHeaderSubtitle: "ДОЛЯ ОТ ВСЕГО CPU"
-    property string topAppsRamHeaderTitle: "ПАМЯТЬ"
-    property string topAppsRamHeaderSubtitle: "ТОП ПРОЦЕССОВ"
-    property int topAppsHeaderTitleFontSize: 10
-    property int topAppsHeaderSubtitleFontSize: 9
-    property bool topAppsShowBars: true
+    property bool topAppsShowHeaders: SettingsDefaults.value("topAppsShowHeaders")
+    property string topAppsCpuHeaderTitle: SettingsDefaults.value("topAppsCpuHeaderTitle")
+    property string topAppsCpuHeaderSubtitle: SettingsDefaults.value("topAppsCpuHeaderSubtitle")
+    property string topAppsRamHeaderTitle: SettingsDefaults.value("topAppsRamHeaderTitle")
+    property string topAppsRamHeaderSubtitle: SettingsDefaults.value("topAppsRamHeaderSubtitle")
+    property int topAppsHeaderTitleFontSize: SettingsDefaults.value("topAppsHeaderTitleFontSize")
+    property string topAppsHeaderTitleFont: SettingsDefaults.value("topAppsHeaderTitleFont")
+    property string topAppsHeaderTitleColor: SettingsDefaults.value("topAppsHeaderTitleColor")
+    property int topAppsHeaderTitleX: SettingsDefaults.value("topAppsHeaderTitleX")
+    property int topAppsHeaderTitleY: SettingsDefaults.value("topAppsHeaderTitleY")
+    property int topAppsHeaderSubtitleFontSize: SettingsDefaults.value("topAppsHeaderSubtitleFontSize")
+    property string topAppsHeaderSubtitleFont: SettingsDefaults.value("topAppsHeaderSubtitleFont")
+    property string topAppsHeaderSubtitleColor: SettingsDefaults.value("topAppsHeaderSubtitleColor")
+    property int topAppsHeaderSubtitleX: SettingsDefaults.value("topAppsHeaderSubtitleX")
+    property int topAppsHeaderSubtitleY: SettingsDefaults.value("topAppsHeaderSubtitleY")
+    // Independent text style for each Top Apps role. Legacy shared keys above/below
+    // are retained only as migration sources for existing profiles.
+    property string topAppsCpuTitleFont: SettingsDefaults.value("topAppsCpuTitleFont")
+    property int topAppsCpuTitleFontSize: SettingsDefaults.value("topAppsCpuTitleFontSize")
+    property string topAppsCpuTitleColor: SettingsDefaults.value("topAppsCpuTitleColor")
+    property int topAppsCpuTitleX: SettingsDefaults.value("topAppsCpuTitleX")
+    property int topAppsCpuTitleY: SettingsDefaults.value("topAppsCpuTitleY")
+    property string topAppsCpuSubtitleFont: SettingsDefaults.value("topAppsCpuSubtitleFont")
+    property int topAppsCpuSubtitleFontSize: SettingsDefaults.value("topAppsCpuSubtitleFontSize")
+    property string topAppsCpuSubtitleColor: SettingsDefaults.value("topAppsCpuSubtitleColor")
+    property int topAppsCpuSubtitleX: SettingsDefaults.value("topAppsCpuSubtitleX")
+    property int topAppsCpuSubtitleY: SettingsDefaults.value("topAppsCpuSubtitleY")
+    property string topAppsRamTitleFont: SettingsDefaults.value("topAppsRamTitleFont")
+    property int topAppsRamTitleFontSize: SettingsDefaults.value("topAppsRamTitleFontSize")
+    property string topAppsRamTitleColor: SettingsDefaults.value("topAppsRamTitleColor")
+    property int topAppsRamTitleX: SettingsDefaults.value("topAppsRamTitleX")
+    property int topAppsRamTitleY: SettingsDefaults.value("topAppsRamTitleY")
+    property string topAppsRamSubtitleFont: SettingsDefaults.value("topAppsRamSubtitleFont")
+    property int topAppsRamSubtitleFontSize: SettingsDefaults.value("topAppsRamSubtitleFontSize")
+    property string topAppsRamSubtitleColor: SettingsDefaults.value("topAppsRamSubtitleColor")
+    property int topAppsRamSubtitleX: SettingsDefaults.value("topAppsRamSubtitleX")
+    property int topAppsRamSubtitleY: SettingsDefaults.value("topAppsRamSubtitleY")
+    property string topAppsProcessNameFont: SettingsDefaults.value("topAppsProcessNameFont")
+    property int topAppsProcessNameFontSize: SettingsDefaults.value("topAppsProcessNameFontSize")
+    property string topAppsProcessNameColor: SettingsDefaults.value("topAppsProcessNameColor")
+    property int topAppsProcessNameX: SettingsDefaults.value("topAppsProcessNameX")
+    property int topAppsProcessNameY: SettingsDefaults.value("topAppsProcessNameY")
+    property string topAppsProcessValueFont: SettingsDefaults.value("topAppsProcessValueFont")
+    property int topAppsProcessValueFontSize: SettingsDefaults.value("topAppsProcessValueFontSize")
+    property string topAppsProcessValueColor: SettingsDefaults.value("topAppsProcessValueColor")
+    property int topAppsProcessValueX: SettingsDefaults.value("topAppsProcessValueX")
+    property int topAppsProcessValueY: SettingsDefaults.value("topAppsProcessValueY")
+    property bool topAppsShowBars: SettingsDefaults.value("topAppsShowBars")
     // Bar geometry is measured within each Top Apps row. X is row-relative;
     // Y is an offset from vertical center, keeping the default precisely aligned.
-    property int topAppsBarX: 103
-    property int topAppsBarY: 0
-    property int topAppsBarHeight: 6
-    property int topAppsBarWidth: 115
-    property bool topAppsShowSystemRemainder: true
-    property string topAppsSystemRemainderLabel: "Система/прочее"
-    property string topAppsFont: "" // Empty means use the application font, preserving the previous default.
-    property int topAppsFontSize: 12
-    property int topAppsRowSpacing: 1
-    property int topAppsTopOffset: 3
-    property color topAppsCpuBarColor: "#00cccc"
-    property color topAppsRamBarColor: "#3daee9"
-    property color topAppsCpuBarTrackColor: "#4d006666"
-    property color topAppsRamBarTrackColor: "#4d006666"
+    property int topAppsBarX: SettingsDefaults.value("topAppsBarX")
+    property int topAppsBarY: SettingsDefaults.value("topAppsBarY")
+    property int topAppsBarHeight: SettingsDefaults.value("topAppsBarHeight")
+    property int topAppsBarWidth: SettingsDefaults.value("topAppsBarWidth")
+    property bool topAppsShowSystemRemainder: SettingsDefaults.value("topAppsShowSystemRemainder")
+    property string topAppsSystemRemainderLabel: SettingsDefaults.value("topAppsSystemRemainderLabel")
+    property string topAppsFont: SettingsDefaults.value("topAppsFont")  // Empty means use the application font, preserving the previous default.
+    property int topAppsFontSize: SettingsDefaults.value("topAppsFontSize")
+    property string topAppsColor: SettingsDefaults.value("topAppsColor")
+    property int topAppsX: SettingsDefaults.value("topAppsX")
+    property int topAppsY: SettingsDefaults.value("topAppsY")
+    property int topAppsRowSpacing: SettingsDefaults.value("topAppsRowSpacing")
+    property int topAppsTopOffset: SettingsDefaults.value("topAppsTopOffset")
+    property color topAppsCpuBarColor: SettingsDefaults.value("topAppsCpuBarColor")
+    property color topAppsRamBarColor: SettingsDefaults.value("topAppsRamBarColor")
+    property color topAppsCpuBarTrackColor: SettingsDefaults.value("topAppsCpuBarTrackColor")
+    property color topAppsRamBarTrackColor: SettingsDefaults.value("topAppsRamBarTrackColor")
 
     // Network display tuning
-    property bool networkShowUpload: true
-    property bool networkShowDownload: true
-    property bool networkUploadFirst: true
-    property string networkUploadIcon: ""
-    property string networkDownloadIcon: ""
-    property int networkUploadIconOffsetY: 0
-    property int networkDownloadIconOffsetY: 0
-    property bool networksAlwaysVisible: false
-    property int networkSpacing: 2
-    property int networkTopPadding: 5
-    property int networkIconSize: 16
-    property int networkValueFontSize: 13
-    property int networkRightPadding: 5
-    property string networkFont: ""
-    property int networkIconLeftPadding: 10
+    property bool networkShowUpload: SettingsDefaults.value("networkShowUpload")
+    property bool networkShowDownload: SettingsDefaults.value("networkShowDownload")
+    property bool networkUploadFirst: SettingsDefaults.value("networkUploadFirst")
+    property string networkUploadIcon: SettingsDefaults.value("networkUploadIcon")
+    property int networkUploadIconSize: SettingsDefaults.value("networkUploadIconSize")
+    property string networkUploadIconColor: SettingsDefaults.value("networkUploadIconColor")
+    property int networkUploadIconX: SettingsDefaults.value("networkUploadIconX")
+    property int networkUploadIconY: SettingsDefaults.value("networkUploadIconY")
+    property bool networkUploadIconEnabled: SettingsDefaults.value("networkUploadIconEnabled")
+    property string networkDownloadIcon: SettingsDefaults.value("networkDownloadIcon")
+    property int networkDownloadIconSize: SettingsDefaults.value("networkDownloadIconSize")
+    property string networkDownloadIconColor: SettingsDefaults.value("networkDownloadIconColor")
+    property int networkDownloadIconX: SettingsDefaults.value("networkDownloadIconX")
+    property int networkDownloadIconY: SettingsDefaults.value("networkDownloadIconY")
+    property bool networkDownloadIconEnabled: SettingsDefaults.value("networkDownloadIconEnabled")
+    property bool networksAlwaysVisible: SettingsDefaults.value("networksAlwaysVisible")
+    property int networkSpacing: SettingsDefaults.value("networkSpacing")
+    property int networkTopPadding: SettingsDefaults.value("networkTopPadding")
+    // One text style controls the complete Upload or Download row, including
+    // both the live rate and accumulated total shown in regular/wide modes.
+    property string networkUploadTextFont: SettingsDefaults.value("networkUploadTextFont")
+    property int networkUploadTextFontSize: SettingsDefaults.value("networkUploadTextFontSize")
+    property string networkUploadTextColor: SettingsDefaults.value("networkUploadTextColor")
+    property int networkUploadTextX: SettingsDefaults.value("networkUploadTextX")
+    property int networkUploadTextY: SettingsDefaults.value("networkUploadTextY")
+    property string networkDownloadTextFont: SettingsDefaults.value("networkDownloadTextFont")
+    property int networkDownloadTextFontSize: SettingsDefaults.value("networkDownloadTextFontSize")
+    property string networkDownloadTextColor: SettingsDefaults.value("networkDownloadTextColor")
+    property int networkDownloadTextX: SettingsDefaults.value("networkDownloadTextX")
+    property int networkDownloadTextY: SettingsDefaults.value("networkDownloadTextY")
+    property int networkRightPadding: SettingsDefaults.value("networkRightPadding")
+    property int networkIconLeftPadding: SettingsDefaults.value("networkIconLeftPadding")
 
     // Volume tuning
-    property int volumeUpdateInterval: 500
+    property int volumeUpdateInterval: SettingsDefaults.value("volumeUpdateInterval")
     // Compact system OSD shown for default output volume and mute changes.
-    property bool volumeOsdEnabled: true
-    property int volumeOsdHideDelay: 1400
-    property int volumeOsdAnimationDuration: 180
-    property string animationVolumeOsdMorphProfile: "ease-in-out"
-    property bool playerOsdEnabled: true
+    property bool volumeOsdEnabled: SettingsDefaults.value("volumeOsdEnabled")
+    property int volumeOsdHideDelay: SettingsDefaults.value("volumeOsdHideDelay")
+    property int volumeOsdAnimationDuration: SettingsDefaults.value("volumeOsdAnimationDuration")
+    property string animationVolumeOsdMorphProfile: SettingsDefaults.value("animationVolumeOsdMorphProfile")
+    property bool playerOsdEnabled: SettingsDefaults.value("playerOsdEnabled")
+    // Fallback Glyph shown in the Player OSD only when artwork is unavailable.
+    property string playerOsdFallbackIcon: SettingsDefaults.value("playerOsdFallbackIcon")
+    property int playerOsdFallbackIconSize: SettingsDefaults.value("playerOsdFallbackIconSize")
+    property string playerOsdFallbackIconColor: SettingsDefaults.value("playerOsdFallbackIconColor")
+    property int playerOsdFallbackIconX: SettingsDefaults.value("playerOsdFallbackIconX")
+    property int playerOsdFallbackIconY: SettingsDefaults.value("playerOsdFallbackIconY")
+    property bool playerOsdFallbackIconEnabled: SettingsDefaults.value("playerOsdFallbackIconEnabled")
     // When enabled, all system OSD modes use the notification card appearance
     // and occupy the same notification stack lane instead of the centered overlay.
-    property bool osdIntegrateWithNotifications: false
-    property int playerOsdHideDelay: 3200
-    property int playerOsdAnimationDuration: 220
-    property string animationPlayerOsdMorphProfile: "ease-in-out"
-    property int volumeMainRowHeight: 32
-    property int volumeStreamRowHeight: 20
-    property int volumeStreamSpacing: 1
-    property bool volumeShowStreams: true
-    property int volumeHorizontalPadding: 12
-    property int volumeVerticalPadding: 12
-    property int volumeMainTrackWidth: 220
-    property int volumeMainTrackHeight: 8
-    property int volumeStreamTrackHeight: 8
-    property int volumeMainTrackOffsetY: -3
-    property int volumeStreamTrackOffsetY: 0
-    property int volumeMainIconWidth: 25
-    property string volumeIcon: "󰕾"
-    property string volumeMutedIcon: "󰖁"
+    property bool osdIntegrateWithNotifications: SettingsDefaults.value("osdIntegrateWithNotifications")
+    // Compact mode reduces the footprint and secondary text in all OSD presentations.
+    property bool volumeOsdCompactMode: SettingsDefaults.value("volumeOsdCompactMode")
+    property bool playerOsdCompactMode: SettingsDefaults.value("playerOsdCompactMode")
+    property bool notificationsDndOsdCompactMode: SettingsDefaults.value("notificationsDndOsdCompactMode")
+    // Each OSD presentation owns its timeout indicator independently.
+    property bool volumeOsdShowTimeoutIndicator: SettingsDefaults.value("volumeOsdShowTimeoutIndicator")
+    property string volumeOsdTimeoutIndicatorColor: SettingsDefaults.value("volumeOsdTimeoutIndicatorColor")
+    property string volumeOsdTimeoutIndicatorStyle: SettingsDefaults.value("volumeOsdTimeoutIndicatorStyle")
+    property string volumeOsdTimeoutIndicatorDirection: SettingsDefaults.value("volumeOsdTimeoutIndicatorDirection")
+    property string volumeOsdTimeoutBackgroundMode: SettingsDefaults.value("volumeOsdTimeoutBackgroundMode")
+    property string volumeOsdTimeoutBackgroundDirection: SettingsDefaults.value("volumeOsdTimeoutBackgroundDirection")
+    property bool playerOsdShowTimeoutIndicator: SettingsDefaults.value("playerOsdShowTimeoutIndicator")
+    property string playerOsdTimeoutIndicatorColor: SettingsDefaults.value("playerOsdTimeoutIndicatorColor")
+    property string playerOsdTimeoutIndicatorStyle: SettingsDefaults.value("playerOsdTimeoutIndicatorStyle")
+    property string playerOsdTimeoutIndicatorDirection: SettingsDefaults.value("playerOsdTimeoutIndicatorDirection")
+    property string playerOsdTimeoutBackgroundMode: SettingsDefaults.value("playerOsdTimeoutBackgroundMode")
+    property string playerOsdTimeoutBackgroundDirection: SettingsDefaults.value("playerOsdTimeoutBackgroundDirection")
+    property bool notificationsDndOsdShowTimeoutIndicator: SettingsDefaults.value("notificationsDndOsdShowTimeoutIndicator")
+    property string notificationsDndOsdTimeoutIndicatorColor: SettingsDefaults.value("notificationsDndOsdTimeoutIndicatorColor")
+    property string notificationsDndOsdTimeoutIndicatorStyle: SettingsDefaults.value("notificationsDndOsdTimeoutIndicatorStyle")
+    property string notificationsDndOsdTimeoutIndicatorDirection: SettingsDefaults.value("notificationsDndOsdTimeoutIndicatorDirection")
+    property string notificationsDndOsdTimeoutBackgroundMode: SettingsDefaults.value("notificationsDndOsdTimeoutBackgroundMode")
+    property string notificationsDndOsdTimeoutBackgroundDirection: SettingsDefaults.value("notificationsDndOsdTimeoutBackgroundDirection")
+    property int playerOsdHideDelay: SettingsDefaults.value("playerOsdHideDelay")
+    property int playerOsdAnimationDuration: SettingsDefaults.value("playerOsdAnimationDuration")
+    property string animationPlayerOsdMorphProfile: SettingsDefaults.value("animationPlayerOsdMorphProfile")
+    property int volumeMainRowHeight: SettingsDefaults.value("volumeMainRowHeight")
+    property int volumeStreamRowHeight: SettingsDefaults.value("volumeStreamRowHeight")
+    property int volumeStreamSpacing: SettingsDefaults.value("volumeStreamSpacing")
+    property bool volumeShowStreams: SettingsDefaults.value("volumeShowStreams")
+    property int volumeHorizontalPadding: SettingsDefaults.value("volumeHorizontalPadding")
+    property int volumeVerticalPadding: SettingsDefaults.value("volumeVerticalPadding")
+    property int volumeMainTrackWidth: SettingsDefaults.value("volumeMainTrackWidth")
+    property int volumeMainTrackHeight: SettingsDefaults.value("volumeMainTrackHeight")
+    property int volumeStreamTrackHeight: SettingsDefaults.value("volumeStreamTrackHeight")
+    property int volumeMainTrackOffsetY: SettingsDefaults.value("volumeMainTrackOffsetY")
+    property int volumeStreamTrackOffsetY: SettingsDefaults.value("volumeStreamTrackOffsetY")
+    property int volumeMainIconWidth: SettingsDefaults.value("volumeMainIconWidth")
+    property string volumeIcon: SettingsDefaults.value("volumeIcon")
+    property int volumeIconSize: SettingsDefaults.value("volumeIconSize")
+    property string volumeIconColor: SettingsDefaults.value("volumeIconColor")
+    property int volumeIconX: SettingsDefaults.value("volumeIconX")
+    property int volumeIconY: SettingsDefaults.value("volumeIconY")
+    property bool volumeIconEnabled: SettingsDefaults.value("volumeIconEnabled")
+    property string volumeMutedIcon: SettingsDefaults.value("volumeMutedIcon")
+    property int volumeMutedIconSize: SettingsDefaults.value("volumeMutedIconSize")
+    property string volumeMutedIconColor: SettingsDefaults.value("volumeMutedIconColor")
+    property int volumeMutedIconX: SettingsDefaults.value("volumeMutedIconX")
+    property int volumeMutedIconY: SettingsDefaults.value("volumeMutedIconY")
+    property bool volumeMutedIconEnabled: SettingsDefaults.value("volumeMutedIconEnabled")
     // Empty inherits the system/application font used before this override existed.
-    property string volumeStreamLabelFont: ""
-    property int volumeStreamLabelFontSize: 12
-    property int volumeTrackRadius: 4
+    property string volumeStreamLabelFont: SettingsDefaults.value("volumeStreamLabelFont")
+    property int volumeStreamLabelFontSize: SettingsDefaults.value("volumeStreamLabelFontSize")
+    property string volumeStreamLabelColor: SettingsDefaults.value("volumeStreamLabelColor")
+    property int volumeStreamLabelX: SettingsDefaults.value("volumeStreamLabelX")
+    property int volumeStreamLabelY: SettingsDefaults.value("volumeStreamLabelY")
+    property int volumeTrackRadius: SettingsDefaults.value("volumeTrackRadius")
 
     // Player tuning
-    property int playerSilenceFontSize: 40
+    property int playerSilenceFontSize: SettingsDefaults.value("playerSilenceFontSize")
+    property string playerSilenceColor: SettingsDefaults.value("playerSilenceColor")
+    property int playerSilenceX: SettingsDefaults.value("playerSilenceX")
+    property int playerSilenceY: SettingsDefaults.value("playerSilenceY")
     // Independent outline for the centered fallback/status label (Silence).
     // Width 0 disables the outline; positive values use the same stepped
     // offset-rendering model as the weather comfort-temperature label.
-    property string playerSilenceOutlineColor: "#000000"
-    property int playerSilenceOutlineWidth: 1
-    property bool playerTextOutlineEnabled: false
-    property string playerTextOutlineColor: "#000000"
-    property int playerSilenceLongFontSize: 25
-    property int playerMetaFontSize: 14
-    property int playerMetaSecondaryFontSize: 13
-    property int playerMetaLineSpacing: 20
-    property bool playerBoldArtist: true
-    property bool playerShowProgress: true
-    property int playerPlayingIconSize: 22
-    property int playerPausedIconSize: 22
-    property int playerNextIconSize: 22
-    property int playerPlayingIconY: 0
-    property int playerPausedIconY: 0
-    property int playerNextIconY: 0
-    property string playerPlayingIcon: "\uF04C"
-    property string playerPausedIcon: "\uF04B"
-    property string playerNextIcon: "󰒭"
+    property string playerSilenceOutlineColor: SettingsDefaults.value("playerSilenceOutlineColor")
+    property int playerSilenceOutlineWidth: SettingsDefaults.value("playerSilenceOutlineWidth")
+    property bool playerTextOutlineEnabled: SettingsDefaults.value("playerTextOutlineEnabled")
+    property string playerTextOutlineColor: SettingsDefaults.value("playerTextOutlineColor")
+    property int playerTextOutlineWidth: SettingsDefaults.value("playerTextOutlineWidth")
+    property int playerSilenceLongFontSize: SettingsDefaults.value("playerSilenceLongFontSize")
+    property int playerSilenceLineSpacing: SettingsDefaults.value("playerSilenceLineSpacing")
+    property int playerMetaFontSize: SettingsDefaults.value("playerMetaFontSize")
+    property string playerMetaColor: SettingsDefaults.value("playerMetaColor")
+    property int playerMetaX: SettingsDefaults.value("playerMetaX")
+    property int playerMetaY: SettingsDefaults.value("playerMetaY")
+    property int playerMetaSecondaryFontSize: SettingsDefaults.value("playerMetaSecondaryFontSize")
+    property int playerMetaLineSpacing: SettingsDefaults.value("playerMetaLineSpacing")
+    property bool playerBoldArtist: SettingsDefaults.value("playerBoldArtist")
+    property bool playerShowProgress: SettingsDefaults.value("playerShowProgress")
+    property int playerPlayingIconSize: SettingsDefaults.value("playerPlayingIconSize")
+    property int playerPausedIconSize: SettingsDefaults.value("playerPausedIconSize")
+    property int playerNextIconSize: SettingsDefaults.value("playerNextIconSize")
+    property string playerPlayingIconColor: SettingsDefaults.value("playerPlayingIconColor")
+    property string playerPausedIconColor: SettingsDefaults.value("playerPausedIconColor")
+    property string playerNextIconColor: SettingsDefaults.value("playerNextIconColor")
+    property int playerPlayingIconX: SettingsDefaults.value("playerPlayingIconX")
+    property int playerPausedIconX: SettingsDefaults.value("playerPausedIconX")
+    property int playerNextIconX: SettingsDefaults.value("playerNextIconX")
+    property int playerPlayingIconY: SettingsDefaults.value("playerPlayingIconY")
+    property int playerPausedIconY: SettingsDefaults.value("playerPausedIconY")
+    property int playerNextIconY: SettingsDefaults.value("playerNextIconY")
+    property bool playerPlayingIconEnabled: SettingsDefaults.value("playerPlayingIconEnabled")
+    property bool playerPausedIconEnabled: SettingsDefaults.value("playerPausedIconEnabled")
+    property bool playerNextIconEnabled: SettingsDefaults.value("playerNextIconEnabled")
+    property string playerPlayingIcon: SettingsDefaults.value("playerPlayingIcon")
+    property string playerPausedIcon: SettingsDefaults.value("playerPausedIcon")
+    property string playerNextIcon: SettingsDefaults.value("playerNextIcon")
     // Legacy fields retained only to migrate older settings files. Runtime blur
     // enablement now lives in Settings.moduleBlurEnabled; the radius is shared.
-    property bool playerBlurEnabled: false
-    property int playerBlurRadius: 10
-    property int playerMetadataXPadding: 0
-    property int playerMetadataY: 0
-    property int playerProgressY: 0
-    property int playerProgressTrackHeight: 3
-    property int playerControlTopMargin: 5
-    property int playerControlGap: 8
-    property int playerTimeFontSize: 11
-    property string playerTimeFont: "Ubuntu Mono Nerd Font"
-    property int playerTimeY: 0
-    property int playerTimeRightPadding: 0
-    property real playerCoverOpacity: 0.9
-    property int playerSilenceWidth: 275
-    property int playerProgressTrackOffsetY: 1
-    property var playerPriority: ([
-        { id: "deadbeef", enabled: true },
-        { id: "mopidy", enabled: true },
-        { id: "mpv", enabled: true },
-        { id: "spotify", enabled: true },
-        { id: "plasma-browser-integration", enabled: true },
-        { id: "org.telegram.desktop", enabled: true }
-    ])
+    property bool playerBlurEnabled: SettingsDefaults.value("playerBlurEnabled")
+    property int playerBlurRadius: SettingsDefaults.value("playerBlurRadius")
+    property int playerMetadataXPadding: SettingsDefaults.value("playerMetadataXPadding")
+    property int playerMetadataY: SettingsDefaults.value("playerMetadataY")
+    property int playerProgressY: SettingsDefaults.value("playerProgressY")
+    property int playerProgressTrackHeight: SettingsDefaults.value("playerProgressTrackHeight")
+    property int playerControlTopMargin: SettingsDefaults.value("playerControlTopMargin")
+    property int playerControlGap: SettingsDefaults.value("playerControlGap")
+    property int playerTimeFontSize: SettingsDefaults.value("playerTimeFontSize")
+    property string playerTimeColor: SettingsDefaults.value("playerTimeColor")
+    property int playerTimeX: SettingsDefaults.value("playerTimeX")
+    property string playerTimeFont: SettingsDefaults.value("playerTimeFont")
+    property int playerTimeY: SettingsDefaults.value("playerTimeY")
+    property real playerCoverOpacity: SettingsDefaults.value("playerCoverOpacity")
+    property int playerSilenceWidth: SettingsDefaults.value("playerSilenceWidth")
+    property int playerProgressTrackOffsetY: SettingsDefaults.value("playerProgressTrackOffsetY")
+    property var playerPriority: SettingsDefaults.value("playerPriority")
     // Mopidy module queue presentation
-    property bool mopidyShowTrackNumbers: true
-    property string mopidyMoveUpIcon: "↑"
-    property int mopidyMoveUpIconSize: 16
-    property int mopidyMoveUpIconX: 0
-    property int mopidyMoveUpIconY: 0
-    property bool mopidyShowMoveUpIcon: true
-    property string mopidyMoveDownIcon: "↓"
-    property int mopidyMoveDownIconSize: 16
-    property int mopidyMoveDownIconX: 0
-    property int mopidyMoveDownIconY: 0
-    property bool mopidyShowMoveDownIcon: true
-    property bool mopidyGroupAlbums: true
+    property bool mopidyShowTrackNumbers: SettingsDefaults.value("mopidyShowTrackNumbers")
+    property string mopidyMoveUpIcon: SettingsDefaults.value("mopidyMoveUpIcon")
+    property int mopidyMoveUpIconSize: SettingsDefaults.value("mopidyMoveUpIconSize")
+    property int mopidyMoveUpIconX: SettingsDefaults.value("mopidyMoveUpIconX")
+    property int mopidyMoveUpIconY: SettingsDefaults.value("mopidyMoveUpIconY")
+    property bool mopidyShowMoveUpIcon: SettingsDefaults.value("mopidyShowMoveUpIcon")
+    property string mopidyMoveDownIcon: SettingsDefaults.value("mopidyMoveDownIcon")
+    property int mopidyMoveDownIconSize: SettingsDefaults.value("mopidyMoveDownIconSize")
+    property int mopidyMoveDownIconX: SettingsDefaults.value("mopidyMoveDownIconX")
+    property int mopidyMoveDownIconY: SettingsDefaults.value("mopidyMoveDownIconY")
+    property bool mopidyShowMoveDownIcon: SettingsDefaults.value("mopidyShowMoveDownIcon")
+    property bool mopidyGroupAlbums: SettingsDefaults.value("mopidyGroupAlbums")
     // Directory-row cover previews are lazy: selected/hovered by default, or all visible rows.
-    property string mopidyBrowseCoverMode: "selected"
-    property bool mopidyBrowseCoverKeepSelectedVisible: false
-    property string mopidyAlbumFont: "JetBrainsMono Nerd Font"
-    property int mopidyAlbumFontSize: 10
-    property string mopidyTrackFont: "JetBrainsMono Nerd Font"
-    property int mopidyTrackFontSize: 12
-    property int mopidyTrackRowHeight: 38
-    property string mopidyArtistFont: "JetBrainsMono Nerd Font"
-    property int mopidyArtistFontSize: 10
-    property bool mopidyArtistBold: false
-    property bool mopidyArtistItalic: false
-    property string mopidyTrackArtistDisplayMode: "two-lines" // "two-lines" or "one-line"
-    property int mopidyTrackArtistGap: 0
-    property string mopidyTrackArtistSeparator: " · "
-    property string mopidyDurationFont: "Ubuntu Mono Nerd Font"
-    property int mopidyDurationFontSize: 11
-    property string mopidyAlbumSeparator: "between-line"
-    property bool mopidyAlbumBold: true
-    property bool mopidyToggleWithPlayerRightClick: true
-    property bool mopidyHideTopPanel: false
-    property int mopidyTopPanelHoverHeight: 6
-    property int mopidyTopPanelOffsetY: 6
-    property string mopidyTopPanelBackground: "#cc000000"
-    property string mopidyTopIconOrder: "stop,shuffle,repeat,volume,refresh,openAdd,clear"
-    property string mopidyHoverMode: "background"
-    property string mopidyHoverColor: "#1a323232"
-    property string mopidyStopIcon: ""
-    property int mopidyStopIconSize: 16
-    property int mopidyStopIconX: 0
-    property int mopidyStopIconY: 0
-    property string mopidyRefreshIcon: ""
-    property int mopidyRefreshIconSize: 16
-    property int mopidyRefreshIconX: 0
-    property int mopidyRefreshIconY: 0
-    property string mopidyClearIcon: ""
-    property int mopidyClearIconSize: 16
-    property int mopidyClearIconX: 0
-    property int mopidyClearIconY: 0
-    property string mopidyControlIconColor: "#00cccc"
-    property bool mopidyShowStopIcon: true
-    property bool mopidyShowRefreshIcon: true
-    property bool mopidyShowClearIcon: true
-    property bool mopidyShowQueueTotalDuration: true
-    property string mopidyQueueDurationMode: "total"
-    property string mopidyQueueDurationFont: "Ubuntu Mono Nerd Font"
-    property int mopidyQueueDurationFontSize: 11
-    property string mopidyQueueDurationColor: "#aaaaaa"
-    property int mopidyQueueDurationX: 0
-    property int mopidyQueueDurationY: 0
-    property string mopidyQueueDurationAlignment: "right"
-    property bool mopidyShowAlbumRemaining: false
-    property bool mopidyShowTrackRemaining: false
-    property string mopidyShuffleIcon: ""
-    property int mopidyShuffleIconSize: 16
-    property int mopidyShuffleIconX: 0
-    property int mopidyShuffleIconY: 0
-    property bool mopidyShowShuffleIcon: true
-    property string mopidyRepeatIcon: ""
-    property int mopidyRepeatIconSize: 16
-    property int mopidyRepeatIconX: 0
-    property int mopidyRepeatIconY: 0
-    property bool mopidyShowRepeatIcon: true
-    property string mopidyOpenAddIcon: ""
-    property int mopidyOpenAddIconSize: 16
-    property int mopidyOpenAddIconX: 0
-    property int mopidyOpenAddIconY: 0
-    property bool mopidyShowOpenAddIcon: true
-    property string mopidyAddIcon: ""
-    property int mopidyAddIconSize: 16
-    property int mopidyAddIconX: 0
-    property int mopidyAddIconY: 0
-    property bool mopidyShowAddIcon: true
-    property string mopidySwitchPlaylistIcon: ""
-    property int mopidySwitchPlaylistIconSize: 16
-    property int mopidySwitchPlaylistIconX: 0
-    property int mopidySwitchPlaylistIconY: 0
-    property bool mopidyShowSwitchPlaylistIcon: true
-    property string mopidyPlaylistDeleteIcon: ""
-    property int mopidyPlaylistDeleteIconSize: 16
-    property int mopidyPlaylistDeleteIconX: 0
-    property int mopidyPlaylistDeleteIconY: 0
-    property bool mopidyShowPlaylistDeleteIcon: true
-    property string mopidyVolumeIcon: "󰕾"
-    property string mopidyMutedIcon: "󰖁"
-    property int mopidyVolumeIconSize: 16
-    property int mopidyVolumeIconX: 0
-    property int mopidyVolumeIconY: 0
-    property int mopidyMutedIconSize: 16
-    property int mopidyMutedIconX: 0
-    property int mopidyMutedIconY: 0
-    property bool mopidyShowVolumeIcon: true
-    property bool mopidyShowVolumePercent: true
-    property int mopidyVolumeStep: 5
-    property string mopidyEmptyQueueText: "Очередь пуста"
-    property string mopidyUnavailableText: "Недоступен"
-    property string mopidyStatusFont: "JetBrainsMono Nerd Font"
-    property int mopidyStatusFontSize: 16
-    property int mopidyStatusLongFontSize: 11
-    property int mopidyStatusWidth: 280
+    property string mopidyBrowseCoverMode: SettingsDefaults.value("mopidyBrowseCoverMode")
+    property bool mopidyBrowseCoverKeepSelectedVisible: SettingsDefaults.value("mopidyBrowseCoverKeepSelectedVisible")
+    // File-browser entry icons: parent navigation, directory and audio track.
+    property string mopidyBrowseParentIcon: SettingsDefaults.value("mopidyBrowseParentIcon")
+    property int mopidyBrowseParentIconSize: SettingsDefaults.value("mopidyBrowseParentIconSize")
+    property string mopidyBrowseParentIconColor: SettingsDefaults.value("mopidyBrowseParentIconColor")
+    property int mopidyBrowseParentIconX: SettingsDefaults.value("mopidyBrowseParentIconX")
+    property int mopidyBrowseParentIconY: SettingsDefaults.value("mopidyBrowseParentIconY")
+    property bool mopidyShowBrowseParentIcon: SettingsDefaults.value("mopidyShowBrowseParentIcon")
+    property string mopidyBrowseFolderIcon: SettingsDefaults.value("mopidyBrowseFolderIcon")
+    property int mopidyBrowseFolderIconSize: SettingsDefaults.value("mopidyBrowseFolderIconSize")
+    property string mopidyBrowseFolderIconColor: SettingsDefaults.value("mopidyBrowseFolderIconColor")
+    property int mopidyBrowseFolderIconX: SettingsDefaults.value("mopidyBrowseFolderIconX")
+    property int mopidyBrowseFolderIconY: SettingsDefaults.value("mopidyBrowseFolderIconY")
+    property bool mopidyShowBrowseFolderIcon: SettingsDefaults.value("mopidyShowBrowseFolderIcon")
+    property string mopidyBrowseTrackIcon: SettingsDefaults.value("mopidyBrowseTrackIcon")
+    property int mopidyBrowseTrackIconSize: SettingsDefaults.value("mopidyBrowseTrackIconSize")
+    property string mopidyBrowseTrackIconColor: SettingsDefaults.value("mopidyBrowseTrackIconColor")
+    property int mopidyBrowseTrackIconX: SettingsDefaults.value("mopidyBrowseTrackIconX")
+    property int mopidyBrowseTrackIconY: SettingsDefaults.value("mopidyBrowseTrackIconY")
+    property bool mopidyShowBrowseTrackIcon: SettingsDefaults.value("mopidyShowBrowseTrackIcon")
+    // Header actions in the playlist detail view.
+    property string mopidyPlaylistRenameIcon: SettingsDefaults.value("mopidyPlaylistRenameIcon")
+    property int mopidyPlaylistRenameIconSize: SettingsDefaults.value("mopidyPlaylistRenameIconSize")
+    property string mopidyPlaylistRenameIconColor: SettingsDefaults.value("mopidyPlaylistRenameIconColor")
+    property int mopidyPlaylistRenameIconX: SettingsDefaults.value("mopidyPlaylistRenameIconX")
+    property int mopidyPlaylistRenameIconY: SettingsDefaults.value("mopidyPlaylistRenameIconY")
+    property bool mopidyShowPlaylistRenameIcon: SettingsDefaults.value("mopidyShowPlaylistRenameIcon")
+    property string mopidyPlaylistHeaderDeleteIcon: SettingsDefaults.value("mopidyPlaylistHeaderDeleteIcon")
+    property int mopidyPlaylistHeaderDeleteIconSize: SettingsDefaults.value("mopidyPlaylistHeaderDeleteIconSize")
+    property string mopidyPlaylistHeaderDeleteIconColor: SettingsDefaults.value("mopidyPlaylistHeaderDeleteIconColor")
+    property int mopidyPlaylistHeaderDeleteIconX: SettingsDefaults.value("mopidyPlaylistHeaderDeleteIconX")
+    property int mopidyPlaylistHeaderDeleteIconY: SettingsDefaults.value("mopidyPlaylistHeaderDeleteIconY")
+    property bool mopidyShowPlaylistHeaderDeleteIcon: SettingsDefaults.value("mopidyShowPlaylistHeaderDeleteIcon")
+    property string mopidyAlbumFont: SettingsDefaults.value("mopidyAlbumFont")
+    property int mopidyAlbumFontSize: SettingsDefaults.value("mopidyAlbumFontSize")
+    property string mopidyAlbumColor: SettingsDefaults.value("mopidyAlbumColor")
+    property int mopidyAlbumX: SettingsDefaults.value("mopidyAlbumX")
+    property int mopidyAlbumY: SettingsDefaults.value("mopidyAlbumY")
+    property string mopidyTrackFont: SettingsDefaults.value("mopidyTrackFont")
+    property int mopidyTrackFontSize: SettingsDefaults.value("mopidyTrackFontSize")
+    property string mopidyTrackColor: SettingsDefaults.value("mopidyTrackColor")
+    property int mopidyTrackX: SettingsDefaults.value("mopidyTrackX")
+    property int mopidyTrackY: SettingsDefaults.value("mopidyTrackY")
+    property int mopidyTrackRowHeight: SettingsDefaults.value("mopidyTrackRowHeight")
+    property string mopidyArtistFont: SettingsDefaults.value("mopidyArtistFont")
+    property int mopidyArtistFontSize: SettingsDefaults.value("mopidyArtistFontSize")
+    property string mopidyArtistColor: SettingsDefaults.value("mopidyArtistColor")
+    property int mopidyArtistX: SettingsDefaults.value("mopidyArtistX")
+    property int mopidyArtistY: SettingsDefaults.value("mopidyArtistY")
+    property bool mopidyArtistBold: SettingsDefaults.value("mopidyArtistBold")
+    property bool mopidyArtistItalic: SettingsDefaults.value("mopidyArtistItalic")
+    property string mopidyTrackArtistDisplayMode: SettingsDefaults.value("mopidyTrackArtistDisplayMode")  // "two-lines" or "one-line"
+    property int mopidyTrackArtistGap: SettingsDefaults.value("mopidyTrackArtistGap")
+    property string mopidyTrackArtistSeparator: SettingsDefaults.value("mopidyTrackArtistSeparator")
+    property string mopidyDurationFont: SettingsDefaults.value("mopidyDurationFont")
+    property int mopidyDurationFontSize: SettingsDefaults.value("mopidyDurationFontSize")
+    property string mopidyDurationColor: SettingsDefaults.value("mopidyDurationColor")
+    property int mopidyDurationX: SettingsDefaults.value("mopidyDurationX")
+    property int mopidyDurationY: SettingsDefaults.value("mopidyDurationY")
+    property string mopidyAlbumSeparator: SettingsDefaults.value("mopidyAlbumSeparator")
+    property bool mopidyAlbumBold: SettingsDefaults.value("mopidyAlbumBold")
+    property bool mopidyToggleWithPlayerRightClick: SettingsDefaults.value("mopidyToggleWithPlayerRightClick")
+    property bool mopidyHideTopPanel: SettingsDefaults.value("mopidyHideTopPanel")
+    property int mopidyTopPanelHoverHeight: SettingsDefaults.value("mopidyTopPanelHoverHeight")
+    property int mopidyTopPanelOffsetY: SettingsDefaults.value("mopidyTopPanelOffsetY")
+    property string mopidyTopPanelBackground: SettingsDefaults.value("mopidyTopPanelBackground")
+    property string mopidyTopIconOrder: SettingsDefaults.value("mopidyTopIconOrder")
+    property string mopidyHoverMode: SettingsDefaults.value("mopidyHoverMode")
+    property string mopidyHoverColor: SettingsDefaults.value("mopidyHoverColor")
+    property string mopidyStopIcon: SettingsDefaults.value("mopidyStopIcon")
+    property int mopidyStopIconSize: SettingsDefaults.value("mopidyStopIconSize")
+    property int mopidyStopIconX: SettingsDefaults.value("mopidyStopIconX")
+    property int mopidyStopIconY: SettingsDefaults.value("mopidyStopIconY")
+    property string mopidyStopIconColor: SettingsDefaults.value("mopidyStopIconColor")
+    property string mopidyRefreshIcon: SettingsDefaults.value("mopidyRefreshIcon")
+    property int mopidyRefreshIconSize: SettingsDefaults.value("mopidyRefreshIconSize")
+    property int mopidyRefreshIconX: SettingsDefaults.value("mopidyRefreshIconX")
+    property int mopidyRefreshIconY: SettingsDefaults.value("mopidyRefreshIconY")
+    property string mopidyRefreshIconColor: SettingsDefaults.value("mopidyRefreshIconColor")
+    property string mopidyClearIcon: SettingsDefaults.value("mopidyClearIcon")
+    property int mopidyClearIconSize: SettingsDefaults.value("mopidyClearIconSize")
+    property int mopidyClearIconX: SettingsDefaults.value("mopidyClearIconX")
+    property int mopidyClearIconY: SettingsDefaults.value("mopidyClearIconY")
+    property string mopidyClearIconColor: SettingsDefaults.value("mopidyClearIconColor")
+    property string mopidyControlIconColor: SettingsDefaults.value("mopidyControlIconColor")
+    property bool mopidyShowStopIcon: SettingsDefaults.value("mopidyShowStopIcon")
+    property bool mopidyShowRefreshIcon: SettingsDefaults.value("mopidyShowRefreshIcon")
+    property bool mopidyShowClearIcon: SettingsDefaults.value("mopidyShowClearIcon")
+    property bool mopidyShowQueueTotalDuration: SettingsDefaults.value("mopidyShowQueueTotalDuration")
+    property string mopidyQueueDurationMode: SettingsDefaults.value("mopidyQueueDurationMode")
+    property string mopidyQueueDurationFont: SettingsDefaults.value("mopidyQueueDurationFont")
+    property int mopidyQueueDurationFontSize: SettingsDefaults.value("mopidyQueueDurationFontSize")
+    property string mopidyQueueDurationColor: SettingsDefaults.value("mopidyQueueDurationColor")
+    property int mopidyQueueDurationX: SettingsDefaults.value("mopidyQueueDurationX")
+    property int mopidyQueueDurationY: SettingsDefaults.value("mopidyQueueDurationY")
+    property string mopidyQueueDurationAlignment: SettingsDefaults.value("mopidyQueueDurationAlignment")
+    property bool mopidyShowAlbumRemaining: SettingsDefaults.value("mopidyShowAlbumRemaining")
+    property bool mopidyShowTrackRemaining: SettingsDefaults.value("mopidyShowTrackRemaining")
+    property string mopidyShuffleIcon: SettingsDefaults.value("mopidyShuffleIcon")
+    property int mopidyShuffleIconSize: SettingsDefaults.value("mopidyShuffleIconSize")
+    property int mopidyShuffleIconX: SettingsDefaults.value("mopidyShuffleIconX")
+    property int mopidyShuffleIconY: SettingsDefaults.value("mopidyShuffleIconY")
+    property string mopidyShuffleIconColor: SettingsDefaults.value("mopidyShuffleIconColor")
+    property bool mopidyShowShuffleIcon: SettingsDefaults.value("mopidyShowShuffleIcon")
+    property string mopidyRepeatIcon: SettingsDefaults.value("mopidyRepeatIcon")
+    property int mopidyRepeatIconSize: SettingsDefaults.value("mopidyRepeatIconSize")
+    property int mopidyRepeatIconX: SettingsDefaults.value("mopidyRepeatIconX")
+    property int mopidyRepeatIconY: SettingsDefaults.value("mopidyRepeatIconY")
+    property string mopidyRepeatIconColor: SettingsDefaults.value("mopidyRepeatIconColor")
+    property bool mopidyShowRepeatIcon: SettingsDefaults.value("mopidyShowRepeatIcon")
+    property string mopidyOpenAddIcon: SettingsDefaults.value("mopidyOpenAddIcon")
+    property int mopidyOpenAddIconSize: SettingsDefaults.value("mopidyOpenAddIconSize")
+    property int mopidyOpenAddIconX: SettingsDefaults.value("mopidyOpenAddIconX")
+    property int mopidyOpenAddIconY: SettingsDefaults.value("mopidyOpenAddIconY")
+    property string mopidyOpenAddIconColor: SettingsDefaults.value("mopidyOpenAddIconColor")
+    property bool mopidyShowOpenAddIcon: SettingsDefaults.value("mopidyShowOpenAddIcon")
+    property string mopidyAddIcon: SettingsDefaults.value("mopidyAddIcon")
+    property int mopidyAddIconSize: SettingsDefaults.value("mopidyAddIconSize")
+    property int mopidyAddIconX: SettingsDefaults.value("mopidyAddIconX")
+    property int mopidyAddIconY: SettingsDefaults.value("mopidyAddIconY")
+    property string mopidyAddIconColor: SettingsDefaults.value("mopidyAddIconColor")
+    property bool mopidyShowAddIcon: SettingsDefaults.value("mopidyShowAddIcon")
+    property string mopidySwitchPlaylistIcon: SettingsDefaults.value("mopidySwitchPlaylistIcon")
+    property int mopidySwitchPlaylistIconSize: SettingsDefaults.value("mopidySwitchPlaylistIconSize")
+    property int mopidySwitchPlaylistIconX: SettingsDefaults.value("mopidySwitchPlaylistIconX")
+    property int mopidySwitchPlaylistIconY: SettingsDefaults.value("mopidySwitchPlaylistIconY")
+    property string mopidySwitchPlaylistIconColor: SettingsDefaults.value("mopidySwitchPlaylistIconColor")
+    property bool mopidyShowSwitchPlaylistIcon: SettingsDefaults.value("mopidyShowSwitchPlaylistIcon")
+    property string mopidyPlaylistDeleteIcon: SettingsDefaults.value("mopidyPlaylistDeleteIcon")
+    property int mopidyPlaylistDeleteIconSize: SettingsDefaults.value("mopidyPlaylistDeleteIconSize")
+    property int mopidyPlaylistDeleteIconX: SettingsDefaults.value("mopidyPlaylistDeleteIconX")
+    property int mopidyPlaylistDeleteIconY: SettingsDefaults.value("mopidyPlaylistDeleteIconY")
+    property string mopidyPlaylistDeleteIconColor: SettingsDefaults.value("mopidyPlaylistDeleteIconColor")
+    property bool mopidyShowPlaylistDeleteIcon: SettingsDefaults.value("mopidyShowPlaylistDeleteIcon")
+    property string mopidyVolumeIcon: SettingsDefaults.value("mopidyVolumeIcon")
+    property string mopidyMutedIcon: SettingsDefaults.value("mopidyMutedIcon")
+    property int mopidyVolumeIconSize: SettingsDefaults.value("mopidyVolumeIconSize")
+    property int mopidyVolumeIconX: SettingsDefaults.value("mopidyVolumeIconX")
+    property int mopidyVolumeIconY: SettingsDefaults.value("mopidyVolumeIconY")
+    property string mopidyVolumeIconColor: SettingsDefaults.value("mopidyVolumeIconColor")
+    property int mopidyMutedIconSize: SettingsDefaults.value("mopidyMutedIconSize")
+    property int mopidyMutedIconX: SettingsDefaults.value("mopidyMutedIconX")
+    property int mopidyMutedIconY: SettingsDefaults.value("mopidyMutedIconY")
+    property string mopidyMutedIconColor: SettingsDefaults.value("mopidyMutedIconColor")
+    property bool mopidyShowVolumeIcon: SettingsDefaults.value("mopidyShowVolumeIcon")
+    property bool mopidyShowMutedIcon: SettingsDefaults.value("mopidyShowMutedIcon")
+    property bool mopidyShowVolumePercent: SettingsDefaults.value("mopidyShowVolumePercent")
+    property string mopidyVolumePercentFont: SettingsDefaults.value("mopidyVolumePercentFont")
+    property int mopidyVolumePercentFontSize: SettingsDefaults.value("mopidyVolumePercentFontSize")
+    property string mopidyVolumePercentColor: SettingsDefaults.value("mopidyVolumePercentColor")
+    property int mopidyVolumePercentX: SettingsDefaults.value("mopidyVolumePercentX")
+    property int mopidyVolumePercentY: SettingsDefaults.value("mopidyVolumePercentY")
+    property int mopidyVolumeStep: SettingsDefaults.value("mopidyVolumeStep")
+    property string mopidyEmptyQueueText: SettingsDefaults.value("mopidyEmptyQueueText")
+    property string mopidyUnavailableText: SettingsDefaults.value("mopidyUnavailableText")
+    property string mopidyStatusFont: SettingsDefaults.value("mopidyStatusFont")
+    property int mopidyStatusFontSize: SettingsDefaults.value("mopidyStatusFontSize")
+    property string mopidyStatusColor: SettingsDefaults.value("mopidyStatusColor")
+    property int mopidyStatusX: SettingsDefaults.value("mopidyStatusX")
+    property int mopidyStatusY: SettingsDefaults.value("mopidyStatusY")
+    property int mopidyStatusLongFontSize: SettingsDefaults.value("mopidyStatusLongFontSize")
+    property int mopidyStatusWidth: SettingsDefaults.value("mopidyStatusWidth")
 
     // Weather tuning
     // Empty weatherFont inherits the shared LED font unless the weather module overrides it.
-    property string weatherFont: ""
-    property int weatherIconSize: 55
-    property int weatherIconX: 113
-    property int weatherArrowSize: 22
-    property int weatherArrowYOffset: -8
-    property int weatherWindArrowGap: 2
-    property int weatherHourlyCount: 5
-    property int weatherDailyCount: 4
-    property int weatherIconY: 13
-    property int weatherWindColumnX: 180
-    property int weatherWindColumnY: 0
-    property int weatherWindSpeedFontSize: 25
-    property int weatherWindUnitFontSize: 15
-    property int weatherPressureX: 0
-    property int weatherPressureY: 33
-    property int weatherDescriptionX: 0
-    property int weatherDescriptionY: 58
-    property int weatherDescriptionWidth: 135
-    property int weatherDescriptionFontSize: 12
-    property int weatherTempFontSize: 55
-    property int weatherComfortFontSize: 35
-    property string weatherComfortOutlineColor: "#000000"
-    property int weatherComfortOutlineWidth: 1
-    property bool weatherShowComfort: true
-    property int weatherTempColumnWidth: 100
-    property int weatherMiddleBlockWidth: 55
-    property string weatherLeftBlockAlignment: "center"
-    property string weatherMiddleBlockAlignment: "center"
-    property string weatherRightBlockAlignment: "right"
-    property string weatherIconPlacement: "center"
-    property int weatherTempX: 10
-    property int weatherTempWidth: 90
-    property int weatherTempOffsetX: 0
-    property int weatherTempOffsetY: 0
-    property int weatherComfortY: 39
-    property int weatherComfortOffsetX: 0
-    property int weatherComfortOffsetY: 0
-    property int weatherComfortHeight: 35
-    property int weatherWindColumnWidth: 120
-    property int weatherWindArrowWidth: 17
-    property string weatherWindIcon: "\uF124"
+    property string weatherFont: SettingsDefaults.value("weatherFont")
+    // Empty-state message and action caption keep their existing theme/font fallbacks.
+    property string weatherPlaceholderMessageFont: SettingsDefaults.value("weatherPlaceholderMessageFont")
+    property int weatherPlaceholderMessageFontSize: SettingsDefaults.value("weatherPlaceholderMessageFontSize")
+    property string weatherPlaceholderMessageColor: SettingsDefaults.value("weatherPlaceholderMessageColor")
+    property int weatherPlaceholderMessageX: SettingsDefaults.value("weatherPlaceholderMessageX")
+    property int weatherPlaceholderMessageY: SettingsDefaults.value("weatherPlaceholderMessageY")
+    property string weatherPlaceholderButtonFont: SettingsDefaults.value("weatherPlaceholderButtonFont")
+    property int weatherPlaceholderButtonFontSize: SettingsDefaults.value("weatherPlaceholderButtonFontSize")
+    property string weatherPlaceholderButtonColor: SettingsDefaults.value("weatherPlaceholderButtonColor")
+    property int weatherPlaceholderButtonX: SettingsDefaults.value("weatherPlaceholderButtonX")
+    property int weatherPlaceholderButtonY: SettingsDefaults.value("weatherPlaceholderButtonY")
+    // Per-text overrides; empty font/color values inherit the legacy weather style and dynamic role color.
+    property string weatherNowTemperatureFont: SettingsDefaults.value("weatherNowTemperatureFont")
+    property string weatherNowTemperatureColor: SettingsDefaults.value("weatherNowTemperatureColor")
+    property string weatherNowComfortFont: SettingsDefaults.value("weatherNowComfortFont")
+    property string weatherNowComfortColor: SettingsDefaults.value("weatherNowComfortColor")
+    property string weatherNowWindSpeedFont: SettingsDefaults.value("weatherNowWindSpeedFont")
+    property string weatherNowWindSpeedColor: SettingsDefaults.value("weatherNowWindSpeedColor")
+    property string weatherNowWindUnitFont: SettingsDefaults.value("weatherNowWindUnitFont")
+    property string weatherNowWindUnitColor: SettingsDefaults.value("weatherNowWindUnitColor")
+    property string weatherNowPressureFont: SettingsDefaults.value("weatherNowPressureFont")
+    property string weatherNowPressureColor: SettingsDefaults.value("weatherNowPressureColor")
+    property int weatherNowPressureTextY: SettingsDefaults.value("weatherNowPressureTextY")
+    property string weatherNowPressureUnitFont: SettingsDefaults.value("weatherNowPressureUnitFont")
+    property string weatherNowPressureUnitColor: SettingsDefaults.value("weatherNowPressureUnitColor")
+    property string weatherNowDescriptionFont: SettingsDefaults.value("weatherNowDescriptionFont")
+    property string weatherNowDescriptionColor: SettingsDefaults.value("weatherNowDescriptionColor")
+    property int weatherIconSize: SettingsDefaults.value("weatherIconSize")
+    property int weatherIconX: SettingsDefaults.value("weatherIconX")
+    property int weatherArrowSize: SettingsDefaults.value("weatherArrowSize")
+    property string weatherArrowColor: SettingsDefaults.value("weatherArrowColor")
+    property int weatherArrowYOffset: SettingsDefaults.value("weatherArrowYOffset")
+    property int weatherWindArrowGap: SettingsDefaults.value("weatherWindArrowGap")
+    property bool weatherArrowEnabled: SettingsDefaults.value("weatherArrowEnabled")
+    property int weatherHourlyCount: SettingsDefaults.value("weatherHourlyCount")
+    property int weatherDailyCount: SettingsDefaults.value("weatherDailyCount")
+    property int weatherIconY: SettingsDefaults.value("weatherIconY")
+    property int weatherWindColumnX: SettingsDefaults.value("weatherWindColumnX")
+    property int weatherWindColumnY: SettingsDefaults.value("weatherWindColumnY")
+    property int weatherWindSpeedFontSize: SettingsDefaults.value("weatherWindSpeedFontSize")
+    property int weatherWindUnitFontSize: SettingsDefaults.value("weatherWindUnitFontSize")
+    property int weatherPressureX: SettingsDefaults.value("weatherPressureX")
+    property int weatherPressureY: SettingsDefaults.value("weatherPressureY")
+    property int weatherDescriptionX: SettingsDefaults.value("weatherDescriptionX")
+    property int weatherDescriptionY: SettingsDefaults.value("weatherDescriptionY")
+    property int weatherDescriptionWidth: SettingsDefaults.value("weatherDescriptionWidth")
+    property int weatherDescriptionFontSize: SettingsDefaults.value("weatherDescriptionFontSize")
+    property int weatherTempFontSize: SettingsDefaults.value("weatherTempFontSize")
+    property int weatherComfortFontSize: SettingsDefaults.value("weatherComfortFontSize")
+    property string weatherComfortOutlineColor: SettingsDefaults.value("weatherComfortOutlineColor")
+    property int weatherComfortOutlineWidth: SettingsDefaults.value("weatherComfortOutlineWidth")
+    property bool weatherShowComfort: SettingsDefaults.value("weatherShowComfort")
+    property int weatherTempColumnWidth: SettingsDefaults.value("weatherTempColumnWidth")
+    property int weatherMiddleBlockWidth: SettingsDefaults.value("weatherMiddleBlockWidth")
+    property string weatherLeftBlockAlignment: SettingsDefaults.value("weatherLeftBlockAlignment")
+    property string weatherMiddleBlockAlignment: SettingsDefaults.value("weatherMiddleBlockAlignment")
+    property string weatherRightBlockAlignment: SettingsDefaults.value("weatherRightBlockAlignment")
+    property string weatherIconPlacement: SettingsDefaults.value("weatherIconPlacement")
+    property int weatherTempX: SettingsDefaults.value("weatherTempX")
+    property int weatherTempWidth: SettingsDefaults.value("weatherTempWidth")
+    property int weatherTempOffsetX: SettingsDefaults.value("weatherTempOffsetX")
+    property int weatherTempOffsetY: SettingsDefaults.value("weatherTempOffsetY")
+    property int weatherComfortY: SettingsDefaults.value("weatherComfortY")
+    property int weatherComfortOffsetX: SettingsDefaults.value("weatherComfortOffsetX")
+    property int weatherComfortOffsetY: SettingsDefaults.value("weatherComfortOffsetY")
+    property int weatherComfortHeight: SettingsDefaults.value("weatherComfortHeight")
+    property int weatherWindColumnWidth: SettingsDefaults.value("weatherWindColumnWidth")
+    property int weatherWindArrowWidth: SettingsDefaults.value("weatherWindArrowWidth")
+    property string weatherWindIcon: SettingsDefaults.value("weatherWindIcon")
     // Direction-specific wind glyphs avoid glyph-bearing shifts caused by rotating one asymmetric icon.
-    property string weatherWindCalmIcon: ""
-    property string weatherWindCalmFont: "JetBrainsMono Nerd Font"
-    property string weatherWindNIcon: "↑"
-    property string weatherWindNFont: "JetBrainsMono Nerd Font"
-    property string weatherWindNEIcon: "↗"
-    property string weatherWindNEFont: "JetBrainsMono Nerd Font"
-    property string weatherWindEIcon: "→"
-    property string weatherWindEFont: "JetBrainsMono Nerd Font"
-    property string weatherWindSEIcon: "↘"
-    property string weatherWindSEFont: "JetBrainsMono Nerd Font"
-    property string weatherWindSIcon: "↓"
-    property string weatherWindSFont: "JetBrainsMono Nerd Font"
-    property string weatherWindSWIcon: "↙"
-    property string weatherWindSWFont: "JetBrainsMono Nerd Font"
-    property string weatherWindWIcon: "←"
-    property string weatherWindWFont: "JetBrainsMono Nerd Font"
-    property string weatherWindNWIcon: "↖"
-    property string weatherWindNWFont: "JetBrainsMono Nerd Font"
-    property int weatherWindArrowHeight: 35
-    property int weatherWindSpeedX: 36
-    property int weatherWindSpeedY: 4
-    property int weatherWindSpeedWidth: 47
-    property int weatherWindUnitX: 86
-    property int weatherWindUnitY: 9
-    property int weatherWindUnitWidth: 34
-    property int weatherPressureValueWidth: 74
-    property int weatherPressureFontSize: 20
-    property int weatherPressureUnitX: 74
-    property int weatherPressureUnitY: 9
-    property int weatherPressureUnitFontSize: 10
-    property int weatherDescriptionHeight: 16
+    property string weatherWindCalmIcon: SettingsDefaults.value("weatherWindCalmIcon")
+    property string weatherWindCalmFont: SettingsDefaults.value("weatherWindCalmFont")
+    property string weatherWindNIcon: SettingsDefaults.value("weatherWindNIcon")
+    property string weatherWindNFont: SettingsDefaults.value("weatherWindNFont")
+    property string weatherWindNEIcon: SettingsDefaults.value("weatherWindNEIcon")
+    property string weatherWindNEFont: SettingsDefaults.value("weatherWindNEFont")
+    property string weatherWindEIcon: SettingsDefaults.value("weatherWindEIcon")
+    property string weatherWindEFont: SettingsDefaults.value("weatherWindEFont")
+    property string weatherWindSEIcon: SettingsDefaults.value("weatherWindSEIcon")
+    property string weatherWindSEFont: SettingsDefaults.value("weatherWindSEFont")
+    property string weatherWindSIcon: SettingsDefaults.value("weatherWindSIcon")
+    property string weatherWindSFont: SettingsDefaults.value("weatherWindSFont")
+    property string weatherWindSWIcon: SettingsDefaults.value("weatherWindSWIcon")
+    property string weatherWindSWFont: SettingsDefaults.value("weatherWindSWFont")
+    property string weatherWindWIcon: SettingsDefaults.value("weatherWindWIcon")
+    property string weatherWindWFont: SettingsDefaults.value("weatherWindWFont")
+    property string weatherWindNWIcon: SettingsDefaults.value("weatherWindNWIcon")
+    property string weatherWindNWFont: SettingsDefaults.value("weatherWindNWFont")
+    property int weatherWindArrowHeight: SettingsDefaults.value("weatherWindArrowHeight")
+    property int weatherWindSpeedX: SettingsDefaults.value("weatherWindSpeedX")
+    property int weatherWindSpeedY: SettingsDefaults.value("weatherWindSpeedY")
+    property int weatherWindSpeedWidth: SettingsDefaults.value("weatherWindSpeedWidth")
+    property int weatherWindUnitX: SettingsDefaults.value("weatherWindUnitX")
+    property int weatherWindUnitY: SettingsDefaults.value("weatherWindUnitY")
+    property int weatherWindUnitWidth: SettingsDefaults.value("weatherWindUnitWidth")
+    property int weatherPressureValueWidth: SettingsDefaults.value("weatherPressureValueWidth")
+    property int weatherPressureFontSize: SettingsDefaults.value("weatherPressureFontSize")
+    property int weatherPressureUnitX: SettingsDefaults.value("weatherPressureUnitX")
+    property int weatherPressureUnitY: SettingsDefaults.value("weatherPressureUnitY")
+    property int weatherPressureUnitFontSize: SettingsDefaults.value("weatherPressureUnitFontSize")
+    property int weatherDescriptionHeight: SettingsDefaults.value("weatherDescriptionHeight")
 
     // Weather list geometry / typography
     // Weather hourly list
-    property int weatherHourlyTopPadding: 8
-    property int weatherHourlyDayY: 16
-    property int weatherHourlyDayFontSize: 12
-    property int weatherHourlyIconWidth: 35
-    property int weatherHourlyIconY: 20
-    property int weatherHourlyTempY: 65
-    property int weatherHourlyTempHeight: 18
-    property int weatherHourlyTempFontSize: 12
+    property int weatherHourlyTopPadding: SettingsDefaults.value("weatherHourlyTopPadding")
+    property int weatherHourlyDayX: SettingsDefaults.value("weatherHourlyDayX")
+    property int weatherHourlyDayY: SettingsDefaults.value("weatherHourlyDayY")
+    property int weatherHourlyDayFontSize: SettingsDefaults.value("weatherHourlyDayFontSize")
+    property string weatherHourlyDayFont: SettingsDefaults.value("weatherHourlyDayFont")
+    property string weatherHourlyDayColor: SettingsDefaults.value("weatherHourlyDayColor")
+    property int weatherHourlyIconWidth: SettingsDefaults.value("weatherHourlyIconWidth")
+    property int weatherHourlyIconY: SettingsDefaults.value("weatherHourlyIconY")
+    property int weatherHourlyTempX: SettingsDefaults.value("weatherHourlyTempX")
+    property int weatherHourlyTempY: SettingsDefaults.value("weatherHourlyTempY")
+    property int weatherHourlyTempHeight: SettingsDefaults.value("weatherHourlyTempHeight")
+    property int weatherHourlyTempFontSize: SettingsDefaults.value("weatherHourlyTempFontSize")
+    property string weatherHourlyTempFont: SettingsDefaults.value("weatherHourlyTempFont")
+    property string weatherHourlyTempColor: SettingsDefaults.value("weatherHourlyTempColor")
 
     // Weather daily list (maximum 4 columns)
-    property int weatherDailyTopPadding: 8
-    property int weatherDailyDayY: 16
-    property int weatherDailyDayFontSize: 12
-    property int weatherDailyIconWidth: 35
-    property int weatherDailyIconY: 20
-    property int weatherDailyHighTempX: 10
-    property int weatherDailyHighTempY: 66
-    property int weatherDailyHighTempFontSize: 11
-    property int weatherDailyLowTempX: 5
-    property int weatherDailyLowTempY: 86
-    property int weatherDailyLowTempFontSize: 11
+    property int weatherDailyTopPadding: SettingsDefaults.value("weatherDailyTopPadding")
+    property int weatherDailyDayX: SettingsDefaults.value("weatherDailyDayX")
+    property int weatherDailyDayY: SettingsDefaults.value("weatherDailyDayY")
+    property int weatherDailyDayFontSize: SettingsDefaults.value("weatherDailyDayFontSize")
+    property string weatherDailyDayFont: SettingsDefaults.value("weatherDailyDayFont")
+    property string weatherDailyDayColor: SettingsDefaults.value("weatherDailyDayColor")
+    property int weatherDailyIconWidth: SettingsDefaults.value("weatherDailyIconWidth")
+    property int weatherDailyIconY: SettingsDefaults.value("weatherDailyIconY")
+    property int weatherDailyHighTempX: SettingsDefaults.value("weatherDailyHighTempX")
+    property int weatherDailyHighTempY: SettingsDefaults.value("weatherDailyHighTempY")
+    property int weatherDailyHighTempFontSize: SettingsDefaults.value("weatherDailyHighTempFontSize")
+    property string weatherDailyHighTempFont: SettingsDefaults.value("weatherDailyHighTempFont")
+    property string weatherDailyHighTempColor: SettingsDefaults.value("weatherDailyHighTempColor")
+    property int weatherDailyLowTempX: SettingsDefaults.value("weatherDailyLowTempX")
+    property int weatherDailyLowTempY: SettingsDefaults.value("weatherDailyLowTempY")
+    property int weatherDailyLowTempFontSize: SettingsDefaults.value("weatherDailyLowTempFontSize")
+    property string weatherDailyLowTempFont: SettingsDefaults.value("weatherDailyLowTempFont")
+    property string weatherDailyLowTempColor: SettingsDefaults.value("weatherDailyLowTempColor")
 
     // CPU / system metrics
-    property color cpu1: "#ffb4bb"
-    property color cpu2: "#ffe0ba"
-    property color cpu3: "#fffebb"
-    property color cpu4: "#baffc9"
-    property color cpu5: "#bae1ff"
-    property color cpu6: "#aedfdb"
-    property color cpu7: "#75c8cc"
-    property color cpu8: "#ead1f5"
-    property color cpu1Track: "#4d006666"
-    property color cpu2Track: "#4d006666"
-    property color cpu3Track: "#4d006666"
-    property color cpu4Track: "#4d006666"
-    property color cpu5Track: "#4d006666"
-    property color cpu6Track: "#4d006666"
-    property color cpu7Track: "#4d006666"
-    property color cpu8Track: "#4d006666"
-    property color ram: "#3daee9"
-    property color metricTrack: "#4d006666"
-    property color ramTrack: "#4d3daee9"
-    property color networkUpload: "#baffc9"
-    property color networkDownload: "#ffb4bb"
+    property color cpu1: SettingsDefaults.value("cpu1")
+    property color cpu2: SettingsDefaults.value("cpu2")
+    property color cpu3: SettingsDefaults.value("cpu3")
+    property color cpu4: SettingsDefaults.value("cpu4")
+    property color cpu5: SettingsDefaults.value("cpu5")
+    property color cpu6: SettingsDefaults.value("cpu6")
+    property color cpu7: SettingsDefaults.value("cpu7")
+    property color cpu8: SettingsDefaults.value("cpu8")
+    property color cpu1Track: SettingsDefaults.value("cpu1Track")
+    property color cpu2Track: SettingsDefaults.value("cpu2Track")
+    property color cpu3Track: SettingsDefaults.value("cpu3Track")
+    property color cpu4Track: SettingsDefaults.value("cpu4Track")
+    property color cpu5Track: SettingsDefaults.value("cpu5Track")
+    property color cpu6Track: SettingsDefaults.value("cpu6Track")
+    property color cpu7Track: SettingsDefaults.value("cpu7Track")
+    property color cpu8Track: SettingsDefaults.value("cpu8Track")
+    property color ram: SettingsDefaults.value("ram")
+    property color metricTrack: SettingsDefaults.value("metricTrack")
+    property color ramTrack: SettingsDefaults.value("ramTrack")
+    property color networkUpload: SettingsDefaults.value("networkUpload")
+    property color networkDownload: SettingsDefaults.value("networkDownload")
 
     // Weather temperature palette
-    property color tempHot: "#ff8989"
-    property color tempWarm: "#ffb4bb"
-    property color tempMild: "#ffe0ba"
-    property color tempCool: "#fce3c4"
-    property color tempZero: "#ffffff"
-    property color tempCold: "#bae1ff"
-    property color tempVeryCold: "#0ad1f3"
-    property color tempFreezing: "#3c82e2"
+    property color tempHot: SettingsDefaults.value("tempHot")
+    property color tempWarm: SettingsDefaults.value("tempWarm")
+    property color tempMild: SettingsDefaults.value("tempMild")
+    property color tempCool: SettingsDefaults.value("tempCool")
+    property color tempZero: SettingsDefaults.value("tempZero")
+    property color tempCold: SettingsDefaults.value("tempCold")
+    property color tempVeryCold: SettingsDefaults.value("tempVeryCold")
+    property color tempFreezing: SettingsDefaults.value("tempFreezing")
 
-    property string font: "JetBrainsMono Nerd Font"
+    property string font: SettingsDefaults.value("font")
     // Base size for ordinary interface text; specialized widgets keep their own sizes.
-    property int fontSize: 12
+    property int fontSize: SettingsDefaults.value("fontSize")
     // Global module typography multiplier; individual font-size settings remain relative overrides.
-    property int fontScale: 100
+    property int fontScale: SettingsDefaults.value("fontScale")
     // Geometry scale is applied by shared window hosts and the main floating surfaces.
-    property int uiScale: 100
-    property string settingsFont: "JetBrainsMono Nerd Font"
+    property int uiScale: SettingsDefaults.value("uiScale")
+    property string settingsFont: SettingsDefaults.value("settingsFont")
     // Empty optional font overrides must resolve through Qt's generic system UI
     // family, never through an arbitrary application/inherited face such as an
     // icon-only font. "Sans Serif" is resolved by Qt using the active desktop font config.
@@ -761,49 +1127,52 @@ QtObject {
         return family.length > 0 ? family : "Sans Serif"
     }
     readonly property string settingsFontFamily: resolveFontFamily(settingsFont)
-    property int settingsFontSize: 12
+    property int settingsFontSize: SettingsDefaults.value("settingsFontSize")
     // Settings have independent geometry and typography scaling.
-    property int settingsFontScale: 100
-    property int settingsUiScale: 100
-    property bool settingsShowDescriptions: true
-    property int settingsPadding: 10
-    property int settingsSpacing: 8
-    property string ledFont: "LED"
+    property int settingsFontScale: SettingsDefaults.value("settingsFontScale")
+    property int settingsUiScale: SettingsDefaults.value("settingsUiScale")
+    property bool settingsShowDescriptions: SettingsDefaults.value("settingsShowDescriptions")
+    property string settingsSidebarActiveTabStyle: SettingsDefaults.value("settingsSidebarActiveTabStyle")
+    property string settingsSubTabActiveTabStyle: SettingsDefaults.value("settingsSubTabActiveTabStyle")
+    property string settingsActiveTabColor: SettingsDefaults.value("settingsActiveTabColor")
+    property int settingsPadding: SettingsDefaults.value("settingsPadding")
+    property int settingsSpacing: SettingsDefaults.value("settingsSpacing")
+    property string ledFont: SettingsDefaults.value("ledFont")
     // Empty clockFont inherits the shared LED font; clock typography can be overridden independently.
-    property string clockFont: ""
-    property string clockDateFont: ""
-    property int clockFontSize: 55
-    property int clockDateFontSize: 25
-    property string clockWeekdayFont: "Ubuntu"
-    property int clockWeekdayFontSize: 15
+    property string clockFont: SettingsDefaults.value("clockFont")
+    property string clockDateFont: SettingsDefaults.value("clockDateFont")
+    property int clockFontSize: SettingsDefaults.value("clockFontSize")
+    property int clockDateFontSize: SettingsDefaults.value("clockDateFontSize")
+    property string clockWeekdayFont: SettingsDefaults.value("clockWeekdayFont")
+    property int clockWeekdayFontSize: SettingsDefaults.value("clockWeekdayFontSize")
     // Empty color overrides inherit the active theme text color.
-    property string clockTimeColor: ""
-    property string clockDateColor: ""
-    property string clockWeekdayColor: ""
-    property int clockPaddingX: 2
-    property int clockPaddingY: 0
-    // Retained as a compatibility layout value for existing profiles; no longer
-    // exposed as a user setting because the effect was unclear.
-    property int clockColumnSpacing: 4
-    property int clockTimeOffsetY: 0
-    property int clockDetailsRightPadding: 6
-    property string playerFont: "HARDBOR"
-    property string playerMetaFont: "Ubuntu Mono Nerd Font"
-    property string playerSilenceText: "silence"
+    property string clockTimeColor: SettingsDefaults.value("clockTimeColor")
+    property string clockDateColor: SettingsDefaults.value("clockDateColor")
+    property string clockWeekdayColor: SettingsDefaults.value("clockWeekdayColor")
+    // Every clock text role has independent X/Y positioning.
+    property int clockTimeOffsetX: SettingsDefaults.value("clockTimeOffsetX")
+    property int clockTimeOffsetY: SettingsDefaults.value("clockTimeOffsetY")
+    property int clockDateOffsetX: SettingsDefaults.value("clockDateOffsetX")
+    property int clockDateOffsetY: SettingsDefaults.value("clockDateOffsetY")
+    property int clockWeekdayOffsetX: SettingsDefaults.value("clockWeekdayOffsetX")
+    property int clockWeekdayOffsetY: SettingsDefaults.value("clockWeekdayOffsetY")
+    property string playerFont: SettingsDefaults.value("playerFont")
+    property string playerMetaFont: SettingsDefaults.value("playerMetaFont")
+    property string playerSilenceText: SettingsDefaults.value("playerSilenceText")
     // Shared appearance controls. Percentage scaling preserves each component's
     // existing radius proportions at 100%, while allowing one global adjustment.
-    property int cornerRadiusScale: 100
-    property bool buttonBordersEnabled: true
-    property bool inputBordersEnabled: true
-    property bool popupBordersEnabled: true
-    property bool cardBordersEnabled: true
+    property int cornerRadiusScale: SettingsDefaults.value("cornerRadiusScale")
+    property bool buttonBordersEnabled: SettingsDefaults.value("buttonBordersEnabled")
+    property bool inputBordersEnabled: SettingsDefaults.value("inputBordersEnabled")
+    property bool popupBordersEnabled: SettingsDefaults.value("popupBordersEnabled")
+    property bool cardBordersEnabled: SettingsDefaults.value("cardBordersEnabled")
 
     // Outer frame appearance
-    property int frameBorderWidth: 1
-    property int frameRadius: 7
+    property int frameBorderWidth: SettingsDefaults.value("frameBorderWidth")
+    property int frameRadius: SettingsDefaults.value("frameRadius")
 
     // Legacy/general corner radius used by small controls
-    property int radius: 7
+    property int radius: SettingsDefaults.value("radius")
 
     function scaledCornerRadius(baseRadius) {
         return AppearanceGeometry.scaledCornerRadius(baseRadius, cornerRadiusScale)
@@ -896,5 +1265,5 @@ QtObject {
 
     function easingType() { return animationEasingType("ease-out", "enter") }
 
-    property string monitorName: "LCD195VXM+"
+    property string monitorName: SettingsDefaults.value("monitorName")
 }

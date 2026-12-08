@@ -267,7 +267,7 @@ get_network_stat() {
             # without spawning chmod on every statistics poll. Existing lock
             # files from previous versions were already hardened to 0600.
             umask 077
-            exec 9>"${state_file}.lock" || exit 1
+            exec 9>>"${state_file}.lock" || exit 1
             flock -x 9 || exit 1
             _get_network_stat_unlocked "$state_file" "$proc_net_dev" "$proc_uptime" "$sys_class_net"
         )

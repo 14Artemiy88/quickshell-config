@@ -19,7 +19,6 @@ ShellRoot {
         var value = String(text).toLowerCase(), needle = String(query).toLowerCase()
         return needle === "" || value.indexOf(needle) >= 0 ? 100 : -1
     }
-    function has(source, token, label) { Test.check(String(source).indexOf(token) >= 0, label || token) }
 
     Component.onCompleted: {
         Test.begin()
@@ -35,24 +34,24 @@ ShellRoot {
             Test.same(Picker.parseQuery("u").active, false, "emoji parser does not capture Unicode prefix")
             Test.same(Picker.parseUnicodeQuery("u").active, true, "Unicode prefix selects Unicode mode")
             Test.same(Picker.parseUnicodeQuery("emoji").active, false, "Unicode parser does not capture emoji prefix")
-            has(launcherText, "property int appsSearchSelectionGeneration: 0", "selection reset uses a generation guard")
+            Test.includesText(launcherText, "property int appsSearchSelectionGeneration: 0", "selection reset uses a generation guard")
             var resetStart = launcherText.indexOf("function scheduleAppsSearchSelectionReset()")
             var resetEnd = launcherText.indexOf("property var appsUnifiedResults:", resetStart)
             var resetBlock = resetStart >= 0 && resetEnd > resetStart ? launcherText.slice(resetStart, resetEnd) : ""
-            has(resetBlock, "root.appsSearchSelectionGeneration += 1", "new search invalidates prior selection reset")
-            has(resetBlock, "generation !== root.appsSearchSelectionGeneration", "late selection callbacks are ignored")
-            has(resetBlock, "root.mode !== root.modeApps || root.layoutEditMode", "selection reset is scoped to active Apps mode")
-            has(resetBlock, "appList.currentIndex = appList.count > 0 ? 0 : -1", "new search selects first result")
-            has(resetBlock, "appList.positionViewAtIndex(0, GridView.Beginning)", "new search restores the list origin")
-            has(launcherText, "root.scheduleAppsSearchSelectionReset()", "text changes schedule selection reset")
-            has(launcherText, "searchField.forceActiveFocus()", "picker actions return keyboard focus to search")
-            has(launcherText, 'kind === "emoji" || appDelegate.itemData.kind === "unicodeSymbol"', "both symbol types share the adaptive result row")
-            has(launcherText, "Unicode · \" + String(itemData.category", "Unicode category appears as a subtitle")
-            has(launcherText, "Layout.preferredWidth: 38", "primary symbol column has a bounded width")
-            has(launcherText, "Layout.preferredWidth: 28", "secondary symbol metadata has a compact width")
-            has(launcherText, "elide: Text.ElideRight", "long metadata truncates instead of overflowing")
-            has(builtinsText, "tool.emoji", "emoji picker remains independently configurable")
-            has(builtinsText, "tool.unicode", "Unicode picker remains independently configurable")
+            Test.includesText(resetBlock, "root.appsSearchSelectionGeneration += 1", "new search invalidates prior selection reset")
+            Test.includesText(resetBlock, "generation !== root.appsSearchSelectionGeneration", "late selection callbacks are ignored")
+            Test.includesText(resetBlock, "root.mode !== root.modeApps || root.layoutEditMode", "selection reset is scoped to active Apps mode")
+            Test.includesText(resetBlock, "appList.currentIndex = appList.count > 0 ? 0 : -1", "new search selects first result")
+            Test.includesText(resetBlock, "appList.positionViewAtIndex(0, GridView.Beginning)", "new search restores the list origin")
+            Test.includesText(launcherText, "root.scheduleAppsSearchSelectionReset()", "text changes schedule selection reset")
+            Test.includesText(launcherText, "searchField.forceActiveFocus()", "picker actions return keyboard focus to search")
+            Test.includesText(launcherText, 'kind === "emoji" || appDelegate.itemData.kind === "unicodeSymbol"', "both symbol types share the adaptive result row")
+            Test.includesText(launcherText, "Unicode · \" + String(itemData.category", "Unicode category appears as a subtitle")
+            Test.includesText(launcherText, "Layout.preferredWidth: 38", "primary symbol column has a bounded width")
+            Test.includesText(launcherText, "Layout.preferredWidth: 28", "secondary symbol metadata has a compact width")
+            Test.includesText(launcherText, "elide: Text.ElideRight", "long metadata truncates instead of overflowing")
+            Test.includesText(builtinsText, "tool.emoji", "emoji picker remains independently configurable")
+            Test.includesText(builtinsText, "tool.unicode", "Unicode picker remains independently configurable")
         })
 
         // Retains the corresponding legacy shell-test coverage.
@@ -130,14 +129,14 @@ ShellRoot {
                 "function buildUnicodeResults(query", 'kind: isUnicodeCatalog ? "unicodeSymbol" : "emoji"',
                 "function findCatalogEntry(value)"
             ]
-            for (var i = 0; i < tokens.length; ++i) has(pickerText, tokens[i], "picker exports " + tokens[i])
+            for (var i = 0; i < tokens.length; ++i) Test.includesText(pickerText, tokens[i], "picker exports " + tokens[i])
             Test.check(pickerText.indexOf("ALL_EMOJI_ENTRIES") < 0, "the historical combined catalog stays removed")
-            has(launcherText, "LauncherEmojiPicker.parseQuery(normalizedQuery)", "Launcher routes emoji prefix")
-            has(launcherText, "LauncherEmojiPicker.parseUnicodeQuery(normalizedQuery)", "Launcher routes Unicode prefix")
-            has(launcherText, 'searchField.text = ">emoji"', "emoji built-in enters its own prefix")
-            has(launcherText, 'searchField.text = ">u"', "Unicode built-in enters its own prefix")
-            has(settingsText, "tool.unicode", "Settings exposes Unicode enable toggle")
-            has(navText, "launcherDisabledBuiltinActions", "navigation tracks action visibility")
+            Test.includesText(launcherText, "LauncherEmojiPicker.parseQuery(normalizedQuery)", "Launcher routes emoji prefix")
+            Test.includesText(launcherText, "LauncherEmojiPicker.parseUnicodeQuery(normalizedQuery)", "Launcher routes Unicode prefix")
+            Test.includesText(launcherText, 'searchField.text = ">emoji"', "emoji built-in enters its own prefix")
+            Test.includesText(launcherText, 'searchField.text = ">u"', "Unicode built-in enters its own prefix")
+            Test.includesText(settingsText, "tool.unicode", "Settings exposes Unicode enable toggle")
+            Test.includesText(navText, "launcherDisabledBuiltinActions", "navigation tracks action visibility")
         })
 
         // Retains the corresponding legacy shell-test coverage.
@@ -164,19 +163,19 @@ ShellRoot {
             Test.deepSame(Picker.buildUnicodeResults("", score, 400, loaded, "favorites").map(function(item) { return item.character }), ["—"],
                           "Unicode favorites stay isolated by picker")
             var launcherText = launcherSource.text(), builtinsText = builtinsSource.text()
-            has(launcherText, "root.copyLauncherEmoji(result.character || result.emoji)", "emoji and Unicode share a copy action")
-            has(launcherText, "root.copyLauncherEmoji(result.character || result.symbol)", "symbol fallback is preserved")
-            has(launcherText, "quickshell-launcher-emoji-data.json", "only one versioned preference store is used")
+            Test.includesText(launcherText, "root.copyLauncherEmoji(result.character || result.emoji)", "emoji and Unicode share a copy action")
+            Test.includesText(launcherText, "root.copyLauncherEmoji(result.character || result.symbol)", "symbol fallback is preserved")
+            Test.includesText(launcherText, "quickshell-launcher-emoji-data.json", "only one versioned preference store is used")
             Test.check(launcherText.indexOf("unicodeFavorites") < 0, "no parallel Unicode favorites key exists")
             Test.check(launcherText.indexOf("unicodeUsage") < 0, "no parallel Unicode usage key exists")
             Test.same((launcherText.match(/\bProcess\s*\{/g) || []).length, 23, "Launcher Process inventory remains 23")
             Test.same((launcherText.match(/\bTimer\s*\{/g) || []).length, 7, "Launcher Timer inventory remains 7")
             Test.check(!/\b(?:Process|Timer)\s*\{/.test(unicodeSource.text()), "static Unicode data adds no runtime process or timer")
-            has(builtinsText, "tool.emoji", "emoji built-in remains registered")
-            has(builtinsText, "tool.unicode", "Unicode built-in remains registered")
-            has(readmeEn.text(), ">emoji", "English docs retain emoji prefix")
-            has(readmeEn.text(), ">u", "English docs retain Unicode prefix")
-            has(readmeEn.text(), "U+codepoint", "English docs retain codepoint syntax")
+            Test.includesText(builtinsText, "tool.emoji", "emoji built-in remains registered")
+            Test.includesText(builtinsText, "tool.unicode", "Unicode built-in remains registered")
+            Test.includesText(readmeEn.text(), ">emoji", "English docs retain emoji prefix")
+            Test.includesText(readmeEn.text(), ">u", "English docs retain Unicode prefix")
+            Test.includesText(readmeEn.text(), "U+codepoint", "English docs retain codepoint syntax")
         })
 
         Test.finish("launcher-unicode-layout-focus", 4)

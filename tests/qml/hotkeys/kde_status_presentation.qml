@@ -8,14 +8,16 @@ ShellRoot {
     FileView { id: managerSource; path: Qt.resolvedUrl("../../../components/hotkeys/HotkeyManager.qml"); blockLoading: true; printErrors: false }
     FileView { id: settingsSource; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsHotkeysSection.qml"); blockLoading: true; printErrors: false }
     FileView { id: rowsSource; path: Qt.resolvedUrl("../../../components/settings/sections/HotkeyActionRows.qml"); blockLoading: true; printErrors: false }
+    FileView { id: editorSource; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsHotkeyEditor.qml"); blockLoading: true; printErrors: false }
 
     property var sequences: ({
         "shell.toggleLauncher": "Ctrl+Alt+L",
         "shell.openDashboard": "Ctrl+Alt+D",
         "shell.openSettings": "Ctrl+Alt+S",
-        "shell.toggleDnd": "Meta+Alt"
+        "shell.toggleDnd": "Meta+Alt",
+        "shell.togglePowerWindow": "Ctrl+Alt+P"
     })
-    property var allActions: ["shell.toggleLauncher", "shell.openDashboard", "shell.openSettings", "shell.toggleDnd"]
+    property var allActions: ["shell.toggleLauncher", "shell.openDashboard", "shell.openSettings", "shell.toggleDnd", "shell.togglePowerWindow"]
 
     Component.onCompleted: {
         Test.begin()
@@ -58,6 +60,30 @@ ShellRoot {
                        "modifier-only failure explains unsupported local fallback")
         })
 
+        Test.runCase("background registration failures stay out of the Settings error UI", function() {
+            var startupError = { state: "error", message: "KDE не смог активировать это сочетание." }
+            var hiddenError = KdeStatusParser.settingsPresentationStatus(startupError, false)
+            Test.same(hiddenError.state, "unknown", "automatic startup error is not presented as a user assignment failure")
+            Test.same(hiddenError.message, "", "automatic startup error does not leave red text in Settings")
+            var explicitError = KdeStatusParser.settingsPresentationStatus(startupError, true)
+            Test.same(explicitError.state, "error", "failure after explicit reassignment remains visible")
+            Test.same(explicitError.message, startupError.message, "explicit failure keeps its explanation")
+            var startupConflict = { state: "conflict", message: "KDE reports a conflict" }
+            Test.same(KdeStatusParser.settingsPresentationStatus(startupConflict, false).message, "",
+                      "a background conflict is not presented as a newly assigned shortcut")
+            Test.same(KdeStatusParser.settingsPresentationStatus(startupConflict, true).state, "conflict",
+                      "an explicit user change still exposes a real conflict")
+            var active = { state: "active", message: "Глобально зарегистрировано в KDE." }
+            Test.same(KdeStatusParser.settingsPresentationStatus(active, false).state, "active",
+                      "successful background state remains intact")
+            Test.same(KdeStatusParser.hasExplicitBindingChange("", "123|456|789|10|11"), false,
+                      "the first persisted binding snapshot is initialization, not a user edit")
+            Test.same(KdeStatusParser.hasExplicitBindingChange("123|456|789|10|11", "123|456|789|10|11"), false,
+                      "an unchanged binding set does not trigger reassignment feedback")
+            Test.same(KdeStatusParser.hasExplicitBindingChange("123|456|789|10|11", "123|456|789|10|12"), true,
+                      "a genuinely changed global shortcut is an explicit assignment")
+        })
+
         Test.runCase("mixed registration results retain independent action statuses", function() {
             var output = [
                 "REQUEST|17",
@@ -74,6 +100,26 @@ ShellRoot {
             Test.same(parsed.statuses["shell.openSettings"].state, "conflict", "conflict remains distinct from failure")
             Test.same(parsed.statuses["shell.toggleDnd"].state, "error", "unexpected disabled state becomes error")
             Test.same(parsed.retryable, true, "registration failure is retryable")
+        })
+
+        Test.runCase("a saved DND shortcut stays registered while its module is disabled", function() {
+            var parsed = KdeStatusParser.parseOutput(
+                "REQUEST|18\nRESULT|toggle_dnd|OK|268435530", sequences, false, ["shell.toggleDnd"])
+            Test.same(parsed.statuses["shell.toggleDnd"].state, "inactive",
+                      "the KDE binding remains present but the unavailable action is inactive")
+            Test.check(parsed.statuses["shell.toggleDnd"].message.indexOf("Сочетание сохранено в KDE") >= 0,
+                       "the status distinguishes a saved shortcut from an enabled feature")
+        })
+
+        Test.runCase("KDE D-Bus rejection details are preserved for actionable diagnosis", function() {
+            var detailed = KdeStatusParser.parseOutput(
+                "REQUEST|76\nRESULT|toggle_launcher|ERROR|registration-failed|org.freedesktop.DBus.Error.UnknownMethod: setShortcut missing",
+                sequences, true, ["shell.toggleLauncher"])
+            Test.same(detailed.statuses["shell.toggleLauncher"].state, "error",
+                      "D-Bus method rejection stays a registration error")
+            Test.check(detailed.statuses["shell.toggleLauncher"].message.indexOf("UnknownMethod") >= 0,
+                       "the actual D-Bus rejection is shown instead of a generic KDE error")
+            Test.same(detailed.retryable, true, "a method/transport rejection remains retryable")
         })
 
         Test.runCase("retry policy includes transport failures but excludes user conflicts", function() {
@@ -112,9 +158,13 @@ ShellRoot {
             Test.same(suspended.statuses["shell.toggleLauncher"].state, "suspended", "suspension overrides an earlier row")
             Test.check(managerSource.text().indexOf("KdeStatusParser.presentationTone") >= 0, "manager uses shared status tones")
             Test.check(settingsSource.text().indexOf("backendStatusForAction") >= 0, "Settings expose per-action backend status")
-            Test.check(rowsSource.text().indexOf("backendStatusColor") >= 0, "hotkey rows use per-action state colors")
+            Test.check(editorSource.text().indexOf("backendStatusColor") >= 0, "shared hotkey editor uses per-action state colors")
+            Test.check(editorSource.text().indexOf("signal assignRequested") >= 0, "shared editor exposes an assignment request")
+            Test.check(editorSource.text().indexOf("signal clearRequested") >= 0, "shared editor exposes a clear request")
+            Test.check(editorSource.text().indexOf("signal resetRequested") >= 0, "shared editor exposes a reset request")
+            Test.check(rowsSource.text().indexOf("delegate: SettingsHotkeyEditor") >= 0, "hotkey action rows delegate to the shared editor primitive")
         })
 
-        Test.finish("hotkeys-kde-status-presentation", 7)
+        Test.finish("hotkeys-kde-status-presentation", 10)
     }
 }

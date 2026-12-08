@@ -9,7 +9,9 @@ for needle in \
   'field.text = String(root.value)' \
   'if (!userEdited)' \
   'root.commit(text)' \
-  'userEdited = false'; do
+  'userEdited = false' \
+  'var hexValue = v.charAt(0) === "#" ? v.slice(1) : v' \
+  'return "#" + hexValue'; do
   qsw_assert_contains "$FIELD" "$needle" "color field edit/restore contract: $needle"
 done
 qsw_assert_section_contains "$FIELD" 'onEditingFinished: {' $'\n            }' 'if (!userEdited)' 'editingFinished must guard no-edit commits'

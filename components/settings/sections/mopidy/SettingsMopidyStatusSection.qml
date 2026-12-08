@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import "../../primitives"
+import "../../groups"
 import "../../../.."
 
 Column {
@@ -12,20 +13,15 @@ Column {
 
     visible: host && host.currentPageId === "mopidy" && host.currentPageSubTabIndex === 3
 
-    SettingsGroup {
+    SettingsTextGroup {
         visible: host && host.currentPageId === "mopidy"
         width: parent.width
-        showFrame: true
-        changeKeys: ({ keys: ["mopidyEmptyQueueText", "mopidyStatusFont", "mopidyStatusFontSize", "mopidyStatusLongFontSize", "mopidyStatusWidth", "mopidyUnavailableText"] })
+        settings: root.settings
+        heading: "Пустая очередь / недоступен"
+        settingsSearchSubTabIndex: 3
+        changeKeys: ({ keys: ["mopidyEmptyQueueText", "mopidyStatusFont", "mopidyStatusFontSize", "mopidyStatusColor", "mopidyStatusX", "mopidyStatusY", "mopidyStatusLongFontSize", "mopidyStatusWidth", "mopidyUnavailableText"] })
         padding: 8
         contentSpacing: 6
-
-            Text {
-                text: "Пустая очередь / недоступен"
-                color: Config.settingsSubheading
-                font.family: Config.settingsFontFamily
-                font.pixelSize: Config.settingsUiSize(11)
-            }
 
             SettingsRow {
                 label: "Текст «Очередь пуста»"
@@ -61,33 +57,23 @@ Column {
                 }
             }
 
-            SettingsRow {
-
-                label: "Шрифт текста"
-                controlSpacing: 8
-                width: parent.width; height: 30; spacing: 8
-
-                SettingsFontField {
-                    width: 218
-                    height: 30
-                    compact: true
-                    fieldWidth: 180
-                    fieldFontSize: 11
-                    value: Config.mopidyStatusFont
-                    targetObject: Config
-                    targetProperty: "mopidyStatusFont"
-                    settingsObject: root.settings
-                    saveOnEdit: true
-                }
-            }
-
-            SettingsRow {
-
-                label: "Размер текста"
-                controlSpacing: 8
-                width: parent.width; height: 30; spacing: 8
-
-                SettingsNumberField { width: 72; height: 30; value: Config.mopidyStatusFontSize; minimum: 8; maximum: 100; step: 1; wheelStep: 1; decimals: 0; compact: true; fieldWidth: 72; fieldFontSize: 11; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "mopidyStatusFontSize"; settingsObject: root.settings; saveOnEdit: true }
+            SettingsTextStyleEditor {
+                width: parent.width
+                sectionLabel: "Текст состояния"
+                showColumnHeaders: true
+                targetObject: Config
+                settingsObject: root.settings
+                fontFamilyProperty: "mopidyStatusFont"
+                fontSizeProperty: "mopidyStatusFontSize"
+                colorProperty: "mopidyStatusColor"
+                offsetXProperty: "mopidyStatusX"
+                offsetYProperty: "mopidyStatusY"
+                colorFallback: Config.textMuted
+                fontPlaceholderText: "Системный шрифт"
+                fontSizeMinimum: 8
+                fontSizeMaximum: 100
+                searchPrefix: "mopidy-status-text"
+                searchKeywords: "mopidy пустая очередь недоступен состояние status empty queue unavailable положение x y шрифт размер цвет"
             }
 
             SettingsRow {

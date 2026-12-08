@@ -45,7 +45,7 @@ ShellRoot {
             var qml = volumeWidget.text()
             Test.check(qml.indexOf("VolumeLayout.presentationScale(root.presentationMode)") >= 0 && qml.indexOf("VolumeLayout.mainTrackWidth(") >= 0,
                        "widget uses shared adaptive layout calculations")
-            var savedKeys = ["volumeHorizontalPadding", "volumeVerticalPadding", "volumeMainTrackWidth", "volumeMainTrackHeight", "volumeStreamTrackHeight", "volumeStreamLabelFontSize"]
+            var savedKeys = ["volumeHorizontalPadding", "volumeVerticalPadding", "volumeMainTrackWidth", "volumeMainTrackHeight", "volumeStreamTrackHeight", "volumeStreamLabelFontSize", "volumeStreamLabelX", "volumeStreamLabelY"]
             for (var i = 0; i < savedKeys.length; ++i)
                 Test.check(qml.indexOf("Config." + savedKeys[i] + " =") < 0,
                            "derived responsive value does not write saved preference " + savedKeys[i])
@@ -92,14 +92,22 @@ ShellRoot {
             Test.same(config.volumeStreamLabelFont.length, 128, "font family is bounded")
             SettingsApplySystemVisual.apply(config, { volumeStreamLabelFont: null })
             Test.same(config.volumeStreamLabelFont, "", "invalid font override restores inherited family")
+            SettingsApplySystemVisual.apply(config, { volumeStreamLabelColor: "#AABBCC", volumeStreamLabelX: 12, volumeStreamLabelY: -4 })
+            Test.same(config.volumeStreamLabelColor, "#AABBCC", "optional text color override restores")
+            Test.same(config.volumeStreamLabelX, 12, "text X offset restores")
+            Test.same(config.volumeStreamLabelY, -4, "text Y offset restores")
             Test.same(SettingsProfiles.profileSavePathMatches({}, "volume", null, ["volumeStreamLabelFont"]), true,
                       "font participates in Volume page Save scope")
             Test.same(SettingsProfiles.modulePathMatches(["volumeStreamLabelFont"], "volumes"), true,
                       "font participates in Volume module reset scope")
             Test.check(volumeWidget.text().indexOf("Config.resolveFontFamily(Config.volumeStreamLabelFont)") >= 0,
                        "stream labels use the optional font override")
-            Test.check(volumeSettings.text().indexOf('targetProperty: "volumeStreamLabelFont"') >= 0,
-                       "Settings exposes the stream label font control")
+            Test.check(volumeSettings.text().indexOf('fontFamilyProperty: "volumeStreamLabelFont"') >= 0
+                       && volumeSettings.text().indexOf('fontSizeProperty: "volumeStreamLabelFontSize"') >= 0
+                       && volumeSettings.text().indexOf('colorProperty: "volumeStreamLabelColor"') >= 0
+                       && volumeSettings.text().indexOf('offsetXProperty: "volumeStreamLabelX"') >= 0
+                       && volumeSettings.text().indexOf('offsetYProperty: "volumeStreamLabelY"') >= 0,
+                       "Settings exposes all five shared stream label fields")
         })
 
         // Port of test_player_time_font_persistence_roundtrip.sh.

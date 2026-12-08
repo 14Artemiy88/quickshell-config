@@ -20,7 +20,7 @@ grep -q 'function openPass(): void' "$ROOT/shell.qml"
 grep -q 'function openProjects(): void' "$ROOT/shell.qml"
 
 # Standalone launcher behavior is adapted for an embedded shell.
-grep -q 'visible: false' "$LAUNCHER"
+grep -q 'visible: root.launcherOpen || root.keepWindowDuringClose || root.layoutEditMode' "$LAUNCHER"
 grep -q 'function openMode(modeName)' "$LAUNCHER"
 grep -q 'import "./modules/common"' "$LAUNCHER"
 grep -q 'import "./models"' "$LAUNCHER"

@@ -1,6 +1,9 @@
 .pragma library
 
 var moduleNames = ["time","calendar","cpu","cpuGraph","topAppsCpu","topAppsRam","networkStat","weatherNow","weatherHourly","weatherDaily","timer","volumes","player","mopidy","cava","networks","notifications","dashboard"]
+// Exact controls represented by rows on Settings → Modules: the widget catalog
+// plus the separately rendered Launcher row.
+var moduleOverviewNames = moduleNames.concat(["launcher"])
 
 var moduleLabels = ({time:"Часы",cpu:"CPU",cpuGraph:"График CPU",topAppsCpu:"Top Apps CPU",topAppsRam:"Top Apps RAM",networkStat:"Сеть",weatherNow:"Погода сейчас",weatherHourly:"Погода по часам",weatherDaily:"Погода по дням",timer:"Таймеры",volumes:"Громкость",player:"Плеер",mopidy:"Mopidy",cava:"CAVA",networks:"Networks",notifications:"Уведомления",calendar:"Календарь",dashboard:"Dashboard"})
 

@@ -9,9 +9,11 @@ PRIMITIVE="$ROOT/components/settings/primitives/SettingsGroup.qml"
 for heading in 'Заголовки' 'Положение и размер полос' 'Цвета полос нагрузки' 'Строка «Система/прочее»' 'Список приложений'; do
     marker="heading: \"$heading\""
     qsw_assert_count "$SECTION" "$marker" 1 "one Top Apps legend: $heading"
-    qsw_assert_ancestor_object_contains "$SECTION" 'SettingsGroup {' "$marker" 'showFrame: true' "Top Apps group is framed: $heading"
-    qsw_assert_ancestor_object_not_contains "$SECTION" 'SettingsGroup {' "$marker" "text: \"$heading\"" "no duplicate Top Apps title: $heading"
-    qsw_assert_ancestor_object_contains "$SECTION" 'SettingsGroup {' "$marker" 'visible: host' "Top Apps frame remains visible by tab: $heading"
+    object_type='SettingsGroup {'
+    if [[ "$heading" == 'Заголовки' || "$heading" == 'Список приложений' ]]; then object_type='SettingsTextGroup {'; fi
+    qsw_assert_ancestor_object_contains "$SECTION" "$object_type" "$marker" 'showFrame: true' "Top Apps group is framed: $heading"
+    qsw_assert_ancestor_object_not_contains "$SECTION" "$object_type" "$marker" "text: \"$heading\"" "no duplicate Top Apps title: $heading"
+    qsw_assert_ancestor_object_contains "$SECTION" "$object_type" "$marker" 'visible: host' "Top Apps frame remains visible by tab: $heading"
 done
 for heading in 'Положение и размер полос' 'Цвета полос нагрузки'; do
     qsw_assert_ancestor_object_contains "$SECTION" 'SettingsGroup {' "heading: \"$heading\"" 'showFrame: true' "separate visible Top Apps frame: $heading"

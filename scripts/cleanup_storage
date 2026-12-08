@@ -12,6 +12,18 @@ settings_dir="${QS_SETTINGS_FILE%/*}"
 
 # Keep at least the newest three snapshots, and only consider snapshots older
 # than 14 days for removal. Filenames are fixed to the exact known pattern.
+# Most launches have no more than three matching files; avoid starting the
+# find/sort/cut pipeline at all in that common no-op case.
+shopt -s nullglob
+snapshot_candidates=("$settings_dir"/settings.json.before-launcher-project-recovery-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9])
+shopt -u nullglob
+regular_snapshot_count=0
+for file in "${snapshot_candidates[@]}"; do
+    [[ -f "$file" && ! -L "$file" ]] || continue
+    ((regular_snapshot_count+=1))
+done
+((regular_snapshot_count > 3)) || exit 0
+
 mapfile -t snapshots < <(find "$settings_dir" -maxdepth 1 -type f \
     -name 'settings.json.before-launcher-project-recovery-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]' \
     -printf '%T@\t%p\n' 2>/dev/null | sort -nr | cut -f2-)

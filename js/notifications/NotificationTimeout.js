@@ -9,6 +9,31 @@ function remainingFraction(elapsed, timeout) {
     return Math.max(0, Math.min(1, 1 - Math.max(0, used) / total))
 }
 
+// Geometry for the full-card timeout Background style. Shrink preserves the
+// old left-to-right behavior by default; Fade keeps full size and changes
+// opacity instead. Directions apply only to Shrink.
+function backgroundIndicatorGeometry(width, height, fraction, mode, direction) {
+    var w = Math.max(0, Number(width) || 0)
+    var h = Math.max(0, Number(height) || 0)
+    var progress = Number(fraction)
+    if (!isFinite(progress)) progress = 0
+    progress = Math.max(0, Math.min(1, progress))
+    var fade = String(mode || "shrink") === "fade"
+    var dir = String(direction || "left-to-right")
+    if (["left-to-right", "right-to-left", "top-to-bottom", "bottom-to-top"].indexOf(dir) < 0)
+        dir = "left-to-right"
+    var horizontal = dir === "left-to-right" || dir === "right-to-left"
+    var fillWidth = fade || !horizontal ? w : w * progress
+    var fillHeight = fade || horizontal ? h : h * progress
+    return {
+        x: !fade && horizontal && dir === "right-to-left" ? w - fillWidth : 0,
+        y: !fade && !horizontal && dir === "bottom-to-top" ? h - fillHeight : 0,
+        width: fillWidth,
+        height: fillHeight,
+        opacity: fade ? 0.46 * progress : 1
+    }
+}
+
 // Measure actual wall-clock time between visible countdown ticks. Qt Quick timers
 // can be delayed by a busy event loop, so adding the configured interval would
 // make the bar drift and visibly jump. A non-positive/invalid delta is ignored.
@@ -18,6 +43,37 @@ function elapsedDelta(previousTick, currentTick) {
     if (!isFinite(previous) || !isFinite(current) || previous <= 0 || current < previous)
         return 0
     return current - previous
+}
+
+// A single Notifications-level scheduler advances only cards whose timeout is
+// currently counting. Keeping this predicate pure makes pause/resume rules easy
+// to verify and prevents one repeating QML Timer per delegate.
+function shouldTrackVisibleTimeout(notificationPresent, moduleEnabled, removalPending,
+                                    expirationRequested, inViewport, pointerHovered, timeout) {
+    var duration = Number(timeout)
+    return notificationPresent === true
+        && moduleEnabled === true
+        && removalPending !== true
+        && expirationRequested !== true
+        && inViewport === true
+        && pointerHovered !== true
+        && isFinite(duration)
+        && duration > 0
+}
+
+// Progress geometry is updated only when its visible fraction changes enough to
+// matter. Exact elapsed time is still accumulated for expiry; this merely avoids
+// redundant width/Canvas invalidations for long-lived notifications.
+function shouldUpdateIndicator(displayedFraction, nextFraction, threshold, expired) {
+    var displayed = Number(displayedFraction)
+    var next = Number(nextFraction)
+    var minimum = Number(threshold)
+    if (!isFinite(displayed)) displayed = 0
+    if (!isFinite(next)) next = 0
+    if (!isFinite(minimum) || minimum < 0) minimum = 0.001
+    displayed = Math.max(0, Math.min(1, displayed))
+    next = Math.max(0, Math.min(1, next))
+    return expired === true || Math.abs(displayed - next) >= minimum
 }
 
 // Return points along a rounded rectangular perimeter, starting at the top-left

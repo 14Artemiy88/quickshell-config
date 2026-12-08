@@ -4,6 +4,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GENERAL="$ROOT/components/settings/sections/SettingsGeneralSection.qml"
 WINDOW="$ROOT/components/settings/sections/SettingsWindowSection.qml"
 REGISTRY="$ROOT/js/settings/SettingsPageRegistry.js"
+WIDGET="$ROOT/components/settings/SettingsWidget.qml"
+HEADING="$ROOT/components/settings/primitives/SettingsPageHeading.qml"
 
 # The General component owns both General subtabs; Settings Window owns none.
 grep -Fq 'visible: host && host.currentPageId === "general" && host.currentPageSubTabIndex === 0' "$GENERAL"
@@ -29,12 +31,14 @@ for marker in \
     'host.profileController.loadProfile(profileCombo.currentText)' \
     'host.profileController.deleteProfile(deletingName)' \
     'host.profileController.profileNameError(text)' \
-    'host.profileController.canResetScope("all")' \
-    'settings.resetAllSettings()' \
     'Подтвердить удаление профиля' \
     'Отменить удаление профиля'; do
     grep -Fq "$marker" "$GENERAL"
 done
+! grep -Fq 'settings.resetAllSettings()' "$GENERAL"
+grep -Fq 'root.host.requestTotalResetConfirmation()' "$HEADING"
+grep -Fq 'function requestTotalResetConfirmation()' "$WIDGET"
+grep -Fq 'function performTotalReset()' "$WIDGET"
 
 # General storage remains isolated from profile controls.
 grep -Fq 'storagePathsProcess.running = true' "$GENERAL"

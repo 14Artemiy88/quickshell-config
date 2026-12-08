@@ -23,7 +23,44 @@ if [[ -z "$TMPD" || ! -d "$TMPD" ]]; then
         exit 0
     }
 fi
-trap 'rm -rf -- "$TMPD"' EXIT
+# The collectors run in parallel. Keep their PIDs so a settings toggle or
+# shell shutdown can stop them before removing the shared temporary directory.
+declare -a collector_pids=()
+
+cleanup_system_monitor() {
+    local exit_status=$?
+    local pid
+    trap - EXIT HUP INT TERM
+    # Each async collector is its own process group (monitor mode is enabled
+    # only while launching them below). Stop the whole group so nested Bash
+    # command substitutions and their external children cannot outlive the
+    # collector shell or keep shutdown waiting on an inherited pipe.
+    for pid in "${collector_pids[@]}"; do
+        kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+    done
+    # Do not wait indefinitely for a collector descendant that ignores TERM
+    # (or is stuck in a helper which does not react to it). Give the complete
+    # process groups a short grace period, then kill any remaining members
+    # before waiting for the collector leaders and removing the shared TMPD.
+    # The leaders are not reaped until after escalation, so their PGIDs cannot
+    # be recycled between the TERM and KILL passes.
+    if ((${#collector_pids[@]} > 0)); then
+        sleep 0.25 2>/dev/null || true
+        for pid in "${collector_pids[@]}"; do
+            kill -KILL -- "-$pid" 2>/dev/null || true
+        done
+    fi
+    for pid in "${collector_pids[@]}"; do
+        wait "$pid" 2>/dev/null || true
+    done
+    [[ -z "$TMPD" ]] || rm -rf -- "$TMPD"
+    exit "$exit_status"
+}
+
+trap cleanup_system_monitor EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 WANT_TOP_APPS="${1:-1}"
 WANT_NET_STAT="${2:-1}"
@@ -36,30 +73,41 @@ WANT_TOP_APPS_RAM="${6:-1}"
 WANT_TOP_APPS_SYSTEM_REMAINDER="${7:-1}"
 TOP_APPS_SYSTEM_REMAINDER_LABEL="${8:-Система/прочее}"
 
+# Bash normally leaves asynchronous jobs in the caller's process group.
+# Enable monitor mode only around collector creation so each background
+# collector gets a private process group; descendants inherit that group.
+set -m
+
 if [[ "$WANT_NET_STAT" == "1" ]]; then
     get_network_stat "$STATE_NET" > "$TMPD/net" &
+    collector_pids+=("$!")
 else
     printf '{"down":"0 B","up":"0 B","speed_down":"0 B/s","speed_up":"0 B/s","sample_ready":false,"speed_ready":false}' > "$TMPD/net"
 fi
 
 if [[ "$WANT_TOP_APPS" == "1" ]]; then
     get_top_apps "$WANT_TOP_APPS_CPU" "$WANT_TOP_APPS_RAM" "$WANT_TOP_APPS_SYSTEM_REMAINDER" "$TOP_APPS_SYSTEM_REMAINDER_LABEL" > "$TMPD/top" &
+    collector_pids+=("$!")
 else
     printf '{"cpu":[],"mem":[]}' > "$TMPD/top"
 fi
 
 if [[ "$WANT_VOLUMES" == "1" ]]; then
     get_volumes > "$TMPD/vol" &
+    collector_pids+=("$!")
 else
     printf '[]' > "$TMPD/vol"
 fi
 
 if [[ "$WANT_NETWORK" == "1" ]]; then
     get_network_connections "$CACHE_NET" "$CACHE_NET_TIME" > "$TMPD/netw" &
+    collector_pids+=("$!")
 else
     printf '[]' > "$TMPD/netw"
 fi
+set +m
 wait || true
+collector_pids=()
 
 # Parse and validate every collector independently in a single jq process.
 # Invalid/missing sections fall back locally; healthy sections are preserved.

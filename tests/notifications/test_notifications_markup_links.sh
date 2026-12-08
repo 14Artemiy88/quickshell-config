@@ -15,7 +15,7 @@ for needle in \
  'replace(/>/g, "&gt;")' \
  'onLinkActivated: function(link)' \
  'if (/^(https?:|mailto:)/i.test(url))' \
- 'root.notificationCardHeight(card.measuredSummaryHeight, bodyMeasure.implicitHeight, root.notificationHasBody(notification), Config.notificationsShowProgress && card.progressValue >= 0, card.hasNotificationImage, card.hasLeadingVisual)'; do
+ 'root.notificationCardHeight(card.measuredSummaryHeight, bodyMeasure.implicitHeight, root.notificationHasBody(notification), card.showsProgressTrack, card.hasNotificationImage, card.hasLeadingVisual, card.effectiveCardPadding, card.effectiveLeadingVisualSize, card.effectiveAppNameFontSize, card.effectiveProgressBarHeight, card.effectiveProgressBarGap)'; do
  qsw_assert_contains "$FILE" "$needle" "notification markup/link integration: $needle"
 done
 qsw_assert_contains "$MARKUP" 'const safeHref = root.escapeNotificationAttribute(href)' 'notification href attribute escaping'

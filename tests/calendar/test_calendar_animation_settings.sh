@@ -2,8 +2,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 need() { grep -Fq -- "$2" "$1" || { echo "missing '$2' in $1" >&2; exit 1; }; }
-need "$ROOT/Config.qml" 'property int animationCalendarMorphDuration: 180'
-need "$ROOT/Config.qml" 'property string animationCalendarMorphProfile: "ease-in-out"'
+need "$ROOT/Config.qml" 'property int animationCalendarMorphDuration: SettingsDefaults.value("animationCalendarMorphDuration")'
+need "$ROOT/Config.qml" 'property string animationCalendarMorphProfile: SettingsDefaults.value("animationCalendarMorphProfile")'
 need "$ROOT/js/settings/SettingsDefaults.js" 'animationCalendarMorphDuration: 180'
 need "$ROOT/js/settings/SettingsDefaults.js" 'animationCalendarMorphProfile: "ease-in-out"'
 need "$ROOT/js/settings/SettingsPersistence.js" 'animationCalendarMorphDuration: config.animationCalendarMorphDuration'
@@ -16,7 +16,7 @@ need "$ROOT/components/settings/sections/SettingsCalendarSection.qml" 'heading: 
 need "$ROOT/js/settings/SettingsSubTabScopes.js" '{ prefixes: ["animationCalendar"] }'
 need "$ROOT/components/CalendarWidget.qml" 'Config.animationDurationForProfile(true, Config.animationCalendarMorphProfile, Config.animationCalendarMorphDuration, "appearance")'
 need "$ROOT/components/CalendarWidget.qml" 'animationProfile: Config.animationCalendarMorphProfile'
-need "$ROOT/js/settings/SettingsProfiles.js" 'calendar: ["calendar", "animationCalendar"]'
+need "$ROOT/js/settings/SettingsScopeRegistry.js" 'calendar: ["calendar", "animationCalendar"]'
 need "$ROOT/js/settings/SettingsResets.js" '"animationCalendarMorphDuration", "animationCalendarMorphProfile"'
 need "$ROOT/CHECK.sh" 'test_calendar_animation_settings.sh'
 # The legacy module-level entrance/exit controls remain in place and independent.

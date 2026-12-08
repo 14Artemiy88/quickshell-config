@@ -2078,12 +2078,14 @@ PanelWindow {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 2
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardHeaderFont"
                         text: "Обзор"
-                        color: Config.text
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(23)
+                        color: Config.dashboardHeaderColor.trim() !== "" ? Config.dashboardHeaderColor : Config.text
+                        font.family: Config.dashboardHeaderFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardHeaderFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Config.dashboardHeaderFontSize)
                         font.bold: true
+                        transform: Translate { x: Config.dashboardHeaderX; y: Config.dashboardHeaderY }
                     }
                 }
                 Rectangle {
@@ -3600,18 +3602,22 @@ PanelWindow {
 
         RowLayout {
             Layout.fillWidth: true
-            Text {
+            Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                 text: usageMeter.label
-                color: Config.textMuted
-                font.family: Config.settingsFontFamily
-                font.pixelSize: Config.uiFontSize(usageMeter.dense ? DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE : DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (usageMeter.dense ? 9 / 10 : 1))))
+                transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
             }
             Item { Layout.fillWidth: true }
-            Text {
+            Primitives.StyledText {
+                       styleId: "dashboardCardMetricFont"
                 text: usageMeter.value >= 0 ? usageMeter.value + "%" : "—"
-                color: Config.text
-                font.family: Config.settingsFontFamily
-                font.pixelSize: Config.uiFontSize(usageMeter.dense ? DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE : DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                color: Config.dashboardCardMetricColor.trim() !== "" ? Config.dashboardCardMetricColor : Config.text
+                font.family: Config.dashboardCardMetricFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardMetricFont) : Config.settingsFontFamily
+                font.pixelSize: Config.uiFontSize(Math.max(5, Math.min(48, Math.round(Config.dashboardCardMetricFontSize * (usageMeter.dense ? 9 / 17 : 10 / 17)))))
+                transform: Translate { x: Config.dashboardCardMetricX; y: Config.dashboardCardMetricY }
                 font.bold: true
             }
         }
@@ -4096,12 +4102,14 @@ PanelWindow {
                     }
                 }
 
-                Text {
+                Primitives.StyledText {
+                       styleId: "dashboardCardTitleFont"
                     text: infoCard.title
-                    color: Config.text
-                    font.family: Config.settingsFontFamily
-                    font.pixelSize: Config.uiFontSize(13)
+                    color: Config.dashboardCardTitleColor.trim() !== "" ? Config.dashboardCardTitleColor : Config.text
+                    font.family: Config.dashboardCardTitleFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardTitleFont) : Config.settingsFontFamily
+                    font.pixelSize: Config.uiFontSize(Config.dashboardCardTitleFontSize)
                     font.bold: true
+                    transform: Translate { x: Config.dashboardCardTitleX; y: Config.dashboardCardTitleY }
                 }
 
                 Item { Layout.fillWidth: true }
@@ -4431,25 +4439,29 @@ PanelWindow {
                     Layout.alignment: Qt.AlignVCenter
                     spacing: infoCard.expanded ? 8 : 5
 
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardTodayTimeFont"
                         Layout.fillWidth: true
                         text: infoCard.todayTimeText
-                        color: Config.text
-                        font.family: Config.ledFont
-                        font.pixelSize: Config.uiFontSize(infoCard.expanded ? 40 : 34)
+                        color: Config.dashboardTodayTimeColor.trim() !== "" ? Config.dashboardTodayTimeColor : Config.text
+                        font.family: Config.dashboardTodayTimeFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardTodayTimeFont) : Config.ledFont
+                        font.pixelSize: Config.uiFontSize(Math.max(8, Math.round(Config.dashboardTodayTimeFontSize * (infoCard.expanded ? 40 / 34 : 1))))
                         font.bold: false
                         elide: Text.ElideRight
                         maximumLineCount: 1
+                        transform: Translate { x: Config.dashboardTodayTimeX; y: Config.dashboardTodayTimeY }
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardTodayDateFont"
                         Layout.fillWidth: true
                         text: infoCard.todayDateText
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(infoCard.expanded ? 12 : 11)
+                        color: Config.dashboardTodayDateColor.trim() !== "" ? Config.dashboardTodayDateColor : Config.textMuted
+                        font.family: Config.dashboardTodayDateFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardTodayDateFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardTodayDateFontSize * (infoCard.expanded ? 12 / 11 : 1))))
                         maximumLineCount: 2
                         elide: Text.ElideRight
                         wrapMode: Text.WordWrap
+                        transform: Translate { x: Config.dashboardTodayDateX; y: Config.dashboardTodayDateY }
                     }
                 }
 
@@ -4559,24 +4571,28 @@ PanelWindow {
                 Layout.fillWidth: true
                 spacing: infoCard.expanded ? 7 : 4
 
-                Text {
+                Primitives.StyledText {
+                       styleId: "dashboardTodayTimeFont"
                     Layout.fillWidth: true
                     text: infoCard.todayTimeText
-                    color: Config.text
-                    font.family: Config.ledFont
-                    font.pixelSize: Config.uiFontSize(infoCard.expanded ? 29 : 25)
+                    color: Config.dashboardTodayTimeColor.trim() !== "" ? Config.dashboardTodayTimeColor : Config.text
+                    font.family: Config.dashboardTodayTimeFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardTodayTimeFont) : Config.ledFont
+                    font.pixelSize: Config.uiFontSize(Math.max(8, Math.round(Config.dashboardTodayTimeFontSize * (infoCard.expanded ? 29 / 34 : 25 / 34))))
                     font.bold: false
                     elide: Text.ElideRight
                     maximumLineCount: 1
+                    transform: Translate { x: Config.dashboardTodayTimeX; y: Config.dashboardTodayTimeY }
                 }
-                Text {
+                Primitives.StyledText {
+                       styleId: "dashboardTodayDateFont"
                     Layout.fillWidth: true
                     text: infoCard.todayDateText
-                    color: Config.textMuted
-                    font.family: Config.settingsFontFamily
-                    font.pixelSize: Config.uiFontSize(infoCard.expanded ? 12 : 11)
+                    color: Config.dashboardTodayDateColor.trim() !== "" ? Config.dashboardTodayDateColor : Config.textMuted
+                    font.family: Config.dashboardTodayDateFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardTodayDateFont) : Config.settingsFontFamily
+                    font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardTodayDateFontSize * (infoCard.expanded ? 12 / 11 : 1))))
                     maximumLineCount: 1
                     elide: Text.ElideRight
+                    transform: Translate { x: Config.dashboardTodayDateX; y: Config.dashboardTodayDateY }
                 }
                 RowLayout {
                     visible: infoCard.todayNoteText.trim() !== ""
@@ -4632,25 +4648,29 @@ PanelWindow {
                 Layout.fillWidth: true
                 spacing: DashboardCards.CARD_BODY_GAP
 
-                Text {
+                Primitives.StyledText {
+                       styleId: "dashboardCardPrimaryFont"
                     Layout.fillWidth: true
                     text: infoCard.primaryText
-                    color: Config.text
-                    font.family: Config.settingsFontFamily
-                    font.pixelSize: Config.uiFontSize(infoCard.narrow ? 16 : 18)
+                    color: Config.dashboardCardPrimaryColor.trim() !== "" ? Config.dashboardCardPrimaryColor : Config.text
+                    font.family: Config.dashboardCardPrimaryFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardPrimaryFont) : Config.settingsFontFamily
+                    font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardPrimaryFontSize * (infoCard.narrow ? 16 / 18 : 1))))
                     font.bold: true
                     elide: Text.ElideRight
                     maximumLineCount: 1
+                    transform: Translate { x: Config.dashboardCardPrimaryX; y: Config.dashboardCardPrimaryY }
                 }
-                Text {
+                Primitives.StyledText {
+                       styleId: "dashboardCardSecondaryFont"
                     Layout.fillWidth: true
                     text: infoCard.secondaryText
-                    color: Config.textMuted
-                    font.family: Config.settingsFontFamily
-                    font.pixelSize: Config.uiFontSize(infoCard.narrow ? 11 : 12)
+                    color: Config.dashboardCardSecondaryColor.trim() !== "" ? Config.dashboardCardSecondaryColor : Config.textMuted
+                    font.family: Config.dashboardCardSecondaryFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardSecondaryFont) : Config.settingsFontFamily
+                    font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardSecondaryFontSize * (infoCard.narrow ? 11 / 12 : 1))))
                     elide: Text.ElideRight
                     maximumLineCount: 2
                     wrapMode: Text.WordWrap
+                    transform: Translate { x: Config.dashboardCardSecondaryX; y: Config.dashboardCardSecondaryY }
                 }
             }
 
@@ -4676,7 +4696,8 @@ PanelWindow {
                         value: infoCard.primaryValue
                         dense: true
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         visible: infoCard.cpuCoreCount > 0
                         Layout.fillWidth: true
                         text: "Лог. CPU · " + infoCard.cpuCoreCount
@@ -4684,19 +4705,22 @@ PanelWindow {
                                  ? " · пик " + infoCard.cpuCorePeak + "%"
                                    + (infoCard.cpuCorePeakId !== "" ? " · " + infoCard.cpuCorePeakId : "")
                                  : "")
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 1
                         elide: Text.ElideRight
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         visible: infoCard.cpuLoadAverageText !== ""
                         Layout.fillWidth: true
                         text: infoCard.cpuLoadAverageText
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 1
                         elide: Text.ElideRight
                     }
@@ -4714,23 +4738,27 @@ PanelWindow {
                         value: infoCard.secondaryValue
                         dense: true
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         visible: infoCard.ramCapacityText !== ""
                         Layout.fillWidth: true
                         text: "Память · " + infoCard.ramCapacityText
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 1
                         elide: Text.ElideRight
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         visible: infoCard.swapCapacityText !== ""
                         Layout.fillWidth: true
                         text: "Подкачка · " + infoCard.swapCapacityText
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 1
                         elide: Text.ElideRight
                     }
@@ -4743,49 +4771,57 @@ PanelWindow {
                     Layout.columnSpan: 2
                     spacing: 4
 
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         Layout.fillWidth: false
                         Layout.minimumWidth: implicitWidth
                         Layout.preferredWidth: implicitWidth
                         text: infoCard.topResourceAppLabel + " ·"
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 1
                         textFormat: Text.PlainText
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         text: infoCard.topResourceAppName
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 1
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         visible: infoCard.topResourceAppProcessCount !== ""
                         Layout.fillWidth: false
                         Layout.minimumWidth: implicitWidth
                         Layout.preferredWidth: implicitWidth
                         text: infoCard.topResourceAppProcessCount
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 1
                         textFormat: Text.PlainText
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         visible: infoCard.topResourceAppValue !== ""
                         Layout.fillWidth: false
                         Layout.minimumWidth: implicitWidth
                         Layout.preferredWidth: implicitWidth
                         text: infoCard.topResourceAppValue
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 1
                         textFormat: Text.PlainText
                     }
@@ -4806,30 +4842,36 @@ PanelWindow {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     spacing: 2
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardMicroFont"
                         Layout.fillWidth: true
                         text: "ЗАГРУЗКА ↓"
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_MICRO_LABEL_SIZE)
+                        color: Config.dashboardCardMicroColor.trim() !== "" ? Config.dashboardCardMicroColor : Config.textMuted
+                        font.family: Config.dashboardCardMicroFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardMicroFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(5, Math.round(Config.dashboardCardMicroFontSize * (infoCard.narrow ? 7 / 8 : 1))))
+                        transform: Translate { x: Config.dashboardCardMicroX; y: Config.dashboardCardMicroY }
                         font.bold: true
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardMetricFont"
                         Layout.fillWidth: true
                         text: infoCard.primaryText.replace("↓", "").trim()
-                        color: Config.text
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(17)
+                        color: Config.dashboardCardMetricColor.trim() !== "" ? Config.dashboardCardMetricColor : Config.text
+                        font.family: Config.dashboardCardMetricFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardMetricFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Config.dashboardCardMetricFontSize)
+                        transform: Translate { x: Config.dashboardCardMetricX; y: Config.dashboardCardMetricY }
                         font.bold: true
                         maximumLineCount: 1
                         elide: Text.ElideRight
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         Layout.fillWidth: true
                         text: "Всего · " + infoCard.detailPrimaryText
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 1
                         elide: Text.ElideRight
                     }
@@ -4839,30 +4881,36 @@ PanelWindow {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     spacing: 2
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardMicroFont"
                         Layout.fillWidth: true
                         text: "ОТДАЧА ↑"
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_MICRO_LABEL_SIZE)
+                        color: Config.dashboardCardMicroColor.trim() !== "" ? Config.dashboardCardMicroColor : Config.textMuted
+                        font.family: Config.dashboardCardMicroFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardMicroFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(5, Math.round(Config.dashboardCardMicroFontSize * (infoCard.narrow ? 7 / 8 : 1))))
+                        transform: Translate { x: Config.dashboardCardMicroX; y: Config.dashboardCardMicroY }
                         font.bold: true
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardMetricFont"
                         Layout.fillWidth: true
                         text: infoCard.secondaryText.replace("↑", "").trim()
-                        color: Config.text
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(17)
+                        color: Config.dashboardCardMetricColor.trim() !== "" ? Config.dashboardCardMetricColor : Config.text
+                        font.family: Config.dashboardCardMetricFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardMetricFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Config.dashboardCardMetricFontSize)
+                        transform: Translate { x: Config.dashboardCardMetricX; y: Config.dashboardCardMetricY }
                         font.bold: true
                         maximumLineCount: 1
                         elide: Text.ElideRight
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         Layout.fillWidth: true
                         text: "Всего · " + infoCard.detailSecondaryText
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 1
                         elide: Text.ElideRight
                     }
@@ -4883,24 +4931,28 @@ PanelWindow {
                         color: Qt.rgba(Config.baseColor.r, Config.baseColor.g, Config.baseColor.b, 0.38)
                     }
 
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardMicroFont"
                         Layout.fillWidth: true
                         text: infoCard.networkConnectionHeading.toUpperCase()
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_MICRO_LABEL_SIZE)
+                        color: Config.dashboardCardMicroColor.trim() !== "" ? Config.dashboardCardMicroColor : Config.textMuted
+                        font.family: Config.dashboardCardMicroFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardMicroFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(5, Math.round(Config.dashboardCardMicroFontSize * (infoCard.narrow ? 7 / 8 : 1))))
+                        transform: Translate { x: Config.dashboardCardMicroX; y: Config.dashboardCardMicroY }
                         font.bold: true
                         font.letterSpacing: 0.7
                         maximumLineCount: 1
                         elide: Text.ElideRight
                     }
 
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         Layout.fillWidth: true
                         text: infoCard.networkConnectionDetails
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                         maximumLineCount: 2
                         elide: Text.ElideRight
@@ -4959,22 +5011,26 @@ PanelWindow {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         spacing: 2
-                        Text {
+                        Primitives.StyledText {
+                       styleId: "dashboardCardMetricFont"
                             Layout.fillWidth: true
                             text: infoCard.primaryText
-                            color: Config.text
-                            font.family: Config.settingsFontFamily
-                            font.pixelSize: Config.uiFontSize(21)
+                            color: Config.dashboardCardMetricColor.trim() !== "" ? Config.dashboardCardMetricColor : Config.text
+                            font.family: Config.dashboardCardMetricFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardMetricFont) : Config.settingsFontFamily
+                            font.pixelSize: Config.uiFontSize(Math.max(5, Math.min(48, Math.round(Config.dashboardCardMetricFontSize * 21 / 17))))
+                            transform: Translate { x: Config.dashboardCardMetricX; y: Config.dashboardCardMetricY }
                             font.bold: true
                             maximumLineCount: 1
                             elide: Text.ElideRight
                         }
-                        Text {
+                        Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                             Layout.fillWidth: true
                             text: infoCard.secondaryText
-                            color: Config.textMuted
-                            font.family: Config.settingsFontFamily
-                            font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE)
+                            color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                            font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                            font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                            transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                             maximumLineCount: 2
                             wrapMode: Text.WordWrap
                             elide: Text.ElideRight
@@ -4989,17 +5045,20 @@ PanelWindow {
                     Layout.alignment: Qt.AlignVCenter
                     spacing: 4
 
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         visible: infoCard.comfortText !== ""
                         Layout.fillWidth: true
                         text: "Ощущается " + infoCard.comfortText
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 1
                         elide: Text.ElideRight
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         visible: infoCard.windText !== "" || infoCard.windDirection !== ""
                         Layout.fillWidth: true
                         text: infoCard.windDirection === "Штиль"
@@ -5007,19 +5066,22 @@ PanelWindow {
                               : (infoCard.windDirection !== ""
                                  ? (infoCard.windText !== "" ? "Ветер " + infoCard.windDirection + " · " + infoCard.windText : "Ветер " + infoCard.windDirection)
                                  : "Ветер " + infoCard.windText)
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 1
                         elide: Text.ElideRight
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         visible: infoCard.pressureText !== ""
                         Layout.fillWidth: true
                         text: "Давление " + infoCard.pressureText + " мм рт. ст."
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 1
                         elide: Text.ElideRight
                     }
@@ -5031,6 +5093,7 @@ PanelWindow {
             GridLayout {
                 visible: !infoCard.expanded && infoCard.wideLead && infoCard.cardId === "media"
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 columns: 2
                 columnSpacing: DashboardCards.WIDE_LEAD_GROUP_GAP
                 rowSpacing: 4
@@ -5111,23 +5174,27 @@ PanelWindow {
                         spacing: 3
                         Text {
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             text: infoCard.primaryText
                             color: Config.text
                             font.family: Config.settingsFontFamily
                             font.pixelSize: Config.uiFontSize(15)
                             font.bold: true
                             maximumLineCount: 2
-                            wrapMode: Text.WordWrap
+                            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                             elide: Text.ElideRight
                         }
-                        Text {
+                        Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             text: infoCard.secondaryText
-                            color: Config.textMuted
-                            font.family: Config.settingsFontFamily
-                            font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE)
+                            color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                            font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                            font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                            transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                             maximumLineCount: 2
-                            wrapMode: Text.WordWrap
+                            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                             elide: Text.ElideRight
                         }
                     }
@@ -5139,22 +5206,26 @@ PanelWindow {
                     Layout.horizontalStretchFactor: 44
                     Layout.alignment: Qt.AlignVCenter
                     spacing: 5
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         visible: infoCard.tertiaryText.trim() !== ""
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: infoCard.tertiaryLabel !== ""
                               ? infoCard.tertiaryLabel + " · " + infoCard.tertiaryText
                               : infoCard.tertiaryText
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 2
-                        wrapMode: Text.WordWrap
+                        wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                         elide: Text.ElideRight
                     }
                     Item {
                         visible: infoCard.mediaProgressPercent >= 0
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         Layout.preferredHeight: 14
                         Layout.minimumHeight: 14
                         Layout.maximumHeight: 14
@@ -5164,6 +5235,7 @@ PanelWindow {
                             Item {
                                 id: compactMediaSeekTrack
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 36
                                 Layout.preferredHeight: 14
                                 Layout.minimumHeight: 14
                                 Layout.maximumHeight: 14
@@ -5277,37 +5349,43 @@ PanelWindow {
                         Layout.fillWidth: true
                         spacing: 6
 
-                        Text {
+                        Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                             Layout.fillWidth: false
                             Layout.preferredWidth: implicitWidth
                             text: "Лог. CPU: " + infoCard.cpuCoreCount
-                            color: Config.textMuted
-                            font.family: Config.settingsFontFamily
-                            font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                            color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                            font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                            font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                            transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                             maximumLineCount: 1
                             elide: Text.ElideRight
                         }
-                        Text {
+                        Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                             visible: infoCard.cpuCorePeak >= 0
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignRight
                             text: "Пик CPU" + (infoCard.cpuCorePeakId !== "" ? " " + infoCard.cpuCorePeakId : "")
                                   + ": " + infoCard.cpuCorePeak + "%"
-                            color: Config.textMuted
-                            font.family: Config.settingsFontFamily
-                            font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                            color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                            font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                            font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                            transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                             maximumLineCount: 1
                             elide: Text.ElideRight
                         }
                     }
 
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         visible: infoCard.cpuLoadAverageText !== ""
                         Layout.fillWidth: true
                         text: infoCard.cpuLoadAverageText
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 2
                         wrapMode: Text.WordWrap
                         elide: Text.ElideRight
@@ -5325,24 +5403,28 @@ PanelWindow {
                         value: infoCard.secondaryValue
                     }
 
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         visible: infoCard.ramCapacityText !== ""
                         Layout.fillWidth: true
                         text: "Память · " + infoCard.ramCapacityText
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 1
                         elide: Text.ElideRight
                     }
 
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         visible: infoCard.swapCapacityText !== ""
                         Layout.fillWidth: true
                         text: "Подкачка · " + infoCard.swapCapacityText
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 2
                         wrapMode: Text.WordWrap
                         elide: Text.ElideRight
@@ -5355,48 +5437,56 @@ PanelWindow {
                     Layout.columnSpan: 2
                     spacing: 4
 
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         Layout.fillWidth: false
                         Layout.minimumWidth: implicitWidth
                         Layout.preferredWidth: implicitWidth
                         text: infoCard.topResourceAppLabel + " ·"
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 1
                         textFormat: Text.PlainText
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         text: infoCard.topResourceAppName
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 1
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         visible: infoCard.topResourceAppProcessCount !== ""
                         Layout.fillWidth: false
                         Layout.minimumWidth: implicitWidth
                         Layout.preferredWidth: implicitWidth
                         text: infoCard.topResourceAppProcessCount
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 1
                         textFormat: Text.PlainText
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         Layout.fillWidth: false
                         Layout.minimumWidth: implicitWidth
                         Layout.preferredWidth: implicitWidth
                         text: infoCard.topResourceAppValue
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 1
                         textFormat: Text.PlainText
                     }
@@ -5445,49 +5535,57 @@ PanelWindow {
                         visible: infoCard.cpuCoreCount > 0
                         Layout.fillWidth: true
                         spacing: 8
-                        Text {
+                        Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                             // The count label is short and should keep its natural
                             // width so the more informative peak value gets the
                             // remaining space instead of both labels truncating equally.
                             Layout.fillWidth: false
                             Layout.preferredWidth: implicitWidth
                             text: "Лог. CPU: " + infoCard.cpuCoreCount
-                            color: Config.textMuted
-                            font.family: Config.settingsFontFamily
-                            font.pixelSize: Config.uiFontSize(infoCard.narrow ? DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE : DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                            color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                            font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                            font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                            transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                             maximumLineCount: 1
                             elide: Text.ElideRight
                         }
-                        Text {
+                        Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                             visible: infoCard.cpuCorePeak >= 0
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignRight
                             text: "Пик CPU" + (infoCard.cpuCorePeakId !== "" ? " " + infoCard.cpuCorePeakId : "")
                                   + ": " + infoCard.cpuCorePeak + "%"
-                            color: Config.textMuted
-                            font.family: Config.settingsFontFamily
-                            font.pixelSize: Config.uiFontSize(infoCard.narrow ? DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE : DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                            color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                            font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                            font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                            transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                             maximumLineCount: 1
                             elide: Text.ElideRight
                         }
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         visible: infoCard.swapCapacityText !== ""
                         Layout.fillWidth: true
                         text: "Подкачка · " + infoCard.swapCapacityText
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(infoCard.narrow ? DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE : DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 1
                         elide: Text.ElideRight
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         visible: infoCard.cpuLoadAverageText !== ""
                         Layout.fillWidth: true
                         text: infoCard.cpuLoadAverageText
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(infoCard.narrow ? DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE : DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 1
                         elide: Text.ElideRight
                     }
@@ -5495,48 +5593,56 @@ PanelWindow {
                         visible: infoCard.topResourceAppText !== ""
                         Layout.fillWidth: true
                         spacing: 4
-                        Text {
+                        Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                             Layout.fillWidth: false
                             Layout.minimumWidth: implicitWidth
                             Layout.preferredWidth: implicitWidth
                             text: infoCard.topResourceAppLabel + " ·"
-                            color: Config.textMuted
-                            font.family: Config.settingsFontFamily
-                            font.pixelSize: Config.uiFontSize(infoCard.narrow ? DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE : DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                            color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                            font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                            font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                            transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                             maximumLineCount: 1
                             textFormat: Text.PlainText
                         }
-                        Text {
+                        Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
                             text: infoCard.topResourceAppName
-                            color: Config.textMuted
-                            font.family: Config.settingsFontFamily
-                            font.pixelSize: Config.uiFontSize(infoCard.narrow ? DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE : DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                            color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                            font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                            font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                            transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                             maximumLineCount: 1
                             elide: Text.ElideRight
                             textFormat: Text.PlainText
                         }
-                        Text {
+                        Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                             visible: infoCard.topResourceAppProcessCount !== ""
                             Layout.fillWidth: false
                             Layout.minimumWidth: implicitWidth
                             Layout.preferredWidth: implicitWidth
                             text: infoCard.topResourceAppProcessCount
-                            color: Config.textMuted
-                            font.family: Config.settingsFontFamily
-                            font.pixelSize: Config.uiFontSize(infoCard.narrow ? DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE : DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                            color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                            font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                            font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                            transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                             maximumLineCount: 1
                             textFormat: Text.PlainText
                         }
-                        Text {
+                        Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                             Layout.fillWidth: false
                             Layout.minimumWidth: implicitWidth
                             Layout.preferredWidth: implicitWidth
                             text: infoCard.topResourceAppValue
-                            color: Config.textMuted
-                            font.family: Config.settingsFontFamily
-                            font.pixelSize: Config.uiFontSize(infoCard.narrow ? DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE : DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                            color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                            font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                            font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                            transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                             maximumLineCount: 1
                             textFormat: Text.PlainText
                         }
@@ -5553,29 +5659,35 @@ PanelWindow {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: infoCard.wideLead ? 6 : 4
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardMicroFont"
                         text: "ЗАГРУЗКА"
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(infoCard.narrow ? DashboardCards.CARD_MICRO_LABEL_NARROW_SIZE : DashboardCards.CARD_MICRO_LABEL_SIZE)
+                        color: Config.dashboardCardMicroColor.trim() !== "" ? Config.dashboardCardMicroColor : Config.textMuted
+                        font.family: Config.dashboardCardMicroFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardMicroFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(5, Math.round(Config.dashboardCardMicroFontSize * (infoCard.narrow ? 7 / 8 : 1))))
+                        transform: Translate { x: Config.dashboardCardMicroX; y: Config.dashboardCardMicroY }
                         font.bold: true
                         font.letterSpacing: 0.7
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardMetricFont"
                         Layout.fillWidth: true
                         text: infoCard.primaryText.replace("↓", "").trim()
-                        color: Config.text
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(infoCard.narrow ? DashboardCards.CARD_METRIC_VALUE_NARROW_SIZE : DashboardCards.CARD_METRIC_VALUE_SIZE)
+                        color: Config.dashboardCardMetricColor.trim() !== "" ? Config.dashboardCardMetricColor : Config.text
+                        font.family: Config.dashboardCardMetricFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardMetricFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(5, Math.min(48, Math.round(Config.dashboardCardMetricFontSize * (infoCard.narrow ? 14 / 17 : 16 / 17)))))
+                        transform: Translate { x: Config.dashboardCardMetricX; y: Config.dashboardCardMetricY }
                         font.bold: true
                         elide: Text.ElideRight
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         Layout.fillWidth: true
                         text: infoCard.wideLead ? "Всего · " + infoCard.detailPrimaryText : infoCard.detailPrimaryText
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(infoCard.narrow ? DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE : DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         elide: Text.ElideRight
                     }
                 }
@@ -5589,29 +5701,35 @@ PanelWindow {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: infoCard.wideLead ? 6 : 4
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardMicroFont"
                         text: "ОТДАЧА"
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(infoCard.narrow ? DashboardCards.CARD_MICRO_LABEL_NARROW_SIZE : DashboardCards.CARD_MICRO_LABEL_SIZE)
+                        color: Config.dashboardCardMicroColor.trim() !== "" ? Config.dashboardCardMicroColor : Config.textMuted
+                        font.family: Config.dashboardCardMicroFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardMicroFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(5, Math.round(Config.dashboardCardMicroFontSize * (infoCard.narrow ? 7 / 8 : 1))))
+                        transform: Translate { x: Config.dashboardCardMicroX; y: Config.dashboardCardMicroY }
                         font.bold: true
                         font.letterSpacing: 0.7
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardMetricFont"
                         Layout.fillWidth: true
                         text: infoCard.secondaryText.replace("↑", "").trim()
-                        color: Config.text
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(infoCard.narrow ? DashboardCards.CARD_METRIC_VALUE_NARROW_SIZE : DashboardCards.CARD_METRIC_VALUE_SIZE)
+                        color: Config.dashboardCardMetricColor.trim() !== "" ? Config.dashboardCardMetricColor : Config.text
+                        font.family: Config.dashboardCardMetricFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardMetricFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(5, Math.min(48, Math.round(Config.dashboardCardMetricFontSize * (infoCard.narrow ? 14 / 17 : 16 / 17)))))
+                        transform: Translate { x: Config.dashboardCardMetricX; y: Config.dashboardCardMetricY }
                         font.bold: true
                         elide: Text.ElideRight
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         Layout.fillWidth: true
                         text: infoCard.wideLead ? "Всего · " + infoCard.detailSecondaryText : infoCard.detailSecondaryText
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(infoCard.narrow ? DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE : DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         elide: Text.ElideRight
                     }
                 }
@@ -5634,24 +5752,28 @@ PanelWindow {
                     color: Qt.rgba(Config.baseColor.r, Config.baseColor.g, Config.baseColor.b, 0.38)
                 }
 
-                Text {
+                Primitives.StyledText {
+                       styleId: "dashboardCardMicroFont"
                     Layout.fillWidth: true
                     text: infoCard.networkConnectionHeading.toUpperCase()
-                    color: Config.textMuted
-                    font.family: Config.settingsFontFamily
-                    font.pixelSize: Config.uiFontSize(DashboardCards.CARD_MICRO_LABEL_SIZE)
+                    color: Config.dashboardCardMicroColor.trim() !== "" ? Config.dashboardCardMicroColor : Config.textMuted
+                    font.family: Config.dashboardCardMicroFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardMicroFont) : Config.settingsFontFamily
+                    font.pixelSize: Config.uiFontSize(Math.max(5, Math.round(Config.dashboardCardMicroFontSize * (infoCard.narrow ? 7 / 8 : 1))))
+                    transform: Translate { x: Config.dashboardCardMicroX; y: Config.dashboardCardMicroY }
                     font.bold: true
                     font.letterSpacing: 0.7
                     maximumLineCount: 1
                     elide: Text.ElideRight
                 }
 
-                Text {
+                Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                     Layout.fillWidth: true
                     text: infoCard.networkConnectionDetails
-                    color: Config.textMuted
-                    font.family: Config.settingsFontFamily
-                    font.pixelSize: Config.uiFontSize(DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                    color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                    font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                    font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                    transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                     // Break long profile/device names before the two-line limit
                     // is elided, matching the regular Network card behaviour.
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
@@ -5661,14 +5783,16 @@ PanelWindow {
                 }
             }
 
-            Text {
+            Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                 visible: infoCard.expanded && infoCard.cardId === "network"
                          && !infoCard.wideLead && infoCard.networkConnectionText !== ""
                 Layout.fillWidth: true
                 text: infoCard.networkConnectionText
-                color: Config.textMuted
-                font.family: Config.settingsFontFamily
-                font.pixelSize: Config.uiFontSize(infoCard.narrow ? DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE : DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                 // Active profile and device names often exceed a narrow card's
                 // width. Wrap at spaces first, but also break unusually long
                 // unbroken names before the two-line limit is elided.
@@ -5722,12 +5846,14 @@ PanelWindow {
                                 font.pixelSize: Config.uiFontSize(infoCard.narrow ? 24 : 26)
                             }
                         }
-                        Text {
+                        Primitives.StyledText {
+                       styleId: "dashboardCardMetricFont"
                             Layout.fillWidth: true
                             text: infoCard.primaryText
-                            color: Config.text
-                            font.family: Config.ledFont
-                            font.pixelSize: Config.uiFontSize(infoCard.narrow ? 24 : 27)
+                            color: Config.dashboardCardMetricColor.trim() !== "" ? Config.dashboardCardMetricColor : Config.text
+                            font.family: Config.dashboardCardMetricFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardMetricFont) : Config.ledFont
+                            font.pixelSize: Config.uiFontSize(Math.max(5, Math.min(48, Math.round(Config.dashboardCardMetricFontSize * (infoCard.narrow ? 24 / 17 : 27 / 17)))))
+                            transform: Translate { x: Config.dashboardCardMetricX; y: Config.dashboardCardMetricY }
                             font.bold: true
                             elide: Text.ElideRight
                         }
@@ -5756,17 +5882,20 @@ PanelWindow {
                         columns: 2
                         columnSpacing: infoCard.narrow ? 8 : 12
                         rowSpacing: 5
-                        Text {
+                        Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                             visible: infoCard.comfortText !== ""
                             Layout.fillWidth: true
                             text: "Ощущается " + infoCard.comfortText
-                            color: Config.textMuted
-                            font.family: Config.settingsFontFamily
-                            font.pixelSize: Config.uiFontSize(infoCard.narrow ? DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE : DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                            color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                            font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                            font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                            transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                             maximumLineCount: 1
                             elide: Text.ElideRight
                         }
-                        Text {
+                        Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                             visible: infoCard.windText !== "" || infoCard.windDirection !== ""
                             Layout.fillWidth: true
                             text: infoCard.windDirection === "Штиль"
@@ -5774,21 +5903,24 @@ PanelWindow {
                                   : (infoCard.windDirection !== ""
                                      ? (infoCard.windText !== "" ? "Ветер " + infoCard.windDirection + " · " + infoCard.windText : "Ветер " + infoCard.windDirection)
                                      : "Ветер " + infoCard.windText)
-                            color: Config.textMuted
-                            font.family: Config.settingsFontFamily
-                            font.pixelSize: Config.uiFontSize(infoCard.narrow ? DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE : DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                            color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                            font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                            font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                            transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                             maximumLineCount: 1
                             elide: Text.ElideRight
                         }
                     }
 
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         visible: infoCard.pressureText !== ""
                         Layout.fillWidth: true
                         text: "Давление " + infoCard.pressureText + " мм рт. ст."
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(infoCard.narrow ? DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE : DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         maximumLineCount: 1
                         elide: Text.ElideRight
                     }
@@ -5799,34 +5931,38 @@ PanelWindow {
             GridLayout {
                 visible: infoCard.expanded && infoCard.cardId === "media"
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 columns: infoCard.wideLead ? 2 : 1
                 columnSpacing: DashboardCards.WIDE_LEAD_GROUP_GAP
                 rowSpacing: 5
 
                 ColumnLayout {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     Layout.horizontalStretchFactor: infoCard.wideLead ? 56 : 1
                     Layout.alignment: infoCard.wideLead ? Qt.AlignVCenter : Qt.AlignTop
                     spacing: 5
 
                     Text {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: infoCard.primaryText
                         color: Config.text
                         font.family: Config.settingsFontFamily
                         font.pixelSize: Config.uiFontSize(infoCard.narrow ? 15 : 16)
                         font.bold: true
-                        wrapMode: Text.WordWrap
+                        wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                         maximumLineCount: 2
                         elide: Text.ElideRight
                     }
                     Text {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: infoCard.secondaryText
                         color: Config.text
                         font.family: Config.settingsFontFamily
                         font.pixelSize: Config.uiFontSize(infoCard.narrow ? 10 : 11)
-                        wrapMode: Text.WordWrap
+                        wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                         maximumLineCount: 2
                         elide: Text.ElideRight
                         opacity: 0.9
@@ -5835,26 +5971,31 @@ PanelWindow {
 
                 ColumnLayout {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     Layout.horizontalStretchFactor: infoCard.wideLead ? 44 : 1
                     Layout.alignment: infoCard.wideLead ? Qt.AlignVCenter : Qt.AlignTop
                     spacing: 5
 
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         visible: infoCard.wideLead && infoCard.tertiaryText.trim() !== ""
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: infoCard.tertiaryLabel !== ""
                               ? infoCard.tertiaryLabel + " · " + infoCard.tertiaryText
                               : infoCard.tertiaryText
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(infoCard.narrow ? DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE : DashboardCards.CARD_DETAIL_TEXT_SIZE)
-                        wrapMode: Text.WordWrap
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
+                        wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                         maximumLineCount: 2
                         elide: Text.ElideRight
                     }
                     Item {
                         visible: infoCard.mediaProgressPercent >= 0
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         Layout.preferredHeight: 14
                         Layout.minimumHeight: 14
                         Layout.maximumHeight: 14
@@ -5866,6 +6007,7 @@ PanelWindow {
                             Item {
                                 id: wideMediaSeekTrack
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 36
                                 Layout.preferredHeight: 14
                                 Layout.minimumHeight: 14
                                 Layout.maximumHeight: 14
@@ -5955,15 +6097,17 @@ PanelWindow {
                             }
                         }
                     }
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "dashboardCardDetailFont"
                         visible: !infoCard.wideLead && infoCard.tertiaryText.trim() !== ""
                         Layout.fillWidth: true
                         text: infoCard.tertiaryLabel !== ""
                               ? infoCard.tertiaryLabel + " · " + infoCard.tertiaryText
                               : infoCard.tertiaryText
-                        color: Config.textMuted
-                        font.family: Config.settingsFontFamily
-                        font.pixelSize: Config.uiFontSize(infoCard.narrow ? DashboardCards.CARD_DETAIL_TEXT_NARROW_SIZE : DashboardCards.CARD_DETAIL_TEXT_SIZE)
+                        color: Config.dashboardCardDetailColor.trim() !== "" ? Config.dashboardCardDetailColor : Config.textMuted
+                        font.family: Config.dashboardCardDetailFont.trim() !== "" ? Config.resolveFontFamily(Config.dashboardCardDetailFont) : Config.settingsFontFamily
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.dashboardCardDetailFontSize * (infoCard.narrow ? 9 / 10 : 1))))
+                        transform: Translate { x: Config.dashboardCardDetailX; y: Config.dashboardCardDetailY }
                         wrapMode: Text.WordWrap
                         maximumLineCount: 2
                         elide: Text.ElideRight

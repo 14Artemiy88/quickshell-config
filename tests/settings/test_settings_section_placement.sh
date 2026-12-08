@@ -15,7 +15,8 @@ CAVA="$ROOT/components/settings/sections/SettingsCavaSection.qml"
 CPU="$ROOT/components/settings/sections/SettingsCpuRamSection.qml"
 
 # Default sidebar order keeps Mopidy directly below Player; stable tab IDs preserve internal routing.
-grep -Fq '"player", "mopidy", "weather"' "$ROOT/Config.qml"
+grep -Fq 'property var settingsNavigationOrder: SettingsDefaults.value("settingsNavigationOrder")' "$ROOT/Config.qml"
+grep -Fq '"player", "mopidy", "weather"' "$ROOT/js/settings/SettingsDefaults.js"
 grep -Fq 'model: root.navigationGroups' "$NAV_UI"
 grep -Fq 'function isSettingsTabSelected(id)' "$WIDGET"
 grep -Fq 'root.currentPageId === String(id)' "$NAVIGATION"

@@ -6,8 +6,8 @@ source "$ROOT/tests/lib/assertions.sh"
 config="$ROOT/Config.qml"; defaults="$ROOT/js/settings/SettingsDefaults.js"; persistence="$ROOT/js/settings/SettingsPersistence.js"
 apply_weather="$ROOT/js/settings/SettingsApplyWeather.js"; resets="$ROOT/js/settings/SettingsResets.js"; ui="$ROOT/components/settings/sections/SettingsWeatherSection.qml"
 for pair in \
- "$config|property string weatherComfortOutlineColor: \"#000000\"|outline color config" \
- "$config|property int weatherComfortOutlineWidth: 1|outline width config" \
+ "$config|property string weatherComfortOutlineColor: SettingsDefaults.value(\"weatherComfortOutlineColor\")|outline color config" \
+ "$config|property int weatherComfortOutlineWidth: SettingsDefaults.value(\"weatherComfortOutlineWidth\")|outline width config" \
  "$defaults|weatherComfortOutlineColor: \"#000000\"|outline color default" \
  "$defaults|weatherComfortOutlineWidth: 1|outline width default" \
  "$persistence|weatherComfortOutlineColor: String(config.weatherComfortOutlineColor)|outline color persistence" \

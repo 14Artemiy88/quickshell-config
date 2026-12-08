@@ -2,6 +2,11 @@
     "cava_on_player": {
         "settingsFontSize": 13,
         "settingsSpacing": 5,
+        "textStyleOutlineSettings": {
+            "playerMetaFont": {
+                "enabled": true
+            }
+        },
         "settingsNavigationOrder": {
             "pagesByGroup": {
                 "modules": [
@@ -15,7 +20,12 @@
                     "network",
                     "weather",
                     "timers",
-                    "notifications"
+                    "notifications",
+                    "time",
+                    "osd"
+                ],
+                "notifications": [
+                    "notificationsDnd"
                 ]
             }
         },
@@ -297,8 +307,8 @@
         "playerMetadataXPadding": 4,
         "playerMetadataY": 12,
         "playerTimeFontSize": 12,
+        "playerTimeX": -15,
         "playerTimeY": 6,
-        "playerTimeRightPadding": 15,
         "playerCoverOpacity": 1,
         "playerProgressTrackOffsetY": 0,
         "playerPriority": [
@@ -438,9 +448,11 @@
         "topAppsTopOffset": 6,
         "networksAlwaysVisible": true,
         "networkTopPadding": 8,
-        "networkValueFontSize": 16,
+        "networkUploadTextFont": "LED",
+        "networkUploadTextFontSize": 16,
+        "networkDownloadTextFont": "LED",
+        "networkDownloadTextFontSize": 16,
         "networkRightPadding": 8,
-        "networkFont": "LED",
         "volumeUpdateInterval": 1000,
         "volumeMainRowHeight": 20,
         "volumeStreamRowHeight": 18,
@@ -657,10 +669,26 @@
     "hide_NW": {
         "settingsFontSize": 13,
         "settingsShowDescriptions": false,
+        "settingsSidebarActiveTabStyle": "background",
+        "settingsSubTabActiveTabStyle": "background",
+        "settingsActiveTabColor": "#006666",
         "settingsSpacing": 5,
         "settingsSearchHighlightColor": "#999900",
         "settingsSearchHighlightBorderWidth": 1,
         "settingsSearchMatchCountFontSize": 10,
+        "textStyleOutlineSettings": {
+            "playerMetaFont": {
+                "enabled": true,
+                "color": "#000000",
+                "width": 1
+            },
+            "mopidyStatusFont": {
+                "enabled": true,
+                "color": "#000000",
+                "width": 1
+            }
+        },
+        "settingsSearchVisible": false,
         "settingsNavigationOrder": {
             "groupOrder": [
                 "appearance",
@@ -668,6 +696,7 @@
                 "launcher",
                 "notifications",
                 "dashboard",
+                "standalone:powerWindow",
                 "general"
             ],
             "pagesByGroup": {
@@ -679,8 +708,8 @@
                 ],
                 "modules": [
                     "time",
-                    "volume",
                     "calendar",
+                    "volume",
                     "cpuRam",
                     "player",
                     "mopidy",
@@ -693,8 +722,15 @@
                     "notifications",
                     "notificationsDnd",
                     "osd"
+                ],
+                "general": [
+                    "general",
+                    "hotkeys"
                 ]
-            }
+            },
+            "standalonePages": [
+                "powerWindow"
+            ]
         },
         "settingsTabLabels": {
             "modules": " Модули",
@@ -721,28 +757,46 @@
         "hotkeyBindings": {
             "shell.toggleLauncher": "Meta+Space",
             "shell.openSettings": "Ctrl+Meta",
-            "shell.openDashboard": "Alt+Meta"
+            "shell.openDashboard": "Alt+Meta",
+            "shell.togglePowerWindow": "Alt+P"
         },
         "dashboardVisibleCards": [
             "system",
             "network",
             "media",
-            "weather",
             "today"
         ],
         "dashboardCardOrder": [
-            "media",
-            "today",
             "weather",
+            "media",
             "system",
+            "today",
             "network"
         ],
         "dashboardCardSizes": {
-            "system": "expanded",
-            "weather": "expanded"
+            "network": "expanded",
+            "weather": "expanded",
+            "media": "expanded"
         },
         "notificationsDefaultTimeout": 3000,
         "osdIntegrateWithNotifications": true,
+        "volumeOsdCompactMode": true,
+        "playerOsdCompactMode": true,
+        "notificationsDndOsdCompactMode": true,
+        "volumeOsdTimeoutIndicatorColor": "#009999",
+        "volumeOsdTimeoutIndicatorStyle": "background",
+        "volumeOsdTimeoutIndicatorDirection": "counterclockwise",
+        "volumeOsdTimeoutBackgroundMode": "shrink",
+        "volumeOsdTimeoutBackgroundDirection": "bottom-to-top",
+        "playerOsdShowTimeoutIndicator": true,
+        "playerOsdTimeoutIndicatorColor": "#003333",
+        "playerOsdTimeoutIndicatorStyle": "background",
+        "playerOsdTimeoutIndicatorDirection": "counterclockwise",
+        "playerOsdTimeoutBackgroundMode": "shrink",
+        "notificationsDndOsdShowTimeoutIndicator": true,
+        "notificationsDndOsdTimeoutIndicatorColor": "#009999",
+        "notificationsDndOsdTimeoutIndicatorStyle": "background",
+        "notificationsDndOsdTimeoutIndicatorDirection": "counterclockwise",
         "notificationsDndAllowedApps": "notify-send",
         "notificationsHistoryLimit": 100,
         "notificationsHistoryRetentionDays": 1,
@@ -756,16 +810,18 @@
         "notificationsAppNameFont": "UBUNTU",
         "notificationsAppNameColor": "#cccccc",
         "notificationsAppNameBold": true,
+        "notificationsShowAppName": false,
         "notificationsLeadingVisualRadius": 36,
         "notificationsShowAppIconBackground": false,
         "animationNotificationsMorphDuration": 580,
-        "animationNotificationsMorphProfile": "cubic-bezier(0.25, 0.1, 0.25, 1.6)",
+        "animationNotificationsMorphProfile": "linear",
         "animationNotificationsVisibilityStyle": "slideLeft",
         "launcherHeight": 650,
         "launcherItemHeight": 46,
         "launcherItemRadius": 8,
         "launcherRadius": 7,
         "launcherBackdropOpacity": 0,
+        "launcherEntranceStyle": "fade",
         "launcherBackground": "#aa000000",
         "launcherTitleFontSize": 18,
         "launcherTitleY": -7,
@@ -1052,11 +1108,17 @@
         "launcherFavoriteApps": [
             "zen"
         ],
+        "clockFont": "LED",
+        "clockDateFont": "LED",
         "clockWeekdayFont": "Pixel LCD7",
         "clockWeekdayFontSize": 14,
-        "clockPaddingY": 2,
-        "clockTimeOffsetY": 2,
-        "clockDetailsRightPadding": 8,
+        "clockTimeOffsetY": 3,
+        "clockDateOffsetX": -8,
+        "clockDateOffsetY": 4,
+        "clockWeekdayOffsetX": -8,
+        "clockWeekdayOffsetY": 5,
+        "playerFont": "VisceraBrutal 7 4",
+        "animationPowerWindowVisibilityStyle": "slideUp",
         "animationCalendarVisibilityStyle": "slideUp",
         "animationMopidyVisibilityStyle": "slideUp",
         "animationPlayerMorphProfile": "ease-out",
@@ -1066,6 +1128,7 @@
         "animationNetworkMorphProfile": "ease-out",
         "animationCpuMorphProfile": "ease-out",
         "animationLauncherMorphDuration": 200,
+        "animationLauncherEntranceProfile": "linear",
         "animationTimerVisibilityStyle": "slideUp",
         "animationTimerOptionsVisibilityStyle": "slideLeft",
         "animationSettingsVisibilityStyle": "slideRight",
@@ -1086,14 +1149,22 @@
         "timerAlarmIconSize": 25,
         "timerOptionsDurationIcon": "",
         "timerRandomColorMode": "light",
+        "timerRemainingNotificationEnabled": false,
+        "timerRemainingIndicatorStyle": "border",
+        "timerRemainingIndicatorDirection": "counterclockwise",
+        "timerRemainingBackgroundDirection": "top-to-bottom",
+        "timerRemainingNotificationCompact": true,
         "timerFinishedImageEnabled": true,
         "timerFinishedImagePath": "~/Images/D/100-1/100.jpg",
+        "timerFinishedBackgroundUsesTimerColor": true,
         "timerFinishedBackgroundColor": "#99000000",
         "timerFinishedImageWidth": 400,
         "timerFinishedImageMargin": 6,
+        "timerFinishedTitleTextColor": "#333333",
         "timerFinishedTitleFont": "Pixel LCD7",
         "timerFinishedTitleAlignment": 0,
-        "playerSilenceFontSize": 66,
+        "playerSilenceFontSize": 82,
+        "playerSilenceLongFontSize": 27,
         "playerSilenceOutlineWidth": 4,
         "playerMetaFontSize": 12,
         "playerTextOutlineEnabled": true,
@@ -1107,9 +1178,10 @@
         "playerNextIconY": 2,
         "playerMetadataXPadding": 4,
         "playerMetadataY": 12,
-        "playerTimeFontSize": 12,
-        "playerTimeY": 6,
-        "playerTimeRightPadding": 15,
+        "playerTimeFontSize": 18,
+        "playerTimeFont": "LED",
+        "playerTimeX": -10,
+        "playerTimeY": 3,
         "playerCoverOpacity": 1,
         "playerProgressTrackOffsetY": 0,
         "playerPriority": [
@@ -1169,8 +1241,9 @@
         "mopidyShowShuffleIcon": false,
         "mopidyShowRepeatIcon": false,
         "mopidyEmptyQueueText": "Пусто",
-        "mopidyStatusFont": "HARDBOR",
+        "mopidyStatusFont": "VisceraBrutal 7",
         "mopidyStatusFontSize": 71,
+        "mopidyStatusColor": "#dddddd",
         "mopidyVolumeStep": 1,
         "calendarPreviousIcon": "",
         "calendarNextIcon": "",
@@ -1205,6 +1278,7 @@
         "weatherComfortOffsetX": -18,
         "weatherWindColumnWidth": 223,
         "weatherWindArrowWidth": 20,
+        "weatherWindCalmFont": "Arrows",
         "weatherWindNIcon": "c",
         "weatherWindNFont": "Arrows",
         "weatherWindNEIcon": "g",
@@ -1238,6 +1312,8 @@
         "weatherDailyLowTempX": 4,
         "weatherDailyLowTempY": 79,
         "cavaBars": 51,
+        "cavaBarColor": "#cccccc",
+        "cavaBarOutlineColor": "#000000",
         "cavaBarWidthRatio": 0.5,
         "cavaHideWhenSilent": true,
         "cavaHideZeroBars": true,
@@ -1251,11 +1327,16 @@
         "topAppsSystemRemainderLabel": "Other...",
         "topAppsRowSpacing": 3,
         "topAppsTopOffset": 6,
-        "networkDownloadIconOffsetY": -2,
+        "networkUploadIconY": -3,
+        "networkDownloadIconY": -6,
         "networkTopPadding": 8,
-        "networkValueFontSize": 16,
+        "networkUploadTextFont": "LED",
+        "networkUploadTextFontSize": 18,
+        "networkUploadTextY": -1,
+        "networkDownloadTextFont": "LED",
+        "networkDownloadTextFontSize": 18,
+        "networkDownloadTextY": -2,
         "networkRightPadding": 8,
-        "networkFont": "LED",
         "volumeUpdateInterval": 1000,
         "volumeMainRowHeight": 20,
         "volumeStreamRowHeight": 18,
@@ -1269,6 +1350,9 @@
         "volumeStreamLabelFontSize": 11,
         "volumeTrackRadius": 6,
         "modules": {
+            "weatherNow": false,
+            "weatherHourly": false,
+            "weatherDaily": false,
             "mopidy": true
         },
         "moduleFrames": {
@@ -1410,15 +1494,15 @@
             ],
             "launcher": [
                 559,
-                219,
+                218,
                 720,
                 650
             ]
         },
         "settingsGeometry": [
-            538,
+            528,
             120,
-            740,
+            750,
             900
         ],
         "settingsMonitorName": "HDMI-A-3",

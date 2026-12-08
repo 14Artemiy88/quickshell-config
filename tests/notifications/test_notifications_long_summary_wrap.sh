@@ -9,7 +9,7 @@ for needle in \
  'wrapMode: Text.Wrap' \
  'textFormat: Text.PlainText' \
  'wrapMode: TextEdit.Wrap' \
- 'root.notificationCardHeight(card.measuredSummaryHeight, bodyMeasure.implicitHeight, root.notificationHasBody(notification), Config.notificationsShowProgress && card.progressValue >= 0, card.hasNotificationImage, card.hasLeadingVisual)' \
+ 'root.notificationCardHeight(card.measuredSummaryHeight, bodyMeasure.implicitHeight, root.notificationHasBody(notification), card.showsProgressTrack, card.hasNotificationImage, card.hasLeadingVisual, card.effectiveCardPadding, card.effectiveLeadingVisualSize, card.effectiveAppNameFontSize, card.effectiveProgressBarHeight, card.effectiveProgressBarGap)' \
  'summaryTopOffset + measuredSummaryHeight + summaryBottomSpace' \
  'summaryTopOffset + measuredSummaryHeight + (measuredSummaryHeight > 0 ? Math.round(3 * root.notificationUiScale) : 0)'; do
  qsw_assert_contains "$FILE" "$needle" "long notification summary contract: $needle"

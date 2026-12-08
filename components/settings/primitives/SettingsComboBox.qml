@@ -14,6 +14,7 @@ ComboBox {
     property string settingsSearchId: ""
     property string settingsSearchLabel: ""
     property string settingsSearchKeywords: ""
+    property int settingsSearchSubTabIndex: -1
 
     readonly property real popupUiScale: Config.settingsUiScaleFactor()
     property bool pointerHovered: comboHoverArea.containsMouse

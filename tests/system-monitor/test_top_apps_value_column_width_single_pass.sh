@@ -13,6 +13,6 @@ fi
 # The width calculation itself still performs one max-length scan, preserving
 # support for large values and custom font sizes.
 grep -Fq 'for (let i = 0; i < entries.length; ++i)' "$ui" || fail "single-pass max-length scan is missing"
-grep -Fq 'maxLength * root.displayFontSize * 0.68 + 8' "$ui" || fail "font-aware sizing formula changed"
+grep -Fq 'maxLength * root.processValueFontSize * 0.68 + 8' "$ui" || fail "font-aware sizing formula changed"
 
 echo "Top Apps value width single pass: OK"

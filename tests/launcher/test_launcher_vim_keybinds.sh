@@ -7,14 +7,14 @@ apply="$ROOT/js/settings/SettingsApplySystemVisual.js"; persist="$ROOT/js/settin
 resets="$ROOT/js/settings/SettingsResets.js"; navigation="$ROOT/components/settings/SettingsNavigationController.qml"; subtabs="$ROOT/js/settings/SettingsSubTabScopes.js"
 settings="$ROOT/components/settings/sections/SettingsLauncherSection.qml"; launcher="$ROOT/components/launcher/Launcher.qml"
 readme="$ROOT/README.md"
-qsw_assert_contains "$config" 'property bool launcherVimKeybinds: false' 'Vim navigation remains opt-in'
+qsw_assert_contains "$config" 'property bool launcherVimKeybinds: SettingsDefaults.value("launcherVimKeybinds")' 'Vim navigation remains opt-in'
 qsw_assert_contains "$defaults" 'launcherVimKeybinds: false' 'new profiles default Vim navigation to off'
 qsw_assert_contains "$apply" 'if (o.launcherVimKeybinds !== undefined)'
 qsw_assert_contains "$apply" 'Config.launcherVimKeybinds = !!o.launcherVimKeybinds'
 qsw_assert_contains "$persist" 'launcherVimKeybinds: config.launcherVimKeybinds'
 qsw_assert_contains "$resets" '"launcherVimKeybinds"'
-qsw_assert_contains "$resets" 'if (profile.launcherVimKeybinds === undefined) config.launcherVimKeybinds = false'
-qsw_assert_contains "$subtabs" '{ keys: ["launcherVimKeybinds", "launcherShowNavigationHints", "launcherNavigationHintsHeight", "launcherNavigationHintsFontSize", "launcherNavigationHintsTextY"] }' 'Launcher Navigation subtab dirty-state selector'
+qsw_assert_contains "$resets" 'var launcherDefaultKeys = ["launcherCrossSearchCalculator", "launcherVimKeybinds", "launcherShowNavigationHints"]'
+qsw_assert_contains "$subtabs" '{ keys: ["launcherVimKeybinds", "launcherShowNavigationHints", "launcherNavigationHintsHeight", "launcherNavigationHintsFont", "launcherNavigationHintsFontSize", "launcherNavigationHintsColor", "launcherNavigationHintsTextX", "launcherNavigationHintsTextY"] }' 'Launcher Navigation subtab dirty-state selector'
 qsw_assert_contains "$navigation" 'return SettingsSubTabScopes.changeSpec(pageId, sub)' 'navigation controller uses shared dirty-state selectors'
 qsw_assert_contains "$settings" 'heading: "Клавиатурная навигация"'
 qsw_assert_contains "$settings" 'id: launcherVimKeybindsCheckBox'

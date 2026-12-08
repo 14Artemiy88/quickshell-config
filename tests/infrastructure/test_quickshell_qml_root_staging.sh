@@ -73,13 +73,42 @@ QSW_FAKE_EXPECT=settings-search-synonyms QUICKSHELL_BIN="$TMP_DIR/fake-quickshel
     bash "$RUNNER" "$ROOT/tests/qml/settings/search_synonyms.qml" >/dev/null ||
     fail 'Settings Search synonym imports/FileView were not rebased under the staged config root'
 
+# Relative suite arguments and unusual TMPDIR characters must not bypass
+# project-relative import rebasing or break generated absolute FileView paths.
+SPECIAL_TMP="$TMP_DIR/with spaces & # \"quotes\""
+mkdir -p "$SPECIAL_TMP"
+(
+    cd "$ROOT"
+    TMPDIR="$SPECIAL_TMP" QSW_FAKE_EXPECT=settings-search-index \
+        QUICKSHELL_BIN="$TMP_DIR/fake-quickshell" \
+        bash "$RUNNER" tests/qml/settings/search_index.qml >/dev/null
+) || fail 'relative suite path or special-character TMPDIR broke QML staging'
+
 suite_count=0
 while IFS= read -r -d '' suite; do
+    relative_suite="${suite#"$ROOT/"}"
+    assertion_imports="$(grep -Fxc 'import "../lib/TestAssertions.js" as Test' "$suite" || true)"
+    [[ "$assertion_imports" -eq 1 ]] ||
+        fail "suite must import the shared QML assertion helper exactly once: $relative_suite"
+    [[ "$(grep -Fc 'Test.begin()' "$suite" || true)" -eq 1 ]] ||
+        fail "suite must initialize shared assertion state exactly once: $relative_suite"
+    grep -Fq 'Test.runCase(' "$suite" || fail "suite has no explicit test cases: $relative_suite"
+    grep -Fq 'Test.finish(' "$suite" || fail "suite has no result marker: $relative_suite"
+    if grep -Eq 'function (has|contains)\(source, token, label\)' "$suite"; then
+        fail "suite duplicates the shared source-token assertion helper: $relative_suite"
+    fi
+    if grep -Eq '^    function countLiteral\(' "$suite"; then
+        fail "suite duplicates the shared literal-count helper: $relative_suite"
+    fi
     QSW_FAKE_EXPECT=all QUICKSHELL_BIN="$TMP_DIR/fake-quickshell" \
         bash "$RUNNER" "$suite" >/dev/null ||
         fail "FileView staging failed for ${suite#"$ROOT/"}"
     suite_count=$((suite_count + 1))
 done < <(find "$ROOT/tests/qml" -type f -name '*.qml' -print0 | sort -z)
+grep -Fq 'function includesText(source, token, label)' "$ROOT/tests/qml/lib/TestAssertions.js" ||
+    fail 'shared QML assertion helper is missing includesText'
+grep -Fq 'function countLiteral(source, needle)' "$ROOT/tests/qml/lib/TestAssertions.js" ||
+    fail 'shared QML assertion helper is missing countLiteral'
 [[ "$suite_count" -gt 0 ]] || fail 'no QML test suites were discovered'
 
 printf 'QML config-root staging: absolute FileView paths and readable staged files across %s QML suites: OK\n' "$suite_count"

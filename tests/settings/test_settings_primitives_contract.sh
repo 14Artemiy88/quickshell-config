@@ -6,14 +6,18 @@ DIR="$ROOT/components/settings/primitives"
 fail() { printf 'Settings shared primitive contracts: FAIL: %s\n' "$*" >&2; exit 1; }
 
 count="$(find "$DIR" -maxdepth 1 -type f -name '*.qml' -print | wc -l | tr -d ' ')"
-[[ "$count" == 22 ]] || fail "expected 22 shared Settings primitives, found $count"
+[[ "$count" == 24 ]] || fail "expected 24 shared Settings primitives, found $count"
 
+qsw_assert_contains "$DIR/SettingsHotkeyEditor.qml" 'signal assignRequested(string actionId)' 'shared hotkey primitive exposes an assign action'
+qsw_assert_contains "$DIR/SettingsHotkeyEditor.qml" 'signal resetRequested(string actionId)' 'shared hotkey primitive exposes a reset action'
 qsw_assert_contains "$DIR/SettingsRow.qml" 'default property alias controlData' 'SettingsRow exposes a shared control slot'
 qsw_assert_contains "$DIR/SettingsRow.qml" 'SettingsLabel {' 'SettingsRow delegates labels to SettingsLabel'
 qsw_assert_contains "$DIR/SettingsRow.qml" 'settingsSearchRowLabel' 'SettingsRow exposes label context to searchable children'
 qsw_assert_contains "$DIR/SettingsGroup.qml" 'property real borderWidth: Config.frameBorderWidth' 'SettingsGroup follows global frame thickness by default'
 qsw_assert_contains "$DIR/SettingsGroup.qml" 'SettingsSearchHighlight {' 'SettingsGroup uses the shared search highlight'
 qsw_assert_contains "$DIR/SettingsDescription.qml" 'Config.settingsShowDescriptions' 'descriptions obey the global preference'
+qsw_assert_contains "$DIR/SettingsSortOrder.qml" 'Primitives.DragReorderHandle {' 'sort order reuses the shared drag-reorder primitive'
+qsw_assert_contains "$DIR/SettingsSortOrder.qml" 'function normalizedOrderIds()' 'sort order normalizes stored item identities'
 
 for name in SettingsSaveButton SettingsResetButton; do
     file="$DIR/$name.qml"

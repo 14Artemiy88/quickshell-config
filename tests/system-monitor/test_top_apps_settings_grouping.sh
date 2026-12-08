@@ -17,14 +17,17 @@ for key in topAppsCpuHeaderTitle topAppsCpuHeaderSubtitle topAppsRamHeaderTitle 
     grep -Fq "$key" "$resets" || fail "$key is not included in module/reset profiles"
     grep -Fq "Config.$key" "$widget" || fail "$key is not used by Top Apps rendering"
 done
-for key in topAppsHeaderTitleFontSize topAppsHeaderSubtitleFontSize; do
-    grep -Fq "property int $key:" "$config" || fail "$key Config property missing"
-    grep -Fq "$key:" "$defaults" || fail "$key defaults missing"
-    grep -Fq "$key: config.$key" "$persist" || fail "$key is not persisted"
-    grep -Fq "$key" "$apply" || fail "$key is not restored"
-    grep -Fq "$key" "$resets" || fail "$key is not included in reset profiles"
-    grep -Fq "$key" "$ui" || fail "$key settings UI is missing"
-    grep -Fq "Config.$key" "$widget" || fail "$key is not used by header rendering"
+for role in topAppsCpuTitle topAppsCpuSubtitle topAppsRamTitle topAppsRamSubtitle; do
+    for suffix in Font FontSize Color X Y; do
+        key="${role}${suffix}"
+        grep -Eq "property (string|int) $key([[:space:]]|:)" "$config" || fail "$key Config property missing"
+        grep -Fq "$key:" "$defaults" || fail "$key defaults missing"
+        grep -Fq "$key: config.$key" "$persist" || fail "$key is not persisted"
+        grep -Fq "$key" "$apply" || fail "$key is not restored"
+        grep -Fq "$key" "$resets" || fail "$key is not included in reset profiles"
+        grep -Fq "$key" "$ui" || fail "$key settings UI is missing"
+        grep -Fq "Config.$key" "$widget" || fail "$key is not used by header rendering"
+    done
 done
 source "$ROOT/tests/lib/assertions.sh"
 UI="$ROOT/components/settings/sections/SettingsCpuRamSection.qml"
@@ -33,6 +36,9 @@ while IFS='|' read -r toggle heading morph guard; do
   qsw_assert_contains "$UI" "heading: \"$heading\"" "$heading is an explicit SettingsGroup legend"
   if [[ "$morph" == 'topAppsBarGeometryMorph' || "$morph" == 'topAppsBarColorsMorph' ]]; then
     qsw_assert_ancestor_object_contains "$UI" 'MorphGeometry' "id: $morph" "enabled: $guard" "$heading morph follows its controlling option"
+  elif [[ "$morph" == "topAppsHeadersMorph" ]]; then
+    qsw_assert_ancestor_object_contains "$UI" 'MorphGeometry {' "id: $morph" "progress: Config.$guard ? 1 : 0" "$heading content retains its animation progress"
+    qsw_assert_ancestor_object_contains "$UI" 'MorphGeometry {' "id: $morph" 'normalizedProgress > 0.001' "$heading children remain through exit animation"
   else
     qsw_assert_ancestor_object_contains "$UI" 'SettingsGroup' "heading: \"$heading\"" "progress: Config.$guard ? 1 : 0" "$heading group retains its animation progress"
     qsw_assert_ancestor_object_contains "$UI" 'SettingsGroup' "heading: \"$heading\"" 'normalizedProgress > 0.001' "$heading children remain through exit animation"
@@ -43,8 +49,8 @@ done <<'GROUPS'
 Показывать полосы нагрузки|Цвета полос нагрузки|topAppsBarColorsMorph|Config.topAppsShowBars
 Показывать строку «Система/прочее»|Строка «Система/прочее»|topAppsSystemRemainderMorph|topAppsShowSystemRemainder
 GROUPS
-for label in 'Основной заголовок' 'Подзаголовок' 'Размер основного заголовка' 'Размер подзаголовка'; do
-  qsw_assert_ancestor_object_contains "$UI" 'MorphGeometry' 'id: topAppsHeadersMorph' "label: \"$label\"" "animated header block contains $label"
+for token in 'sectionLabel: "Заголовок CPU"' 'sectionLabel: "Подзаголовок CPU"' 'sectionLabel: "Заголовок памяти"' 'sectionLabel: "Подзаголовок памяти"' 'fontFamilyProperty: "topAppsCpuTitleFont"' 'fontSizeProperty: "topAppsCpuTitleFontSize"' 'fontFamilyProperty: "topAppsCpuSubtitleFont"' 'fontFamilyProperty: "topAppsRamTitleFont"' 'fontFamilyProperty: "topAppsRamSubtitleFont"'; do
+  qsw_assert_ancestor_object_contains "$UI" 'MorphGeometry' 'id: topAppsHeadersMorph' "$token" "animated header block contains $token"
 done
 qsw_assert_ancestor_object_not_contains "$UI" 'MorphGeometry' 'id: topAppsHeadersMorph' 'visible: Config.topAppsShowHeaders' 'header children do not disappear before morph completion'
 qsw_assert_ancestor_object_contains "$UI" 'MorphGeometry' 'id: topAppsSystemRemainderMorph' 'Название строки остатка' 'Other row label editor remains in its animated block'

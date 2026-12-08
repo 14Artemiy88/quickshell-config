@@ -6,7 +6,7 @@ ui="$ROOT/components/TopApps.qml"
 
 # A fixed 52 px column clipped values such as 1001.1 Mb to an ellipsis.
 grep -Fq 'function valueColumnWidth(entries)' "$ui" || fail "dynamic value-column sizing function is missing"
-grep -Fq 'maxLength * root.displayFontSize * 0.68 + 8' "$ui" || fail "value width does not account for longest text and configured font size"
+grep -Fq 'maxLength * root.processValueFontSize * 0.68 + 8' "$ui" || fail "value width does not account for longest text and configured font size"
 grep -Fq 'readonly property int sectionValueColumnWidth: root.valueColumnWidth(root.sectionEntries)' "$ui" || fail "widest value column is not calculated once at section scope"
 grep -Fq 'property int valueWidth: root.effectiveValueColumnWidth' "$ui" || fail "rows do not use the responsive cached value width"
 if grep -Fq 'property int valueWidth: root.valueColumnWidth(root.sectionEntries)' "$ui"; then fail "each row still rescans the complete entries model"; fi

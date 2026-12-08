@@ -11,7 +11,7 @@ SETTINGS="$ROOT/components/settings/sections/SettingsCavaSection.qml"
 CAVA="$ROOT/components/Cava.qml"
 PRIMITIVE="$ROOT/components/primitives/SegmentBarGraph.qml"
 
-qsw_assert_contains "$CONFIG" 'property bool cavaHideZeroBars: false' 'Config property/default is present'
+qsw_assert_contains "$CONFIG" 'property bool cavaHideZeroBars: SettingsDefaults.value("cavaHideZeroBars")' 'Config property/default is present'
 qsw_assert_contains "$DEFAULTS" 'cavaHideZeroBars: false' 'built-in reset default is present'
 qsw_assert_contains "$APPLY" 'if (o.cavaHideZeroBars !== undefined) Config.cavaHideZeroBars = !!o.cavaHideZeroBars' 'saved value is restored'
 qsw_assert_contains "$PERSIST" 'cavaHideZeroBars: config.cavaHideZeroBars' 'setting is persisted'
@@ -26,7 +26,7 @@ qsw_assert_contains "$SETTINGS" 'settings.save()'
 qsw_assert_count "$CAVA" 'hideZeroBars: Config.cavaHideWhenSilent && Config.cavaHideZeroBars' 4 'all four CAVA graph regions honor the option'
 qsw_assert_contains "$PRIMITIVE" 'property bool hideZeroBars: false'
 qsw_assert_contains "$PRIMITIVE" 'if (root.hideZeroBars && percent <= 0) return 0'
-qsw_assert_contains "$PRIMITIVE" 'visible: !root.hideZeroBars || height > 0'
+qsw_assert_contains "$PRIMITIVE" 'readonly property bool renderedBarVisible: !root.hideZeroBars || renderedBarHeight > 0'
 qsw_assert_contains "$PRIMITIVE" 'return Math.max(1, Math.min(availableHeight, percent * availableHeight / 100))'
 
 # Preserve the original numerical edge cases using the already available awk.

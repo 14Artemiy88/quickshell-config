@@ -15,7 +15,7 @@ while :; do
     PROFILES_BACKUP="$PROFILES_DIR/.profiles.json.bak"
     LOCK="$CFG_DIR/.settings.lock"
     mkdir -p "$CFG_DIR"
-    exec {settings_lock_fd}>"$LOCK"
+    exec {settings_lock_fd}>>"$LOCK"
     if ! command -v flock >/dev/null 2>&1; then
         printf 'settings: flock is required for safe settings updates\n' >&2
         exit 1
@@ -27,7 +27,7 @@ while :; do
     if [[ "$QS_SETTINGS_FILE" == "$previous_cfg" && "$QS_PROFILES_FILE" == "$previous_profiles" ]]; then
         PROFILES_LOCK="$PROFILES_DIR/.profiles.lock"
         mkdir -p "$PROFILES_DIR"
-        exec {profiles_lock_fd}>"$PROFILES_LOCK"
+        exec {profiles_lock_fd}>>"$PROFILES_LOCK"
         flock -x "$profiles_lock_fd"
         # Verify the registry again after both locks are held; a queued move may
         # have switched the profiles path while this writer waited.
@@ -69,6 +69,17 @@ is_json_object() {
     [[ -f "$path" ]] && jq -e 'type == "object"' "$path" >/dev/null 2>&1
 }
 
+# Compare JSON objects semantically rather than by serialized key order. The
+# UI sends a complete snapshot on many Save actions; identical snapshots must
+# not churn settings/profile files merely because object properties arrived
+# in a different order.
+json_file_matches() {
+    local path="$1" expected_json="$2"
+    is_json_object "$path" || return 1
+    jq -e -n --slurpfile current "$path" --argjson expected "$expected_json" \
+        '$current[0] == $expected' >/dev/null 2>&1
+}
+
 # Secrets are machine-local and deliberately independent from movable/Git-managed
 # settings and profiles. The public settings command injects weatherToken only
 # into its stdout compatibility view; it is never stored in settings.json.
@@ -79,6 +90,14 @@ secret_token() {
 }
 write_secret_token() {
     local value="${1:-}" stage
+    # Settings.save() is used by many ordinary controls. A full UI snapshot
+    # includes the current token even when it was not edited; do not rewrite
+    # the machine-local secret or its backup unless the value actually changed.
+    if is_json_object "$SECRETS" && jq -e --arg token "$value" \
+        '(.weatherToken | type) == "string" and .weatherToken == $token' \
+        "$SECRETS" >/dev/null 2>&1; then
+        return 0
+    fi
     mkdir -p "$QS_CONFIG_DIR"
     stage=$(mktemp "$QS_CONFIG_DIR/.secrets.json.XXXXXX") || return 1
     chmod 600 "$stage" || { rm -f -- "$stage"; return 1; }
@@ -247,13 +266,9 @@ publish_profiles() {
         rm -f -- "$stage"
         return 1
     fi
-    if is_json_object "$PROFILES"; then
-        local backup_stage
-        backup_stage=$(mktemp "$PROFILES_DIR/.profiles.json.bak.XXXXXX") || { rm -f -- "$stage"; return 1; }
-        if ! cp -- "$PROFILES" "$backup_stage"; then rm -f -- "$stage" "$backup_stage"; return 1; fi
-        chmod 600 "$backup_stage"
-        mv -f -- "$backup_stage" "$PROFILES_BACKUP" || { rm -f -- "$stage" "$backup_stage"; return 1; }
-    fi
+    # The only caller is the cross-file transaction path, which publishes a
+    # validated rollback snapshot with backup_profiles_current() before the
+    # pending journal is visible. Do not copy the same old catalog twice.
     mv -f -- "$stage" "$PROFILES"
 }
 
@@ -372,8 +387,14 @@ ensure_settings_usable() {
 }
 
 commit_payload() {
-    local json="$1" refresh_backup="${2:-true}"
-    backup_current
+    local json="$1" refresh_backup="${2:-true}" backup_before="${3:-true}"
+    # Ignore semantic no-op snapshots. This is especially important for
+    # controls that may call save() after normalization or focus changes.
+    if json_file_matches "$CFG" "$json"; then
+        if [[ "$refresh_backup" == true ]]; then refresh_backup_if_stale; fi
+        return 0
+    fi
+    if [[ "$backup_before" == true ]]; then backup_current; fi
     new_temp
     printf '%s\n' "$json" > "$tmp"
     jq -e 'type == "object"' "$tmp" >/dev/null
@@ -484,7 +505,7 @@ case "${1:-get}" in
     # activeProfile, profileOverrides, global settings and customThemes.
     incoming_profiles=$(printf '%s\n' "$json" | jq -c 'if (.profiles | type) == "object" then .profiles else null end')
     profiles_changed=false
-    if [[ "$incoming_profiles" != "null" ]]; then
+    if [[ "$incoming_profiles" != "null" ]] && ! json_file_matches "$PROFILES" "$incoming_profiles"; then
       # Establish known-good rollback snapshots before the transaction marker
       # becomes visible. A hard process termination is then recoverable.
       backup_current
@@ -493,10 +514,13 @@ case "${1:-get}" in
       profiles_changed=true
       publish_profiles "$incoming_profiles"
     fi
-    write_secret_token "$chosen_token"
+    if [[ "$chosen_token" != "$current_token" ]]; then
+      write_secret_token "$chosen_token"
+    fi
     json=$(printf '%s\n' "$json" | jq 'del(.profiles, .weatherToken)')
     if [[ "$profiles_changed" == true ]]; then
-      if ! commit_payload "$json" false; then exit 1; fi
+      # The transaction already captured the pre-change settings/profile pair.
+      if ! commit_payload "$json" false false; then exit 1; fi
       write_profile_transaction_state committed
       # If either refresh fails, leave the committed journal in place; the
       # next command retries the refresh before exposing settings to callers.

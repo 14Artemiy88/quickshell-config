@@ -15,8 +15,11 @@ MANAGER="$ROOT/components/hotkeys/HotkeyManager.qml"
 BACKEND="$ROOT/scripts/kde_global_hotkeys.sh"
 grep -Fq 'kdeSession' "$MANAGER" || fail "KDE session detection is missing"
 grep -Fq 'dbus-monitor' "$MANAGER" || fail "KGlobalAccel activation signal monitor is missing"
-grep -Fq 'setShortcutKeys' "$BACKEND" || fail "KGlobalAccel shortcut registration is missing"
+grep -Fq "bus_call setShortcut 'asaiu'" "$BACKEND" || fail "KGlobalAccel shortcut registration must use the flat single-chord D-Bus signature"
+if grep -Fq 'setShortcutKeys' "$BACKEND"; then fail "backend must not hand-serialize nested QKeySequence D-Bus values"; fi
+grep -Fq 'SetPresent' "$BACKEND" || fail "KGlobalAccel actions are not reactivated after a manager lifecycle transition"
 grep -Fq 'NoAutoloading' "$BACKEND" || fail "profile-owned bindings must override stale KDE-side values"
+if grep -Fq 'shortcutKeys ' "$BACKEND"; then fail "backend must not issue redundant read-only shortcut sync queries"; fi
 grep -Fq 'FLAGS=6' "$BACKEND" || fail "KGlobalAccel actions are not marked present and active"
 if grep -RniE --include='*.qml' --include='*.js' --include='*.sh' \
     'org\.freedesktop\.portal\.GlobalShortcuts|hyprland_global_shortcuts_v1' \

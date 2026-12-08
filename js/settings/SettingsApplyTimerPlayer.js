@@ -2,12 +2,24 @@
 
 function apply(Config, o, legacyTimerIconOrder) {
         // Timer tuning
-        if (o.timerElapsedFont !== undefined) Config.timerElapsedFont = String(o.timerElapsedFont)
+        if (o.timerElapsedFont !== undefined) Config.timerElapsedFont = String(o.timerElapsedFont).replace(/[\r\n\t]/g, " ").trim().slice(0, 128)
+        if (o.timerCommentFont !== undefined) Config.timerCommentFont = String(o.timerCommentFont).replace(/[\r\n\t]/g, " ").trim().slice(0, 128)
+        var timerTextColorFields = ["timerElapsedColor", "timerCommentColor"]
+        for (var tcf = 0; tcf < timerTextColorFields.length; ++tcf) {
+            var tcname = timerTextColorFields[tcf]
+            if (o[tcname] !== undefined) {
+                var tcvalue = String(o[tcname]).trim()
+                Config[tcname] = tcvalue === "" || /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(tcvalue) || tcvalue.toLowerCase() === "transparent" ? tcvalue : ""
+            }
+        }
         var timerNumberFields = [
-            ["timerElapsedFontSize", 8, 60], ["timerWheelStep", 1, 60], ["timerCommentWidth", 40, 300],
+            ["timerElapsedFontSize", 8, 60], ["timerElapsedX", -100, 100], ["timerElapsedY", -100, 100],
+            ["timerCommentFontSize", 6, 48], ["timerCommentX", -100, 100], ["timerCommentY", -100, 100],
+            ["timerWheelStep", 1, 60], ["timerCommentWidth", 40, 300],
             ["timerCommentMaxLength", 1, 30], ["timerCommentGap", 0, 40], ["timerRowSpacing", 0, 50],
             ["timerIconSize", 8, 64], ["timerIconX", -100, 100], ["timerIconY", -100, 100],
             ["timerAlarmIconSize", 8, 64], ["timerAlarmIconX", -100, 100], ["timerAlarmIconY", -100, 100],
+            ["timerOptionsCommentIconX", -20, 20], ["timerOptionsCommentIconY", -20, 20], ["timerOptionsDurationIconX", -20, 20], ["timerOptionsDurationIconY", -20, 20], ["timerOptionsRefreshIconX", -20, 20], ["timerOptionsRefreshIconY", -20, 20], ["timerOptionsPauseIconX", -20, 20], ["timerOptionsPauseIconY", -20, 20], ["timerOptionsColorIconX", -20, 20], ["timerOptionsColorIconY", -20, 20],
             ["timerRowTopMargin", 0, 50], ["timerRowRightMargin", 0, 50],
             ["timerButtonFadeDuration", 0, 5000], ["timerButtonSlideDuration", 0, 5000],
             ["timerButtonIconFadeDuration", 0, 5000]
@@ -29,6 +41,35 @@ function apply(Config, o, legacyTimerIconOrder) {
             }
         }
 
+        if (o.timerFinishedNotificationMode !== undefined) {
+            var finishedNotificationMode = String(o.timerFinishedNotificationMode)
+            Config.timerFinishedNotificationMode = ["popup", "system", "both"].indexOf(finishedNotificationMode) >= 0
+                ? finishedNotificationMode : "popup"
+        }
+        if (o.timerRemainingNotificationEnabled !== undefined)
+            Config.timerRemainingNotificationEnabled = o.timerRemainingNotificationEnabled === true
+        if (o.timerRemainingIndicatorStyle !== undefined) {
+            var remainingStyle = String(o.timerRemainingIndicatorStyle)
+            Config.timerRemainingIndicatorStyle = ["bar", "border", "background"].indexOf(remainingStyle) >= 0 ? remainingStyle : "bar"
+        }
+        if (o.timerRemainingIndicatorColor !== undefined) {
+            var remainingColor = String(o.timerRemainingIndicatorColor || "").trim()
+            Config.timerRemainingIndicatorColor = remainingColor === "" || /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(remainingColor) || remainingColor.toLowerCase() === "transparent"
+                ? remainingColor : ""
+        }
+        if (o.timerRemainingIndicatorDirection !== undefined)
+            Config.timerRemainingIndicatorDirection = String(o.timerRemainingIndicatorDirection) === "counterclockwise" ? "counterclockwise" : "clockwise"
+        if (o.timerRemainingBackgroundMode !== undefined)
+            Config.timerRemainingBackgroundMode = String(o.timerRemainingBackgroundMode) === "fade" ? "fade" : "shrink"
+        if (o.timerRemainingBackgroundDirection !== undefined) {
+            var remainingBackgroundDirection = String(o.timerRemainingBackgroundDirection)
+            Config.timerRemainingBackgroundDirection = ["left-to-right", "right-to-left", "top-to-bottom", "bottom-to-top"].indexOf(remainingBackgroundDirection) >= 0
+                ? remainingBackgroundDirection : "left-to-right"
+        }
+        if (o.timerRemainingNotificationCompact !== undefined)
+            Config.timerRemainingNotificationCompact = o.timerRemainingNotificationCompact === true
+
+
         // Player tuning
         // This field is persisted like the other Player settings, so restore it on load too.
         if (o.playerTimeFont !== undefined) {
@@ -37,15 +78,19 @@ function apply(Config, o, legacyTimerIconOrder) {
         }
         var playerNumberFields = [
             ["playerSilenceFontSize", 8, 100], ["playerSilenceLongFontSize", 8, 100],
+            ["playerSilenceLineSpacing", 0, 30],
+            ["playerSilenceX", -100, 100], ["playerSilenceY", -100, 100],
             ["playerSilenceOutlineWidth", 0, 4],
             ["playerMetaFontSize", 8, 48], ["playerMetaSecondaryFontSize", 8, 48],
+            ["playerMetaX", -100, 100], ["playerMetaY", -100, 100],
             ["playerMetaLineSpacing", 0, 100],
             ["playerPlayingIconSize", 8, 64], ["playerPausedIconSize", 8, 64], ["playerNextIconSize", 8, 64],
+            ["playerPlayingIconX", -100, 100], ["playerPausedIconX", -100, 100], ["playerNextIconX", -100, 100],
             ["playerPlayingIconY", -100, 100], ["playerPausedIconY", -100, 100], ["playerNextIconY", -100, 100],
             ["playerMetadataXPadding", 0, 100], ["playerMetadataY", 0, 100], ["playerProgressY", 0, 100],
             ["playerProgressTrackHeight", 1, 20], ["playerControlTopMargin", 0, 100],
             ["playerControlGap", 0, 100], ["playerTimeFontSize", 8, 48],
-            ["playerTimeY", -100, 100], ["playerTimeRightPadding", 0, 100], ["playerSilenceWidth", 100, 600],
+            ["playerTimeY", -100, 100], ["playerTimeX", -100, 100], ["playerSilenceWidth", 100, 600],
             ["playerProgressTrackOffsetY", -10, 20]
         ]
         for (var pf = 0; pf < playerNumberFields.length; ++pf) {
@@ -55,6 +100,29 @@ function apply(Config, o, legacyTimerIconOrder) {
                 if (isFinite(pv)) Config[pname] = Math.max(playerNumberFields[pf][1], Math.min(playerNumberFields[pf][2], Math.round(pv)))
             }
         }
+        // Legacy Player snapshots used a separate right-padding value. Fold it
+        // into X once so the new full-width text item keeps the same right edge.
+        if (o.playerTimeRightPadding !== undefined) {
+            var legacyPlayerTimePadding = Number(o.playerTimeRightPadding)
+            var legacyPlayerTimeX = o.playerTimeX !== undefined ? Number(o.playerTimeX) : Number(Config.playerTimeX)
+            if (isFinite(legacyPlayerTimePadding) && isFinite(legacyPlayerTimeX))
+                Config.playerTimeX = Math.max(-100, Math.min(100, Math.round(legacyPlayerTimeX - legacyPlayerTimePadding)))
+        }
+        var playerTextColorFields = [
+            "playerSilenceColor", "playerTimeColor", "playerMetaColor",
+            "playerPlayingIconColor", "playerPausedIconColor", "playerNextIconColor"
+        ]
+        for (var pcf = 0; pcf < playerTextColorFields.length; ++pcf) {
+            var pcname = playerTextColorFields[pcf]
+            if (o[pcname] !== undefined) {
+                var pcvalue = String(o[pcname]).trim()
+                Config[pcname] = pcvalue === "" || /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(pcvalue) || pcvalue.toLowerCase() === "transparent"
+                    ? pcvalue : ""
+            }
+        }
+        if (o.playerPlayingIconEnabled !== undefined) Config.playerPlayingIconEnabled = !!o.playerPlayingIconEnabled
+        if (o.playerPausedIconEnabled !== undefined) Config.playerPausedIconEnabled = !!o.playerPausedIconEnabled
+        if (o.playerNextIconEnabled !== undefined) Config.playerNextIconEnabled = !!o.playerNextIconEnabled
         if (o.playerBoldArtist !== undefined) Config.playerBoldArtist = !!o.playerBoldArtist
         if (o.playerShowProgress !== undefined) Config.playerShowProgress = !!o.playerShowProgress
         // Shared compositor blur radius replaces the old Player-only radius.
@@ -108,6 +176,22 @@ function apply(Config, o, legacyTimerIconOrder) {
         }
         if (o.mopidyBrowseCoverKeepSelectedVisible !== undefined)
             Config.mopidyBrowseCoverKeepSelectedVisible = !!o.mopidyBrowseCoverKeepSelectedVisible
+        var mopidyBrowserAndPlaylistIconRoles = [
+            "mopidyBrowseParentIcon", "mopidyBrowseFolderIcon", "mopidyBrowseTrackIcon",
+            "mopidyPlaylistRenameIcon", "mopidyPlaylistHeaderDeleteIcon"
+        ]
+        for (var mbpi = 0; mbpi < mopidyBrowserAndPlaylistIconRoles.length; ++mbpi) {
+            var mbpRole = mopidyBrowserAndPlaylistIconRoles[mbpi]
+            if (o[mbpRole] !== undefined) Config[mbpRole] = String(o[mbpRole])
+            var mbpSizeKey = mbpRole + "Size"
+            if (o[mbpSizeKey] !== undefined) Config[mbpSizeKey] = Math.max(6, Math.min(64, Number(o[mbpSizeKey]) || Config[mbpSizeKey]))
+            var mbpXKey = mbpRole + "X"
+            if (o[mbpXKey] !== undefined) Config[mbpXKey] = Math.max(-20, Math.min(20, Number(o[mbpXKey]) || 0))
+            var mbpYKey = mbpRole + "Y"
+            if (o[mbpYKey] !== undefined) Config[mbpYKey] = Math.max(-20, Math.min(20, Number(o[mbpYKey]) || 0))
+            var mbpShowKey = "mopidyShow" + mbpRole.slice("mopidy".length)
+            if (o[mbpShowKey] !== undefined) Config[mbpShowKey] = !!o[mbpShowKey]
+        }
         if (o.mopidyAlbumFont !== undefined) Config.mopidyAlbumFont = String(o.mopidyAlbumFont)
         if (o.mopidyAlbumFontSize !== undefined) Config.mopidyAlbumFontSize = Math.max(6, Math.min(40, Number(o.mopidyAlbumFontSize) || Config.mopidyAlbumFontSize))
         if (o.mopidyTrackFont !== undefined) Config.mopidyTrackFont = String(o.mopidyTrackFont)
@@ -175,6 +259,15 @@ function apply(Config, o, legacyTimerIconOrder) {
             var mopidyControlIconColor = String(o.mopidyControlIconColor)
             if (/^#[0-9a-fA-F]{6,8}$/.test(mopidyControlIconColor) || mopidyControlIconColor === "transparent")
                 Config.mopidyControlIconColor = mopidyControlIconColor
+        }
+        var mopidyIconColorKeys = ["mopidyStopIconColor", "mopidyRefreshIconColor", "mopidyClearIconColor", "mopidyShuffleIconColor", "mopidyRepeatIconColor", "mopidyOpenAddIconColor", "mopidyAddIconColor", "mopidySwitchPlaylistIconColor", "mopidyPlaylistDeleteIconColor", "mopidyVolumeIconColor", "mopidyMutedIconColor", "mopidyBrowseParentIconColor", "mopidyBrowseFolderIconColor", "mopidyBrowseTrackIconColor", "mopidyPlaylistRenameIconColor", "mopidyPlaylistHeaderDeleteIconColor"]
+        for (var mic = 0; mic < mopidyIconColorKeys.length; ++mic) {
+            var mopidyIconColorKey = mopidyIconColorKeys[mic]
+            if (o[mopidyIconColorKey] !== undefined) {
+                var mopidyIconColorValue = String(o[mopidyIconColorKey] || "").trim()
+                if (mopidyIconColorValue === "" || /^#[0-9a-fA-F]{6,8}$/.test(mopidyIconColorValue) || mopidyIconColorValue.toLowerCase() === "transparent")
+                    Config[mopidyIconColorKey] = mopidyIconColorValue
+            }
         }
         if (o.mopidyHideTopPanel !== undefined) Config.mopidyHideTopPanel = !!o.mopidyHideTopPanel
         if (o.mopidyTopPanelHoverHeight !== undefined) Config.mopidyTopPanelHoverHeight = Math.max(4, Math.min(24, Number(o.mopidyTopPanelHoverHeight) || Config.mopidyTopPanelHoverHeight))
@@ -246,6 +339,7 @@ function apply(Config, o, legacyTimerIconOrder) {
         if (o.mopidyMutedIconX !== undefined) Config.mopidyMutedIconX = Math.max(-20, Math.min(20, Number(o.mopidyMutedIconX) || 0))
         if (o.mopidyMutedIconY !== undefined) Config.mopidyMutedIconY = Math.max(-20, Math.min(20, Number(o.mopidyMutedIconY) || 0))
         if (o.mopidyShowVolumeIcon !== undefined) Config.mopidyShowVolumeIcon = !!o.mopidyShowVolumeIcon
+        if (o.mopidyShowMutedIcon !== undefined) Config.mopidyShowMutedIcon = !!o.mopidyShowMutedIcon
         if (o.mopidyShowVolumePercent !== undefined) Config.mopidyShowVolumePercent = !!o.mopidyShowVolumePercent
         if (o.mopidyVolumeStep !== undefined) Config.mopidyVolumeStep = Math.max(1, Math.min(20, Number(o.mopidyVolumeStep) || Config.mopidyVolumeStep))
         if (o.mopidyEmptyQueueText !== undefined) Config.mopidyEmptyQueueText = String(o.mopidyEmptyQueueText)
@@ -254,6 +348,33 @@ function apply(Config, o, legacyTimerIconOrder) {
         if (o.mopidyStatusFontSize !== undefined) Config.mopidyStatusFontSize = Math.max(8, Math.min(100, Number(o.mopidyStatusFontSize) || Config.mopidyStatusFontSize))
         if (o.mopidyStatusLongFontSize !== undefined) Config.mopidyStatusLongFontSize = Math.max(6, Math.min(100, Number(o.mopidyStatusLongFontSize) || Config.mopidyStatusLongFontSize))
         if (o.mopidyStatusWidth !== undefined) Config.mopidyStatusWidth = Math.max(80, Math.min(600, Number(o.mopidyStatusWidth) || Config.mopidyStatusWidth))
+
+        if (o.mopidyVolumePercentFont !== undefined) Config.mopidyVolumePercentFont = String(o.mopidyVolumePercentFont)
+        if (o.mopidyVolumePercentFontSize !== undefined) Config.mopidyVolumePercentFontSize = Math.max(6, Math.min(40, Number(o.mopidyVolumePercentFontSize) || Config.mopidyVolumePercentFontSize))
+
+        // Shared five-field text styles for Mopidy queue/library labels, state text,
+        // and the volume percentage. Empty colors preserve contextual colors.
+        var mopidyTextStyleRoles = ["mopidyAlbum", "mopidyTrack", "mopidyArtist", "mopidyDuration", "mopidyStatus", "mopidyVolumePercent"]
+        for (var mts = 0; mts < mopidyTextStyleRoles.length; ++mts) {
+            var mopidyRole = mopidyTextStyleRoles[mts]
+            var mopidyColorKey = mopidyRole + "Color"
+            var mopidyColor = o[mopidyColorKey]
+            if (mopidyColor !== undefined) {
+                mopidyColor = String(mopidyColor).trim()
+                if (mopidyColor === "" || /^#[0-9a-fA-F]{6,8}$/.test(mopidyColor) || mopidyColor === "transparent")
+                    Config[mopidyColorKey] = mopidyColor
+            }
+            var mopidyXKey = mopidyRole + "X"
+            var mopidyYKey = mopidyRole + "Y"
+            if (o[mopidyXKey] !== undefined) {
+                var mopidyX = Number(o[mopidyXKey])
+                if (isFinite(mopidyX)) Config[mopidyXKey] = Math.max(-100, Math.min(100, Math.round(mopidyX)))
+            }
+            if (o[mopidyYKey] !== undefined) {
+                var mopidyY = Number(o[mopidyYKey])
+                if (isFinite(mopidyY)) Config[mopidyYKey] = Math.max(-100, Math.min(100, Math.round(mopidyY)))
+            }
+        }
 
         // Player backend priority. Keep the list ordered, unique, and
         // limited to known backend IDs. Missing entries are appended so

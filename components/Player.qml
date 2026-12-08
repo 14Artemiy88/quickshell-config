@@ -69,14 +69,24 @@ Primitives.ModuleFrame {
     }
 
     readonly property int effectivePlayerSilenceFontSize: root.scaledPlayerSize(Config.playerSilenceFontSize, 8)
+    readonly property int effectivePlayerSilenceX: root.scaledPlayerOffset(Config.playerSilenceX)
+    readonly property int effectivePlayerSilenceY: root.scaledPlayerOffset(Config.playerSilenceY)
     readonly property int effectivePlayerSilenceLongFontSize: root.scaledPlayerSize(Config.playerSilenceLongFontSize, 8)
+    readonly property int effectivePlayerSilenceLineSpacing: Math.max(0, Math.round(root.scaledPlayerOffset(Config.playerSilenceLineSpacing) * Config.uiFontSize(12) / 12))
+    readonly property real silenceTextLineHeight: 1 + root.effectivePlayerSilenceLineSpacing / Math.max(1, Config.uiFontSize(root.effectivePlayerSilenceLongFontSize))
     readonly property int effectivePlayerMetaFontSize: root.scaledPlayerSize(Config.playerMetaFontSize, 8)
+    readonly property int effectivePlayerMetaX: root.scaledPlayerOffset(Config.playerMetaX)
+    readonly property int effectivePlayerMetaY: root.scaledPlayerOffset(Config.playerMetaY)
     readonly property int effectivePlayerMetaSecondaryFontSize: root.scaledPlayerSize(Config.playerMetaSecondaryFontSize, 8)
     readonly property int effectivePlayerMetaLineSpacing: root.scaledPlayerSize(Config.playerMetaLineSpacing, 1)
     readonly property int effectivePlayerPlayingIconSize: root.scaledPlayerSize(Config.playerPlayingIconSize, 8)
     readonly property int effectivePlayerPausedIconSize: root.scaledPlayerSize(Config.playerPausedIconSize, 8)
     readonly property int effectivePlayerNextIconSize: root.scaledPlayerSize(Config.playerNextIconSize, 8)
+    readonly property int effectivePlayerPlayingIconX: root.scaledPlayerOffset(Config.playerPlayingIconX)
+    readonly property int effectivePlayerPausedIconX: root.scaledPlayerOffset(Config.playerPausedIconX)
+    readonly property int effectivePlayerNextIconX: root.scaledPlayerOffset(Config.playerNextIconX)
     readonly property int effectivePlayerTimeFontSize: root.scaledPlayerSize(Config.playerTimeFontSize, 8)
+    readonly property int effectivePlayerTimeX: root.scaledPlayerOffset(Config.playerTimeX)
     readonly property int effectivePlayerMetadataXPadding: root.scaledPlayerSize(Config.playerMetadataXPadding, 0)
     readonly property int effectivePlayerMetadataY: root.scaledPlayerOffset(Config.playerMetadataY)
     readonly property int effectivePlayerProgressY: root.scaledPlayerOffset(Config.playerProgressY)
@@ -85,10 +95,10 @@ Primitives.ModuleFrame {
     readonly property int effectivePlayerControlTopMargin: root.scaledPlayerOffset(Config.playerControlTopMargin)
     readonly property int effectivePlayerControlGap: root.scaledPlayerSize(Config.playerControlGap, 0)
     readonly property int effectivePlayerTimeY: root.scaledPlayerOffset(Config.playerTimeY)
-    readonly property int effectivePlayerTimeRightPadding: root.scaledPlayerSize(Config.playerTimeRightPadding, 0)
     readonly property int effectivePlayerPlayingIconY: root.scaledPlayerOffset(Config.playerPlayingIconY)
     readonly property int effectivePlayerPausedIconY: root.scaledPlayerOffset(Config.playerPausedIconY)
     readonly property int effectivePlayerNextIconY: root.scaledPlayerOffset(Config.playerNextIconY)
+    readonly property bool playerNextControlVisible: root.playerNextSupported && Config.playerNextIconEnabled
     readonly property int effectivePlayerSilenceWidth: {
         var configured = root.scaledPlayerSize(Config.playerSilenceWidth, 1)
         return root.compactPresentation ? Math.min(configured, Math.max(1, root.width - 12)) : configured
@@ -106,6 +116,81 @@ Primitives.ModuleFrame {
     property string dashboardSelectedBackend: ""
     property var dashboardSelectedSnapshot: null
     property int dashboardSelectedMissingPolls: 0
+    // The primary snapshot and Dashboard source scan share the same backends.
+    // Keep them mutually exclusive while retaining independent poll intervals.
+    property bool playerPollPending: false
+    property bool dashboardPollPending: false
+    property bool dashboardPollFirstWhenContended: false
+    // Reject snapshots produced by a poll that outlived its module activation.
+    property int playerPollGeneration: 0
+    property int dashboardPollGeneration: 0
+    // A stopped Process is not reusable until its stdout stream has closed.
+    // Keep the shared scheduler gated during that short cancellation window.
+    property bool playerPollStopPending: false
+    property bool dashboardPollStopPending: false
+    property bool shuttingDown: false
+
+    function finishPlayerPollStop() {
+        if (!root.playerPollStopPending)
+            return
+        root.playerPollStopPending = false
+        root.schedulePlayerPolls()
+    }
+
+    function finishDashboardPollStop() {
+        if (!root.dashboardPollStopPending)
+            return
+        root.dashboardPollStopPending = false
+        root.schedulePlayerPolls()
+    }
+
+    function schedulePlayerPolls() {
+        if (root.shuttingDown)
+            return false
+        if (proc.running || dashboardPlayersProc.running
+                || root.playerPollStopPending || root.dashboardPollStopPending)
+            return false
+        if (!Settings.loaded || !Settings.player) {
+            root.playerPollPending = false
+            root.dashboardPollPending = false
+            return false
+        }
+
+        // Alternate when both requests accumulated while another poll was
+        // running. This keeps the fast primary snapshot responsive without
+        // starving the slower Dashboard source-discovery scan.
+        if (root.playerPollPending && root.dashboardPollPending) {
+            if (root.dashboardPollFirstWhenContended) {
+                root.dashboardPollFirstWhenContended = false
+                root.dashboardPollPending = false
+                dashboardPlayersProc.requestGeneration = root.dashboardPollGeneration
+                dashboardPlayersProc.running = true
+            } else {
+                root.dashboardPollFirstWhenContended = true
+                root.playerPollPending = false
+                proc.requestGeneration = root.playerPollGeneration
+                proc.running = true
+            }
+            return true
+        }
+
+        if (root.playerPollPending) {
+            root.playerPollPending = false
+            root.dashboardPollFirstWhenContended = true
+            proc.requestGeneration = root.playerPollGeneration
+            proc.running = true
+            return true
+        }
+        if (root.dashboardPollPending && root.dashboardMediaActive) {
+            root.dashboardPollPending = false
+            root.dashboardPollFirstWhenContended = false
+            dashboardPlayersProc.requestGeneration = root.dashboardPollGeneration
+            dashboardPlayersProc.running = true
+            return true
+        }
+        root.dashboardPollPending = false
+        return false
+    }
     readonly property var dashboardPlayer: {
         var sources = Array.isArray(root.dashboardPlayers) ? root.dashboardPlayers : []
         var wanted = String(root.dashboardSelectedBackend || "").trim().toLowerCase()
@@ -231,6 +316,7 @@ Primitives.ModuleFrame {
 
     Process {
         id: proc
+        property int requestGeneration: -1
         command: {
             var args = [Quickshell.shellDir + "/scripts/player", "--priority"]
             var priority = Config.playerPriority || []
@@ -247,15 +333,35 @@ Primitives.ModuleFrame {
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
-                try { root.acceptPlayerSnapshot(JSON.parse(this.text)) } catch(e) {}
+                if (root.shuttingDown) {
+                    proc.running = false
+                    return
+                }
+                if (proc.requestGeneration === root.playerPollGeneration && Settings.loaded && Settings.player) {
+                    try { root.acceptPlayerSnapshot(JSON.parse(this.text)) } catch(e) {}
+                }
                 proc.running = false
+                root.finishPlayerPollStop()
+                root.schedulePlayerPolls()
             }
         }
     }
-    Timer { interval: Config.playerUpdateInterval; running: Settings.loaded && Settings.player; repeat: true; triggeredOnStart: true; onTriggered: if (Settings.player && !proc.running) proc.running = true }
+    Timer {
+        interval: Config.playerUpdateInterval
+        running: !root.shuttingDown && Settings.loaded && Settings.player
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            if (!root.shuttingDown && Settings.loaded && Settings.player) {
+                root.playerPollPending = true
+                root.schedulePlayerPolls()
+            }
+        }
+    }
 
     Process {
         id: dashboardPlayersProc
+        property int requestGeneration: -1
         command: {
             var args = [Quickshell.shellDir + "/scripts/player", "--all", "--priority"]
             var priority = Config.playerPriority || []
@@ -272,57 +378,126 @@ Primitives.ModuleFrame {
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.shuttingDown) {
+                    dashboardPlayersProc.running = false
+                    return
+                }
                 try {
-                    if (root.dashboardMediaActive && Settings.player)
+                    if (dashboardPlayersProc.requestGeneration === root.dashboardPollGeneration
+                            && root.dashboardMediaActive && Settings.loaded && Settings.player)
                         root.setDashboardPlayers(JSON.parse(this.text))
                 } catch (e) {
                     // Retain the previous usable snapshot if a backend emits
                     // malformed output during a transient service transition.
                 }
                 dashboardPlayersProc.running = false
+                root.finishDashboardPollStop()
+                root.schedulePlayerPolls()
             }
         }
     }
     Timer {
         interval: Math.max(1600, Number(Config.playerUpdateInterval || 1000) * 2)
-        running: Settings.loaded && Settings.player && root.dashboardMediaActive
+        running: !root.shuttingDown && Settings.loaded && Settings.player && root.dashboardMediaActive
         repeat: true
         triggeredOnStart: true
-        onTriggered: if (Settings.player && root.dashboardMediaActive && !dashboardPlayersProc.running)
-                         dashboardPlayersProc.running = true
+        onTriggered: {
+            if (!root.shuttingDown && Settings.loaded && Settings.player && root.dashboardMediaActive) {
+                root.dashboardPollPending = true
+                root.schedulePlayerPolls()
+            }
+        }
     }
     onDashboardMediaActiveChanged: {
+        if (root.shuttingDown)
+            return
         if (!root.dashboardMediaActive) {
+            root.dashboardPollGeneration += 1
+            root.dashboardPollPending = false
+            if (dashboardPlayersProc.running) {
+                root.dashboardPollStopPending = true
+                dashboardPlayersProc.running = false
+            }
             root.dashboardPlayers = []
             root.dashboardSelectedBackend = ""
             root.dashboardSelectedSnapshot = null
             root.dashboardSelectedMissingPolls = 0
-        } else if (Settings.player && !dashboardPlayersProc.running) {
-            dashboardPlayersProc.running = true
+        } else if (Settings.loaded && Settings.player) {
+            root.dashboardPollPending = true
+            root.schedulePlayerPolls()
         }
     }
 
     Connections {
         target: Settings
         function onPlayerChanged() {
-            if (Settings.player && !proc.running) proc.running = true
-            else if (!Settings.player && proc.running) proc.running = false
+            if (root.shuttingDown)
+                return
             if (!Settings.player) {
+                root.playerPollGeneration += 1
+                root.dashboardPollGeneration += 1
+                root.playerPollPending = false
+                root.dashboardPollPending = false
+                if (proc.running) {
+                    root.playerPollStopPending = true
+                    proc.running = false
+                }
+                if (dashboardPlayersProc.running) {
+                    root.dashboardPollStopPending = true
+                    dashboardPlayersProc.running = false
+                }
                 root.mediaOsdSnapshotInitialized = false
                 root.mediaOsdTrackSignature = ""
                 root.dashboardPlayers = []
                 root.dashboardSelectedBackend = ""
                 root.dashboardSelectedSnapshot = null
                 root.dashboardSelectedMissingPolls = 0
-            } else if (root.dashboardMediaActive && !dashboardPlayersProc.running) {
-                dashboardPlayersProc.running = true
+            } else if (Settings.loaded) {
+                root.playerPollPending = true
+                if (root.dashboardMediaActive)
+                    root.dashboardPollPending = true
+                root.schedulePlayerPolls()
             }
         }
         function onLoadedChanged() {
-            if (Settings.loaded && Settings.player && !proc.running) proc.running = true
-            if (Settings.loaded && Settings.player && root.dashboardMediaActive && !dashboardPlayersProc.running)
-                dashboardPlayersProc.running = true
+            if (root.shuttingDown)
+                return
+            if (!Settings.loaded) {
+                root.playerPollGeneration += 1
+                root.dashboardPollGeneration += 1
+                root.playerPollPending = false
+                root.dashboardPollPending = false
+                if (proc.running) {
+                    root.playerPollStopPending = true
+                    proc.running = false
+                }
+                if (dashboardPlayersProc.running) {
+                    root.dashboardPollStopPending = true
+                    dashboardPlayersProc.running = false
+                }
+                return
+            }
+            if (Settings.player) {
+                root.playerPollPending = true
+                if (root.dashboardMediaActive)
+                    root.dashboardPollPending = true
+                root.schedulePlayerPolls()
+            }
         }
+    }
+
+    Component.onDestruction: {
+        root.shuttingDown = true
+        root.playerPollGeneration += 1
+        root.dashboardPollGeneration += 1
+        root.playerPollPending = false
+        root.dashboardPollPending = false
+        root.playerPollStopPending = false
+        root.dashboardPollStopPending = false
+        if (proc.running)
+            proc.running = false
+        if (dashboardPlayersProc.running)
+            dashboardPlayersProc.running = false
     }
 
     Image {
@@ -369,7 +544,7 @@ Primitives.ModuleFrame {
     }
 
     Repeater {
-        model: root.silenceOutlineOffsets
+        model: (Config.textStyleOutlineSettings || ({})).playerFont ? [] : root.silenceOutlineOffsets
         delegate: Text {
             z: 0
             x: silenceText.x + modelData.x
@@ -383,6 +558,8 @@ Primitives.ModuleFrame {
             fontSizeMode: silenceText.needsMultiline ? Text.FixedSize : Text.HorizontalFit
             minimumPixelSize: root.effectivePlayerSilenceLongFontSize
             maximumLineCount: silenceText.needsMultiline ? 3 : 1
+            lineHeight: silenceText.needsMultiline ? root.silenceTextLineHeight : 1
+            lineHeightMode: Text.ProportionalHeight
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             wrapMode: silenceText.needsMultiline ? Text.Wrap : Text.NoWrap
@@ -392,18 +569,23 @@ Primitives.ModuleFrame {
 
     // With no cover/track information, keep "silence" exactly in the
     // center of the player rather than inheriting the metadata layout.
-    Text {
+    Primitives.StyledText {
+                       styleId: "playerFont"
         id: silenceText
         property bool needsMultiline: text.length > 0 && silenceMetrics.advanceWidth > width
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.verticalCenter: parent.verticalCenter
+        anchors.horizontalCenterOffset: root.effectivePlayerSilenceX
+        anchors.verticalCenterOffset: root.effectivePlayerSilenceY
         width: root.effectivePlayerSilenceWidth
         maximumLineCount: needsMultiline ? 3 : 1
+        lineHeight: needsMultiline ? root.silenceTextLineHeight : 1
+        lineHeightMode: Text.ProportionalHeight
         // A stale/unreadable path used to suppress the fallback text even when
         // QtQuick could not load the cover. Use the actual Image status too.
         text: (!root.player.image || root.player.image.endsWith("/assets/1px.png") || root.player.image.endsWith("/album_cover.png") || coverImage.status === Image.Error || coverImage.status === Image.Null)
               ? (root.player.player ? (root.player.text || Config.playerSilenceText) : Config.playerSilenceText) : ""
-        color: Config.text
+        color: String(Config.playerSilenceColor || "").trim().length > 0 ? Config.playerSilenceColor : Config.text
         font.family: Config.playerFont
         font.pixelSize: Config.uiFontSize(needsMultiline ? root.effectivePlayerSilenceLongFontSize : root.effectivePlayerSilenceFontSize)
         fontSizeMode: needsMultiline ? Text.FixedSize : Text.HorizontalFit
@@ -428,8 +610,8 @@ Primitives.ModuleFrame {
     readonly property real playerMetadataMaxHeight: Math.max(0, root.effectivePlayerMetaFontSize)
                                                     + 2 * Math.max(0, root.effectivePlayerMetaSecondaryFontSize)
                                                     + 2 * playerMetadataSpacing
-    // Text glyphs (especially font descenders and Text.Outline) can paint a few
-    // pixels below their nominal item height. Keep a small trailing clip buffer
+    // Text glyphs and configurable outline copies can paint a few pixels
+    // below their nominal item height. Keep a small trailing clip buffer
     // so the last metadata row is not cut while preserving its original baseline.
     readonly property real playerMetadataClipSafety: 3
     property bool playerMetadataExpanding: true
@@ -444,13 +626,13 @@ Primitives.ModuleFrame {
         clip: true
         visible: root.playerMetadataTargetHeight > 0 || normalizedProgress > 0.001
         fromGeometry: Qt.rect(
-            root.effectivePlayerMetadataXPadding,
-            parent.height - root.effectivePlayerMetadataY,
+            root.effectivePlayerMetadataXPadding + root.effectivePlayerMetaX,
+            parent.height - root.effectivePlayerMetadataY + root.effectivePlayerMetaY,
             Math.max(0, parent.width - root.effectivePlayerMetadataXPadding * 2),
             0)
         toGeometry: Qt.rect(
-            root.effectivePlayerMetadataXPadding,
-            parent.height - root.effectivePlayerMetadataY - root.playerMetadataMaxHeight,
+            root.effectivePlayerMetadataXPadding + root.effectivePlayerMetaX,
+            parent.height - root.effectivePlayerMetadataY + root.effectivePlayerMetaY - root.playerMetadataMaxHeight,
             Math.max(0, parent.width - root.effectivePlayerMetadataXPadding * 2),
             root.playerMetadataMaxHeight + root.playerMetadataClipSafety)
         progress: root.playerMetadataMaxHeight > 0 ? root.playerMetadataTargetHeight / root.playerMetadataMaxHeight : 0
@@ -463,64 +645,84 @@ Primitives.ModuleFrame {
             anchors.fill: parent
             spacing: root.playerMetadataSpacing
 
-            Text {
+            Primitives.OutlinedText {
+                styleId: "playerMetaFont"
                 visible: !!root.player.first_line
                 width: parent.width
                 height: root.effectivePlayerMetaFontSize
                 text: root.player.first_line || ""
-                color: Config.text
-                font.family: Config.playerMetaFont
-                font.pixelSize: Config.uiFontSize(root.effectivePlayerMetaFontSize)
-                font.bold: Config.playerBoldArtist || !!root.player.first_line
+                textColor: String(Config.playerMetaColor || "").trim().length > 0 ? Config.playerMetaColor : Config.text
+                fontFamily: Config.playerMetaFont
+                fontPixelSize: Config.uiFontSize(root.effectivePlayerMetaFontSize)
+                fontBold: Config.playerBoldArtist || !!root.player.first_line
                 elide: Text.ElideRight
-                style: Config.playerTextOutlineEnabled ? Text.Outline : Text.Normal
-                styleColor: Config.playerTextOutlineColor
+                outlineEnabled: Config.playerTextOutlineEnabled
+                outlineColor: Config.playerTextOutlineColor
+                outlineWidth: Config.playerTextOutlineWidth
             }
-            Text {
+            Primitives.OutlinedText {
+                styleId: "playerMetaFont"
                 visible: !!root.player.second_line
                 width: parent.width
                 height: root.effectivePlayerMetaSecondaryFontSize
                 text: root.player.second_line || ""
-                color: Config.text
-                font.family: Config.playerMetaFont
-                font.pixelSize: Config.uiFontSize(root.effectivePlayerMetaSecondaryFontSize)
+                textColor: String(Config.playerMetaColor || "").trim().length > 0 ? Config.playerMetaColor : Config.text
+                fontFamily: Config.playerMetaFont
+                fontPixelSize: Config.uiFontSize(root.effectivePlayerMetaSecondaryFontSize)
                 elide: Text.ElideRight
-                style: Config.playerTextOutlineEnabled ? Text.Outline : Text.Normal
-                styleColor: Config.playerTextOutlineColor
+                outlineEnabled: Config.playerTextOutlineEnabled
+                outlineColor: Config.playerTextOutlineColor
+                outlineWidth: Config.playerTextOutlineWidth
             }
-            Text {
+            Primitives.OutlinedText {
+                styleId: "playerMetaFont"
                 visible: !!root.player.third_line
                 width: parent.width
                 height: root.effectivePlayerMetaSecondaryFontSize
                 text: root.player.third_line || ""
-                color: Config.text
-                font.family: Config.playerMetaFont
-                font.pixelSize: Config.uiFontSize(root.effectivePlayerMetaSecondaryFontSize)
+                textColor: String(Config.playerMetaColor || "").trim().length > 0 ? Config.playerMetaColor : Config.text
+                fontFamily: Config.playerMetaFont
+                fontPixelSize: Config.uiFontSize(root.effectivePlayerMetaSecondaryFontSize)
                 elide: Text.ElideRight
-                style: Config.playerTextOutlineEnabled ? Text.Outline : Text.Normal
-                styleColor: Config.playerTextOutlineColor
+                outlineEnabled: Config.playerTextOutlineEnabled
+                outlineColor: Config.playerTextOutlineColor
+                outlineWidth: Config.playerTextOutlineWidth
             }
         }
     }
     Text {
         id: pauseButton
-        x: root.effectivePlayerControlTopMargin; y: root.effectivePlayerControlTopMargin + (root.player.status === "\uF04C" ? root.effectivePlayerPlayingIconY : root.effectivePlayerPausedIconY); width: (root.player.status === "\uF04C" ? root.effectivePlayerPlayingIconSize : root.effectivePlayerPausedIconSize) + 2; height: (root.player.status === "\uF04C" ? root.effectivePlayerPlayingIconSize : root.effectivePlayerPausedIconSize) + 2
-        text: root.player.status === "\uF04C" ? Config.playerPlayingIcon : (root.player.status === "\uF04B" ? Config.playerPausedIcon : (root.player.status || ""))
-        color: Config.text
-        font.pixelSize: Config.uiFontSize(root.player.status === "\uF04C" ? root.effectivePlayerPlayingIconSize : root.effectivePlayerPausedIconSize)
+        readonly property bool showingPlayingIcon: root.player.status === "\uF04C"
+        readonly property bool showingPausedIcon: root.player.status === "\uF04B"
+        x: root.effectivePlayerControlTopMargin + (showingPlayingIcon ? root.effectivePlayerPlayingIconX : (showingPausedIcon ? root.effectivePlayerPausedIconX : 0))
+        y: root.effectivePlayerControlTopMargin + (showingPlayingIcon ? root.effectivePlayerPlayingIconY : root.effectivePlayerPausedIconY)
+        width: (showingPlayingIcon ? root.effectivePlayerPlayingIconSize : root.effectivePlayerPausedIconSize) + 2
+        height: width
+        visible: showingPlayingIcon ? Config.playerPlayingIconEnabled
+            : showingPausedIcon ? Config.playerPausedIconEnabled : true
+        text: showingPlayingIcon ? Config.playerPlayingIcon : (showingPausedIcon ? Config.playerPausedIcon : (root.player.status || ""))
+        color: showingPlayingIcon
+            ? (String(Config.playerPlayingIconColor || "").trim().length > 0 ? Config.playerPlayingIconColor : Config.text)
+            : showingPausedIcon
+                ? (String(Config.playerPausedIconColor || "").trim().length > 0 ? Config.playerPausedIconColor : Config.text)
+                : Config.text
+        font.pixelSize: Config.uiFontSize(showingPlayingIcon ? root.effectivePlayerPlayingIconSize : root.effectivePlayerPausedIconSize)
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
     }
-    Text {
+    Primitives.OutlinedText {
+        styleId: "playerTimeFont"
         x: 0; y: root.effectivePlayerControlTopMargin + root.effectivePlayerTimeY
-        width: parent.width - root.effectivePlayerTimeRightPadding
+        width: parent.width
         horizontalAlignment: Text.AlignRight
         text: root.player.timeleft || ""
-        color: Config.text
-        font.family: Config.playerTimeFont
-        font.pixelSize: Config.uiFontSize(root.effectivePlayerTimeFontSize)
-        style: Config.playerTextOutlineEnabled ? Text.Outline : Text.Normal
-        styleColor: Config.playerTextOutlineColor
+        textColor: String(Config.playerTimeColor || "").trim().length > 0 ? Config.playerTimeColor : Config.text
+        transform: Translate { x: root.effectivePlayerTimeX }
+        fontFamily: Config.playerTimeFont
+        fontPixelSize: Config.uiFontSize(root.effectivePlayerTimeFontSize)
+        outlineEnabled: Config.playerTextOutlineEnabled
+        outlineColor: Config.playerTextOutlineColor
+        outlineWidth: Config.playerTextOutlineWidth
     }
 
     MouseArea {
@@ -538,34 +740,34 @@ Primitives.ModuleFrame {
     property bool playerNextMorphInitialized: false
     property real playerNextMorphProgress: 0
 
-    onPlayerNextSupportedChanged: {
+    onPlayerNextControlVisibleChanged: {
         if (playerNextMorphInitialized)
-            playerNextMorphProgress = playerNextSupported ? 1 : 0
+            playerNextMorphProgress = playerNextControlVisible ? 1 : 0
     }
 
     Component.onCompleted: Qt.callLater(function() {
         root.playerNextMorphInitialized = true
-        root.playerNextMorphProgress = root.playerNextSupported ? 1 : 0
+        root.playerNextMorphProgress = root.playerNextControlVisible ? 1 : 0
     })
 
     Primitives.MorphGeometry {
         id: playerNextMorph
         fromGeometry: Qt.rect(
-            root.effectivePlayerControlTopMargin + Math.max(root.effectivePlayerPlayingIconSize, root.effectivePlayerPausedIconSize) + root.effectivePlayerControlGap + 1,
+            root.effectivePlayerControlTopMargin + Math.max(root.effectivePlayerPlayingIconSize, root.effectivePlayerPausedIconSize) + root.effectivePlayerControlGap + root.effectivePlayerNextIconX + 1,
             root.effectivePlayerControlTopMargin + root.effectivePlayerNextIconY + 1,
             Math.max(0, root.effectivePlayerNextIconSize),
             Math.max(0, root.effectivePlayerNextIconSize))
         toGeometry: Qt.rect(
-            root.effectivePlayerControlTopMargin + Math.max(root.effectivePlayerPlayingIconSize, root.effectivePlayerPausedIconSize) + root.effectivePlayerControlGap,
+            root.effectivePlayerControlTopMargin + Math.max(root.effectivePlayerPlayingIconSize, root.effectivePlayerPausedIconSize) + root.effectivePlayerControlGap + root.effectivePlayerNextIconX,
             root.effectivePlayerControlTopMargin + root.effectivePlayerNextIconY,
             root.effectivePlayerNextIconSize + 2,
             root.effectivePlayerNextIconSize + 2)
         progress: root.playerNextMorphProgress
-        visible: root.playerNextSupported || normalizedProgress > 0.001
+        visible: root.playerNextControlVisible || normalizedProgress > 0.001
         animationDuration: Config.animationDurationForProfile(Config.animationPlayerMorphEnabled, Config.animationPlayerMorphProfile, Config.animationPlayerMorphDuration, "appearance")
         animationProfile: Config.animationPlayerMorphProfile
-        animationPhase: root.playerNextSupported ? "enter" : "exit"
-        animationEasing: Config.animationEasingType(Config.animationPlayerMorphProfile, root.playerNextSupported ? "enter" : "exit")
+        animationPhase: root.playerNextControlVisible ? "enter" : "exit"
+        animationEasing: Config.animationEasingType(Config.animationPlayerMorphProfile, root.playerNextControlVisible ? "enter" : "exit")
 
         Primitives.HoverIconButton {
             anchors.fill: parent
@@ -575,11 +777,11 @@ Primitives.ModuleFrame {
             iconText: Config.playerNextIcon
             accessibleName: "Следующий трек"
             iconSize: root.effectivePlayerNextIconSize
-            baseColor: Config.text
+            baseColor: String(Config.playerNextIconColor || "").trim().length > 0 ? Config.playerNextIconColor : Config.text
             iconFontFamily: Config.font
             hoverMode: "none"
             cursorShape: Qt.PointingHandCursor
-            interactionEnabled: root.playerNextSupported
+            interactionEnabled: root.playerNextControlVisible
             // Next is supported only by backends with an implemented next action.
             onClicked: Quickshell.execDetached([Quickshell.shellDir + "/scripts/player_pausing", "next", root.player.player || ""])
         }

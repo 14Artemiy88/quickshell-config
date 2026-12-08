@@ -1,5 +1,6 @@
 import QtQuick
 import "../.."
+import "../primitives" as Primitives
 
 // Album grouping header shared by normal queue rows and the sticky overlay.
 // State and actions are delegated to the owning Mopidy controller.
@@ -16,13 +17,15 @@ Rectangle {
     radius: Config.mopidyAlbumSeparator === "frame" || controller.hoverBorderWidth(albumHovered) > 0
         ? Config.scaledCornerRadius(3) : 0
 
-    Text {
+    Primitives.StyledText {
+                       styleId: "mopidyAlbumFont"
         id: albumTitleText
-        x: 5
+        x: 5 + Config.mopidyAlbumX
+        anchors.verticalCenterOffset: Config.mopidyAlbumY
         width: Math.min(implicitWidth, Math.max(0, parent.width - albumDurationText.implicitWidth - (Config.mopidyAlbumSeparator === "none" ? 5 : 20)))
         anchors.verticalCenter: parent.verticalCenter
         text: itemData ? ((itemData.albumYear ? itemData.albumYear + " - " : "") + (itemData.album || "")) : ""
-        color: controller.hoverTextColor(albumHovered, Config.accent)
+        color: String(Config.mopidyAlbumColor || "").trim().length > 0 ? Config.mopidyAlbumColor : controller.hoverTextColor(albumHovered, Config.accent)
         font.family: Config.mopidyAlbumFont
         font.pixelSize: Config.uiFontSize(controller.mopidyFontSize(Config.mopidyAlbumFontSize))
         font.bold: Config.mopidyAlbumBold
@@ -48,15 +51,17 @@ Rectangle {
         opacity: 0.65
     }
 
-    Text {
+    Primitives.StyledText {
+                       styleId: "mopidyDurationFont"
         id: albumDurationText
         width: 60
         anchors.right: parent.right
         anchors.rightMargin: 1
         anchors.verticalCenter: parent.verticalCenter
         text: controller.formatDuration(controller.albumDisplayDuration(itemData), controller.albumShowsRemainingTime(itemData))
-        color: controller.hoverTextColor(albumHovered, Config.accent)
+        color: String(Config.mopidyDurationColor || "").trim().length > 0 ? Config.mopidyDurationColor : controller.hoverTextColor(albumHovered, Config.accent)
         font.family: Config.mopidyDurationFont
+        transform: Translate { x: Config.mopidyDurationX; y: Config.mopidyDurationY }
         font.pixelSize: Config.uiFontSize(controller.mopidyFontSize(Config.mopidyDurationFontSize))
         font.bold: Config.mopidyAlbumBold
         horizontalAlignment: Text.AlignRight

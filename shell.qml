@@ -10,6 +10,7 @@ import "components/primitives" as Primitives
 import "components/notifications" as NotificationComponents
 import "components/osd"
 import "components/hotkeys"
+import "js/timer/TimerFinishedNotification.js" as TimerFinishedNotification
 
 ShellRoot {
     id: shell
@@ -24,18 +25,66 @@ ShellRoot {
     Clock { id: clock; active: Settings.loaded && (Settings.time || shell.dashboardVisible || ((shell.calendarVisible || Config.calendarAlwaysVisible) && Settings.calendar)) }
     SystemMonitor { id: monitor }
     SystemOsd { id: systemOsd }
-    // Keep the NotificationServer QML bridge alive for the whole shell session.
-    // Quickshell 0.3.1 backs it with a process-wide C++ singleton that keeps
-    // org.freedesktop.Notifications registered even if this Loader is destroyed.
-    // Settings.notifications therefore gates receipt/presentation inside the
-    // component; it cannot hand the D-Bus name to another daemon at runtime.
+    // NotificationServer is backed by a process-wide C++ singleton. Do not
+    // construct it until the user session bus has answered a real method call:
+    // creating it before D-Bus is ready can leave its internal name watcher
+    // uninitialized for the rest of this process.
+    property bool notificationSessionBusReady: false
+    property bool notificationBusProbeToolWarningShown: false
+
+    Process {
+        id: notificationSessionBusProbe
+        command: [Quickshell.shellDir + "/scripts/check_session_bus"]
+        running: false
+        stdout: StdioCollector {}
+        stderr: StdioCollector {}
+        onExited: function(exitCode) {
+            if (exitCode === 0) {
+                shell.notificationSessionBusReady = true
+                console.info("NotificationServer: session D-Bus is ready")
+                return
+            }
+            if (exitCode === 127 && !shell.notificationBusProbeToolWarningShown) {
+                shell.notificationBusProbeToolWarningShown = true
+                console.warn("NotificationServer: waiting for dbus-send or busctl to probe the session bus")
+            }
+        }
+    }
+
+    Timer {
+        id: notificationSessionBusRetryTimer
+        interval: 1000
+        repeat: true
+        running: Settings.loaded && !shell.notificationSessionBusReady
+        triggeredOnStart: true
+        onTriggered: {
+            if (!shell.notificationSessionBusReady && !notificationSessionBusProbe.running)
+                notificationSessionBusProbe.running = true
+        }
+    }
+
+    // Keep the bridge loaded after initialization even if the Notifications
+    // module toggle is off. Destroying this Loader would not release the
+    // process-wide D-Bus name; the toggle only gates UI-side acceptance and
+    // cannot hand the D-Bus name to another daemon at runtime.
     Loader {
         id: notificationsModuleLoader
-        active: Settings.loaded
+        active: Settings.loaded && shell.notificationSessionBusReady
         sourceComponent: Component { NotificationComponents.Notifications {} }
         onLoaded: {
             item.layoutEditor = moduleLayoutEditorWindow
             item.layoutEditMode = shell.layoutEditMode
+            // NotificationServer is a process-wide singleton. If its session
+            // D-Bus connection is lost and another owner takes the name, only
+            // a full Quickshell process restart can recreate the server.
+            Quickshell.execDetached([
+                Quickshell.shellDir + "/scripts/notification-server-watchdog",
+                String(Quickshell.processId)
+            ])
+        }
+        onStatusChanged: {
+            if (status === Loader.Error)
+                console.warn("NotificationServer bridge failed to load; inspect the Quickshell log for QML errors.")
         }
     }
     Connections {
@@ -52,6 +101,7 @@ ShellRoot {
     }
     property bool calendarVisible: false
     property bool dashboardVisible: false
+    property bool powerWindowVisible: false
     property bool mopidyVisible: false
     property bool settingsVisible: false
     property bool layoutEditMode: false
@@ -68,8 +118,42 @@ ShellRoot {
         }
     }
 
+    function hideLauncherSurface() {
+        pendingLauncherMode = ""
+        if (launcherLoader.status === Loader.Ready && launcherLoader.item && launcherLoader.item.launcherOpen)
+            launcherLoader.item.hideLauncher()
+    }
+
+    function showSettings() {
+        hideLauncherSurface()
+        dashboardVisible = false
+        powerWindowVisible = false
+        settingsVisible = true
+    }
+
+    function toggleSettings() {
+        if (settingsVisible) {
+            settingsVisible = false
+            return
+        }
+        showSettings()
+    }
+
+    function showDashboard() {
+        if (!Settings.dashboard) return
+        hideLauncherSurface()
+        // Keep Settings open underneath Dashboard. The settings layer is
+        // lowered while the overlay is active and restored when it closes.
+        powerWindowVisible = false
+        dashboardVisible = true
+    }
+
     function showLauncherMode(modeName) {
         if (!Config.launcherEnabled) return
+        // Settings remains open while Launcher is shown; its layer is lowered
+        // temporarily so the launcher can receive pointer and keyboard input.
+        dashboardVisible = false
+        powerWindowVisible = false
         pendingLauncherMode = String(modeName || "apps")
         if (launcherLoader.status === Loader.Ready && launcherLoader.item) {
             const requestedMode = pendingLauncherMode
@@ -82,11 +166,26 @@ ShellRoot {
 
     function toggleLauncher() {
         if (!Config.launcherEnabled) return
-        if (launcherLoader.status === Loader.Ready && launcherLoader.item && launcherLoader.item.visible) {
+        if (launcherLoader.status === Loader.Ready && launcherLoader.item && launcherLoader.item.launcherOpen) {
             launcherLoader.item.hideLauncher()
             return
         }
         showLauncherMode("default")
+    }
+
+    function showPowerWindow() {
+        if (layoutEditMode || settingsMoveMode) return
+        hideLauncherSurface()
+        dashboardVisible = false
+        powerWindowVisible = true
+    }
+
+    function togglePowerWindow() {
+        if (powerWindowVisible) {
+            powerWindowVisible = false
+            return
+        }
+        showPowerWindow()
     }
 
     Connections {
@@ -210,7 +309,7 @@ ShellRoot {
 
     Connections {
         target: launcherLoader.status === Loader.Ready ? launcherLoader.item : null
-        function onDashboardRequested() { if (Settings.dashboard) shell.dashboardVisible = true }
+        function onDashboardRequested() { shell.showDashboard() }
     }
 
     IpcHandler {
@@ -228,15 +327,23 @@ ShellRoot {
     }
 
     IpcHandler {
+        target: "power"
+        function toggle(): void { shell.togglePowerWindow() }
+        function show(): void { shell.showPowerWindow() }
+        function hide(): void { shell.powerWindowVisible = false }
+    }
+
+    IpcHandler {
         target: "dashboard"
 
         function toggle(): void {
-            if (Settings.dashboard)
-                shell.dashboardVisible = !shell.dashboardVisible
+            if (Settings.dashboard) {
+                if (shell.dashboardVisible) shell.dashboardVisible = false
+                else shell.showDashboard()
+            }
         }
         function show(): void {
-            if (Settings.dashboard)
-                shell.dashboardVisible = true
+            if (Settings.dashboard) shell.showDashboard()
         }
         function hide(): void { shell.dashboardVisible = false }
     }
@@ -256,7 +363,7 @@ ShellRoot {
         notificationHistoryLimit: Config.notificationsHistoryLimit
         notificationHistoryRetentionDays: Config.notificationsHistoryRetentionDays
         onCloseRequested: shell.dashboardVisible = false
-        onSettingsRequested: shell.settingsVisible = true
+        onSettingsRequested: shell.showSettings()
         onHistoryRequested: {
             if (notificationsModuleLoader.item) notificationsModuleLoader.item.markNotificationHistoryRead()
             dashboardPanel.historyViewActive = true
@@ -270,6 +377,13 @@ ShellRoot {
         onHistoryGroupDeleteRequested: function(appGroup) {
             if (notificationsModuleLoader.item) notificationsModuleLoader.item.removeNotificationHistoryGroup(appGroup)
         }
+    }
+
+    PowerWindow {
+        id: powerWindow
+        open: shell.powerWindowVisible
+        closeSequence: hotkeyManager.sequenceFor("powerWindow.close")
+        onCloseRequested: shell.powerWindowVisible = false
     }
 
     IpcHandler {
@@ -297,6 +411,36 @@ ShellRoot {
     property string timerFinishedComment: ""
     property string timerFinishedTitle: ""
     property string timerFinishedColor: Config.text
+    property var timerFinishedPopupQueue: []
+
+    function showTimerFinishedPopup(entry) {
+        if (!entry) return
+        shell.timerFinishedComment = String(entry.comment || "")
+        shell.timerFinishedTitle = String(entry.title || "Время вышло")
+        shell.timerFinishedColor = String(entry.color || Config.text)
+        shell.timerFinishedVisible = true
+        focusedOutputProcess.running = true
+    }
+
+    function enqueueTimerFinishedPopup(file, comment, color, timerText, deliveryMode) {
+        var entry = TimerFinishedNotification.createPopupEntry(file, comment, color, timerText, deliveryMode)
+        if (!entry) return
+        if (shell.timerFinishedVisible) {
+            shell.timerFinishedPopupQueue = TimerFinishedNotification.enqueuePopup(shell.timerFinishedPopupQueue, entry)
+            return
+        }
+        shell.showTimerFinishedPopup(entry)
+    }
+
+    function dismissTimerFinishedPopup() {
+        var next = TimerFinishedNotification.dequeuePopup(shell.timerFinishedPopupQueue)
+        shell.timerFinishedPopupQueue = next.queue
+        if (next.entry) {
+            shell.showTimerFinishedPopup(next.entry)
+            return
+        }
+        shell.timerFinishedVisible = false
+    }
     readonly property string timerFinishedImageSource: {
         var p = String(Config.timerFinishedImagePath || "").trim()
         if (p === "") return ""
@@ -308,7 +452,7 @@ ShellRoot {
     property var focusedOutputScreen: Quickshell.screens[0]
 
     WidgetWindow { visible: Settings.time; moduleName: "time"; layoutEditMode: shell.layoutEditMode; layoutEditor: moduleLayoutEditorWindow; offsetX: Settings.geometryForLayout("time")[0]; offsetY: Settings.geometryForLayout("time")[1]; contentWidth: Settings.geometry.time[2]; contentHeight: Settings.geometry.time[3]
-        TimeWidget { anchors.fill: parent; clock: clock; onCalendarRequested: shell.calendarVisible = !shell.calendarVisible; onSettingsRequested: shell.settingsVisible = !shell.settingsVisible }
+        TimeWidget { anchors.fill: parent; clock: clock; onCalendarRequested: shell.calendarVisible = !shell.calendarVisible; onSettingsToggleRequested: shell.toggleSettings() }
 }
     WidgetWindow {
         layoutEditor: moduleLayoutEditorWindow
@@ -388,7 +532,7 @@ ShellRoot {
             weather: weatherLoader.item ? weatherLoader.item.now : ({})
             weatherService: weatherLoader.item
             onSettingsRequested: {
-                shell.settingsVisible = true
+                shell.showSettings()
                 settingsWidget.openWeatherSettings()
             }
         }
@@ -574,7 +718,7 @@ ShellRoot {
 
                 Keys.onPressed: function(event) {
                     if (event.key === Qt.Key_Space) {
-                        shell.timerFinishedVisible = false
+                        shell.dismissTimerFinishedPopup()
                         event.accepted = true
                     }
                 }
@@ -595,15 +739,19 @@ ShellRoot {
                     asynchronous: true
                 }
 
-                Text {
+                Primitives.StyledText {
+                    styleId: "timerFinishedTitleFont"
                     id: timerFinishedImageTitle
                     visible: timerFinishedCard.imageMode
                     x: Config.timerFinishedImageMargin
                     y: Config.timerFinishedImageMargin
                     width: parent.width - Config.timerFinishedImageMargin * 2
+                    transform: Translate { x: Config.timerFinishedTitleTextX; y: Config.timerFinishedTitleTextY }
                     height: Math.max(24, Config.timerFinishedTitleFontSize + 4)
                     text: shell.timerFinishedTitle || "Время вышло"
-                    color: Config.timerFinishedTitleUsesTimerColor ? shell.timerFinishedColor : Config.timerFinishedTitleColor
+                    color: String(Config.timerFinishedTitleTextColor || "").trim().length > 0
+                        ? Config.timerFinishedTitleTextColor
+                        : shell.timerFinishedColor
                     font.family: Config.timerFinishedTitleFont
                     font.pixelSize: Config.uiFontSize(Config.timerFinishedTitleFontSize)
                     horizontalAlignment: Config.timerFinishedTitleAlignment === 0
@@ -652,7 +800,7 @@ ShellRoot {
 
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: shell.timerFinishedVisible = false
+                    onClicked: shell.dismissTimerFinishedPopup()
                 }
             }
         }
@@ -683,11 +831,19 @@ ShellRoot {
     Connections {
         target: timerWidget
         function onTimerFinished(file, comment, color, timerText) {
-            shell.timerFinishedComment = comment
-            shell.timerFinishedTitle = String(comment || timerText || "Время вышло")
-            shell.timerFinishedColor = color || Config.text
-            shell.timerFinishedVisible = true
-            focusedOutputProcess.running = true
+            // Sample the setting at the completion transition. Already queued
+            // popups and already sent system notifications are not rerouted by
+            // a later settings change.
+            var delivery = TimerFinishedNotification.resolveCompletionDelivery(Config.timerFinishedNotificationMode)
+            var notificationBody = TimerFinishedNotification.notificationBody(comment, timerText)
+            if (delivery.system) {
+                // Use the same freedesktop notification path as Launcher. This
+                // allows the existing Notifications module to apply DND,
+                // history and presentation policy without a second UI stack.
+                Quickshell.execDetached(TimerFinishedNotification.systemNotificationCommand(notificationBody))
+            }
+            if (delivery.popup)
+                shell.enqueueTimerFinishedPopup(file, comment, color, timerText, delivery.mode)
         }
         function onSelectedFileChanged() {
             if (timerWidget.selectedFile !== "") {
@@ -917,7 +1073,11 @@ ShellRoot {
         settingsDragMode: shell.settingsMoveMode
         layoutEditMode: shell.settingsMoveMode
         layoutEditor: layoutEditorWindow
-        normalWlrLayer: WlrLayer.Overlay
+        // Settings stays visible while Launcher or Dashboard is opened, but
+        // must sit below the active overlay so it cannot intercept its input.
+        normalWlrLayer: (shell.dashboardVisible || shell.powerWindowVisible) ? WlrLayer.Top
+            : (launcherLoader.status === Loader.Ready && launcherLoader.item && launcherLoader.item.visible
+                ? WlrLayer.Bottom : WlrLayer.Overlay)
         editWlrLayer: WlrLayer.Overlay
         // Keep the transparent overlay surface alive to avoid compositor-owned
         // fade-in/out animations; an empty mask passes all input through while
@@ -934,6 +1094,24 @@ ShellRoot {
         contentWidth: Settings.settingsGeometry[2]
         contentHeight: Settings.settingsGeometry[3]
         bottomLayer: false
+        // Keep the close binding inside the Settings window's own shortcut
+        // scope. The shell-level manager still owns dispatch, but an
+        // ApplicationShortcut attached to the invisible ShellRoot may not
+        // receive Escape consistently while a child control owns focus.
+        Shortcut {
+            sequence: hotkeyManager.sequenceFor("settings.close")
+            context: Qt.WindowShortcut
+            enabled: hotkeyManager.sequenceFor("settings.close").length > 0
+                && hotkeyManager.inSettingsCloseContext()
+            onActivated: hotkeyManager.activate("settings.close")
+        }
+        Shortcut {
+            sequence: "Ctrl+F"
+            context: Qt.WindowShortcut
+            enabled: shell.settingsVisible && !settingsWidget.hotkeyCaptureActive
+            onActivated: settingsWidget.openSettingsSearch()
+        }
+
         Primitives.AnimatedVisibility {
             id: settingsVisibility
             anchors.fill: parent
@@ -944,8 +1122,10 @@ ShellRoot {
             duration: Config.animationSettingsVisibilityStyle === "none" ? 0 : Config.animationDuration(300, "appearance")
             SettingsWidget {
                 id: settingsWidget
-            settingsMoveMode: shell.settingsMoveMode
-            anchors.fill: parent
+                settingsMoveMode: shell.settingsMoveMode
+                settingsActive: shell.settingsVisible
+                profileDirtyMonitoringEnabled: shell.settingsVisible
+                anchors.fill: parent
             onCloseRequested: {
                 shell.settingsVisible = false
             }

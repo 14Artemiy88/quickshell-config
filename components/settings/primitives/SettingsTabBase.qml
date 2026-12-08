@@ -17,11 +17,29 @@ Item {
     // focus moves to the sidebar. Focus remains a separate keyboard indicator.
     property bool persistentSelectionHighlight: false
     property color persistentSelectedBackground: "transparent"
-    property color persistentSelectedTextColor: Config.accent
-    property color persistentSelectedBorderColor: Config.accent
+    property string persistentSelectionKind: "subtab"
+    property color persistentSelectedTextColor: root.persistentSelectionColor
+    property color persistentSelectedBorderColor: root.persistentSelectionColor
     readonly property bool persistentSelectionActive: root.persistentSelectionHighlight && root.selected
+    readonly property string persistentSelectionStyle: String(
+        root.persistentSelectionKind === "sidebar"
+            ? Config.settingsSidebarActiveTabStyle : Config.settingsSubTabActiveTabStyle)
+    readonly property color persistentSelectionColor: String(Config.settingsActiveTabColor || "").length > 0
+        ? Config.settingsActiveTabColor : Config.accent
+    // AARRGGBB alpha controls the background fill. Text, borders and underline
+    // keep the chosen RGB fully opaque so a translucent fill does not make labels
+    // or outlines hard to read. Theme-following keeps the historical 18% fill.
+    readonly property color persistentSelectionOpaqueColor: Qt.rgba(
+        root.persistentSelectionColor.r, root.persistentSelectionColor.g,
+        root.persistentSelectionColor.b, 1)
+    readonly property color persistentSelectionBackgroundColor: String(Config.settingsActiveTabColor || "").length > 0
+        ? root.persistentSelectionColor
+        : Qt.rgba(Config.accent.r, Config.accent.g, Config.accent.b, 0.18)
     readonly property color effectiveSelectedTextColor: root.persistentSelectionActive
-        ? root.persistentSelectedTextColor : root.selectedTextColor
+        ? ((root.persistentSelectionStyle === "border_text" || root.persistentSelectionStyle === "text")
+            ? root.persistentSelectionOpaqueColor
+            : (root.persistentSelectionStyle === "background" ? Config.text : root.selectedTextColor))
+        : root.selectedTextColor
     property color selectedBackground: "transparent"
     property color normalBackground: "transparent"
     property color selectedTextColor: Config.text
@@ -75,16 +93,20 @@ Item {
 
     readonly property real visualBorderWidth: root.activeFocus ? 1
         : (root.settingsSearchMatched ? Config.settingsSearchHighlightBorderWidth
-            : (Config.buttonBordersEnabled ? 1 : 0))
+            : (root.persistentSelectionActive
+                ? ((root.persistentSelectionStyle === "border" || root.persistentSelectionStyle === "border_text") ? 1 : 0)
+                : (Config.buttonBordersEnabled ? 1 : 0)))
 
-    // The selected fill sits inside the frame, but stays translucent so the
-    // active tab has roughly the same visual weight as a simple outlined tab.
+    // The selected fill sits inside the frame. A custom AARRGGBB color supplies
+    // its own alpha; theme-following uses the legacy subtle 18% fill by default.
     Rectangle {
         anchors.fill: parent
         anchors.margins: root.selected ? root.visualBorderWidth : 0
         radius: Math.max(0, Config.scaledCornerRadius(root.cornerRadius) - (root.selected ? root.visualBorderWidth : 0))
-        color: root.persistentSelectionActive ? root.persistentSelectedBackground
-            : (root.selected ? root.selectedBackground : root.normalBackground)
+        color: root.persistentSelectionActive && root.persistentSelectionStyle === "background"
+            ? root.persistentSelectionBackgroundColor
+            : (root.persistentSelectionActive ? root.persistentSelectedBackground
+                : (root.selected ? root.selectedBackground : root.normalBackground))
         border.width: 0
         antialiasing: true
     }
@@ -97,7 +119,9 @@ Item {
             : (root.hovered ? root.hoverBorderColor
                 : (root.settingsSearchMatched ? Config.settingsSearchHighlightColor
                     : (root.persistentSelectionActive
-                        ? root.persistentSelectedBorderColor : root.normalBorderColor)))
+                        ? ((root.persistentSelectionStyle === "border" || root.persistentSelectionStyle === "border_text")
+                            ? root.persistentSelectionOpaqueColor : "transparent")
+                        : root.normalBorderColor)))
         border.width: root.visualBorderWidth
         antialiasing: true
 
@@ -112,7 +136,7 @@ Item {
             color: root.selected ? root.effectiveSelectedTextColor : root.normalTextColor
             font.family: Config.settingsFontFamily
             font.pixelSize: Config.settingsUiSize(root.fontPixelSize)
-            font.bold: root.selected && root.boldWhenSelected
+            font.bold: root.selected && (root.boldWhenSelected || (root.persistentSelectionActive && root.persistentSelectionStyle === "text"))
             horizontalAlignment: root.leftAligned ? Text.AlignLeft : Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             wrapMode: Text.NoWrap
@@ -158,5 +182,16 @@ Item {
                 root.clicked()
             }
         }
+    }
+
+    Rectangle {
+        visible: root.persistentSelectionActive && root.persistentSelectionStyle === "underline"
+        x: 6
+        width: Math.max(0, parent.width - 12)
+        height: 2
+        y: parent.height - height
+        radius: height / 2
+        color: root.persistentSelectionOpaqueColor
+        antialiasing: true
     }
 }

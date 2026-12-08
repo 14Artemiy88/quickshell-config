@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -u
+
+DBUS_SEND_BIN="${DBUS_SEND_BIN:-dbus-send}"
+BUSCTL_BIN="${BUSCTL_BIN:-busctl}"
+
+if command -v "$DBUS_SEND_BIN" >/dev/null 2>&1; then
+    "$DBUS_SEND_BIN" \
+        --session \
+        --reply-timeout=1000 \
+        --print-reply \
+        --dest=org.freedesktop.DBus \
+        /org/freedesktop/DBus \
+        org.freedesktop.DBus.ListNames \
+        >/dev/null 2>&1
+    exit $?
+fi
+
+if command -v "$BUSCTL_BIN" >/dev/null 2>&1; then
+    "$BUSCTL_BIN" --user --timeout=1s list >/dev/null 2>&1
+    exit $?
+fi
+
+# 127 is reserved for a missing probe client. The QML bridge keeps retrying
+# without creating NotificationServer against an unverified session bus.
+exit 127

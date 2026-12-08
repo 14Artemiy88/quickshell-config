@@ -7,7 +7,7 @@ START='id: weatherComfortLabel'
 END='id: weatherIconMorph'
 for fragment in \
     'property string comfortValue:' 'property var outlineOffsets:' 'Config.weatherComfortOutlineWidth' \
-    'color: Config.weatherComfortOutlineColor' 'z: -1' 'z: 1' 'color: Config.textMuted' \
+    'color: Config.weatherComfortOutlineColor' 'z: -1' 'z: 1' 'Config.weatherNowComfortColor : Config.textMuted' \
     'Math.max(0, Math.min(4' 'var radius = thickness * 0.5' 'var sampleCount = 8' \
     'Math.cos(angle) * radius' 'Math.sin(angle) * radius' \
     'readonly property bool shouldShow: Config.weatherShowComfort && comfortValue !== ""'; do

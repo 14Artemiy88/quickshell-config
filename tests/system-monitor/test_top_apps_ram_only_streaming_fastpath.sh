@@ -10,6 +10,10 @@ REAL_MKTEMP="$(command -v mktemp)"
 export REAL_CAT REAL_MKTEMP
 export XDG_RUNTIME_DIR="$TMP/runtime"
 export TOP_APPS_PROC_ROOT="$TMP/proc"
+export TOP_APPS_PROC_STAT="$TMP/proc/stat"
+printf 'cpu 100 0 100 100 0 0 0 0 0 0\n' > "$TOP_APPS_PROC_STAT"
+export MOCK_PS_FIXTURE="$TMP/ps-fixture"
+printf '101 1 4096 ram-app\n202 1 2048 second-app\n' > "$MOCK_PS_FIXTURE"
 export MOCK_CAT_LOG="$TMP/cat-log"
 export MOCK_SNAPSHOT_MKTEMP_LOG="$TMP/snapshot-mktemp-log"
 : > "$MOCK_CAT_LOG"
@@ -17,9 +21,7 @@ export MOCK_SNAPSHOT_MKTEMP_LOG="$TMP/snapshot-mktemp-log"
 
 cat > "$TMP/bin/ps" <<'MOCK_PS'
 #!/usr/bin/env bash
-printf '%s\n' \
-  '101 1 4096 ram-app' \
-  '202 1 2048 second-app'
+cat "$MOCK_PS_FIXTURE"
 MOCK_PS
 cat > "$TMP/bin/cat" <<'MOCK_CAT'
 #!/usr/bin/env bash
@@ -54,8 +56,8 @@ snapshot="$(get_process_snapshot 0)" || fail 'RAM-only snapshot failed'
 [[ ! -s "$MOCK_SNAPSHOT_MKTEMP_LOG" ]] || fail "RAM-only poll still creates CPU-only snapshot temp files: $(<"$MOCK_SNAPSHOT_MKTEMP_LOG")"
 [[ "$(<"$state")" == $'T\t-1' ]] || fail "RAM-only poll did not reset the CPU baseline: $(<"$state")"
 
-# An empty process snapshot must not replace the saved baseline, matching the
-# established non-empty-snapshot contract.
+# Even an empty RAM-only snapshot must invalidate CPU history: retaining it
+# would make the first CPU sample after a long inactive interval stale.
 cat > "$TMP/bin/ps" <<'MOCK_EMPTY_PS'
 #!/usr/bin/env bash
 exit 0
@@ -64,7 +66,23 @@ chmod +x "$TMP/bin/ps"
 printf 'T\t123\nP\t303\t555\t10\n' > "$state"
 snapshot="$(get_process_snapshot 0)" || fail 'empty RAM-only snapshot returned an error'
 [[ -z "$snapshot" ]] || fail "empty process inventory should remain empty: $snapshot"
-[[ "$(<"$state")" == $'T\t123\nP\t303\t555\t10' ]] || fail 'empty process inventory unexpectedly overwrote state'
-[[ ! -s "$MOCK_CAT_LOG" && ! -s "$MOCK_SNAPSHOT_MKTEMP_LOG" ]] || fail 'empty RAM-only poll launched cat or created snapshot temp files'
+[[ "$(<"$state")" == $'T\t-1' ]] || fail "empty RAM-only inventory did not invalidate the stale CPU baseline: $(<"$state")"
+[[ ! -s "$MOCK_CAT_LOG" && ! -s "$MOCK_SNAPSHOT_MKTEMP_LOG" ]] || fail 'empty RAM-only poll launched cat or created CPU-only snapshot files'
+
+# Re-enabling CPU after the empty RAM-only interval must establish a fresh
+# baseline instead of calculating against the stale pre-disable process state.
+mkdir -p "$TOP_APPS_PROC_ROOT/303"
+printf '303 (reenabled-app) S 1 303 303 0 0 0 0 0 0 0 100 0 0 0 20 0 1 0 12345 8192 4\n' \
+    > "$TOP_APPS_PROC_ROOT/303/stat"
+printf '303 1 2048 /user.slice/test.scope reenabled-app\n' > "$MOCK_PS_FIXTURE"
+cat > "$TMP/bin/ps" <<'MOCK_REENABLED_PS'
+#!/usr/bin/env bash
+cat "$MOCK_PS_FIXTURE"
+MOCK_REENABLED_PS
+chmod +x "$TMP/bin/ps"
+reenabled_snapshot="$(get_process_snapshot 1)" || fail 'CPU snapshot failed after RAM-only mode'
+printf '%s\n' "$reenabled_snapshot" | awk -F '\t' '$1 == "reenabled-app" && $2 == "0.0000" { found=1 } END { exit !found }' \
+    || fail "re-enabled CPU poll reused an old interval instead of starting at zero: $reenabled_snapshot"
+grep -Fqx $'P\t303\t12345\t100' "$state" || fail 're-enabled CPU poll did not publish a fresh process baseline'
 
 echo 'Top Apps RAM-only streaming fast path: OK'

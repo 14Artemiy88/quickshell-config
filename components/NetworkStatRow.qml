@@ -1,26 +1,33 @@
 import QtQuick
 import ".."
+import "primitives" as Primitives
+import "../js/networks/NetworkStatIconLayout.js" as NetworkStatIconLayout
 
 // Shared upload/download row. The presentation contract changes information
 // density without altering the settings-backed regular layout.
 Item {
     id: root
 
-    property string glyph: ""
-    property real iconOffsetY: 0
-    property color accentColor: Config.networkUpload
-    property string valueText: ""
     property string speedText: ""
     property string totalText: ""
+    property string rowFont: ""
+    property string rowStyleId: ""
+    property int rowFontSize: 13
+    property int iconSize: 16
+    property color rowTextColor: "white"
+    property real textOffsetX: 0
+    property real textOffsetY: 0
     property string presentationMode: "regular"
 
     readonly property bool compactPresentation: root.presentationMode === "compact"
-    readonly property bool regularPresentation: root.presentationMode === "regular"
     readonly property bool widePresentation: root.presentationMode === "wide"
     readonly property real presentationSizeFactor: root.compactPresentation ? 0.9
         : root.widePresentation ? 1.05 : 1
-    readonly property int iconPixelSize: Math.round(Config.uiFontSize(Config.networkIconSize) * root.presentationSizeFactor)
-    readonly property int valuePixelSize: Math.round(Config.uiFontSize(Config.networkValueFontSize) * root.presentationSizeFactor)
+    readonly property int iconPixelSize: Math.round(Config.uiFontSize(root.iconSize) * root.presentationSizeFactor)
+    readonly property int rowPixelSize: Math.round(Config.uiFontSize(root.rowFontSize) * root.presentationSizeFactor)
+    readonly property int effectiveTextX: Math.round(root.textOffsetX * root.presentationSizeFactor)
+    readonly property int effectiveTextY: Math.round(root.textOffsetY * root.presentationSizeFactor)
+    readonly property string rowFontFamily: Config.resolveFontFamily(root.rowFont)
     readonly property int effectiveIconLeftPadding: root.compactPresentation
         ? Math.round(Config.networkIconLeftPadding * 0.75) : Config.networkIconLeftPadding
     readonly property int effectiveRightPadding: root.compactPresentation
@@ -29,109 +36,32 @@ Item {
         ? Math.max(1, Math.round(Config.networkSpacing * 0.75))
         : root.widePresentation ? Math.max(1, Math.round(Config.networkSpacing * 1.25))
         : Config.networkSpacing
-    // Keep the icon inside its clipping morph while allowing independent Y tuning.
-    // The extra vertical padding grows only when the user moves the icon.
-    readonly property real effectiveIconOffsetPadding: Math.max(root.effectiveNetworkSpacing, Math.abs(root.iconOffsetY))
+    // The icon is rendered in NetworkStat's unclipped overlay; this row keeps
+    // only the stable text/icon-column geometry inside the visibility morph.
     readonly property int iconColumnWidth: effectiveIconLeftPadding + iconPixelSize + 2
-    readonly property string valueFontFamily: Config.resolveFontFamily(Config.networkFont)
 
     width: parent ? parent.width : 313
-    height: Math.max(iconPixelSize, valuePixelSize) + root.effectiveIconOffsetPadding * 2
+    height: NetworkStatIconLayout.rowHeight(root.iconPixelSize, root.rowPixelSize,
+                                             root.effectiveNetworkSpacing, root.effectiveTextY)
 
-    Text {
-        id: iconText
-        anchors.left: parent.left
-        anchors.leftMargin: root.effectiveIconLeftPadding
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: root.iconOffsetY
-        width: root.iconPixelSize + 2
-        text: root.glyph
-        color: root.accentColor
-        font.pixelSize: root.iconPixelSize
-        verticalAlignment: Text.AlignVCenter
-    }
-
-    // Compact mode prioritizes live throughput and suppresses the accumulated
-    // byte count. Separate text nodes allow mode changes to cross-fade cleanly.
-    Text {
-        id: compactSpeedText
+    // Both values are one semantic text field: live speed followed by the
+    // accumulated total. Presentation density changes only scale, not content.
+    Primitives.StyledText {
+        id: combinedValueText
+        styleId: root.rowStyleId
         anchors.left: parent.left
         anchors.leftMargin: root.iconColumnWidth
         anchors.right: parent.right
         anchors.rightMargin: root.effectiveRightPadding
         anchors.top: parent.top
-        opacity: root.compactPresentation ? 1 : 0
-        text: root.speedText
-        color: root.accentColor
+        text: root.speedText + " / " + root.totalText
+        color: root.rowTextColor
+        transform: Translate { x: root.effectiveTextX; y: root.effectiveTextY }
         horizontalAlignment: Text.AlignRight
-        elide: Text.ElideLeft
-        font.family: root.valueFontFamily
-        font.pixelSize: root.valuePixelSize
         verticalAlignment: Text.AlignVCenter
-        Behavior on opacity {
-            NumberAnimation { duration: Config.animationDuration(120, "appearance") }
-        }
-    }
-
-    Text {
-        id: regularValueText
-        anchors.left: parent.left
-        anchors.leftMargin: root.iconColumnWidth
-        anchors.right: parent.right
-        anchors.rightMargin: root.effectiveRightPadding
-        anchors.top: parent.top
-        opacity: root.regularPresentation ? 1 : 0
-        text: root.valueText
-        color: root.accentColor
-        horizontalAlignment: Text.AlignRight
-        elide: Text.ElideLeft
-        font.family: root.valueFontFamily
-        font.pixelSize: root.valuePixelSize
-        verticalAlignment: Text.AlignVCenter
-        Behavior on opacity {
-            NumberAnimation { duration: Config.animationDuration(120, "appearance") }
-        }
-    }
-
-    // Wide mode gives the accumulated total its own muted column, making both
-    // values easier to scan without introducing extra row height.
-    Text {
-        id: wideSpeedText
-        anchors.left: parent.left
-        anchors.leftMargin: root.iconColumnWidth
-        anchors.right: wideTotalText.left
-        anchors.rightMargin: 8
-        anchors.top: parent.top
-        opacity: root.widePresentation ? 1 : 0
-        text: root.speedText
-        color: root.accentColor
-        horizontalAlignment: Text.AlignRight
-        elide: Text.ElideLeft
-        font.family: root.valueFontFamily
-        font.pixelSize: root.valuePixelSize
-        verticalAlignment: Text.AlignVCenter
-        Behavior on opacity {
-            NumberAnimation { duration: Config.animationDuration(120, "appearance") }
-        }
-    }
-
-    Text {
-        id: wideTotalText
-        anchors.right: parent.right
-        anchors.rightMargin: root.effectiveRightPadding
-        anchors.top: parent.top
-        width: Math.max(48, Math.min(88, parent.width * 0.22))
-        opacity: root.widePresentation ? 1 : 0
-        text: root.totalText
-        color: Config.textDisabled
-        horizontalAlignment: Text.AlignRight
-        elide: Text.ElideLeft
-        font.family: root.valueFontFamily
-        font.pixelSize: Math.max(8, root.valuePixelSize - 1)
-        verticalAlignment: Text.AlignVCenter
-        Behavior on opacity {
-            NumberAnimation { duration: Config.animationDuration(120, "appearance") }
-        }
+        elide: Text.ElideMiddle
+        font.family: root.rowFontFamily
+        font.pixelSize: root.rowPixelSize
     }
 
 }

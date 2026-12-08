@@ -33,8 +33,9 @@ for file in "$CPU_GRAPH" "$CAVA"; do
 done
 for file in "$PRIMITIVE" "$FLOW_PRIMITIVE"; do
   qsw_assert_count "$file" 'Repeater {' 1 "${file##*/} owns one Repeater"
-  qsw_assert_count "$file" 'Rectangle {' 1 "${file##*/} owns one Rectangle renderer"
 done
+qsw_assert_count "$PRIMITIVE" 'Rectangle {' 2 'segment graph separates bar fill and outline renderers'
+qsw_assert_count "$FLOW_PRIMITIVE" 'Rectangle {' 1 'flowing graph keeps one Rectangle renderer'
 qsw_assert_contains "$PRIMITIVE" 'model: root.valuesModel' 'segment graph uses role-based model binding'
 qsw_assert_contains "$PRIMITIVE" 'required property real value' 'segment graph requires a value role'
 qsw_assert_contains "$PRIMITIVE" 'root.barHeightFor(value, parent.height)' 'segment graph calculates normalized bar height'

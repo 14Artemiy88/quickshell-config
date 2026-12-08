@@ -9,7 +9,7 @@ CONTROLLER="$ROOT/components/settings/SettingsNavigationController.qml"
 qsw_assert_contains "$TAB" 'property bool persistentSelectionHighlight: false' 'persistent selection is opt-in'
 qsw_assert_contains "$TAB" 'readonly property bool persistentSelectionActive: root.persistentSelectionHighlight && root.selected' 'persistent selection depends on selected state, not focus'
 qsw_assert_contains "$TAB" 'root.persistentSelectionActive ? root.persistentSelectedBackground' 'persistent selected treatment uses selected state'
-qsw_assert_contains "$TAB" $'root.persistentSelectionActive\n                        ? root.persistentSelectedBorderColor' 'persistent border uses selected state'
+qsw_assert_contains "$TAB" 'root.persistentSelectionStyle === "border"' 'frame appearance uses selected state'
 qsw_assert_contains "$TAB" 'root.selected ? root.effectiveSelectedTextColor : root.normalTextColor' 'selected label stays highlighted after focus moves'
 qsw_assert_contains "$PAGE_HOST" 'persistentSelectionHighlight: true' 'horizontal subtabs opt into persistent selection'
 qsw_assert_contains "$PAGE_HOST" 'selected: root.host && root.host.currentPageSubTabIndex === index' 'active subtab remains keyed to selected content'

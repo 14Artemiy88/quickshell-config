@@ -13,15 +13,22 @@ grep -Fq 'property string placeholderText: "Системный шрифт"' "$FI
 grep -Fq 'actionAvailable: root.normalizedFamily(root.value) !== ""' "$FIELD"
 grep -Fq 'onClicked: root.commit("")' "$FIELD"
 grep -Fq 'targetObject[root.targetProperty] = family' "$FIELD"
+grep -Fq 'property string lastCommittedValue: ""' "$FIELD"
+grep -Fq 'property bool initialized: false' "$FIELD"
+grep -Fq 'if (!root.initialized) return' "$FIELD"
+grep -Fq 'field.text = next' "$FIELD"
+grep -Fq 'root.lastCommittedValue = next' "$FIELD"
+grep -Fq 'onActiveFocusChanged:' "$FIELD"
+! grep -Fq 'if (!field.activeFocus ||' "$FIELD"
+grep -Fq 'if (next !== root.lastCommittedValue)' "$FIELD"
 grep -Fq 'root.settingsObject.save()' "$FIELD"
 grep -Fq '.slice(0, 128)' "$FIELD"
 
-# Network uses the primitive, not a one-off FontDialog or duplicated button row.
-grep -Fq 'SettingsFontField {' "$SECTION"
-grep -Fq 'value: Config.networkFont' "$SECTION"
-grep -Fq 'targetProperty: "networkFont"' "$SECTION"
+# Network routes its font control through the common five-column editor,
+# which delegates the font cell to the shared SettingsFontField primitive.
+grep -Fq 'SettingsTextStyleEditor {' "$SECTION"
+grep -Fq 'fontFamilyProperty: "networkUploadTextFont"' "$SECTION"
 grep -Fq 'settingsObject: root.settings' "$SECTION"
-grep -Fq 'saveOnEdit: true' "$SECTION"
 ! grep -Eq 'FontDialog|networkFontDialog' "$SECTION"
 
 echo 'Shared settings font-field primitive and Network integration: OK'

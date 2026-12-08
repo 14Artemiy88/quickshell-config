@@ -56,14 +56,14 @@ ShellRoot {
                        "legacy flat snapshots are marked for compact-format migration")
             Test.check(settingsSourceText.indexOf("schemaNeedsMigration") >= 0,
                        "old compact snapshots are marked for schema migration")
-            Test.same(Persistence.SETTINGS_SCHEMA_VERSION, 1,
+            Test.same(Persistence.SETTINGS_SCHEMA_VERSION, 5,
                       "settings schema version is exposed to the loader")
         })
 
         var payload = Persistence.payloadObject(owner, ({}))
         Test.runCase("disk payload stores only sparse active-profile overrides", function() {
             Test.same(payload.settingsPersistenceFormat, "profile-overrides-v1", "compact persistence marker is written")
-            Test.same(payload.settingsSchemaVersion, 1, "current schema version is persisted")
+            Test.same(payload.settingsSchemaVersion, 5, "current schema version is persisted")
             Test.same(payload.activeProfile, "Work", "active profile identity is persisted")
             Test.same(payload.weatherToken, "global-token", "credentials remain installation-global")
             Test.same(payload.fontSize, undefined, "effective scalar is not duplicated at the root")
@@ -81,6 +81,7 @@ ShellRoot {
             Test.same(expanded.modules.calendar, false, "profile values remain inherited when not overridden")
             Test.same(expanded.geometry.time[0], 20, "matching profile geometry remains inherited")
             Test.same(expanded.weatherToken, "global-token", "installation credential survives expansion")
+            Test.same(expanded.settingsSchemaVersion, 5, "stored settings schema reaches ApplyState after overlay expansion")
             Test.deepSame(expanded.customThemes, owner.customThemes, "custom theme catalog remains global")
         })
 

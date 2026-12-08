@@ -72,7 +72,8 @@ Rectangle {
             readonly property real artistLineHeight: TrackArtistGapGeometry.artistLineHeight(
                 height, artistLineMorph.baseSplitY, artistLineMorph.artistGap)
 
-            Text {
+            Primitives.StyledText {
+                       styleId: "mopidyTrackFont"
                 id: trackTitleText
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -87,8 +88,9 @@ Rectangle {
                         : trackName
                 }
                 textFormat: trackTextArea.oneLineModeSettled ? Text.StyledText : Text.PlainText
-                color: Number(itemData.track.tlid) === controller.currentTlid ? Config.accent : controller.hoverTextColor(rowMouse.containsMouse, Config.text)
+                color: Number(itemData.track.tlid) === controller.currentTlid ? Config.accent : (String(Config.mopidyTrackColor || "").trim().length > 0 ? Config.mopidyTrackColor : controller.hoverTextColor(rowMouse.containsMouse, Config.text))
                 font.family: Config.mopidyTrackFont
+                transform: Translate { x: Config.mopidyTrackX; y: Config.mopidyTrackY }
                 font.pixelSize: Config.uiFontSize(controller.mopidyFontSize(Config.mopidyTrackFontSize))
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
@@ -109,12 +111,14 @@ Rectangle {
                 animationProfile: Config.animationMopidyMorphProfile
                 animationPhase: Config.mopidyTrackArtistDisplayMode === "two-lines" && !!itemData.track.artist ? "enter" : "exit"
 
-                Text {
+                Primitives.StyledText {
+                       styleId: "mopidyArtistFont"
                     id: trackArtistText
                     anchors.fill: parent
                     text: itemData.track.artist || ""
-                    color: Number(itemData.track.tlid) === controller.currentTlid ? Config.accent : controller.hoverTextColor(rowMouse.containsMouse, Config.textMuted)
+                    color: Number(itemData.track.tlid) === controller.currentTlid ? Config.accent : (String(Config.mopidyArtistColor || "").trim().length > 0 ? Config.mopidyArtistColor : controller.hoverTextColor(rowMouse.containsMouse, Config.textMuted))
                     font.family: Config.mopidyArtistFont
+                    transform: Translate { x: Config.mopidyArtistX; y: Config.mopidyArtistY }
                     font.pixelSize: Config.uiFontSize(controller.mopidyFontSize(Config.mopidyArtistFontSize))
                     font.bold: Config.mopidyArtistBold
                     font.italic: Config.mopidyArtistItalic
@@ -130,7 +134,8 @@ Rectangle {
         }
     }
 
-    Text {
+    Primitives.StyledText {
+                       styleId: "mopidyDurationFont"
         id: trackDurationText
         z: 3
         width: trackRow.durationWidth
@@ -138,8 +143,9 @@ Rectangle {
         x: trackRow.width - width - 5
         y: Math.round((trackRow.height - height) / 2)
         text: controller.formatDuration(controller.trackDisplayDuration(itemData.track), controller.trackShowsRemainingTime(itemData.track))
-        color: Number(itemData.track.tlid) === controller.currentTlid ? Config.accent : controller.hoverTextColor(rowMouse.containsMouse, Config.textMuted)
+        color: Number(itemData.track.tlid) === controller.currentTlid ? Config.accent : (String(Config.mopidyDurationColor || "").trim().length > 0 ? Config.mopidyDurationColor : controller.hoverTextColor(rowMouse.containsMouse, Config.textMuted))
         font.family: Config.mopidyDurationFont
+        transform: Translate { x: Config.mopidyDurationX; y: Config.mopidyDurationY }
         font.pixelSize: Config.uiFontSize(controller.mopidyFontSize(Config.mopidyDurationFontSize))
         horizontalAlignment: Text.AlignRight
         verticalAlignment: Text.AlignVCenter

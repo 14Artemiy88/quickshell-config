@@ -4,7 +4,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$ROOT/tests/lib/assertions.sh"
 fail() { echo "CPU graph modes: FAIL: $*" >&2; exit 1; }
 
-qsw_assert_contains "$ROOT/Config.qml" 'property string cpuGraphMode: "both"' 'missing default Config property'
+qsw_assert_contains "$ROOT/Config.qml" 'property string cpuGraphMode: SettingsDefaults.value("cpuGraphMode")' 'missing default Config property'
 qsw_assert_contains "$ROOT/js/settings/SettingsDefaults.js" 'cpuGraphMode: "both"' 'missing default value'
 qsw_assert_contains "$ROOT/js/settings/SettingsPersistence.js" 'cpuGraphMode: config.cpuGraphMode' 'mode not persisted'
 qsw_assert_contains "$ROOT/js/settings/SettingsApplySystemVisual.js" 'Config.cpuGraphMode = ["both", "top", "bottom"].indexOf(cgm) >= 0 ? cgm : "both"' 'mode not loaded/validated'

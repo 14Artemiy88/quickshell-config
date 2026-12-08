@@ -19,8 +19,10 @@ import "../../js/launcher/LauncherSelection.js" as LauncherSelection
 import "../../js/launcher/LauncherGeometry.js" as LauncherGeometry
 import "../../js/launcher/LauncherSchemePicker.js" as LauncherSchemePicker
 import "../../js/launcher/LauncherSchemeVariantPicker.js" as LauncherSchemeVariantPicker
+import "../../js/dashboard/DashboardAnimation.js" as DashboardAnimation
 import "../../js/launcher/LauncherDynamicScheme.js" as LauncherDynamicScheme
 import "../../js/launcher/LauncherBuiltinActions.js" as LauncherBuiltinActions
+import "../primitives" as Primitives
 
 
 PanelWindow {
@@ -103,9 +105,117 @@ PanelWindow {
 
     exclusionMode: ExclusionMode.Ignore
     aboveWindows: true
-    focusable: !root.layoutEditMode
-    visible: false
+    focusable: root.launcherOpen && !root.layoutEditMode
+    visible: root.launcherOpen || root.keepWindowDuringClose || root.layoutEditMode
     screen: root.resolveLauncherScreen()
+    mask: Region { item: root.layoutEditMode || root.launcherOpen ? launcherInputRegion : null }
+
+    // The Launcher uses the same visibility lifecycle and transition helpers
+    // as Dashboard: wait for settled geometry, animate the surface itself,
+    // and keep the PanelWindow alive only until its closing transition ends.
+    property bool launcherOpen: false
+    property bool keepWindowDuringClose: false
+    property bool visibilityAnimationReady: false
+    property var visibilityReadyScreen: null
+    property real visibilityReadyWidth: 0
+    property real visibilityReadyHeight: 0
+    property real visibilityReadyScreenWidth: 0
+    property real visibilityReadyScreenHeight: 0
+    property real visibilityReadyLauncherWidth: 0
+    property real visibilityReadyLauncherHeight: 0
+
+    function visibilityGeometryCacheIsCurrent() {
+        if (!root.visibilityAnimationReady || !root.screen)
+            return false
+        return root.visibilityReadyScreen === root.screen
+            && Math.abs(Number(root.width) - Number(root.visibilityReadyWidth)) <= 1
+            && Math.abs(Number(root.height) - Number(root.visibilityReadyHeight)) <= 1
+            && Math.abs(Number(root.screen.width) - Number(root.visibilityReadyScreenWidth)) <= 1
+            && Math.abs(Number(root.screen.height) - Number(root.visibilityReadyScreenHeight)) <= 1
+            && Math.abs(Number(launcherBox.width) - Number(root.visibilityReadyLauncherWidth)) <= 1
+            && Math.abs(Number(launcherBox.height) - Number(root.visibilityReadyLauncherHeight)) <= 1
+    }
+
+    function invalidateVisibilityGeometryCache() {
+        root.visibilityAnimationReady = false
+        root.visibilityReadyScreen = null
+        root.visibilityReadyWidth = 0
+        root.visibilityReadyHeight = 0
+        root.visibilityReadyScreenWidth = 0
+        root.visibilityReadyScreenHeight = 0
+        root.visibilityReadyLauncherWidth = 0
+        root.visibilityReadyLauncherHeight = 0
+        if (root.launcherOpen)
+            visibilityAnimationReadyTimer.restart()
+    }
+
+    onLauncherOpenChanged: {
+        if (root.launcherOpen) {
+            closeWindowTimer.stop()
+            root.keepWindowDuringClose = true
+            if (!root.visibilityGeometryCacheIsCurrent()) {
+                root.visibilityAnimationReady = false
+                visibilityAnimationReadyTimer.restart()
+            }
+        } else {
+            visibilityAnimationReadyTimer.stop()
+            if (root.keepWindowDuringClose && root.visibilityAnimationReady) {
+                closeWindowTimer.restart()
+            } else {
+                closeWindowTimer.stop()
+                root.keepWindowDuringClose = false
+            }
+        }
+    }
+    onScreenChanged: root.invalidateVisibilityGeometryCache()
+    onWidthChanged: root.invalidateVisibilityGeometryCache()
+    onHeightChanged: root.invalidateVisibilityGeometryCache()
+    onLauncherEffectiveUiScaleChanged: root.invalidateVisibilityGeometryCache()
+
+    Item {
+        id: launcherInputRegion
+        anchors.fill: parent
+    }
+
+    Component.onCompleted: {
+        if (root.launcherOpen && !root.visibilityGeometryCacheIsCurrent()) {
+            root.keepWindowDuringClose = true
+            visibilityAnimationReadyTimer.restart()
+        }
+    }
+
+    Timer {
+        id: visibilityAnimationReadyTimer
+        interval: 16
+        repeat: true
+        onTriggered: {
+            if (!root.launcherOpen) {
+                stop()
+                return
+            }
+            if (!root.launcherOpen || !root.visible || !root.screen || !DashboardAnimation.geometryReady(
+                        root.width, root.height, launcherBox.width * root.launcherEffectiveUiScale,
+                        launcherBox.height * root.launcherEffectiveUiScale,
+                        root.screen.width, root.screen.height))
+                return
+            stop()
+            root.visibilityReadyScreen = root.screen
+            root.visibilityReadyWidth = root.width
+            root.visibilityReadyHeight = root.height
+            root.visibilityReadyScreenWidth = root.screen.width
+            root.visibilityReadyScreenHeight = root.screen.height
+            root.visibilityReadyLauncherWidth = launcherBox.width
+            root.visibilityReadyLauncherHeight = launcherBox.height
+            root.visibilityAnimationReady = true
+        }
+    }
+
+    Timer {
+        id: closeWindowTimer
+        interval: DashboardAnimation.transitionDuration(launcherBox.visibilityStyle, Config.animationLauncherEntranceDuration) + 24
+        repeat: false
+        onTriggered: root.keepWindowDuringClose = false
+    }
 
     // PanelWindow/QsWindow does not expose Qt.Window.active. Track the
     // actual keyboard-focus items instead: the search field for result tabs
@@ -120,7 +230,7 @@ PanelWindow {
     }
 
     function handleLauncherKeyboardFocusChanged() {
-        if (!root.visible || root.layoutEditMode)
+        if (!root.launcherOpen || root.layoutEditMode)
             return
 
         if (root.launcherKeyboardFocusIsActive()) {
@@ -136,7 +246,7 @@ PanelWindow {
         interval: 100
         repeat: false
         onTriggered: {
-            if (root.visible && !root.launcherKeyboardFocusIsActive()
+            if (root.launcherOpen && !root.launcherKeyboardFocusIsActive()
                     && root.launcherSessionHadFocus && !root.layoutEditMode) {
                 root.launcherSessionHadFocus = false
                 root.hideLauncher()
@@ -248,11 +358,14 @@ PanelWindow {
         root.initializeLauncher()
         root.launcherInteractionGeneration += 1
         root.invalidateAllAsyncRequests()
-        root.layoutEditWasVisible = root.visible
+        root.layoutEditWasVisible = root.launcherOpen
         root.layoutEditSavedMode = root.mode
+        closeWindowTimer.stop()
+        visibilityAnimationReadyTimer.stop()
+        root.keepWindowDuringClose = false
         root.layoutEditMode = true
         root.layoutDragHidden = false
-        root.visible = true
+        root.launcherOpen = true
         // Select a stable preview mode without asking this non-focusable window to take keyboard focus.
         root.mode = root.configuredDefaultMode()
     }
@@ -270,8 +383,8 @@ PanelWindow {
         root.launcherInteractionGeneration += 1
         root.cancelLayoutDrag()
         root.layoutEditMode = false
-        root.visible = root.layoutEditWasVisible
-        if (root.visible) root.setMode(root.layoutEditSavedMode)
+        root.launcherOpen = root.layoutEditWasVisible
+        if (root.launcherOpen) root.setMode(root.layoutEditSavedMode)
     }
 
     function beginLauncherDrag(mouse) {
@@ -452,7 +565,7 @@ PanelWindow {
     }
 
     function restoreLauncherKeyboardFocus() {
-        if (!root.visible || root.layoutEditMode)
+        if (!root.launcherOpen || root.layoutEditMode)
             return
         if (root.mode === root.modePower)
             launcherBox.forceActiveFocus()
@@ -460,11 +573,15 @@ PanelWindow {
             searchField.forceActiveFocus()
     }
 
-    function showLauncher() {
+    function presentLauncher(modeValue) {
         root.initializeLauncher()
-        root.visible = true
-        root.setMode(root.configuredDefaultMode())
+        root.launcherOpen = true
+        root.setMode(modeValue)
         Qt.callLater(root.restoreLauncherKeyboardFocus)
+    }
+
+    function showLauncher() {
+        root.presentLauncher(root.configuredDefaultMode())
     }
 
     function hideLauncher() {
@@ -483,11 +600,11 @@ PanelWindow {
             nixSearchProcess.running = false
         root.nixSearching = false
         root.invalidateAllAsyncRequests()
-        root.visible = false
+        root.launcherOpen = false
     }
 
     function toggleLauncher() {
-        if (root.visible)
+        if (root.launcherOpen)
             hideLauncher()
         else
             showLauncher()
@@ -544,10 +661,7 @@ PanelWindow {
     // Quickshell process and lets Niri bind a separate key to every mode.
     function openMode(modeName) {
         const requestedMode = root.modeFromName(modeName)
-        root.initializeLauncher()
-        root.visible = true
-        root.setMode(requestedMode)
-        Qt.callLater(root.restoreLauncherKeyboardFocus)
+        root.presentLauncher(requestedMode)
     }
 
     function setMode(newMode) {
@@ -650,7 +764,7 @@ PanelWindow {
     }
 
     function activatePointerHoverAtCurrentPosition() {
-        if (!root.visible || !root.pointerInsideLauncher || !root.pointerHoverMotionArmed) {
+        if (!root.launcherOpen || !root.pointerInsideLauncher || !root.pointerHoverMotionArmed) {
             root.clearPointerHover()
             return
         }
@@ -669,7 +783,7 @@ PanelWindow {
     }
 
     function refreshHoverVisualsForMode() {
-        if (!root.visible || !root.pointerInsideLauncher || !root.pointerHoverMotionArmed) {
+        if (!root.launcherOpen || !root.pointerInsideLauncher || !root.pointerHoverMotionArmed) {
             root.clearPointerHover()
             return
         }
@@ -708,7 +822,7 @@ PanelWindow {
             root.trackedGlobalPointerY = globalY
             root.pointerGlobalPositionKnown = true
         }
-        if (moved && root.visible && root.pointerInsideLauncher) {
+        if (moved && root.launcherOpen && root.pointerInsideLauncher) {
             root.pointerHoverMotionArmed = true
             root.activatePointerHoverAtCurrentPosition()
         }
@@ -740,7 +854,7 @@ PanelWindow {
         stderr: StdioCollector {
             onStreamFinished: {
                 const message = String(this.text ?? "").trim()
-                if (message !== "" && root.visible && root.mode === root.modeWindows)
+                if (message !== "" && root.launcherOpen && root.mode === root.modeWindows)
                     console.warn("Launcher: niri window query reported:", message)
             }
         }
@@ -748,7 +862,7 @@ PanelWindow {
         onExited: function(exitCode) {
             // Result handling is generation-gated in acceptNiriWindows(). Do not
             // clear the current model here: an older process can exit late.
-            if (exitCode !== 0 && root.visible && root.mode === root.modeWindows)
+            if (exitCode !== 0 && root.launcherOpen && root.mode === root.modeWindows)
                 console.warn("Launcher: niri msg -j windows exited with code", exitCode)
         }
     }
@@ -773,9 +887,9 @@ PanelWindow {
         onExited: function(exitCode) {
             if (exitCode === 0) {
                 // niri focus-window is asynchronous. Only close the same
-                // still-visible Windows launcher context that requested it;
+                // still-open Windows launcher context that requested it;
                 // otherwise a delayed response can close a newly reopened UI.
-                if (root.visible && root.mode === root.modeWindows &&
+                if (root.launcherOpen && root.mode === root.modeWindows &&
                     root.pendingFocusInteractionGeneration === root.launcherInteractionGeneration) {
                     root.hideLauncher()
                 }
@@ -789,7 +903,7 @@ PanelWindow {
         id: windowRefreshTimer
         interval: 1500
         repeat: true
-        running: root.visible && root.mode === root.modeWindows
+        running: root.launcherOpen && root.mode === root.modeWindows
         onTriggered: root.refreshNiriWindows()
     }
 
@@ -3105,7 +3219,7 @@ PanelWindow {
         const requestGeneration = Number(text.slice(markerIndex + marker.length).trim())
         if (!Number.isFinite(requestGeneration) ||
             requestGeneration !== root.clipboardGeneration ||
-            !root.visible || root.mode !== root.modeClipboard || root.layoutEditMode) {
+            !root.launcherOpen || root.mode !== root.modeClipboard || root.layoutEditMode) {
             return
         }
         const payload = text.slice(0, markerIndex)
@@ -3169,7 +3283,7 @@ PanelWindow {
     }
 
     function loadClipboard() {
-        if (!root.visible || root.mode !== root.modeClipboard || root.layoutEditMode)
+        if (!root.launcherOpen || root.mode !== root.modeClipboard || root.layoutEditMode)
             return
         root.clipboardGeneration += 1
         root.clipboardPendingGeneration = root.clipboardGeneration
@@ -3243,7 +3357,7 @@ PanelWindow {
 
     Rectangle {
         anchors.fill: parent
-        visible: !root.layoutEditMode
+        visible: root.launcherOpen && !root.layoutEditMode
 
         color: theme.backdrop
         opacity: theme.backdropOpacity
@@ -3262,46 +3376,66 @@ PanelWindow {
     Rectangle {
         id: launcherBox
 
-        x: root.launcherPositionX
-        y: root.launcherPositionY
         width: Config.launcherWidth
         height: Config.launcherHeight
 
         radius: Config.scaledCornerRadius(Config.launcherRadius)
 
-        property bool entranceReady: false
-        scale: (entranceReady ? 1.0 : 0.97) * root.launcherEffectiveUiScale
-        opacity: root.layoutDragHidden ? 0.0 : (entranceReady ? 1.0 : 0.0)
+        readonly property real visualWidth: width * root.launcherEffectiveUiScale
+        readonly property real visualHeight: height * root.launcherEffectiveUiScale
+        readonly property real targetVisualX: root.launcherPositionX - (visualWidth - width) / 2
+        readonly property real targetVisualY: root.launcherPositionY - (visualHeight - height) / 2
+        readonly property string visibilityStyle: DashboardAnimation.resolveVisibilityStyle(
+            Config.launcherEntranceStyle, targetVisualX, visualWidth, root.width)
+        readonly property real hiddenVisualX: DashboardAnimation.hiddenX(
+            visibilityStyle, targetVisualX, visualWidth, root.width, 16)
+        readonly property real hiddenVisualY: DashboardAnimation.hiddenY(
+            visibilityStyle, targetVisualY, visualHeight, root.height, 16)
+        readonly property real hiddenX: root.launcherPositionX + hiddenVisualX - targetVisualX
+        readonly property real hiddenY: root.launcherPositionY + hiddenVisualY - targetVisualY
 
-        Translate {
-            id: entranceTranslate
-            // The transform is a child of launcherBox, but its own QML
-            // scope does not inherit launcherBox properties implicitly.
-            y: launcherBox.entranceReady ? 0 : 10
+        scale: root.launcherEffectiveUiScale
+        transformOrigin: Item.Center
+        x: (root.layoutEditMode || (root.launcherOpen && root.visibilityAnimationReady))
+            ? root.launcherPositionX : hiddenX
+        y: (root.layoutEditMode || (root.launcherOpen && root.visibilityAnimationReady))
+            ? root.launcherPositionY : hiddenY
+        opacity: root.layoutDragHidden ? 0
+            : (root.layoutEditMode ? 1
+                : (root.launcherOpen
+                    ? (root.visibilityAnimationReady ? 1 : (DashboardAnimation.usesFade(visibilityStyle) ? 0 : 1))
+                    : (DashboardAnimation.usesFade(visibilityStyle) ? 0 : 1)))
 
-            Behavior on y {
-                NumberAnimation {
-                    duration: Config.animationDuration(180, "movement")
-                    easing.type: Easing.OutCubic
-                }
+        onWidthChanged: root.invalidateVisibilityGeometryCache()
+        onHeightChanged: root.invalidateVisibilityGeometryCache()
+
+        Behavior on x {
+            enabled: !root.layoutEditMode && root.visibilityAnimationReady
+                && (root.launcherOpen || root.keepWindowDuringClose)
+            NumberAnimation {
+                duration: DashboardAnimation.transitionDuration(launcherBox.visibilityStyle, Config.animationLauncherEntranceDuration)
+                easing.type: Config.animationEasingType(Config.animationLauncherEntranceProfile, "enter")
+                easing.bezierCurve: Config.animationBezierCurve(Config.animationLauncherEntranceProfile, "enter")
             }
         }
-
-        Behavior on scale {
-            NumberAnimation { duration: Config.animationDuration(180, "size"); easing.type: Easing.OutCubic }
+        Behavior on y {
+            enabled: !root.layoutEditMode && root.visibilityAnimationReady
+                && (root.launcherOpen || root.keepWindowDuringClose)
+            NumberAnimation {
+                duration: DashboardAnimation.transitionDuration(launcherBox.visibilityStyle, Config.animationLauncherEntranceDuration)
+                easing.type: Config.animationEasingType(Config.animationLauncherEntranceProfile, "enter")
+                easing.bezierCurve: Config.animationBezierCurve(Config.animationLauncherEntranceProfile, "enter")
+            }
         }
-
         Behavior on opacity {
-            NumberAnimation { duration: Config.animationDuration(140, "appearance"); easing.type: Easing.OutCubic }
-        }
-
-        Component.onCompleted: entranceTimer.start()
-
-        Timer {
-            id: entranceTimer
-            interval: 1
-            repeat: false
-            onTriggered: launcherBox.entranceReady = true
+            enabled: !root.layoutEditMode && root.visibilityAnimationReady
+                && (root.launcherOpen || root.keepWindowDuringClose)
+            NumberAnimation {
+                duration: launcherBox.visibilityStyle === "fade"
+                    ? DashboardAnimation.transitionDuration(launcherBox.visibilityStyle, Config.animationLauncherEntranceDuration) : 0
+                easing.type: Config.animationEasingType(Config.animationLauncherEntranceProfile, "enter")
+                easing.bezierCurve: Config.animationBezierCurve(Config.animationLauncherEntranceProfile, "enter")
+            }
         }
 
         color: (!Settings.loaded || Settings.moduleBackgrounds.launcher !== false)
@@ -3379,7 +3513,7 @@ PanelWindow {
                         root.disarmPointerHover()
                 } else {
                     root.disarmPointerHover()
-                    if (!root.visible)
+                    if (!root.launcherOpen)
                         root.pointerGlobalPositionKnown = false
                 }
             }
@@ -3444,14 +3578,15 @@ PanelWindow {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 28
 
-                Text {
+                Primitives.StyledText {
+                       styleId: "launcherTitleFont"
                     text: Config.launcherTitleText
                     color: Config.launcherTitleColor
                     font.family: Config.resolveFontFamily(Config.launcherTitleFont)
                     font.pixelSize: Config.uiFontSize(Config.launcherTitleFontSize)
                     font.bold: Config.launcherTitleBold
                     font.letterSpacing: Config.launcherTitleLetterSpacing
-                    transform: Translate { y: Config.launcherTitleY }
+                    transform: Translate { x: Config.launcherTitleX; y: Config.launcherTitleY }
                 }
 
                 Item { Layout.fillWidth: true }
@@ -3594,7 +3729,16 @@ PanelWindow {
 
                     background: null
 
-                    color: theme.textWhite
+                    // Keep the existing 6 px control padding as the neutral position;
+                    // the X/Y values move editable text and its placeholder, not the frame.
+                    leftPadding: 6 + Config.launcherSearchTextX
+                    rightPadding: 6
+                    topPadding: 6 + Config.launcherSearchTextY
+                    bottomPadding: 6 - Config.launcherSearchTextY
+
+                    color: Config.launcherSearchTextColor.trim() !== ""
+                        ? Config.launcherSearchTextColor : theme.textWhite
+                    z: 2
 
                     font.family: Config.resolveFontFamily(Config.launcherSearchFont)
                     font.pixelSize: Config.uiFontSize(Config.launcherSearchFontSize)
@@ -3965,6 +4109,26 @@ PanelWindow {
                             root.loadWallpaperCatalog(false)
                         }
                     }
+                }
+
+                Primitives.StyledText {
+                    id: searchFieldOutline
+                    styleId: "launcherSearchFont"
+                    visible: searchField.displayText.length > 0
+                        && !!((Config.textStyleOutlineSettings || ({})).launcherSearchFont
+                            && (Config.textStyleOutlineSettings || ({})).launcherSearchFont.enabled === true)
+                    z: 1
+                    x: searchField.x + searchField.leftPadding
+                    y: searchField.y + searchField.topPadding
+                    width: Math.max(0, searchField.width - searchField.leftPadding - searchField.rightPadding)
+                    height: Math.max(0, searchField.height - searchField.topPadding - searchField.bottomPadding)
+                    text: searchField.displayText
+                    font: searchField.font
+                    color: Config.launcherSearchTextColor.trim() !== ""
+                        ? Config.launcherSearchTextColor : theme.textWhite
+                    verticalAlignment: Text.AlignVCenter
+                    horizontalAlignment: searchField.horizontalAlignment
+                    outlineOnly: true
                 }
             }
 
@@ -6126,65 +6290,86 @@ PanelWindow {
                 Layout.minimumHeight: 0
                 Layout.preferredHeight: Config.launcherNavigationHintsHeight
 
-                Text {
+                Primitives.StyledText {
+                       styleId: "launcherNavigationHintsFont"
                     text: "↑ ↓  navigate"
-                    color: theme.textVeryDim
+                    color: Config.launcherNavigationHintsColor.trim() !== ""
+                        ? Config.launcherNavigationHintsColor : theme.textVeryDim
                     Layout.alignment: Qt.AlignVCenter
+                    font.family: Config.resolveFontFamily(Config.launcherNavigationHintsFont)
                     font.pixelSize: Config.uiFontSize(Config.launcherNavigationHintsFontSize)
-                    transform: Translate { y: Config.launcherNavigationHintsTextY }
+                    transform: Translate { x: Config.launcherNavigationHintsTextX; y: Config.launcherNavigationHintsTextY }
                 }
 
-                Text {
+                Primitives.StyledText {
+                       styleId: "launcherNavigationHintsFont"
                     text: "Enter  select"
-                    color: theme.textVeryDim
+                    color: Config.launcherNavigationHintsColor.trim() !== ""
+                        ? Config.launcherNavigationHintsColor : theme.textVeryDim
                     Layout.alignment: Qt.AlignVCenter
+                    font.family: Config.resolveFontFamily(Config.launcherNavigationHintsFont)
                     font.pixelSize: Config.uiFontSize(Config.launcherNavigationHintsFontSize)
-                    transform: Translate { y: Config.launcherNavigationHintsTextY }
+                    transform: Translate { x: Config.launcherNavigationHintsTextX; y: Config.launcherNavigationHintsTextY }
                 }
 
-                Text {
+                Primitives.StyledText {
+                       styleId: "launcherNavigationHintsFont"
                     text: "tab shortcuts  Settings → Hotkeys"
-                    color: theme.textVeryDim
+                    color: Config.launcherNavigationHintsColor.trim() !== ""
+                        ? Config.launcherNavigationHintsColor : theme.textVeryDim
                     Layout.alignment: Qt.AlignVCenter
+                    font.family: Config.resolveFontFamily(Config.launcherNavigationHintsFont)
                     font.pixelSize: Config.uiFontSize(Config.launcherNavigationHintsFontSize)
-                    transform: Translate { y: Config.launcherNavigationHintsTextY }
+                    transform: Translate { x: Config.launcherNavigationHintsTextX; y: Config.launcherNavigationHintsTextY }
                 }
 
-                Text {
+                Primitives.StyledText {
+                       styleId: "launcherNavigationHintsFont"
                     visible: Config.launcherVimKeybinds
                     text: "Ctrl+J/N ↓  Ctrl+K/P ↑"
-                    color: theme.textVeryDim
+                    color: Config.launcherNavigationHintsColor.trim() !== ""
+                        ? Config.launcherNavigationHintsColor : theme.textVeryDim
                     Layout.alignment: Qt.AlignVCenter
+                    font.family: Config.resolveFontFamily(Config.launcherNavigationHintsFont)
                     font.pixelSize: Config.uiFontSize(Config.launcherNavigationHintsFontSize)
-                    transform: Translate { y: Config.launcherNavigationHintsTextY }
+                    transform: Translate { x: Config.launcherNavigationHintsTextX; y: Config.launcherNavigationHintsTextY }
                 }
 
-                Text {
+                Primitives.StyledText {
+                       styleId: "launcherNavigationHintsFont"
                     visible: root.mode === root.modeRun
                     text: "Del  remove history"
-                    color: theme.textVeryDim
+                    color: Config.launcherNavigationHintsColor.trim() !== ""
+                        ? Config.launcherNavigationHintsColor : theme.textVeryDim
                     Layout.alignment: Qt.AlignVCenter
+                    font.family: Config.resolveFontFamily(Config.launcherNavigationHintsFont)
                     font.pixelSize: Config.uiFontSize(Config.launcherNavigationHintsFontSize)
-                    transform: Translate { y: Config.launcherNavigationHintsTextY }
+                    transform: Translate { x: Config.launcherNavigationHintsTextX; y: Config.launcherNavigationHintsTextY }
                 }
 
                 Item { Layout.fillWidth: true }
 
-                Text {
+                Primitives.StyledText {
+                       styleId: "launcherNavigationHintsFont"
                     visible: root.mode === root.modeNix
                     text: "Enter  copy   click  actions"
-                    color: theme.textVeryDim
+                    color: Config.launcherNavigationHintsColor.trim() !== ""
+                        ? Config.launcherNavigationHintsColor : theme.textVeryDim
                     Layout.alignment: Qt.AlignVCenter
+                    font.family: Config.resolveFontFamily(Config.launcherNavigationHintsFont)
                     font.pixelSize: Config.uiFontSize(Config.launcherNavigationHintsFontSize)
-                    transform: Translate { y: Config.launcherNavigationHintsTextY }
+                    transform: Translate { x: Config.launcherNavigationHintsTextX; y: Config.launcherNavigationHintsTextY }
                 }
 
-                Text {
+                Primitives.StyledText {
+                       styleId: "launcherNavigationHintsFont"
                     text: "Esc  close"
-                    color: theme.textVeryDim
+                    color: Config.launcherNavigationHintsColor.trim() !== ""
+                        ? Config.launcherNavigationHintsColor : theme.textVeryDim
                     Layout.alignment: Qt.AlignVCenter
+                    font.family: Config.resolveFontFamily(Config.launcherNavigationHintsFont)
                     font.pixelSize: Config.uiFontSize(Config.launcherNavigationHintsFontSize)
-                    transform: Translate { y: Config.launcherNavigationHintsTextY }
+                    transform: Translate { x: Config.launcherNavigationHintsTextX; y: Config.launcherNavigationHintsTextY }
                 }
             }
         }
@@ -6390,7 +6575,7 @@ PanelWindow {
     }
 
     function refreshNiriWindows() {
-        if (!root.visible || root.mode !== root.modeWindows || root.layoutEditMode)
+        if (!root.launcherOpen || root.mode !== root.modeWindows || root.layoutEditMode)
             return
         if (!niriWindowsProcess.running) {
             root.niriCliError = ""
@@ -6408,7 +6593,7 @@ PanelWindow {
         const requestGeneration = Number(text.slice(markerIndex + marker.length).trim())
         if (!Number.isFinite(requestGeneration) ||
             requestGeneration !== root.niriWindowsGeneration ||
-            !root.visible || root.mode !== root.modeWindows || root.layoutEditMode) {
+            !root.launcherOpen || root.mode !== root.modeWindows || root.layoutEditMode) {
             return
         }
         const payload = text.slice(0, markerIndex).trim()
@@ -6971,7 +7156,7 @@ PanelWindow {
     }
 
     function loadPassEntries() {
-        if (!root.visible || root.mode !== root.modePass || root.layoutEditMode)
+        if (!root.launcherOpen || root.mode !== root.modePass || root.layoutEditMode)
             return
         root.passGeneration += 1
         root.passPendingGeneration = root.passGeneration
@@ -6991,7 +7176,7 @@ PanelWindow {
         const requestGeneration = Number(text.slice(markerIndex + marker.length).trim())
         if (!Number.isFinite(requestGeneration) ||
             requestGeneration !== root.passGeneration ||
-            !root.visible || root.mode !== root.modePass || root.layoutEditMode) {
+            !root.launcherOpen || root.mode !== root.modePass || root.layoutEditMode) {
             return
         }
         const lines = text.slice(0, markerIndex).split("\n")

@@ -10,10 +10,10 @@ for needle in \
  'if (notification === null || notification.hints === null || notification.hints === undefined)' \
  'value < 0 || value > 100' 'Math.floor(value) !== value' \
  'property int progressValue: root.notificationProgressValue(notification)' \
- 'card.progressValue >= 0, card.hasNotificationImage, card.hasLeadingVisual)' \
- 'visible: Config.notificationsShowProgress && card.progressValue >= 0' \
- 'width: parent.width * card.progressValue / 100' 'color: Config.accent' \
- 'const progressSpace = hasProgress ? progressBarGap + progressBarHeight : 0' \
+ 'card.showsProgressTrack, card.hasNotificationImage, card.hasLeadingVisual, card.effectiveCardPadding' \
+ 'visible: card.showsProgressTrack' \
+ 'width: parent.width * (card.timerRemainingNotification' 'Math.max(0, Math.min(1, card.progressValue / 100))' 'color: card.timerRemainingNotification ? card.timerRemainingColor : Config.accent' \
+ 'const progressSpace = hasProgress ? effectiveProgressGap + effectiveProgressHeight : 0' \
  'readonly property int progressBarHeight: Math.max(1, Math.round(5 * root.notificationUiScale))' \
  'readonly property int progressBarGap: Math.round(8 * root.notificationUiScale)'; do
  qsw_assert_contains "$source_file" "$needle" "$needle"

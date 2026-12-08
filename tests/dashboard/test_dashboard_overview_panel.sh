@@ -195,7 +195,7 @@ qsw_assert_code_not_contains "$DASH" 'scripts/player' 'Dashboard uses shared pla
 qsw_assert_code_not_contains "$DASH" 'scripts/weather' 'Dashboard uses shared weather source'
 
 for token in 'property bool dashboardVisible: false' 'target: "dashboard"' 'function toggle(): void {' 'if (Settings.dashboard)' \
-  'shell.dashboardVisible = !shell.dashboardVisible' 'function show(): void {' 'shell.dashboardVisible = true' \
+  'if (shell.dashboardVisible) shell.dashboardVisible = false' 'else shell.showDashboard()' 'function show(): void {' 'dashboardVisible = true' \
   'function hide(): void { shell.dashboardVisible = false }' 'clock: clock' 'cpuSource: cpuWidget' 'playerSource: playerWidget' \
   'weatherSource: weatherLoader.item' 'monitorSource: monitor' 'id: cpuWidget; anchors.fill: parent' \
   'shell.dashboardVisible || ((shell.calendarVisible || Config.calendarAlwaysVisible)'; do

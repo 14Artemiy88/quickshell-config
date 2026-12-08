@@ -11,10 +11,14 @@ Column {
     property var settings: Settings
     property string pageGroupDropTargetId: ""
     property int pageGroupDropTargetIndex: -1
+    property string pageGroupDropTargetStandalonePageId: ""
+    property bool pageGroupDropTargetAfterStandalone: false
 
     function clearPageGroupDropTarget() {
         pageGroupDropTargetId = ""
         pageGroupDropTargetIndex = -1
+        pageGroupDropTargetStandalonePageId = ""
+        pageGroupDropTargetAfterStandalone = false
     }
 
     function updatePageGroupDropTarget(pageId, sourceGroupId, sceneX, sceneY) {
@@ -25,8 +29,41 @@ Column {
         }
         for (var i = 0; i < groups.count; ++i) {
             var groupItem = groups.itemAt(i)
-            if (!groupItem || !groupItem.groupData || groupItem.groupData.id === sourceGroupId)
+            if (!groupItem || !groupItem.groupData)
                 continue
+
+            // Same-list moves (including the unified standalone list) are
+            // handled by DragReorderHandle itself. Only detect cross-list drops
+            // here, so a source never competes with its own list insertion slot.
+            if (groupItem.groupData.id === sourceGroupId)
+                continue
+
+            // The order editor combines standalone pages into one real Repeater.
+            // A folder page dropped on one of these rows joins the top-level list
+            // immediately before/after the hovered standalone page.
+            if (groupItem.groupData.standalone === true) {
+                var standaloneRepeater = groupItem.pageOrderRepeater
+                if (!standaloneRepeater)
+                    continue
+                for (var standaloneIndex = 0; standaloneIndex < standaloneRepeater.count; ++standaloneIndex) {
+                    var standaloneRow = standaloneRepeater.itemAt(standaloneIndex)
+                    if (!standaloneRow || !standaloneRow.mapFromItem)
+                        continue
+                    var targetPageId = String(standaloneRow.modelData.id)
+                    if (!targetPageId || targetPageId === String(pageId))
+                        continue
+                    var standalonePoint = standaloneRow.mapFromItem(null, sceneX, sceneY)
+                    if (standalonePoint.x < 0 || standalonePoint.y < 0
+                            || standalonePoint.x > standaloneRow.width || standalonePoint.y > standaloneRow.height)
+                        continue
+                    pageGroupDropTargetId = String(groupItem.groupData.id)
+                    pageGroupDropTargetIndex = -1
+                    pageGroupDropTargetStandalonePageId = targetPageId
+                    pageGroupDropTargetAfterStandalone = standalonePoint.y >= standaloneRow.height / 2
+                    return true
+                }
+                continue
+            }
             var point = groupItem.mapFromItem(null, sceneX, sceneY)
             if (point.x < 0 || point.y < 0 || point.x > groupItem.width || point.y > groupItem.height)
                 continue
@@ -50,6 +87,8 @@ Column {
             }
             pageGroupDropTargetId = String(groupItem.groupData.id)
             pageGroupDropTargetIndex = destination
+            pageGroupDropTargetStandalonePageId = ""
+            pageGroupDropTargetAfterStandalone = false
             return true
         }
         clearPageGroupDropTarget()
@@ -59,8 +98,14 @@ Column {
     function finishPageGroupDrag(pageId, sourceGroupId) {
         var targetGroupId = pageGroupDropTargetId
         var targetIndex = pageGroupDropTargetIndex
+        var targetStandalonePageId = pageGroupDropTargetStandalonePageId
+        var afterStandaloneTarget = pageGroupDropTargetAfterStandalone
         clearPageGroupDropTarget()
-        if (!targetGroupId || targetGroupId === sourceGroupId || !host)
+        if (!targetGroupId || !host)
+            return false
+        if (targetStandalonePageId)
+            return host.moveSettingsTabToStandaloneAt(pageId, targetStandalonePageId, afterStandaloneTarget)
+        if (targetGroupId === sourceGroupId)
             return false
         return host.moveSettingsTabToGroup(pageId, targetGroupId, targetIndex)
     }
@@ -72,7 +117,7 @@ Column {
 settingsSearchSubTabIndex: 0
         width: parent.width
         showFrame: true
-        changeKeys: ({ keys: ["settingsFont", "settingsFontSize", "settingsFontScale", "settingsUiScale", "settingsShowDescriptions", "settingsPadding", "settingsSpacing"] })
+        changeKeys: ({ keys: ["settingsFont", "settingsFontSize", "settingsFontScale", "settingsUiScale", "settingsShowDescriptions", "settingsSidebarActiveTabStyle", "settingsSubTabActiveTabStyle", "settingsActiveTabColor", "settingsPadding", "settingsSpacing"] })
         padding: 8
         contentSpacing: 6
 
@@ -198,6 +243,121 @@ settingsSearchSubTabIndex: 0
                                     settingsSearchLabel: "Показывать пояснения к настройкам"
                                     settingsSearchKeywords: "описания пояснения помощь подсказки дополнительные тексты справка скрыть показать интерфейс настроек"
                                 }
+                            }
+
+                            SettingsRow {
+                                visible: host.currentPageId === "settingsWindow" && host.currentPageSubTabIndex === 0
+                                width: parent.width
+                                height: 34
+                                labelWidth: 210
+                                labelFontSize: 11
+                                label: "Активная вкладка слева"
+                                spacing: 8
+
+                                SettingsComboBox {
+                                    id: settingsSidebarActiveTabStyleBox
+                                    width: 190
+                                    height: 30
+                                    model: ["Рамка и текст", "Рамка", "Текст", "Фон", "Подчёркивание"]
+                                    property var values: ["border_text", "border", "text", "background", "underline"]
+                                    currentIndex: Math.max(0, values.indexOf(Config.settingsSidebarActiveTabStyle))
+                                    onItemChosen: function(index) {
+                                        Config.settingsSidebarActiveTabStyle = values[index] || "border_text"
+                                        settingsWindowColumn.settings.save()
+                                    }
+                                    settingsSearchLabel: "Вид активной вкладки слева"
+                                    settingsSearchKeywords: "активная вкладка боковая панель слева рамка и текст рамка текст фон подчёркивание"
+                                }
+                                Connections {
+                                    target: Config
+                                    function onSettingsSidebarActiveTabStyleChanged() {
+                                        settingsSidebarActiveTabStyleBox.currentIndex = Math.max(0,
+                                            settingsSidebarActiveTabStyleBox.values.indexOf(Config.settingsSidebarActiveTabStyle))
+                                    }
+                                }
+                            }
+
+                            SettingsRow {
+                                visible: host.currentPageId === "settingsWindow" && host.currentPageSubTabIndex === 0
+                                width: parent.width
+                                height: 34
+                                labelWidth: 210
+                                labelFontSize: 11
+                                label: "Активная подвкладка сверху"
+                                spacing: 8
+
+                                SettingsComboBox {
+                                    id: settingsSubTabActiveTabStyleBox
+                                    width: 190
+                                    height: 30
+                                    model: ["Рамка и текст", "Рамка", "Текст", "Фон", "Подчёркивание"]
+                                    property var values: ["border_text", "border", "text", "background", "underline"]
+                                    currentIndex: Math.max(0, values.indexOf(Config.settingsSubTabActiveTabStyle))
+                                    onItemChosen: function(index) {
+                                        Config.settingsSubTabActiveTabStyle = values[index] || "border_text"
+                                        settingsWindowColumn.settings.save()
+                                    }
+                                    settingsSearchLabel: "Вид активной подвкладки сверху"
+                                    settingsSearchKeywords: "активная подвкладка сверху горизонтальная панель рамка и текст рамка текст фон подчёркивание"
+                                }
+                                Connections {
+                                    target: Config
+                                    function onSettingsSubTabActiveTabStyleChanged() {
+                                        settingsSubTabActiveTabStyleBox.currentIndex = Math.max(0,
+                                            settingsSubTabActiveTabStyleBox.values.indexOf(Config.settingsSubTabActiveTabStyle))
+                                    }
+                                }
+                            }
+
+                            SettingsRow {
+                                visible: host.currentPageId === "settingsWindow" && host.currentPageSubTabIndex === 0
+                                width: parent.width
+                                height: 34
+                                labelWidth: 210
+                                labelFontSize: 11
+                                label: "Цвет активного элемента"
+                                spacing: 8
+                                controlSpacing: 8
+
+                                SettingsColorField {
+                                    width: 167
+                                    height: 30
+                                    compact: true
+                                    fieldWidth: 135
+                                    value: String(Config.settingsActiveTabColor || Config.accent)
+                                    targetObject: Config
+                                    targetProperty: "settingsActiveTabColor"
+                                    settingsObject: settingsWindowColumn.settings
+                                    saveOnEdit: true
+                                    allowAlpha: true
+                                    allowTransparent: false
+                                    fieldFontSize: 10
+                                    settingsSearchLabel: "Цвет активного элемента"
+                                    settingsSearchKeywords: "цвет активной вкладки боковой панели подвкладки сверху акцент выбранный элемент рамка текст фон"
+                                }
+
+                                SettingsButton {
+                                    width: 104
+                                    height: 30
+                                    text: "Цвет темы"
+                                    tooltip: "Использовать текущий акцент темы"
+                                    fontSize: 9
+                                    onClicked: {
+                                        Config.settingsActiveTabColor = ""
+                                        settingsWindowColumn.settings.save()
+                                    }
+                                }
+                            }
+
+                            SettingsDescription {
+                                visible: host.currentPageId === "settingsWindow" && host.currentPageSubTabIndex === 0
+                                width: parent.width
+                                height: 24
+                                text: "Формат #AARRGGBB: AA задаёт прозрачность фона. Для рамки и текста используется RGB. Пустое значение — цвет темы."
+                                color: Config.textMuted
+                                font.family: Config.settingsFontFamily
+                                font.pixelSize: Config.settingsUiSize(9)
+                                wrapMode: Text.WordWrap
                             }
 
                             SettingsRow {
@@ -579,7 +739,7 @@ settingsSearchSubTabIndex: 1
 
         SettingsDescription {
             width: parent.width
-            text: "Перетаскивайте целые разделы панели настроек за маркер ⠿. Dashboard и Общие тоже можно переставлять. Порядок страниц внутри разделов не меняется. С клавиатуры: Alt + ↑/↓."
+            text: "Перетаскивайте папки и отдельные вкладки панели настроек за маркер ⠿. Dashboard и Общие тоже можно переставлять. Порядок страниц внутри папок не меняется. С клавиатуры: Alt + ↑/↓."
             color: Config.textMuted
             font.family: Config.settingsFontFamily
             font.pixelSize: Config.settingsUiSize(10)
@@ -690,7 +850,7 @@ settingsSearchSubTabIndex: 1
     SettingsDescription {
         descriptionConditionVisible: host && host.currentPageId === "settingsWindow" && host.currentPageSubTabIndex === 2
         width: parent.width
-        text: "Переименовывайте страницы и перетаскивайте их за маркер ⠿. Внутри рамки меняется порядок, а перенос на другую рамку перемещает страницу между папками. Перетаскивание на заголовок или пустое место добавляет страницу в конец папки. Порядок самих рамок настраивается отдельно выше. Внутри папки также доступны Alt + ↑/↓."
+        text: "Переименовывайте страницы и перетаскивайте их за маркер ⠿. Кнопка ↗ извлекает страницу из папки в отдельную вкладку. Все отдельные вкладки сортируются как единый список: перетаскивайте маркер на нужную строку, чтобы поставить вкладку на её место. Перетаскивание отдельной вкладки в рамку или страницы на другую рамку перемещает её в папку; так можно объединять страницы в одной папке. Перетаскивание на заголовок или пустое место добавляет страницу в конец папки. Порядок самих рамок настраивается отдельно выше. Внутри папки также доступны Alt + ↑/↓."
         color: Config.textMuted
         font.family: Config.settingsFontFamily
         font.pixelSize: Config.settingsUiSize(10)
@@ -704,7 +864,7 @@ settingsSearchSubTabIndex: 1
 
         Repeater {
             id: settingsNavigationPageGroupsRepeater
-            model: host ? host.settingsNavigationGroups : []
+            model: host ? host.settingsNavigationEditorGroups : []
 
             delegate: SettingsGroup {
                 id: settingsNavigationPageGroup
@@ -758,7 +918,8 @@ settingsSearchSubTabIndex: 1
 
                         SettingsTextField {
                             width: Math.max(42, parent.width - settingsNavigationPageOrderRow.indexWidth
-                                - settingsNavigationPageOrderRow.handleWidth - settingsNavigationPageOrderRow.spacing * 2)
+                                - settingsNavigationPageOrderRow.handleWidth - 24
+                                - settingsNavigationPageOrderRow.spacing * 3)
                             height: 30
                             settingsSearchId: "settings-navigation.page-label." + String(modelData.id)
                             settingsSearchLabel: "Название страницы " + String(modelData.label || host.defaultSettingsTabLabel(modelData.id))
@@ -773,9 +934,26 @@ settingsSearchSubTabIndex: 1
                             font.pixelSize: Config.settingsUiSize(10)
                             placeholderText: host.defaultSettingsTabLabel(modelData.id)
                             Accessible.name: "Название вкладки «" + host.defaultSettingsTabLabel(modelData.id) + "»"
-                            Accessible.description: "Изменяет подпись страницы в рамке «" + settingsNavigationPageGroup.groupData.label + "»."
+                            Accessible.description: "Изменяет подпись страницы в разделе «" + settingsNavigationPageGroup.groupData.label + "»."
                             onEditingFinished: {
                                 if (host) host.setSettingsTabLabel(modelData.id, text)
+                            }
+                        }
+
+                        HoverIconButton {
+                            width: 22
+                            height: 26
+                            visible: !settingsNavigationPageGroup.groupData.standalone
+                                && settingsNavigationPageGroup.groupData.items.length > 1
+                            iconText: "↗"
+                            iconSize: 11
+                            baseColor: Config.textMuted
+                            hoverMode: "text"
+                            hoverColor: Config.accent
+                            toolTipText: "Переместить вкладку вне папки"
+                            accessibleName: "Переместить «" + settingsNavigationPageOrderRow.modelData.label + "» вне папки"
+                            onClicked: {
+                                if (host) host.moveSettingsTabToStandalone(settingsNavigationPageOrderRow.modelData.id)
                             }
                         }
 
@@ -786,6 +964,10 @@ settingsSearchSubTabIndex: 1
                             dropIndicatorHost: settingsNavigationPageGroup
                             itemIndex: settingsNavigationPageOrderRow.index
                             allowSingleItemDrag: true
+                            // Standalone tabs are one shared list in this editor:
+                            // dropping directly on another row must select that row,
+                            // not the no-op gap adjacent to the source row.
+                            dropOnRowTarget: settingsNavigationPageGroup.groupData.standalone === true
                             accessibleLabel: settingsNavigationPageOrderRow.modelData.label
                             onDragPositionChanged: function(sceneX, sceneY) {
                                 settingsWindowColumn.updatePageGroupDropTarget(
@@ -794,11 +976,16 @@ settingsSearchSubTabIndex: 1
                                     sceneX, sceneY)
                             }
                             onReorderRequested: function(fromIndex, toIndex) {
-                                if (settingsWindowColumn.host
-                                        && !settingsWindowColumn.pageGroupDropTargetId)
+                                if (!settingsWindowColumn.host || settingsWindowColumn.pageGroupDropTargetId)
+                                    return
+                                if (settingsNavigationPageGroup.groupData.standalone === true) {
+                                    settingsWindowColumn.host.moveSettingsTabWithinStandaloneTo(
+                                        settingsNavigationPageOrderRow.modelData.id, toIndex)
+                                } else {
                                     settingsWindowColumn.host.moveSettingsTabWithinGroupTo(
                                         settingsNavigationPageGroup.groupData.id,
                                         settingsNavigationPageOrderRow.modelData.id, toIndex)
+                                }
                             }
                             onDragSessionFinished: function(fromIndex, toIndex) {
                                 settingsWindowColumn.finishPageGroupDrag(

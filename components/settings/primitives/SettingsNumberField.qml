@@ -32,6 +32,7 @@ Item {
     property string targetProperty: ""
     property var settingsObject: null
     property bool saveOnEdit: false
+    property string externalValueRevision: ""
     property var valueWriter: null
     property bool pointerHovered: field.pointerHovered
 
@@ -101,6 +102,7 @@ Item {
             root.value = n
         }
 
+        field.userEdited = false
         field.text = root.formatValue(n)
         root.valueEdited(n)
 
@@ -112,6 +114,14 @@ Item {
             root.settingsObject.save()
         }
     }
+
+    function syncFromValue() {
+        field.userEdited = false
+        field.text = root.formatValue(root.value)
+    }
+
+    onValueChanged: root.syncFromValue()
+    onExternalValueRevisionChanged: root.syncFromValue()
 
     function commitFromWheel(direction, multiplier) {
         var current = Number(field.text)
@@ -162,6 +172,11 @@ Item {
             accessibleLabel: root.label || root.settingsSearchLabel
             activeFocusOnTab: true
             inputMethodHints: root.inputMethodHints
+            property bool userEdited: false
+            onTextEdited: userEdited = true
+            onActiveFocusChanged: {
+                if (activeFocus) root.syncFromValue()
+            }
 
             MouseArea {
                 anchors.fill: parent
@@ -183,15 +198,15 @@ Item {
                 }
             }
 
-            onEditingFinished: root.commit(text)
+            onEditingFinished: {
+                if (!userEdited) {
+                    field.text = root.formatValue(root.value)
+                    return
+                }
+                userEdited = false
+                root.commit(text)
+            }
         }
     }
 
-    Connections {
-        target: root
-
-        function onValueChanged() {
-            field.text = root.formatValue(root.value)
-        }
-    }
 }

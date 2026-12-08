@@ -12,6 +12,75 @@ mopidy_rpc() {
         "$MOPIDY_RPC_URL" 2>/dev/null
 }
 
+# Recovery checks need the playback state and clock in one request/response
+# window. Batch each pair so a slow RPC server cannot multiply the per-method
+# timeout on every retry.
+mopidy_rpc_batch() {
+    local payload="$1"
+    curl -sS --connect-timeout 1 --max-time 2 \
+        -H 'Content-Type: application/json' \
+        -d "$payload" \
+        "$MOPIDY_RPC_URL" 2>/dev/null
+}
+
+mopidy_read_current_track_snapshot() {
+    local response
+    response=$(mopidy_rpc_batch '[
+        {"jsonrpc":"2.0","id":1,"method":"core.playback.get_current_tl_track"},
+        {"jsonrpc":"2.0","id":2,"method":"core.playback.get_time_position"}
+    ]') || return 1
+    jq -ce '
+        def reply($id): ([.[]? | select(.id == $id)][0] // {});
+        def nonnegative_int_or_null:
+            if type == "number" and . >= 0 and floor == . then .
+            elif type == "string" and test("^[0-9]+$") then tonumber
+            else null end;
+        (reply(1)) as $track_reply
+        | (reply(2)) as $position_reply
+        | ($track_reply.result // {}) as $track_data
+        | select($track_reply.error? == null and $position_reply.error? == null
+            and ($track_reply | has("result")) and ($position_reply | has("result"))
+            and ($track_data | type) == "object")
+        | {
+            tlid: ($track_data.tlid | nonnegative_int_or_null),
+            track_length: (($track_data.track.length // 0) | nonnegative_int_or_null // 0),
+            position_ms: (($position_reply.result // 0) | nonnegative_int_or_null // 0)
+        }
+    ' <<< "$response"
+}
+
+mopidy_read_playback_progress_snapshot() {
+    local response
+    response=$(mopidy_rpc_batch '[
+        {"jsonrpc":"2.0","id":1,"method":"core.playback.get_state"},
+        {"jsonrpc":"2.0","id":2,"method":"core.playback.get_time_position"}
+    ]') || return 1
+    jq -ce '
+        def reply($id): ([.[]? | select(.id == $id)][0] // {});
+        def nonnegative_int_or_null:
+            if type == "number" and . >= 0 and floor == . then .
+            elif type == "string" and test("^[0-9]+$") then tonumber
+            else null end;
+        (reply(1)) as $state_reply
+        | (reply(2)) as $position_reply
+        | select($state_reply.error? == null and $position_reply.error? == null
+            and ($state_reply | has("result")) and ($position_reply | has("result"))
+            and ($state_reply.result | type) == "string")
+        | {
+            state: $state_reply.result,
+            position_ms: (($position_reply.result // 0) | nonnegative_int_or_null // 0)
+        }
+    ' <<< "$response"
+}
+
+mopidy_rpc_response_has_result() {
+    jq -e 'type == "object" and has("result") and (.error? == null)' >/dev/null 2>&1 <<< "${1:-}"
+}
+
+mopidy_rpc_response_has_error() {
+    jq -e 'type == "object" and (.error? != null)' >/dev/null 2>&1 <<< "${1:-}"
+}
+
 # Validate artwork before handing its path to QML. A non-empty HTTP error page
 # is not a usable cover and otherwise hides the Player's fallback text.
 mopidy_is_image_file() {
@@ -312,23 +381,33 @@ mopidy_force_play_current_track() {
     # Recovery path for backends which report `playing` after resume but do not
     # restart the underlying provider. Stop and explicitly play the active tlid,
     # then restore the position that was saved before the recovery.
-    local tlid="$1" previous_pos="$2" params response state current_pos attempt
+    local tlid="$1" previous_pos="$2" params response snapshot state current_pos attempt
     [[ "$tlid" =~ ^[0-9]+$ ]] || return 1
 
-    mopidy_rpc 'core.playback.stop' >/dev/null
+    response=$(mopidy_rpc 'core.playback.stop') || true
+    if ! mopidy_rpc_response_has_result "$response"; then
+        mopidy_control_log "forced play aborted: stop RPC was not acknowledged"
+        return 1
+    fi
     params=$(jq -cn --argjson tlid "$tlid" '{tlid:$tlid}')
-    response=$(mopidy_rpc 'core.playback.play' "$params")
-    if [[ -n "$(jq -r '.error.message // empty' <<< "$response" 2>/dev/null)" ]]; then
-        mopidy_control_log "forced play failed: $(jq -r '.error.message' <<< "$response" 2>/dev/null)"
+    response=$(mopidy_rpc 'core.playback.play' "$params") || true
+    if mopidy_rpc_response_has_error "$response"; then
+        mopidy_control_log "forced play failed: $(jq -r '.error.message // "unknown error"' <<< "$response" 2>/dev/null)"
+        return 1
+    fi
+    if ! mopidy_rpc_response_has_result "$response"; then
+        mopidy_control_log "forced play aborted: play RPC was not acknowledged"
         return 1
     fi
 
     # Wait for playback's clock to move before seeking; some providers ignore
-    # a seek issued immediately after changing tracks.
+    # a seek issued immediately after changing tracks. State and position share
+    # one batch response, avoiding two serial HTTP timeout windows per attempt.
     for attempt in {1..10}; do
         sleep 0.15
-        state=$(mopidy_rpc 'core.playback.get_state' | jq -r '.result // empty' 2>/dev/null)
-        current_pos=$(mopidy_rpc 'core.playback.get_time_position' | jq -r '.result // 0' 2>/dev/null)
+        snapshot=$(mopidy_read_playback_progress_snapshot) || continue
+        state=$(jq -r '.state // empty' <<< "$snapshot")
+        current_pos=$(jq -r '.position_ms // 0' <<< "$snapshot")
         [[ "$state" == "playing" ]] || continue
         [[ "$current_pos" =~ ^[0-9]+$ && "$current_pos" -gt 0 ]] && break
     done
@@ -345,27 +424,36 @@ mopidy_force_play_current_track() {
 }
 
 mopidy_resume_current_track() {
-    local current_tl_response tlid previous_pos track_length response state current_pos attempt
-    current_tl_response=$(mopidy_rpc 'core.playback.get_current_tl_track')
-    tlid=$(jq -r '.result.tlid // empty' <<< "$current_tl_response" 2>/dev/null)
-    track_length=$(jq -r '.result.track.length // 0' <<< "$current_tl_response" 2>/dev/null)
-    previous_pos=$(mopidy_rpc 'core.playback.get_time_position' | jq -r '.result // 0' 2>/dev/null)
+    local current_snapshot tlid previous_pos track_length response snapshot state current_pos attempt
+    current_snapshot=$(mopidy_read_current_track_snapshot) || return 1
+    tlid=$(jq -r '.tlid // empty' <<< "$current_snapshot")
+    track_length=$(jq -r '.track_length // 0' <<< "$current_snapshot")
+    previous_pos=$(jq -r '.position_ms // 0' <<< "$current_snapshot")
 
     # Use Mopidy's dedicated resume method first. Unlike calling play() without
     # a tlid, it is specifically intended to resume the active playback provider.
-    response=$(mopidy_rpc 'core.playback.resume')
-    if [[ -n "$(jq -r '.error.message // empty' <<< "$response" 2>/dev/null)" ]]; then
-        mopidy_control_log "core.playback.resume returned error: $(jq -r '.error.message' <<< "$response" 2>/dev/null)"
+    response=$(mopidy_rpc 'core.playback.resume') || true
+    if mopidy_rpc_response_has_error "$response"; then
+        mopidy_control_log "core.playback.resume returned error: $(jq -r '.error.message // "unknown error"' <<< "$response" 2>/dev/null)"
         mopidy_force_play_current_track "$tlid" "$previous_pos"
         return
+    fi
+    if ! mopidy_rpc_response_has_result "$response"; then
+        # A transport timeout or malformed reply is not proof that the Mopidy
+        # method is unsupported. Do not turn an uncertain request into a
+        # destructive stop/play recovery sequence.
+        mopidy_control_log "core.playback.resume returned no valid RPC acknowledgement; skipping forced recovery"
+        return 1
     fi
 
     # Do not trust only get_state: some backends can flip the core state while
     # their playback clock remains frozen. Confirm that a finite track advances.
+    # A single batch response keeps each retry to one HTTP request.
     for attempt in {1..7}; do
         sleep 0.2
-        state=$(mopidy_rpc 'core.playback.get_state' | jq -r '.result // empty' 2>/dev/null)
-        current_pos=$(mopidy_rpc 'core.playback.get_time_position' | jq -r '.result // 0' 2>/dev/null)
+        snapshot=$(mopidy_read_playback_progress_snapshot) || continue
+        state=$(jq -r '.state // empty' <<< "$snapshot")
+        current_pos=$(jq -r '.position_ms // 0' <<< "$snapshot")
         [[ "$state" == "playing" ]] || continue
 
         # For streams without a known length, state=playing is the only useful

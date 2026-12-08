@@ -21,7 +21,7 @@ mkdir -p "$HOME" "$XDG_RUNTIME_DIR"
 source "$ROOT/scripts/env"
 source "$ROOT/scripts/timer.d/common.sh"
 timer_ensure_dirs
-now=$(date '+%s')
+now=$(timer_boottime)
 start_end=$((now + 3600))
 file="$TIMER_DIR/shift-wheel-test"
 printf '10 %s 0 aabbcc 0 test\n' "$start_end" > "$file"

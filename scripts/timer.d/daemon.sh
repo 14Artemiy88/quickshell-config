@@ -31,16 +31,20 @@ timer_process_entry() {
 timer_process_entry_locked() {
     local output_var="$1" file="$2" now="$3"
     local total_time end_time ding color paused_at comment timer_elapsed_offset
-    local seconds_left display_now sign timer_str time_passed comment_json file_json current_elapsed total_elapsed
+    local seconds_left display_now sign timer_str time_passed comment_json file_json current_elapsed total_elapsed remaining_seconds paused_flag
 
     read_timer_file "$file" || return 0
 
     display_now=$now
+    paused_flag=0
     if (( paused_at > 0 )); then
         display_now=$paused_at
+        paused_flag=1
     fi
 
     seconds_left=$((end_time - display_now))
+    remaining_seconds=$seconds_left
+    (( remaining_seconds < 0 )) && remaining_seconds=0
     sign=""
     if (( total_time > 0 && seconds_left < 0 )); then
         sign=" + "
@@ -67,8 +71,8 @@ timer_process_entry_locked() {
     json_escape_into comment_json "$comment"
     json_escape_into file_json "$file"
     local json_record
-    printf -v json_record '{"file":"%s","comment":"%s","timer":"%s","color":"#%s","sign":"%s","time_passed":"%s","duration_minutes":%s,"ding":%s}' \
-        "$file_json" "$comment_json" "$timer_str" "$color" "$sign" "$time_passed" "$total_time" "$ding"
+    printf -v json_record '{"file":"%s","comment":"%s","timer":"%s","color":"#%s","sign":"%s","time_passed":"%s","duration_minutes":%s,"remaining_seconds":%s,"paused":%s,"ding":%s}' \
+        "$file_json" "$comment_json" "$timer_str" "$color" "$sign" "$time_passed" "$total_time" "$remaining_seconds" "$paused_flag" "$ding"
     printf -v "$output_var" '%s' "$json_record"
     if (( ding_transition )); then
         return 10
@@ -109,12 +113,12 @@ run_daemon() {
     timer_ensure_dirs || return 1
 
     while true; do
-        # Bash 5+ exposes EPOCHSECONDS as a built-in clock value. Use it on
-        # every one-second daemon tick to avoid spawning `date`; retain the
-        # external fallback for older Bash versions.
-        now=${EPOCHSECONDS:-}
-        if [[ ! "$now" =~ ^[0-9]+$ ]]; then
-            now=$(date '+%s')
+        # /proc/uptime provides Linux boot time: monotonic across wall-clock
+        # changes and inclusive of suspend. Never fall back to epoch time,
+        # because mixing clock domains would corrupt persisted deadlines.
+        if ! timer_boottime_into now; then
+            printf 'timer daemon: cannot read monotonic boot time from %s\n' "${TIMER_BOOTTIME_FILE:-/proc/uptime}" >&2
+            return 1
         fi
 
         tick_payload=''

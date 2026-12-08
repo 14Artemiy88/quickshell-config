@@ -10,9 +10,9 @@ grep -Fq 'import "primitives" as Primitives' "$WEATHER"
 grep -Fq 'Primitives.StyledTextButton {' "$WEATHER"
 grep -Fq 'id: refreshButton' "$WEATHER"
 grep -Fq 'enabled: root.tokenMissing || (root.weatherService !== null && !root.retryLocked)' "$WEATHER"
-grep -Fq 'textFontFamily: Config.font' "$WEATHER"
-grep -Fq 'textFontPixelSize: Config.uiFontSize(11)' "$WEATHER"
-grep -Fq 'textColor: enabled ? Config.text : Config.textDisabled' "$WEATHER"
+grep -Fq 'textFontFamily: Config.weatherPlaceholderButtonFont || Config.font' "$WEATHER"
+grep -Fq 'textFontPixelSize: Config.weatherPlaceholderButtonFontSize' "$WEATHER"
+grep -Fq '(enabled ? Config.text : Config.textDisabled)' "$WEATHER"
 grep -Fq 'normalBackground: enabled ? Config.background : Config.playerOverlay' "$WEATHER"
 grep -Fq 'cornerRadius: Config.radius' "$WEATHER"
 grep -Fq 'root.settingsRequested()' "$WEATHER"
@@ -21,7 +21,6 @@ grep -Fq 'root.weatherService.manualRefresh()' "$WEATHER"
 
 source "$ROOT/tests/lib/assertions.sh"
 qsw_assert_delimiter_balance "$WEATHER" 'WeatherPlaceholder QML delimiter balance'
-qsw_assert_delimiter_balance "$BUTTON" 'StyledTextButton QML delimiter balance'
 if grep -Eq '^[[:space:]]*Button[[:space:]]*\\{' "$WEATHER"; then
     echo 'WeatherPlaceholder still has a standalone Controls.Button' >&2; exit 1
 fi

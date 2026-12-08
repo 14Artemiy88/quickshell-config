@@ -28,7 +28,7 @@ expect components/settings/sections/SettingsNetworkSection.qml "Располож
 expect components/settings/sections/SettingsNetworkSection.qml "Upload"
 expect components/settings/sections/SettingsNetworkSection.qml "Download"
 expect components/settings/sections/SettingsNetworkSection.qml "Порядок строк"
-expect components/settings/sections/SettingsNetworkSection.qml "Общие иконки"
+expect components/settings/sections/SettingsNetworkSection.qml "Компоновка иконок"
 expect components/settings/sections/SettingsNetworkSection.qml "Текст"
 expect components/settings/sections/SettingsTimersSection.qml "Минуты кнопок таймера"
 expect components/settings/sections/SettingsTimersSection.qml "Оформление и показ"

@@ -17,6 +17,8 @@ Row {
         ? root.saveScope : (root.host ? root.host.currentPageSaveScope : "")
     readonly property bool canSaveAll: root.host && root.host.profileController
         && root.host.profileController.canSaveScope("all")
+    readonly property bool canResetAll: root.host && root.host.profileController
+        && root.host.profileController.canResetScope("all")
     readonly property bool canSavePage: root.host && root.host.profileController
         && root.resolvedSaveScope.length > 0
         && root.host.profileController.canSaveScope(root.resolvedSaveScope)
@@ -30,6 +32,7 @@ Row {
     Text {
         width: Math.max(0, parent.width
             - (root.canSaveAll ? 38 : 0)
+            - (root.canResetAll ? 38 : 0)
             - (root.canSavePage ? 38 : 0)
             - (root.canResetPage ? 38 : 0))
         text: root.host ? root.host.currentPageTitle : ""
@@ -45,6 +48,12 @@ Row {
         iconText: "󰆔"
         tooltip: "Сохранить всё в активный профиль"
         onClicked: root.host.profileController.saveAll()
+    }
+
+    SettingsResetButton {
+        actionAvailable: root.canResetAll
+        tooltip: "Тотальный сброс — отменить все несохранённые изменения"
+        onClicked: root.host.requestTotalResetConfirmation()
     }
 
     SettingsSaveButton {

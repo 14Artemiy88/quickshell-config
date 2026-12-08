@@ -16,7 +16,7 @@ qsw_assert_section_contains "$MANAGER" 'if (kdeBackendRestarting)' 'deferKdeGlob
 qsw_assert_section_contains "$MANAGER" 'if (!kdeSignalMonitorReady)' 'deferKdeGlobalBindingsSync' 'deferKdeGlobalBindingsSync' 'Unavailable signal channel defers sync'
 qsw_assert_section_contains "$MANAGER" 'onRunningChanged: {' '        stdout: SplitParser {' 'if (!running && root.kdeSession && !root.kdeSignalMonitorStopping)' 'Unexpected monitor exit checks session and stopping state'
 qsw_assert_section_contains "$MANAGER" 'onRunningChanged: {' '        stdout: SplitParser {' 'root.deferKdeGlobalBindingsSync(' 'Unexpected monitor exit invalidates pending registrations'
-qsw_assert_contains "$MANAGER" 'function onHotkeyBindingsChanged() { root.syncKdeGlobalBindings() }' 'Profile binding changes apply/defer current desired values'
+qsw_assert_contains "$MANAGER" 'function onHotkeyBindingsChanged() { root.handleHotkeyBindingsChanged() }' 'Profile binding changes are filtered and then apply/defer current desired values'
 qsw_assert_contains "$MANAGER" 'kdeSignalMonitorSyncPending || kdeSignalMonitorWasStarted' 'Recovered signal channel checks queued sync'
 qsw_assert_contains "$MANAGER" 'queueKdeGlobalBindingsSync()' 'Recovered signal channel queues latest registration'
 qsw_assert_contains "$MANAGER" 'parsed.requestId !== String(kdeSyncRequestId)' 'Stale registration responses are rejected'

@@ -18,7 +18,7 @@ load_playerctl_active_players() {
     PLAYERCTL_ACTIVE_PLAYERS_CACHE=()
 
     local listing=""
-    listing=$(playerctl -l 2>/dev/null) || listing=""
+    listing=$(player_run_bounded playerctl -l 2>/dev/null) || listing=""
     if [[ -n "$listing" ]]; then
         mapfile -t PLAYERCTL_ACTIVE_PLAYERS_CACHE <<< "$listing"
     fi
@@ -32,6 +32,76 @@ mpris_player_is_active() {
         [[ "$candidate" == "$player" ]] && return 0
     done
     return 1
+}
+
+# Normalize track identity fields from two MPRIS services before considering
+# artwork from Plasma Browser Integration as a fallback for the native Spotify
+# service. Bash word splitting deliberately collapses runs of whitespace while
+# preserving the actual text; no external process is needed on this rare path.
+mpris_normalize_track_identity() {
+    local value="${1:-}"
+    local -a words=()
+    value="${value,,}"
+    read -r -a words <<< "$value"
+    printf '%s' "${words[*]}"
+}
+
+mpris_spotify_track_id() {
+    local value="${1:-}"
+    if [[ "$value" =~ spotify\.com/track/([[:alnum:]]+) ]]; then
+        printf '%s' "${BASH_REMATCH[1]}"
+        return 0
+    fi
+    return 1
+}
+
+# Spotify's own MPRIS service can expose correct track metadata but omit
+# mpris:artUrl, while Plasma Browser Integration exposes the artwork as a
+# temporary file:// URL. Only borrow that URL when PBI reports the same track;
+# otherwise an unrelated browser tab could put its cover on the Spotify track.
+mpris_spotify_browser_artwork_url() {
+    local spotify_title="${1:-}" spotify_artist="${2:-}" spotify_url="${3:-}"
+    local metadata remaining status browser_title browser_artist browser_image browser_url
+    local expected_title expected_artist actual_title actual_artist expected_id actual_id
+    local s=$'\x1f'
+    local params='{{status}}'"${s}"'{{title}}'"${s}"'{{artist}}'"${s}"'{{mpris:artUrl}}'"${s}"'{{xesam:url}}'
+    local -a fields=()
+
+    [[ -n "$spotify_title" && -n "$spotify_artist" ]] || return 1
+    mpris_player_is_active "plasma-browser-integration" || return 1
+    metadata=$(player_run_bounded playerctl -p "plasma-browser-integration" metadata -f "$params" 2>/dev/null) || return 1
+    [[ -n "$metadata" ]] || return 1
+
+    remaining="$metadata"
+    while [[ "$remaining" == *"$s"* ]]; do
+        fields+=("${remaining%%"$s"*}")
+        remaining="${remaining#*"$s"}"
+    done
+    fields+=("$remaining")
+    [[ ${#fields[@]} -eq 5 ]] || return 1
+
+    status="${fields[0]}"
+    browser_title="${fields[1]}"
+    browser_artist="${fields[2]}"
+    browser_image="${fields[3]}"
+    browser_url="${fields[4]}"
+    [[ "$status" == "Playing" || "$status" == "Paused" ]] || return 1
+    [[ -n "$browser_image" && "$browser_image" != "null" ]] || return 1
+
+    expected_id="$(mpris_spotify_track_id "$spotify_url" 2>/dev/null || true)"
+    actual_id="$(mpris_spotify_track_id "$browser_url" 2>/dev/null || true)"
+    if [[ -n "$expected_id" && -n "$actual_id" ]]; then
+        [[ "$expected_id" == "$actual_id" ]] || return 1
+    else
+        expected_title="$(mpris_normalize_track_identity "$spotify_title")"
+        actual_title="$(mpris_normalize_track_identity "$browser_title")"
+        expected_artist="$(mpris_normalize_track_identity "$spotify_artist")"
+        actual_artist="$(mpris_normalize_track_identity "$browser_artist")"
+        [[ -n "$expected_title" && "$expected_title" == "$actual_title" ]] || return 1
+        [[ -n "$expected_artist" && "$expected_artist" == "$actual_artist" ]] || return 1
+    fi
+
+    printf '%s\n' "$browser_image"
 }
 
 get_mpris_player_metadata() {
@@ -54,7 +124,7 @@ get_mpris_player_metadata() {
         PLAYERCTL_PREFETCHED_PLAYER=""
         PLAYERCTL_PREFETCHED_METADATA=""
     else
-        metadata=$(playerctl -p "$player" metadata -f "$params" 2>/dev/null)
+        metadata=$(player_run_bounded playerctl -p "$player" metadata -f "$params" 2>/dev/null)
     fi
     [[ -z "$metadata" ]] && return
 
@@ -151,8 +221,27 @@ get_mpris_player_metadata() {
     esac
 
     case "$url" in
-        *"youtube.com/"*|*"youtu.be/"*|*"googlevideo.com/"*|*"soundcloud.com/"*|*"spotify.com/"*)
+        *"youtube.com/"*|*"youtu.be/"*|*"googlevideo.com/"*|*"soundcloud.com/"*)
             service="${artist:-youtube}"
+            ;;
+        *"spotify.com/"*)
+            service="${artist:-spotify}"
+            # Spotify Web exposes artwork through mpris:artUrl even though
+            # xesam:url is an open.spotify.com track page. Resolve that artwork
+            # just like any other MPRIS source, including local file:// URIs.
+            image=$(get_image "$img" "$player")
+            # The native Spotify service is often selected before Plasma
+            # Browser Integration by the configured priority. If it reports
+            # the track but has no usable cover, borrow PBI's temporary art
+            # file only after confirming that both services describe the same
+            # Spotify track. Never use an unrelated/stale browser tab's cover.
+            if [[ "$player" == "spotify" && "$image" == "$DEFAULT_IMG" ]]; then
+                local browser_artwork_url=""
+                browser_artwork_url=$(mpris_spotify_browser_artwork_url "$title" "$artist" "$url") || browser_artwork_url=""
+                if [[ -n "$browser_artwork_url" ]]; then
+                    image=$(get_image "$browser_artwork_url" "plasma-browser-integration")
+                fi
+            fi
             ;;
         *)
             image=$(get_image "$img" "$player")

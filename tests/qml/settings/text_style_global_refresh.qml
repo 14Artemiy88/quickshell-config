@@ -1,0 +1,87 @@
+import Quickshell
+import QtQml
+import "../lib/TestAssertions.js" as Test
+
+ShellRoot {
+    QtObject {
+        id: styleTarget
+        property string fontFamily: "Temporary Font"
+        property int fontSize: 31
+        property string color: "#ff112233"
+        property int offsetX: 22
+        property int offsetY: -17
+    }
+
+    QtObject {
+        id: settingsState
+        property int textStyleResetRevision: 0
+        property int profilesRevision: 0
+        property int resetOverridesRevision: 0
+    }
+
+    QtObject {
+        id: styleProbe
+        readonly property string externalValueRevision: [
+            settingsState.textStyleResetRevision,
+            settingsState.profilesRevision
+        ].join(":")
+        readonly property var values: {
+            var revision = externalValueRevision
+            if (revision === "__never__") return ({})
+            return ({
+                fontFamily: styleTarget["fontFamily"],
+                fontSize: styleTarget["fontSize"],
+                color: styleTarget["color"],
+                offsetX: styleTarget["offsetX"],
+                offsetY: styleTarget["offsetY"]
+            })
+        }
+    }
+
+    Component.onCompleted: {
+        Test.begin()
+
+        Test.runCase("global Reset refreshes all five dynamic text fields", function() {
+            styleTarget.fontFamily = "Work Font"
+            styleTarget.fontSize = 34
+            styleTarget.color = "#ffabcdef"
+            styleTarget.offsetX = 7
+            styleTarget.offsetY = -4
+            settingsState.textStyleResetRevision++
+
+            Test.same(styleProbe.values.fontFamily, "Work Font", "font follows global Reset")
+            Test.same(styleProbe.values.fontSize, 34, "size follows global Reset")
+            Test.same(styleProbe.values.color, "#ffabcdef", "color follows global Reset")
+            Test.same(styleProbe.values.offsetX, 7, "X follows global Reset")
+            Test.same(styleProbe.values.offsetY, -4, "Y follows global Reset")
+        })
+
+        Test.runCase("switching active profile refreshes all five text fields", function() {
+            styleTarget.fontFamily = "Minimal Font"
+            styleTarget.fontSize = 22
+            styleTarget.color = "#ff445566"
+            styleTarget.offsetX = -3
+            styleTarget.offsetY = 9
+            settingsState.profilesRevision++
+
+            Test.same(styleProbe.values.fontFamily, "Minimal Font", "font follows the active profile")
+            Test.same(styleProbe.values.fontSize, 22, "size follows the active profile")
+            Test.same(styleProbe.values.color, "#ff445566", "color follows the active profile")
+            Test.same(styleProbe.values.offsetX, -3, "X follows the active profile")
+            Test.same(styleProbe.values.offsetY, 9, "Y follows the active profile")
+        })
+
+        Test.runCase("ordinary dirty-state refresh does not fan out to text editors", function() {
+            var before = styleProbe.values.fontFamily
+            styleTarget.fontFamily = "Edited by its own field"
+            settingsState.resetOverridesRevision++
+            Test.same(styleProbe.values.fontFamily, before,
+                      "dirty-state updates do not invalidate unrelated text editors")
+            settingsState.textStyleResetRevision++
+            Test.same(styleProbe.values.fontFamily, "Edited by its own field",
+                      "explicit global Reset invalidation refreshes dynamic Config reads")
+        })
+
+        Test.finish("settings-text-style-global-refresh", 3)
+    }
+}

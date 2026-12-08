@@ -121,13 +121,17 @@
     }
   },
   "settingsPersistenceFormat": "profile-overrides-v1",
-  "profileOverrides": {},
-  "settingsSchemaVersion": 1,
+  "profileOverrides": {
+    "cavaBarOutlineWidth": 1
+  },
+  "settingsSchemaVersion": 5,
   "settingsNavigationCollapsedGroups": {
     "appearance": true,
     "modules": false,
+    "dashboard": false,
     "launcher": true,
-    "notifications": false
+    "notifications": true,
+    "general": true
   },
-  "settingsLastActivePageId": "notifications"
+  "settingsLastActivePageId": "cava"
 }

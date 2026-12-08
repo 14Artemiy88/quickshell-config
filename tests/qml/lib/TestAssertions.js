@@ -18,6 +18,26 @@ function check(condition, label) {
         _failures.push(String(label || "assertion failed"))
 }
 
+function includesText(source, token, label) {
+    check(String(source).indexOf(token) >= 0, label || token)
+}
+
+function countLiteral(source, needle) {
+    var text = String(source)
+    var token = String(needle)
+    if (token.length === 0) return 0
+
+    var count = 0
+    var offset = 0
+    while (true) {
+        var found = text.indexOf(token, offset)
+        if (found < 0) break
+        count++
+        offset = found + token.length
+    }
+    return count
+}
+
 function same(actual, expected, label) {
     check(actual === expected, String(label || "values differ")
           + " (actual: " + String(actual) + ", expected: " + String(expected) + ")")

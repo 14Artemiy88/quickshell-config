@@ -22,7 +22,7 @@ PATH="$work/bin:$PATH"
 export PATH
 fail() { printf 'Timer batched snapshot lock: FAIL: %s\n' "$1" >&2; exit 1; }
 timer_ensure_dirs
-now="${EPOCHSECONDS:-$(date +%s)}"
+now="$(timer_boottime)"
 files=()
 for i in 1 2 3 4 5 6 7 8; do
     file="$TIMER_DIR/timer-$i"

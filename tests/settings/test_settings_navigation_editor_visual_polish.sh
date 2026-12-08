@@ -32,6 +32,8 @@ qsw_assert_contains "$WINDOW" 'heading: "Порядок рамок"' 'Frame orde
 qsw_assert_contains "$WINDOW" 'delegate: SettingsGroup {' 'Each page group uses framed SettingsGroup'
 qsw_assert_contains "$WINDOW" 'heading: groupData.label' 'Page group frame uses group label'
 qsw_assert_contains "$WINDOW" 'listRepeater: settingsNavigationGroupsOrderRepeater' 'Frame-order drag binds correct repeater'
+qsw_assert_not_contains "$WINDOW" 'interactionEnabled: !settingsGroupOrderRow.modelData.standalone' 'Standalone top-level tabs must not disable the drag handle'
+qsw_assert_contains "$WINDOW" 'settingsWindowColumn.host.moveSettingsNavigationGroupTo(' 'Standalone top-level rows commit through the mixed folder/tab order'
 qsw_assert_contains "$WINDOW" 'dropIndicatorHost: settingsNavigationGroupOrderFrame' 'Frame-order indicator stays inside its frame'
 qsw_assert_contains "$WINDOW" 'listRepeater: settingsNavigationPagesOrderRepeater' 'Page-order drag binds correct repeater'
 qsw_assert_contains "$WINDOW" 'dropIndicatorHost: settingsNavigationPageGroup' 'Page-order indicator stays inside its page frame'

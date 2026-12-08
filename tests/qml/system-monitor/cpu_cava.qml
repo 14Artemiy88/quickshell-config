@@ -126,6 +126,17 @@ ShellRoot {
             Test.check(primitive.indexOf("model: root.valuesModel") >= 0, "renderer subscribes to ListModel roles")
             Test.check(primitive.indexOf("required property real value") >= 0, "delegate consumes its value role")
             Test.check(primitive.indexOf("root.barHeightFor(value, parent.height)") >= 0, "height binding remains row-local")
+            Test.check(primitive.indexOf("id: barFill") >= 0 && primitive.indexOf("id: barOutline") > primitive.indexOf("id: barFill"),
+                       "CAVA draws bar fill and outline as separate layers")
+            Test.check(primitive.indexOf("height: parent.renderedBarHeight") >= 0, "bar fill keeps its untrimmed calculated height")
+            Test.check(primitive.indexOf("height: parent.renderedBarHeight + parent.outlineExpansion * 2") >= 0,
+                       "outline expands outward instead of shrinking the fill")
+            var fillStart = primitive.indexOf("id: barFill")
+            var outlineStart = primitive.indexOf("id: barOutline")
+            Test.same(primitive.slice(fillStart, outlineStart).indexOf("border.width"), -1,
+                      "fill rectangle has no border that consumes its interior")
+            Test.check(primitive.indexOf("border.width: parent.outlineExpansion") >= outlineStart,
+                       "outline thickness is applied only to the outer layer")
         })
 
         Test.finish("system-monitor-cpu-cava", 3)

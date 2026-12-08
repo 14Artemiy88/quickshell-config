@@ -132,12 +132,14 @@ Column {
             height: 22
             spacing: 4
 
-            Text {
+            Primitives.StyledText {
+                       styleId: "mopidyAlbumFont"
                 width: Math.max(0, parent.width - 28)
                 height: parent.height
                 text: controller.playlistsBusy ? "Загрузка…" : "Плейлисты"
-                color: Config.accent
+                color: String(Config.mopidyAlbumColor || "").trim().length > 0 ? Config.mopidyAlbumColor : Config.accent
                 font.family: Config.mopidyAlbumFont
+                transform: Translate { x: Config.mopidyAlbumX; y: Config.mopidyAlbumY }
                 font.pixelSize: Config.uiFontSize(controller.mopidyFontSize(Config.mopidyAlbumFontSize))
                 font.bold: Config.mopidyAlbumBold
                 elide: Text.ElideRight
@@ -147,10 +149,13 @@ Column {
             MopidyWidgets.MopidyHoverIcon {
                 width: 24
                 height: parent.height
-                iconText: "+"
+                visible: Config.mopidyShowAddIcon
+                iconText: Config.mopidyAddIcon
                 accessibleName: "Создать плейлист"
                 iconSize: Config.mopidyAddIconSize
-                baseColor: Config.mopidyControlIconColor
+                iconX: Config.mopidyAddIconX
+                iconY: Config.mopidyAddIconY
+                baseColor: Config.mopidyAddIconColor || Config.mopidyControlIconColor
                 enabledState: !controller.playlistsBusy && !controller.reorderInteractionLocked
                 onClicked: controller.openCreatePlaylistDialog()
             }
@@ -187,14 +192,16 @@ Column {
                     z: 0
                 }
 
-                Text {
+                Primitives.StyledText {
+                       styleId: "mopidyTrackFont"
                     x: leftButtonCount > 0 ? leftButtonsWidth + 5 : 5
                     z: 1
                     width: Math.max(0, parent.width - x - (Config.mopidyShowPlaylistDeleteIcon ? 38 : 5))
                     height: parent.height
                     text: modelData.name || "Без названия"
-                    color: controller.hoverTextColor(playlistMouse.containsMouse, Config.text)
+                    color: String(Config.mopidyTrackColor || "").trim().length > 0 ? Config.mopidyTrackColor : controller.hoverTextColor(playlistMouse.containsMouse, Config.text)
                     font.family: Config.mopidyTrackFont
+                    transform: Translate { x: Config.mopidyTrackX; y: Config.mopidyTrackY }
                     font.pixelSize: Config.uiFontSize(controller.mopidyFontSize(Config.mopidyTrackFontSize))
                     elide: Text.ElideRight
                     verticalAlignment: Text.AlignVCenter
@@ -223,7 +230,7 @@ Column {
                         width: Math.max(1, implicitWidth)
                         height: Math.max(1, implicitHeight)
                         text: Config.mopidyPlaylistDeleteIcon
-                        color: controller.playlistDeleteIconColor(playlistListDeleteButton.hovered)
+                        color: controller.playlistDeleteIconColor(playlistListDeleteButton.hovered, Config.mopidyPlaylistDeleteIconColor || Config.mopidyControlIconColor)
                         font.family: Config.font
                         font.pixelSize: Config.uiFontSize(Config.mopidyPlaylistDeleteIconSize)
                         horizontalAlignment: Text.AlignHCenter
@@ -254,7 +261,7 @@ Column {
                         width: Math.max(1, implicitWidth)
                         height: Math.max(1, implicitHeight)
                         text: Config.mopidySwitchPlaylistIcon
-                        color: controller.hoverTextColor(playlistSwitchButton.hovered, Config.mopidyControlIconColor)
+                        color: controller.hoverTextColor(playlistSwitchButton.hovered, Config.mopidySwitchPlaylistIconColor || Config.mopidyControlIconColor)
                         font.family: Config.font
                         font.pixelSize: Config.uiFontSize(Config.mopidySwitchPlaylistIconSize)
                         horizontalAlignment: Text.AlignHCenter
@@ -285,7 +292,7 @@ Column {
                         width: Math.max(1, implicitWidth)
                         height: Math.max(1, implicitHeight)
                         text: Config.mopidyAddIcon
-                        color: controller.hoverTextColor(playlistAddButton.hovered, Config.mopidyControlIconColor)
+                        color: controller.hoverTextColor(playlistAddButton.hovered, Config.mopidyAddIconColor || Config.mopidyControlIconColor)
                         font.family: Config.font
                         font.pixelSize: Config.uiFontSize(Config.mopidyAddIconSize)
                         horizontalAlignment: Text.AlignHCenter
@@ -411,7 +418,7 @@ Column {
                 iconText: controller.searchBusy ? "…" : Config.mopidyRefreshIcon
                 accessibleName: "Обновить поиск медиатеки"
                 iconSize: Config.mopidyRefreshIconSize
-                baseColor: controller.searchBusy ? Config.textMuted : Config.mopidyControlIconColor
+                baseColor: controller.searchBusy ? Config.textMuted : (Config.mopidyRefreshIconColor || Config.mopidyControlIconColor)
                 enabledState: !controller.searchBusy
                 onClicked: controller.searchLibrary()
             }
@@ -441,15 +448,17 @@ Column {
                     height: parent.height
                     readonly property string metadataText: [modelData.artist || "", modelData.album || ""].filter(function(v) { return !!v }).join(" · ")
 
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "mopidyTrackFont"
                         id: searchResultTitle
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.top: parent.top
                         height: Math.max(1, searchResultMetadataMorph.geometryY)
                         text: modelData.name || "Без названия"
-                        color: Config.text
+                        color: String(Config.mopidyTrackColor || "").trim().length > 0 ? Config.mopidyTrackColor : Config.text
                         font.family: Config.mopidyTrackFont
+                        transform: Translate { x: Config.mopidyTrackX; y: Config.mopidyTrackY }
                         font.pixelSize: Config.uiFontSize(controller.mopidyFontSize(Config.mopidyTrackFontSize))
                         elide: Text.ElideRight
                         verticalAlignment: Text.AlignVCenter
@@ -469,11 +478,13 @@ Column {
                         animationProfile: Config.animationMopidyMorphProfile
                         animationPhase: searchResultTextArea.metadataText.length > 0 ? "enter" : "exit"
 
-                        Text {
+                        Primitives.StyledText {
+                       styleId: "mopidyArtistFont"
                             anchors.fill: parent
                             text: searchResultTextArea.metadataText
-                            color: Config.textMuted
+                            color: String(Config.mopidyArtistColor || "").trim().length > 0 ? Config.mopidyArtistColor : Config.textMuted
                             font.family: Config.mopidyArtistFont
+                            transform: Translate { x: Config.mopidyArtistX; y: Config.mopidyArtistY }
                             font.pixelSize: Config.uiFontSize(controller.mopidyFontSize(Config.mopidyArtistFontSize))
                             elide: Text.ElideRight
                             verticalAlignment: Text.AlignVCenter
@@ -481,14 +492,16 @@ Column {
                     }
                 }
 
-                Text {
+                Primitives.StyledText {
+                       styleId: "mopidyDurationFont"
                     width: 45
                     anchors.right: parent.right
                     anchors.rightMargin: 1
                     anchors.verticalCenter: parent.verticalCenter
                     text: controller.formatDuration(modelData.duration)
-                    color: controller.hoverTextColor(resultMouse.containsMouse, Config.textMuted)
+                    color: String(Config.mopidyDurationColor || "").trim().length > 0 ? Config.mopidyDurationColor : controller.hoverTextColor(resultMouse.containsMouse, Config.textMuted)
                     font.family: Config.mopidyDurationFont
+                    transform: Translate { x: Config.mopidyDurationX; y: Config.mopidyDurationY }
                     font.pixelSize: Config.uiFontSize(controller.mopidyFontSize(Config.mopidyDurationFontSize))
                     horizontalAlignment: Text.AlignRight
                 }

@@ -23,11 +23,11 @@ Item {
     property string colorInputText: ""
     readonly property var actionIconItems: {
         var definitions = {
-            comment: { id: "comment", icon: Config.timerOptionsCommentIcon, enabled: Config.timerOptionsCommentIconEnabled, size: Config.timerOptionsCommentIconSize },
-            duration: { id: "duration", icon: Config.timerOptionsDurationIcon, enabled: Config.timerOptionsDurationIconEnabled, size: Config.timerOptionsDurationIconSize },
-            refresh: { id: "refresh", icon: Config.timerOptionsRefreshIcon, enabled: Config.timerOptionsRefreshIconEnabled, size: Config.timerOptionsRefreshIconSize },
-            toggle_pause: { id: "toggle_pause", icon: Config.timerOptionsPauseIcon, enabled: Config.timerOptionsPauseIconEnabled, size: Config.timerOptionsPauseIconSize },
-            color: { id: "color", icon: Config.timerOptionsColorIcon, enabled: Config.timerOptionsColorIconEnabled, size: Config.timerOptionsColorIconSize }
+            comment: { id: "comment", icon: Config.timerOptionsCommentIcon, enabled: Config.timerOptionsCommentIconEnabled, size: Config.timerOptionsCommentIconSize, color: Config.timerOptionsCommentIconColor, x: Config.timerOptionsCommentIconX, y: Config.timerOptionsCommentIconY },
+            duration: { id: "duration", icon: Config.timerOptionsDurationIcon, enabled: Config.timerOptionsDurationIconEnabled, size: Config.timerOptionsDurationIconSize, color: Config.timerOptionsDurationIconColor, x: Config.timerOptionsDurationIconX, y: Config.timerOptionsDurationIconY },
+            refresh: { id: "refresh", icon: Config.timerOptionsRefreshIcon, enabled: Config.timerOptionsRefreshIconEnabled, size: Config.timerOptionsRefreshIconSize, color: Config.timerOptionsRefreshIconColor, x: Config.timerOptionsRefreshIconX, y: Config.timerOptionsRefreshIconY },
+            toggle_pause: { id: "toggle_pause", icon: Config.timerOptionsPauseIcon, enabled: Config.timerOptionsPauseIconEnabled, size: Config.timerOptionsPauseIconSize, color: Config.timerOptionsPauseIconColor, x: Config.timerOptionsPauseIconX, y: Config.timerOptionsPauseIconY },
+            color: { id: "color", icon: Config.timerOptionsColorIcon, enabled: Config.timerOptionsColorIconEnabled, size: Config.timerOptionsColorIconSize, color: Config.timerOptionsColorIconColor, x: Config.timerOptionsColorIconX, y: Config.timerOptionsColorIconY }
         }
         var defaults = ["comment", "duration", "refresh", "toggle_pause", "color"]
         var source = Config.timerOptionsActionIconOrder
@@ -618,8 +618,11 @@ Item {
                         : (modelData.id === "toggle_pause" ? "Приостановить или продолжить таймер"
                         : (modelData.id === "color" ? "Изменить цвет таймера" : "Действие таймера"))))
                     iconSize: modelData.size
+                    iconX: modelData.x
+                    iconY: modelData.y
+                    baseColor: String(modelData.color || "").trim().length > 0
+                        ? modelData.color : (root.selected && root.selected.color ? root.selected.color : Config.text)
                     toolTipText: modelData.id === "duration" ? "Изменить длительность" : ""
-                    baseColor: root.selected && root.selected.color ? root.selected.color : Config.text
                     iconFontFamily: Config.font
                     // Preserve the popup's existing arrow cursor and no-hover styling.
                     hoverMode: "none"

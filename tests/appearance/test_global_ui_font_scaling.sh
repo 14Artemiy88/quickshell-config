@@ -18,7 +18,18 @@ qsw_assert_contains "$RESETS" '"fontScale"' 'General reset includes module font 
 qsw_assert_contains "$RESETS" '"settingsFontScale"' 'Settings reset includes settings font scale'
 qsw_assert_contains "$GENERAL" 'targetProperty: "fontScale"' 'Module font scale is editable in Interface settings'
 qsw_assert_contains "$SETTINGS_WINDOW" 'targetProperty: "settingsFontScale"' 'Settings font scale is editable in Settings window'
-qsw_assert_contains "$TOP_APPS" 'readonly property int displayFontSize: Config.uiFontSize(Config.topAppsFontSize)' 'TopApps derived row font uses shared global helper'
+qsw_assert_contains "$TOP_APPS" 'readonly property int processNameFontSize: Config.uiFontSize(Config.topAppsProcessNameFontSize)' 'TopApps process name uses shared global helper'
+qsw_assert_contains "$TOP_APPS" 'readonly property int processValueFontSize: Config.uiFontSize(Config.topAppsProcessValueFontSize)' 'TopApps process value uses shared global helper'
+qsw_assert_count "$ROOT/components/Player.qml" 'fontPixelSize: Config.uiFontSize(' 4 'OutlinedText Player callers pass globally scaled font sizes'
+qsw_assert_contains "$ROOT/components/CalendarWidget.qml" 'property real noteIconPixelSize: Math.max(6, Config.uiFontSize(Config.calendarNoteMarkerIconSize))' 'Calendar note marker icon uses global font scale'
+qsw_assert_contains "$ROOT/components/NetworkStat.qml" 'readonly property int networkUploadIconPixelSize: Math.round(Config.uiFontSize(Config.networkUploadIconSize)' 'Network Upload icon uses global font scale'
+qsw_assert_contains "$ROOT/components/NetworkStat.qml" 'readonly property int networkDownloadIconPixelSize: Math.round(Config.uiFontSize(Config.networkDownloadIconSize)' 'Network Download icon uses global font scale'
+qsw_assert_contains "$ROOT/components/osd/SystemOsd.qml" 'readonly property int volumeOsdIconPixelSize: Config.uiFontSize(' 'Volume OSD icon size uses global font scale'
+qsw_assert_contains "$ROOT/components/osd/SystemOsd.qml" 'readonly property int playerOsdFallbackIconPixelSize: Config.uiFontSize(' 'Player OSD fallback icon size uses global font scale'
+qsw_assert_contains "$ROOT/components/osd/SystemOsd.qml" '? root.volumeOsdIconPixelSize' 'Volume OSD presentation branch uses the scaled helper'
+qsw_assert_contains "$ROOT/components/osd/SystemOsd.qml" 'root.presentationMode === "media" ? root.playerOsdFallbackIconPixelSize' 'Player OSD presentation branch uses the scaled helper'
+
+qsw_assert_contains "$ROOT/components/NetworkStatRow.qml" 'readonly property int rowPixelSize: Math.round(Config.uiFontSize(root.rowFontSize)' 'complete Network row typography uses global scale'
 
 mapfile -d '' -t qml_files < <(find "$ROOT/components" -type f -name '*.qml' -print0)
 qml_files+=("$ROOT/shell.qml")
@@ -41,7 +52,11 @@ for file in "${qml_files[@]}"; do
           sub(/[;}].*$/, "", expr)
           expr=trim(expr)
           if (index(expr, "Config.uiFontSize(") || index(expr, "Config.settingsUiSize(")) next
-          if (expr == "root.iconPixelSize" || expr == "root.valuePixelSize" || expr == "root.displayFontSize" || expr == "Math.max(8, root.valuePixelSize - 1)" || expr == "root.effectiveTimeFontSize" || expr == "root.effectiveDateFontSize" || expr == "root.effectiveWeekdayFontSize" || expr == "root.effectiveDisplayFontSize" || expr == "root.effectiveStreamLabelFontSize" || expr == "measuredTimerItem.displaySize" || expr == "timerDisplay.displaySize") next
+          media choice/media choice is a valid multiline expression;
+          # each branch delegates to a separately scaled helper asserted below.
+          if (rel == "components/osd/SystemOsd.qml" && expr == "root.presentationMode === \"volume\"") next
+          if (index(expr, "root.volumeOsdIconPixelSize") || index(expr, "root.playerOsdFallbackIconPixelSize")) next
+          if (expr == "root.iconPixelSize" || expr == "root.valuePixelSize" || expr == "root.rowPixelSize" || expr == "root.effectiveProcessNameFontSize" || expr == "root.effectiveProcessValueFontSize" || expr == "root.effectiveTimeFontSize" || expr == "root.effectiveDateFontSize" || expr == "root.effectiveWeekdayFontSize" || expr == "root.effectiveDisplayFontSize" || expr == "root.effectiveStreamLabelFontSize" || expr == "root.fontPixelSize" || expr == "noteMarker.noteIconPixelSize" || expr == "root.networkUploadIconPixelSize" || expr == "root.networkDownloadIconPixelSize" || expr == "root.volumeOsdIconPixelSize" || expr == "root.playerOsdFallbackIconPixelSize" || expr == "root.headerTitleFontSize" || expr == "root.headerSubtitleFontSize" || expr == "measuredTimerItem.displaySize" || expr == "timerDisplay.displaySize") next
           if (expr == "root.hourly" && rel == "components/WeatherForecastItem.qml") { weather_pending=1; weather_scaled=0; next }
           printf "%s:%d: unscaled font.pixelSize expression: %s\n", rel, FNR, expr > "/dev/stderr"
           bad=1
@@ -56,11 +71,12 @@ for file in "${qml_files[@]}"; do
     font_count=$((font_count + count))
 done
 (( font_count > 600 )) || { echo "Expected broad font coverage, found $font_count font.pixelSize declarations" >&2; exit 1; }
-qsw_assert_contains "$ROOT/components/NetworkStatRow.qml" 'readonly property int valuePixelSize: Math.round(Config.uiFontSize(' 'NetworkStatRow cached font uses scale helper'
+qsw_assert_contains "$ROOT/components/NetworkStatRow.qml" 'readonly property int rowPixelSize: Math.round(Config.uiFontSize(root.rowFontSize)' 'NetworkStatRow uses one globally scaled text size for the direction row'
 for prop in effectiveTimeFontSize effectiveDateFontSize effectiveWeekdayFontSize; do
     qsw_assert_contains "$ROOT/components/TimeWidget.qml" "readonly property int $prop: Math.max(1, Math.round(" "$prop uses shared font helper"
     qsw_assert_contains "$ROOT/components/TimeWidget.qml" 'Config.uiFontSize(' "$prop source uses global font scale helper"
 done
-qsw_assert_contains "$ROOT/components/TopApps.qml" 'readonly property int displayFontSize: Config.uiFontSize(' 'TopApps cached font uses shared font helper'
+qsw_assert_contains "$ROOT/components/TopApps.qml" 'readonly property int processNameFontSize: Config.uiFontSize(' 'TopApps process name uses shared font helper'
+qsw_assert_contains "$ROOT/components/TopApps.qml" 'readonly property int processValueFontSize: Config.uiFontSize(' 'TopApps process value uses shared font helper'
 qsw_assert_contains "$ROOT/components/Volumes.qml" 'Config.uiFontSize(Config.volumeStreamLabelFontSize)' 'Volume stream label applies shared font scale'
 printf 'PASS: global font scaling covers %s QML pixel-size declarations; settings/module scales and profile reset/persistence are wired.\n' "$font_count"

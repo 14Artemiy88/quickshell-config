@@ -25,7 +25,11 @@ fail() { printf 'Timer lock fd close: FAIL: %s\n' "$1" >&2; exit 1; }
 
 timer_ensure_dirs
 FLOCK_LOG="$FLOCK_LOG" timer_with_lock timer_noop_callback
-[[ "$(wc -l < "$FLOCK_LOG")" -eq 1 ]] || fail "expected one external flock invocation, got $(wc -l < "$FLOCK_LOG")"
+lock_mtime="$(stat -c %y -- "$TIMER_DIR/.state.lock")"
+sleep 0.02
+FLOCK_LOG="$FLOCK_LOG" timer_with_lock timer_noop_callback
+[[ "$(stat -c %y -- "$TIMER_DIR/.state.lock")" == "$lock_mtime" ]] || fail "opening the existing timer lock rewrote its file metadata"
+[[ "$(wc -l < "$FLOCK_LOG")" -eq 2 ]] || fail "expected two external flock invocations, got $(wc -l < "$FLOCK_LOG")"
 grep -Eq '^-x [0-9]+$' "$FLOCK_LOG" || fail 'exclusive lock call missing or unexpected flock action used'
 
 # Closing timer_with_lock's descriptor must release the lock, so a new open

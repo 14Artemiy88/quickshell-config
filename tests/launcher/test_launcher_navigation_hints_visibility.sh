@@ -19,7 +19,7 @@ qsw_assert_contains "$persist" "$key: config.$key"
 qsw_assert_contains "$resets" "\"$key\""
 qsw_assert_contains "$resets" "if (profile.$key === undefined) config.$key = true"
 qsw_assert_contains "$subtabs" '"launcher": [' 'Launcher dirty-state subtab registry'
-qsw_assert_contains "$subtabs" '{ keys: ["launcherVimKeybinds", "launcherShowNavigationHints", "launcherNavigationHintsHeight", "launcherNavigationHintsFontSize", "launcherNavigationHintsTextY"] }' 'Launcher navigation dirty-state key set'
+qsw_assert_contains "$subtabs" '{ keys: ["launcherVimKeybinds", "launcherShowNavigationHints", "launcherNavigationHintsHeight", "launcherNavigationHintsFont", "launcherNavigationHintsFontSize", "launcherNavigationHintsColor", "launcherNavigationHintsTextX", "launcherNavigationHintsTextY"] }' 'Launcher navigation dirty-state key set'
 qsw_assert_contains "$navigation" 'return SettingsSubTabScopes.changeSpec(pageId, sub)' 'controller delegates to shared subtab selectors' 
 qsw_assert_contains "$settings" 'label: "Отображать панель подсказок"'
 qsw_assert_contains "$settings" "checked: Config.$key"

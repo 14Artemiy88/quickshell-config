@@ -38,7 +38,7 @@ grep -Fq 'host.profileController.loadProfile(profileCombo.currentText)' "$GENERA
 grep -Fq 'host.profileController.deleteProfile(deletingName)' "$GENERAL"
 ! grep -Eq 'profileCombo|profileNameField|profileController|activeProfile' "$WINDOW"
 grep -Fq 'saveScope: "modules"' "$MODULES"
-grep -Fq 'host.profileController.saveScope(moduleRow.moduleName === "dashboard" ? "dashboardModule" : "module", moduleRow.moduleName)' "$MODULES"
+grep -Fq 'host.profileController.saveScope("moduleRow", moduleRow.moduleName)' "$MODULES"
 grep -Fq 'saveScope: "themes"' "$COLORS"
 grep -Fq 'host.profileController.saveScope("colors", modelData.colors)' "$COLORS"
 # Sparse-profile storage and mutation remain in the existing backend; the UI

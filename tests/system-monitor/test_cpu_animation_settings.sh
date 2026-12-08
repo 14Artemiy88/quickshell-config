@@ -2,8 +2,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 need() { grep -Fq -- "$2" "$1" || { echo "missing '$2' in $1" >&2; exit 1; }; }
-need "$ROOT/Config.qml" 'property int animationCpuMorphDuration: 260'
-need "$ROOT/Config.qml" 'property string animationCpuMorphProfile: "ease-in-out"'
+need "$ROOT/Config.qml" 'property int animationCpuMorphDuration: SettingsDefaults.value("animationCpuMorphDuration")'
+need "$ROOT/Config.qml" 'property string animationCpuMorphProfile: SettingsDefaults.value("animationCpuMorphProfile")'
 need "$ROOT/js/settings/SettingsDefaults.js" 'animationCpuMorphDuration: 260'
 need "$ROOT/js/settings/SettingsDefaults.js" 'animationCpuMorphProfile: "ease-in-out"'
 need "$ROOT/js/settings/SettingsPersistence.js" 'animationCpuMorphDuration: config.animationCpuMorphDuration'
@@ -26,8 +26,8 @@ need "$ROOT/components/CpuWidget.qml" 'valueAnimationProfile: Config.animationCp
 need "$ROOT/components/CpuWidget.qml" 'valueAnimationDuration: index === 8 ? 0 : root.cpuBarAnimationDuration'
 need "$ROOT/components/MetricBar.qml" 'property string valueAnimationProfile: "ease-out"'
 need "$ROOT/components/primitives/ProgressTrack.qml" 'easing.bezierCurve: Config.animationBezierCurve(root.valueAnimationProfile, "enter")'
-need "$ROOT/js/settings/SettingsProfiles.js" 'cpu: ["cpu", "animationCpu"]'
-need "$ROOT/js/settings/SettingsProfiles.js" 'cpu: ["cpu", "cpuGraph", "topApps", "animationCpu"]'
+need "$ROOT/js/settings/SettingsScopeRegistry.js" 'cpu: ["cpu", "animationCpu"]'
+need "$ROOT/js/settings/SettingsScopeRegistry.js" 'cpu: ["cpu", "cpuGraph", "topApps", "animationCpu"]'
 need "$ROOT/js/settings/SettingsResets.js" '"cpuShowRam", "animationCpuMorphDuration", "animationCpuMorphProfile"'
 need "$ROOT/CHECK.sh" 'test_cpu_animation_settings.sh'
 echo 'CPU animation settings schema, UI, persistence, reset and value-transition wiring passed'

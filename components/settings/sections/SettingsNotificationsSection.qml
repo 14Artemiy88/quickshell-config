@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import "../../.."
 import "../primitives"
+import "../groups"
 
 Column {
     id: root
@@ -70,14 +71,14 @@ settingsSearchSubTabIndex: 0
         width: parent.width
         showFrame: true
         settings: root.settings
-        changeKeys: ({ keys: ["notificationsDefaultTimeout", "notificationsCriticalTimeout", "notificationsShowTimeoutIndicator", "notificationsTimeoutIndicatorColor", "notificationsTimeoutIndicatorStyle", "notificationsTimeoutIndicatorDirection"] })
+        changeKeys: ({ keys: ["notificationsDefaultTimeout", "notificationsCriticalTimeout", "notificationsShowTimeoutIndicator", "notificationsTimeoutIndicatorColor", "notificationsTimeoutIndicatorStyle", "notificationsTimeoutIndicatorDirection", "notificationsTimeoutBackgroundMode", "notificationsTimeoutBackgroundDirection"] })
         heading: "Тайм-ауты"
         padding: 8
         contentSpacing: 6
 
         SettingsDescription {
             width: parent.width
-            text: "Модуль управляет приёмом и показом карточек. В Quickshell 0.3.1 служба org.freedesktop.Notifications имеет процессный жизненный цикл: выключение модуля скрывает карточки и отклоняет новые уведомления, но не освобождает D-Bus-имя. Чтобы передать его другому серверу уведомлений, нужно завершить Quickshell."
+            text: "Модуль управляет приёмом и показом карточек. Перед созданием NotificationServer оболочка проверяет доступность пользовательской D-Bus-шины для службы org.freedesktop.Notifications и ждёт её готовности. Выключение модуля скрывает карточки и отклоняет новые уведомления, но не освобождает D-Bus-имя. Чтобы передать его другому серверу уведомлений, нужно завершить Quickshell."
             color: Config.textMuted
             font.family: Config.settingsFontFamily
             font.pixelSize: Config.settingsUiSize(10)
@@ -195,13 +196,13 @@ settingsSearchSubTabIndex: 0
                 id: notificationsTimeoutIndicatorStyleCombo
                 width: 140
                 height: 30
-                model: ["Полоса", "Рамка"]
-                currentIndex: Config.notificationsTimeoutIndicatorStyle === "border" ? 1 : 0
+                model: ["Полоса", "Рамка", "Фон"]
+                currentIndex: ["bar", "border", "background"].indexOf(Config.notificationsTimeoutIndicatorStyle)
                 settingsSearchId: "notifications-timeout-indicator-style"
                 settingsSearchLabel: "Вид индикатора оставшегося времени"
-                settingsSearchKeywords: "уведомления таймер обратный отсчёт полоса рамка периметр border outline style"
+                settingsSearchKeywords: "уведомления таймер обратный отсчёт полоса рамка фон заливка заполнение периметр border outline background style"
                 onItemChosen: index => {
-                    Config.notificationsTimeoutIndicatorStyle = index === 1 ? "border" : "bar"
+                    Config.notificationsTimeoutIndicatorStyle = ["bar", "border", "background"][index] || "bar"
                     root.settings.save()
                 }
             }
@@ -209,7 +210,7 @@ settingsSearchSubTabIndex: 0
         Connections {
             target: Config
             function onNotificationsTimeoutIndicatorStyleChanged() {
-                notificationsTimeoutIndicatorStyleCombo.currentIndex = Config.notificationsTimeoutIndicatorStyle === "border" ? 1 : 0
+                notificationsTimeoutIndicatorStyleCombo.currentIndex = ["bar", "border", "background"].indexOf(Config.notificationsTimeoutIndicatorStyle)
             }
         }
         SettingsRow {
@@ -241,6 +242,65 @@ settingsSearchSubTabIndex: 0
                 notificationsTimeoutIndicatorDirectionCombo.currentIndex = Config.notificationsTimeoutIndicatorDirection === "counterclockwise" ? 1 : 0
             }
         }
+        SettingsRow {
+            width: parent.width
+            height: 30
+            spacing: 8
+            visible: Config.notificationsTimeoutIndicatorStyle === "background"
+            label: "Вид фона"
+            labelWidth: 220
+            labelElide: Text.ElideRight
+            SettingsComboBox {
+                id: notificationsTimeoutBackgroundModeCombo
+                width: 150
+                height: 30
+                model: ["Уменьшение", "Затухание"]
+                currentIndex: Config.notificationsTimeoutBackgroundMode === "fade" ? 1 : 0
+                settingsSearchId: "notifications-timeout-background-mode"
+                settingsSearchLabel: "Режим фонового индикатора уведомлений"
+                settingsSearchKeywords: "уведомления фон уменьшение заливка затухание прозрачность background shrink fade"
+                onItemChosen: index => {
+                    Config.notificationsTimeoutBackgroundMode = index === 1 ? "fade" : "shrink"
+                    root.settings.save()
+                }
+            }
+        }
+        Connections {
+            target: Config
+            function onNotificationsTimeoutBackgroundModeChanged() {
+                notificationsTimeoutBackgroundModeCombo.currentIndex = Config.notificationsTimeoutBackgroundMode === "fade" ? 1 : 0
+            }
+        }
+        SettingsRow {
+            width: parent.width
+            height: 30
+            spacing: 8
+            visible: Config.notificationsTimeoutIndicatorStyle === "background"
+                && Config.notificationsTimeoutBackgroundMode === "shrink"
+            label: "Направление фона"
+            labelWidth: 220
+            labelElide: Text.ElideRight
+            SettingsComboBox {
+                id: notificationsTimeoutBackgroundDirectionCombo
+                width: 190
+                height: 30
+                model: ["Слева направо", "Справа налево", "Сверху вниз", "Снизу вверх"]
+                currentIndex: ["left-to-right", "right-to-left", "top-to-bottom", "bottom-to-top"].indexOf(Config.notificationsTimeoutBackgroundDirection)
+                settingsSearchId: "notifications-timeout-background-direction"
+                settingsSearchLabel: "Направление фоновой заливки уведомлений"
+                settingsSearchKeywords: "уведомления фон направление заливка слева справа сверху снизу"
+                onItemChosen: index => {
+                    Config.notificationsTimeoutBackgroundDirection = ["left-to-right", "right-to-left", "top-to-bottom", "bottom-to-top"][index] || "left-to-right"
+                    root.settings.save()
+                }
+            }
+        }
+        Connections {
+            target: Config
+            function onNotificationsTimeoutBackgroundDirectionChanged() {
+                notificationsTimeoutBackgroundDirectionCombo.currentIndex = ["left-to-right", "right-to-left", "top-to-bottom", "bottom-to-top"].indexOf(Config.notificationsTimeoutBackgroundDirection)
+            }
+        }
         SettingsColorField {
             width: parent.width
             label: "Цвет индикатора"
@@ -259,7 +319,7 @@ settingsSearchSubTabIndex: 0
         }
         SettingsDescription {
             width: parent.width
-            text: "Пустое значение использует основной цвет темы. Цвет применяется и к полосе, и к рамке. Для рамки можно выбрать направление обхода."
+            text: "Пустое значение использует основной цвет темы. Для рамки настраивается направление обхода. Для фона доступны уменьшение заливки в четырёх направлениях и плавное затухание."
             color: Config.textMuted
             font.family: Config.settingsFontFamily
             font.pixelSize: Config.settingsUiSize(9)
@@ -399,75 +459,194 @@ settingsSearchSubTabIndex: 1
         width: parent.width
         showFrame: true
         settings: root.settings
-        changeKeys: ({ keys: ["notificationsSummaryFont", "notificationsSummaryFontSize", "notificationsSummaryColor", "notificationsLeadingVisualSize"] })
-        heading: "Заголовок и иконка"
+        changeKeys: ({ keys: ["notificationsCloseIcon", "notificationsCloseIconSize", "notificationsCloseIconColor", "notificationsCloseIconX", "notificationsCloseIconY", "notificationsCloseIconEnabled"] })
+        heading: "Иконка закрытия уведомления"
         settingsSearchSubTabIndex: 1
         padding: 8
         contentSpacing: 6
 
-        SettingsFontField {
+        Row {
             width: parent.width
-            height: 30
-            label: "Шрифт заголовка"
-            settingsSearchId: "notifications-summary-font"
-            settingsSearchLabel: "Шрифт заголовка уведомления"
-            settingsSearchKeywords: "уведомления заголовок summary title typography семейство гарнитура font"
-            value: Config.notificationsSummaryFont
-            targetObject: Config
-            targetProperty: "notificationsSummaryFont"
-            settingsObject: root.settings
-            saveOnEdit: true
-            labelWidth: 220
-            fieldWidth: 150
+            height: 22
+            spacing: 4
+            Text { width: 78; height: parent.height; text: "" }
+            Text { width: 48; height: parent.height; text: "Glyph"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            Text { width: 46; height: parent.height; text: "Размер"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            Text { width: 104; height: parent.height; text: "Цвет"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            Text { width: 42; height: parent.height; text: "X"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            Text { width: 42; height: parent.height; text: "Y"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            Text { width: 42; height: parent.height; text: "Вкл."; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
         }
 
-        SettingsRow {
+        SettingsIconStyleEditor {
             width: parent.width
-            height: 30
-            spacing: 8
-            label: "Размер заголовка"
-            labelWidth: 220
-            labelElide: Text.ElideRight
+            sectionLabel: "Закрыть"
+            iconProperty: "notificationsCloseIcon"
+            sizeProperty: "notificationsCloseIconSize"
+            colorProperty: "notificationsCloseIconColor"
+            offsetXProperty: "notificationsCloseIconX"
+            offsetYProperty: "notificationsCloseIconY"
+            enabledProperty: "notificationsCloseIconEnabled"
+            targetObject: Config
+            settingsObject: root.settings
+            labelWidth: 78
+            iconWidth: 48
+            sizeWidth: 46
+            colorWidth: 104
+            offsetWidth: 42
+            enabledWidth: 42
+            columnSpacing: 4
+            sizeMinimum: 8
+            sizeMaximum: 48
+            offsetMinimum: -20
+            offsetMaximum: 20
+            colorFallback: Config.text
+            colorAllowAlpha: false
+            colorAllowTransparent: false
+            iconFallback: "×"
+            searchPrefix: "notifications-close-icon"
+            searchKeywords: "уведомления закрыть скрыть крестик close dismiss notification card"
+        }
+        SettingsDescription {
+            width: parent.width
+            text: "Скрытие крестика убирает кнопку закрытия; отдельное уведомление по-прежнему можно закрыть правым щелчком."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
+            wrapMode: Text.WordWrap
+        }
+    }
 
-            SettingsNumberField {
-                width: 100
-                height: 30
-                value: Config.notificationsSummaryFontSize
-                settingsSearchId: "notifications-summary-font-size"
-                settingsSearchLabel: "Размер заголовка уведомления"
-                settingsSearchKeywords: "уведомления заголовок summary title размер кегль px"
-                minimum: 8
-                maximum: 32
-                step: 1
-                wheelStep: 1
-                decimals: 0
-                compact: true
-                fieldWidth: 100
-                fieldFontSize: 11
-                inputMethodHints: Qt.ImhDigitsOnly
-                targetObject: Config
-                targetProperty: "notificationsSummaryFontSize"
-                settingsObject: root.settings
-                saveOnEdit: true
+    SettingsTextGroup {
+        visible: root.pageId === "notifications" && root.host && root.host.currentPageId === "notifications" && root.host.currentPageSubTabIndex === 1
+        width: parent.width
+        settings: root.settings
+        heading: "Оформление текста уведомлений"
+        settingsSearchSubTabIndex: 1
+        changeKeys: ({ keys: [
+            "notificationsSummaryFont", "notificationsSummaryFontSize", "notificationsSummaryColor", "notificationsSummaryX", "notificationsSummaryY",
+            "notificationsAppNameFont", "notificationsAppNameFontSize", "notificationsAppNameColor", "notificationsAppNameX", "notificationsAppNameY", "notificationsAppNameBold", "notificationsShowAppName",
+            "notificationsBodyFont", "notificationsBodyFontSize", "notificationsBodyColor", "notificationsBodyX", "notificationsBodyY"
+        ] })
+
+        SettingsDescription {
+            width: parent.width
+            text: "Заголовок, название приложения и основной текст настраиваются отдельно. Пустой шрифт и цвет сохраняют исходное наследование. X/Y перемещают надписи, не меняя геометрию карточки. Те же стили используются в интегрированном отображении уведомлений OSD."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
+            wrapMode: Text.WordWrap
+        }
+
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Заголовок"
+            showColumnHeaders: true
+            targetObject: Config
+            settingsObject: root.settings
+            fontFamilyProperty: "notificationsSummaryFont"
+            fontSizeProperty: "notificationsSummaryFontSize"
+            colorProperty: "notificationsSummaryColor"
+            offsetXProperty: "notificationsSummaryX"
+            offsetYProperty: "notificationsSummaryY"
+            colorFallback: Config.text
+            fontPlaceholderText: "Системный шрифт"
+            fontSizeMinimum: 8
+            fontSizeMaximum: 32
+            offsetMinimum: -100
+            offsetMaximum: 100
+            searchPrefix: "notifications-summary-text"
+            searchKeywords: "уведомления заголовок summary title положение x y шрифт размер цвет"
+        }
+
+        SettingsCheckBox {
+            id: notificationsShowAppNameCheck
+            width: parent.width
+            height: 28
+            text: "Показывать название приложения"
+            settingsSearchId: "notifications-show-app-name"
+            settingsSearchLabel: "Показывать или скрывать название приложения в карточке уведомления"
+            settingsSearchKeywords: "уведомления приложение название имя источник заголовок app name hide show скрыть показать"
+            checked: Config.notificationsShowAppName
+            onToggled: { Config.notificationsShowAppName = checked; root.settings.save() }
+            Connections {
+                target: Config
+                function onNotificationsShowAppNameChanged() {
+                    notificationsShowAppNameCheck.checked = Config.notificationsShowAppName
+                }
             }
         }
-
-        SettingsColorField {
+        SettingsDescription {
             width: parent.width
-            label: "Цвет заголовка"
-            settingsSearchId: "notifications-summary-color"
-            settingsSearchLabel: "Цвет заголовка уведомления"
-            settingsSearchKeywords: "уведомления заголовок summary title цвет текста typography"
-            value: String(Config.notificationsSummaryColor || Config.text)
-            targetObject: Config
-            targetProperty: "notificationsSummaryColor"
-            settingsObject: root.settings
-            saveOnEdit: true
-            allowAlpha: true
-            allowTransparent: false
-            labelWidth: 220
-            fieldWidth: 120
+            text: "Скрывает подпись с названием приложения в карточках уведомлений и интегрированном OSD. Иконки, заголовок, текст сообщения, группировка и история продолжают работать."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
+            wrapMode: Text.WordWrap
         }
+
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Название приложения"
+            targetObject: Config
+            settingsObject: root.settings
+            fontFamilyProperty: "notificationsAppNameFont"
+            fontSizeProperty: "notificationsAppNameFontSize"
+            colorProperty: "notificationsAppNameColor"
+            offsetXProperty: "notificationsAppNameX"
+            offsetYProperty: "notificationsAppNameY"
+            colorFallback: Config.text
+            fontPlaceholderText: "Системный шрифт"
+            fontSizeMinimum: 8
+            fontSizeMaximum: 24
+            offsetMinimum: -100
+            offsetMaximum: 100
+            searchPrefix: "notifications-app-name-text"
+            searchKeywords: "уведомления название приложения app name положение x y шрифт размер цвет"
+        }
+
+        SettingsCheckBox {
+            width: parent.width
+            height: 28
+            text: "Полужирное название приложения"
+            settingsSearchId: "notifications-app-name-bold"
+            settingsSearchLabel: "Полужирное название приложения в уведомлении"
+            settingsSearchKeywords: "уведомления приложение имя app name жирный bold начертание"
+            checked: Config.notificationsAppNameBold
+            onToggled: { Config.notificationsAppNameBold = checked; root.settings.save() }
+        }
+
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Основной текст"
+            targetObject: Config
+            settingsObject: root.settings
+            fontFamilyProperty: "notificationsBodyFont"
+            fontSizeProperty: "notificationsBodyFontSize"
+            colorProperty: "notificationsBodyColor"
+            offsetXProperty: "notificationsBodyX"
+            offsetYProperty: "notificationsBodyY"
+            colorFallback: Config.text
+            fontPlaceholderText: "Системный шрифт"
+            fontSizeMinimum: 8
+            fontSizeMaximum: 32
+            offsetMinimum: -100
+            offsetMaximum: 100
+            searchPrefix: "notifications-body-text"
+            searchKeywords: "уведомления основной текст тело сообщения body положение x y шрифт размер цвет"
+        }
+    }
+
+    SettingsGroup {
+        visible: root.pageId === "notifications" && root.host && root.host.currentPageId === "notifications" && root.host.currentPageSubTabIndex === 1
+        width: parent.width
+        showFrame: true
+        settings: root.settings
+        changeKeys: ({ keys: ["notificationsLeadingVisualSize"] })
+        heading: "Размер иконки / аватара"
+        settingsSearchSubTabIndex: 1
+        padding: 8
+        contentSpacing: 6
 
         SettingsRow {
             width: parent.width
@@ -476,7 +655,6 @@ settingsSearchSubTabIndex: 1
             label: "Размер иконки / аватара"
             labelWidth: 220
             labelElide: Text.ElideRight
-
             SettingsNumberField {
                 width: 100
                 height: 30
@@ -498,87 +676,6 @@ settingsSearchSubTabIndex: 1
                 settingsObject: root.settings
                 saveOnEdit: true
             }
-        }
-
-        SettingsDescription {
-            width: parent.width
-            text: "Пустой шрифт использует системный. Размер иконки применяется одинаково к иконкам приложений, аватарам и ведущим изображениям."
-            color: Config.textMuted
-            font.family: Config.settingsFontFamily
-            font.pixelSize: Config.settingsUiSize(9)
-            wrapMode: Text.WordWrap
-        }
-    }
-
-    SettingsGroup {
-        visible: root.pageId === "notifications" && root.host && root.host.currentPageId === "notifications" && root.host.currentPageSubTabIndex === 1
-        width: parent.width
-        showFrame: true
-        settings: root.settings
-        changeKeys: ({ keys: ["notificationsAppNameFont", "notificationsAppNameFontSize", "notificationsAppNameColor", "notificationsAppNameBold"] })
-        heading: "Название приложения"
-        settingsSearchSubTabIndex: 1
-        padding: 8
-        contentSpacing: 6
-
-        SettingsFontField {
-            width: parent.width
-            height: 30
-            label: "Шрифт названия"
-            settingsSearchId: "notifications-app-name-font"
-            settingsSearchLabel: "Шрифт названия приложения в уведомлении"
-            settingsSearchKeywords: "уведомления приложение имя app name source label font шрифт"
-            value: Config.notificationsAppNameFont
-            targetObject: Config
-            targetProperty: "notificationsAppNameFont"
-            settingsObject: root.settings
-            saveOnEdit: true
-            labelWidth: 220
-            fieldWidth: 150
-        }
-        SettingsRow {
-            width: parent.width
-            height: 30
-            label: "Размер названия"
-            labelWidth: 220
-            labelElide: Text.ElideRight
-            SettingsNumberField {
-                width: 100; height: 30; value: Config.notificationsAppNameFontSize
-                settingsSearchId: "notifications-app-name-font-size"
-                settingsSearchLabel: "Размер названия приложения в уведомлении"
-                settingsSearchKeywords: "уведомления приложение имя app name source размер кегль"
-                minimum: 8; maximum: 24; step: 1; wheelStep: 1; decimals: 0
-                compact: true; fieldWidth: 100; fieldFontSize: 11; inputMethodHints: Qt.ImhDigitsOnly
-                targetObject: Config; targetProperty: "notificationsAppNameFontSize"
-                settingsObject: root.settings; saveOnEdit: true
-            }
-        }
-        SettingsColorField {
-            width: parent.width
-            label: "Цвет названия"
-            settingsSearchId: "notifications-app-name-color"
-            settingsSearchLabel: "Цвет названия приложения в уведомлении"
-            settingsSearchKeywords: "уведомления приложение имя app name источник цвет текста"
-            value: String(Config.notificationsAppNameColor || Config.text)
-            targetObject: Config; targetProperty: "notificationsAppNameColor"
-            settingsObject: root.settings; saveOnEdit: true
-            allowAlpha: true; allowTransparent: false
-            labelWidth: 220; fieldWidth: 120
-        }
-        SettingsCheckBox {
-            width: parent.width; height: 28
-            text: "Полужирное начертание"
-            settingsSearchId: "notifications-app-name-bold"
-            settingsSearchLabel: "Полужирное название приложения в уведомлении"
-            settingsSearchKeywords: "уведомления приложение имя app name жирный bold начертание вес шрифта"
-            checked: Config.notificationsAppNameBold
-            onToggled: { Config.notificationsAppNameBold = checked; root.settings.save() }
-        }
-        SettingsDescription {
-            width: parent.width
-            text: "Пустой шрифт и цвет используют системное семейство и активный цвет текста."
-            color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(9)
-            wrapMode: Text.WordWrap
         }
     }
 
@@ -633,60 +730,6 @@ settingsSearchSubTabIndex: 1
                 settingsObject: root.settings; saveOnEdit: true
             }
         }
-    }
-
-    SettingsGroup {
-        visible: root.pageId === "notifications" && root.host && root.host.currentPageId === "notifications" && root.host.currentPageSubTabIndex === 1
-        width: parent.width
-        showFrame: true
-        settings: root.settings
-        changeKeys: ({ keys: ["notificationsBodyFont", "notificationsBodyFontSize", "notificationsBodyColor"] })
-        heading: "Основной текст уведомления"
-        settingsSearchSubTabIndex: 1
-        padding: 8
-        contentSpacing: 6
-        SettingsFontField {
-            width: parent.width
-            height: 30
-            label: "Шрифт основного текста"
-            value: Config.notificationsBodyFont
-            targetObject: Config
-            targetProperty: "notificationsBodyFont"
-            settingsObject: root.settings
-            saveOnEdit: true
-            labelWidth: 220
-            fieldWidth: 150
-            placeholderText: "Системный шрифт"
-            settingsSearchId: "notifications-body-font"
-            settingsSearchLabel: "Шрифт основного текста уведомления"
-            settingsSearchKeywords: "основной текст тело сообщения уведомления шрифт family body font"
-        }
-        SettingsRow {
-            width: parent.width; height: 30
-            label: "Размер текста"; labelWidth: 220; labelElide: Text.ElideRight
-            SettingsNumberField {
-                width: 100; height: 30; value: Config.notificationsBodyFontSize
-                settingsSearchId: "notifications-body-font-size"
-                settingsSearchLabel: "Размер основного текста уведомления"
-                settingsSearchKeywords: "уведомления текст сообщения body размер кегль шрифт"
-                minimum: 8; maximum: 32; step: 1; wheelStep: 1; decimals: 0
-                compact: true; fieldWidth: 100; fieldFontSize: 11; inputMethodHints: Qt.ImhDigitsOnly
-                targetObject: Config; targetProperty: "notificationsBodyFontSize"
-                settingsObject: root.settings; saveOnEdit: true
-            }
-        }
-        SettingsColorField {
-            label: "Цвет текста"
-            settingsSearchId: "notifications-body-color"
-            settingsSearchLabel: "Цвет основного текста уведомления"
-            settingsSearchKeywords: "уведомления текст сообщения body цвет шрифт typography"
-            value: String(Config.notificationsBodyColor || Config.text)
-            targetObject: Config; targetProperty: "notificationsBodyColor"
-            settingsObject: root.settings; saveOnEdit: true
-            allowAlpha: true; allowTransparent: false
-            labelWidth: 220; fieldWidth: 120
-        }
-        SettingsDescription { width: parent.width; text: "Пустой цвет использует основной цвет активной темы."; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(9); wrapMode: Text.WordWrap }
     }
 
     SettingsGroup {

@@ -54,7 +54,7 @@ _get_network_connections_unlocked() {
     if [[ -f "$cache_time_file" ]]; then
         local t
         read -r t < "$cache_time_file" || true
-        if [[ "$t" =~ ^[0-9]+$ ]] && (( now - t < 2 )) && [[ -f "$cache_file" ]]; then
+        if [[ "$t" =~ ^[0-9]+$ ]] && (( now >= t && now - t < 2 )) && [[ -f "$cache_file" ]]; then
             # The cached payload is one JSON line. Read it with a shell builtin
             # rather than starting `cat` on every cache hit.
             IFS= read -r cached_payload < "$cache_file" || cached_payload=''
@@ -86,7 +86,11 @@ _get_network_connections_unlocked() {
     if command -v timeout >/dev/null 2>&1; then
         if (( profile_enabled )); then _network_connections_profile_event exec_timeout 1; fi
         if (( profile_enabled )); then _network_connections_profile_event exec_nmcli 1; fi
-        nmcli_output="$(timeout --signal=TERM --kill-after=0.25s "$nmcli_timeout" nmcli -t -e yes -g NAME,TYPE,DEVICE c 2>/dev/null)" || nmcli_status=$?
+        # Keep timeout and nmcli in the owning System Monitor collector process
+        # group. GNU timeout normally creates a separate process group; a
+        # collector-group shutdown would then terminate timeout but could leave
+        # nmcli (and its helper processes) running after the module is disabled.
+        nmcli_output="$(timeout --foreground --signal=TERM --kill-after=0.25s "$nmcli_timeout" nmcli -t -e yes -g NAME,TYPE,DEVICE c 2>/dev/null)" || nmcli_status=$?
     else
         # Do not fall back to an unbounded D-Bus call on minimal installations.
         nmcli_status=127
@@ -243,7 +247,7 @@ get_network_connections() {
     if [[ "$now" =~ ^[0-9]+$ && -n "$cache_file" && -n "$cache_time_file" && \
           -f "$cache_file" && -f "$cache_time_file" ]]; then
         IFS= read -r cached_at < "$cache_time_file" || cached_at=''
-        if [[ "$cached_at" =~ ^[0-9]+$ ]] && (( now - cached_at < 2 )); then
+        if [[ "$cached_at" =~ ^[0-9]+$ ]] && (( now >= cached_at && now - cached_at < 2 )); then
             IFS= read -r cached_payload < "$cache_file" || cached_payload=''
             if [[ -n "$cached_payload" ]]; then
                 if (( profile_enabled )); then _network_connections_profile_event connections_cache_fast_hit 1; fi
@@ -273,7 +277,7 @@ get_network_connections() {
             # launching chmod on each cache lookup. Existing locks were
             # already hardened by earlier versions.
             umask 077
-            exec 9>"${cache_file}.lock" || exit 1
+            exec 9>>"${cache_file}.lock" || exit 1
             flock -x 9 || exit 1
             _get_network_connections_unlocked "$cache_file" "$cache_time_file"
         )

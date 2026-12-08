@@ -8,7 +8,10 @@ import "../../../js/hotkeys/HotkeyRegistry.js" as Hotkeys
 import "../lib/TestAssertions.js" as Test
 
 ShellRoot {
+    FileView { id: powerWindowSection; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsPowerWindowSection.qml"); blockLoading: true; printErrors: false }
     FileView { id: hotkeysSection; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsHotkeysSection.qml"); blockLoading: true; printErrors: false }
+    FileView { id: hotkeyRows; path: Qt.resolvedUrl("../../../components/settings/sections/HotkeyActionRows.qml"); blockLoading: true; printErrors: false }
+    FileView { id: hotkeyEditor; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsHotkeyEditor.qml"); blockLoading: true; printErrors: false }
     FileView { id: pageHost; path: Qt.resolvedUrl("../../../components/settings/SettingsPageHost.qml"); blockLoading: true; printErrors: false }
     FileView { id: launcherSection; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsLauncherSection.qml"); blockLoading: true; printErrors: false }
     FileView { id: timerSection; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsTimersSection.qml"); blockLoading: true; printErrors: false }
@@ -26,18 +29,6 @@ ShellRoot {
         return count
     }
 
-    function countLiteral(source, needle) {
-        var count = 0
-        var offset = 0
-        while (true) {
-            var found = source.indexOf(needle, offset)
-            if (found < 0) break
-            count++
-            offset = found + needle.length
-        }
-        return count
-    }
-
     Component.onCompleted: {
         Test.begin()
 
@@ -48,9 +39,9 @@ ShellRoot {
             var subtabCount = 0
             for (var i = 0; i < metadata.length; ++i) subtabCount += metadata[i].subTabs.length
             Test.same(groups.length, 6, "six navigation groups are registered")
-            Test.same(metadata.length, 27, "all 27 pages appear in unified catalog")
-            Test.same(routes.length, 25, "25 pages have route definitions")
-            Test.same(subtabCount, 72, "72 subtabs are present")
+            Test.same(metadata.length, 28, "all 28 pages appear in unified catalog")
+            Test.same(routes.length, 26, "26 pages have route definitions")
+            Test.same(subtabCount, 73, "73 subtabs are present")
             Test.same(Registry.pageMetadataForId("missing"), null, "unknown page has no metadata")
             Test.same(Registry.saveScopeForPageId("interface", 0), "general", "Interface retains General save scope")
             Test.same(Registry.saveScopeForPageId("themes", 0), "", "special Themes page remains unscoped")
@@ -76,7 +67,8 @@ ShellRoot {
                 ["shell.openDashboard"],
                 ["dashboard.openNotificationHistory", "dashboard.backOrClose"],
                 ["dashboard.toggleCardEditMode"],
-                ["shell.toggleDnd"]
+                ["shell.toggleDnd"],
+                ["shell.togglePowerWindow", "powerWindow.close"]
             ]
             var seen = []
             for (var g = 0; g < groups.length; ++g) {
@@ -88,20 +80,27 @@ ShellRoot {
                     Test.check(Hotkeys.actionById(groups[g][a]) !== null, "action exists in central registry")
                 }
             }
-            Test.same(seen.length, 24, "all 24 hotkey actions are assigned")
-            Test.same(countLiteral(hotkeysSection.text(), "showFrame: true"), 9, "nine logical frames remain visible")
+            Test.same(seen.length, 26, "all 26 hotkey actions are assigned")
+            Test.same(Test.countLiteral(hotkeysSection.text(), "showFrame: true"), 10, "only hotkey action frames remain on the Hotkeys page")
+            Test.check(hotkeyRows.text().indexOf("delegate: SettingsHotkeyEditor") >= 0, "hotkey list uses shared editor primitive")
+            Test.check(hotkeyEditor.text().indexOf("signal assignRequested") >= 0, "hotkey primitive exposes assignment request")
         })
 
         Test.runCase("hotkey subtabs and dirty-state selectors remain isolated", function() {
-            Test.deepSame(Registry.subtabsForPageId("hotkeys"), ["Лаунчер", "Окно настроек", "Dashboard"], "three horizontal subtabs retain canonical order")
+            Test.deepSame(Registry.subtabsForPageId("hotkeys"), ["Лаунчер", "Окно настроек", "Dashboard", "Окно питания"], "four hotkey subtabs retain canonical order")
             var section = hotkeysSection.text()
-            Test.same(countLiteral(section, "showFrame: true"), 9, "nine logical groups are framed")
+            Test.same(Test.countLiteral(section, "showFrame: true"), 10, "only hotkey action groups are framed on this page")
             Test.check(section.indexOf("settingsSearchSubTabIndex: 0") >= 0, "Launcher actions point to first subtab")
             Test.check(section.indexOf("settingsSearchSubTabIndex: 1") >= 0, "Settings actions point to second subtab")
             Test.check(section.indexOf("settingsSearchSubTabIndex: 2") >= 0, "Dashboard actions point to third subtab")
+            Test.check(section.indexOf("settingsSearchSubTabIndex: 3") >= 0, "Power actions point to fourth subtab")
+            Test.check(section.indexOf("powerWindowEnabledActions") < 0 && section.indexOf("powerWindowActionOrder") < 0, "Power action preferences are no longer embedded in Hotkeys")
+            Test.check(powerWindowSection.text().indexOf("heading: \"Кнопки окна питания\"") >= 0, "Power action visibility and order controls have their own page")
+            Test.check(powerWindowSection.text().indexOf("powerWindowEnabledActions") >= 0 && powerWindowSection.text().indexOf("powerWindowActionOrder") >= 0, "Power page owns the dedicated preference fields")
             var launcherScope = SettingsSubTabScopes.changeSpec("hotkeys", 0).nested.hotkeyBindings
             var settingsScope = SettingsSubTabScopes.changeSpec("hotkeys", 1).nested.hotkeyBindings
             var dashboardScope = SettingsSubTabScopes.changeSpec("hotkeys", 2).nested.hotkeyBindings
+            var powerScope = SettingsSubTabScopes.changeSpec("hotkeys", 3).nested.hotkeyBindings
             Test.check(launcherScope.indexOf("shell.toggleLauncher") >= 0
                        && launcherScope.indexOf("launcher.nix.openAddCommand") >= 0,
                        "Launcher hotkey dirty scope has its own first and last bindings")
@@ -111,6 +110,9 @@ ShellRoot {
             Test.check(dashboardScope.indexOf("shell.openDashboard") >= 0
                        && dashboardScope.indexOf("shell.toggleDnd") >= 0,
                        "Dashboard hotkey dirty scope remains separate")
+            Test.check(powerScope.indexOf("shell.togglePowerWindow") >= 0
+                       && powerScope.indexOf("powerWindow.close") >= 0,
+                       "Power hotkey dirty scope remains separate")
             Test.check(pageHost.text().indexOf("settingsSearchSubTabMatchCount") >= 0, "hotkey search counts route through subtab")
         })
 

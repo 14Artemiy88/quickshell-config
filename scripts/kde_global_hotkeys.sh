@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Register the four shell-level actions with KDE's KGlobalAccel service.
-# The active bindings remain owned by the project's sparse profile config;
-# NoAutoloading prevents a stale KDE-side value from overriding that source.
+# Register the shell-level actions with KDE's KGlobalAccel service.
+# The active bindings remain owned by the project's sparse profile config.
+# NoAutoloading keeps the active profile as the source of truth; SetPresent
+# tells KGlobalAccel that the selected action is active in this manager.
 
 BUSCTL_BIN="${BUSCTL:-busctl}"
 SERVICE="org.kde.kglobalaccel"
@@ -18,6 +19,7 @@ ACTIONS=(
     "open_dashboard|Открыть Dashboard"
     "open_settings|Открыть настройки"
     "toggle_dnd|Переключить режим Не беспокоить"
+    "toggle_power_window|Открыть или скрыть окно питания"
 )
 
 fail_backend() {
@@ -36,11 +38,42 @@ action_id_args() {
     printf '%s\n' "$COMPONENT" "$unique" "$COMPONENT_LABEL" "$label"
 }
 
+# The profile stores one single-chord shortcut per action. Use KGlobalAccel's
+# long-standing setShortcut(ai) D-Bus entry point instead of serializing the
+# newer nested QList<QKeySequence> a(ai) type by hand. KDE still exposes this
+# API for compatibility, and one combined Qt key code maps directly to one
+# QList<int> entry.
+shortcut_state() {
+    local response="$1" expected="$2"
+    awk -v expected="$expected" '
+        $1 != "ai" { next }
+        {
+            entries = $2 + 0
+            if (entries == 0) { print "EMPTY"; exit }
+            if (entries != 1) { print "DIFFERENT"; exit }
+            if ($3 + 0 == expected) print "MATCH"
+            else print "DIFFERENT"
+            exit
+        }
+    ' <<< "$response"
+}
+
+sanitize_dbus_error() {
+    local detail="$1"
+    detail="${detail//$'\r'/ }"
+    detail="${detail//$'\n'/ }"
+    detail="${detail//|/ }"
+    detail="${detail#${detail%%[![:space:]]*}}"
+    detail="${detail%${detail##*[![:space:]]}}"
+    printf '%s' "${detail:0:240}"
+}
+
 mode="${1:-register}"
 shift || true
 request_id=0
 instance_token=""
 action_filter=""
+legacy_filtered_four_codes=0
 guarded_owner=0
 if [[ "$mode" == "suspend" && "$#" -eq 2 && "${1:-}" =~ ^[0-9]+$ \
         && "${2:-}" =~ ^[A-Za-z0-9._:-]{1,128}$ ]]; then
@@ -51,12 +84,29 @@ if [[ "$mode" == "suspend" && "$#" -eq 2 && "${1:-}" =~ ^[0-9]+$ \
 elif [[ "$mode" == "suspend" && "$#" -eq 1 && "${1:-}" =~ ^[0-9]+$ ]]; then
     request_id="$1"
     shift
+elif [[ "$mode" == "register" && "$#" -eq 8 && "${1:-}" =~ ^[0-9]+$ \
+        && "${2:-}" =~ ^[A-Za-z0-9._:-]{1,128}$ \
+        && "${8:-}" =~ ^(toggle_launcher|open_dashboard|open_settings|toggle_dnd|toggle_power_window)(,(toggle_launcher|open_dashboard|open_settings|toggle_dnd|toggle_power_window))*$ ]]; then
+    request_id="$1"
+    instance_token="$2"
+    action_filter="$8"
+    guarded_owner=1
+    shift 2
+elif [[ "$mode" == "register" && "$#" -eq 7 && "${1:-}" =~ ^[0-9]+$ \
+        && "${2:-}" =~ ^[A-Za-z0-9._:-]{1,128}$ \
+        && "${7:-}" =~ ^[0-9]+$ ]]; then
+    request_id="$1"
+    instance_token="$2"
+    guarded_owner=1
+    shift 2
 elif [[ "$mode" == "register" && "$#" -eq 7 && "${1:-}" =~ ^[0-9]+$ \
         && "${2:-}" =~ ^[A-Za-z0-9._:-]{1,128}$ \
         && "${7:-}" =~ ^(toggle_launcher|open_dashboard|open_settings|toggle_dnd)(,(toggle_launcher|open_dashboard|open_settings|toggle_dnd))*$ ]]; then
+    # Backward-compatible filtered registration from the previous four-action protocol.
     request_id="$1"
     instance_token="$2"
     action_filter="$7"
+    legacy_filtered_four_codes=1
     guarded_owner=1
     shift 2
 elif [[ "$mode" == "register" && "$#" -eq 6 && "${1:-}" =~ ^[0-9]+$ \
@@ -99,7 +149,7 @@ if [[ "$guarded_owner" -eq 1 ]]; then
         exit 0
     fi
     owner_file="$owner_dir/owner"
-    exec 9>"$owner_dir/lock"
+    exec 9>>"$owner_dir/lock"
     if ! flock -x 9; then
         fail_backend "не удалось заблокировать состояние владельца глобальных сочетаний"
         exit 0
@@ -129,14 +179,23 @@ if ! command -v "$BUSCTL_BIN" >/dev/null 2>&1; then
 fi
 
 if [[ "$mode" == "suspend" ]]; then
+    suspend_failed=0
     for entry in "${ACTIONS[@]}"; do
         IFS='|' read -r unique label <<< "$entry"
         mapfile -t id_args < <(action_id_args "$unique" "$label")
         if ! bus_call setInactive as 4 "${id_args[@]}" >/dev/null 2>&1; then
+            # Teardown is best-effort: one unavailable action must not prevent
+            # attempts to deactivate the remaining global shortcuts. Keep the
+            # owner marker on any partial failure so this shutdown is never
+            # mistaken for a completed suspension.
             fail_backend "KGlobalAccel не принял setInactive для $unique"
-            exit 0
+            suspend_failed=1
         fi
     done
+    if (( suspend_failed )); then
+        printf 'STATUS|PARTIAL_SUSPEND\n'
+        exit 1
+    fi
     if [[ "$guarded_owner" -eq 1 && -n "$owner_file" ]]; then
         rm -f -- "$owner_file"
     fi
@@ -149,7 +208,11 @@ if [[ "$mode" != "register" ]]; then
     exit 0
 fi
 
-codes=("${1:-0}" "${2:-0}" "${3:-0}" "${4:-0}")
+fifth_code="${5:-0}"
+if [[ "$legacy_filtered_four_codes" -eq 1 ]]; then
+    fifth_code=0
+fi
+codes=("${1:-0}" "${2:-0}" "${3:-0}" "${4:-0}" "$fifth_code")
 if [[ "${#codes[@]}" -ne "${#ACTIONS[@]}" ]]; then
     fail_backend "неверное число сочетаний"
     exit 0
@@ -170,31 +233,44 @@ for i in "${!ACTIONS[@]}"; do
     fi
 
     mapfile -t id_args < <(action_id_args "$unique" "$label")
-    if ! bus_call doRegister as 4 "${id_args[@]}" >/dev/null 2>&1; then
-        printf 'RESULT|%s|ERROR|register-failed\n' "$unique"
-        registration_error=1
-        continue
-    fi
+    # doRegister prepares the component/action. Its error is not authoritative
+    # when the action already exists; setShortcut below performs the actual
+    # assignment and its returned key list is the authoritative result.
+    bus_call doRegister as 4 "${id_args[@]}" >/dev/null 2>&1 || true
 
+    # The stored binding is one chord, represented by one Qt combined key code.
+    # The legacy D-Bus method accepts this directly as ai, avoiding the nested
+    # QKeySequence a(ai) marshalling path which has caused failures/crashes in
+    # some KGlobalAccel builds.
     if [[ "$code" -eq 0 ]]; then
-        response="$(bus_call setShortcutKeys 'asa(ai)u' 4 "${id_args[@]}" 0 "$FLAGS" 2>/dev/null || true)"
-        if [[ "$response" == "a(ai) 0" ]]; then
+        if ! response="$(bus_call setShortcut 'asaiu' 4 "${id_args[@]}" 0 "$FLAGS" 2>&1)"; then
+            detail="$(sanitize_dbus_error "$response")"
+            printf 'RESULT|%s|ERROR|clear-failed|%s\n' "$unique" "$detail"
+            registration_error=1
+            continue
+        fi
+        if [[ "$(shortcut_state "$response" 0)" == "EMPTY" ]]; then
             printf 'RESULT|%s|DISABLED|0\n' "$unique"
         else
-            printf 'RESULT|%s|ERROR|clear-failed\n' "$unique"
+            printf 'RESULT|%s|ERROR|clear-failed|unexpected-return\n' "$unique"
             registration_error=1
         fi
         continue
     fi
 
-    response="$(bus_call setShortcutKeys 'asa(ai)u' 4 "${id_args[@]}" 1 1 "$code" "$FLAGS" 2>/dev/null || true)"
-    returned="$(awk '$1 == "a(ai)" { if ($2 == 1 && $3 == 1) print $4; else if ($2 == 0) print 0; }' <<< "$response")"
-    if [[ "$returned" == "$code" ]]; then
+    if ! response="$(bus_call setShortcut 'asaiu' 4 "${id_args[@]}" 1 "$code" "$FLAGS" 2>&1)"; then
+        detail="$(sanitize_dbus_error "$response")"
+        printf 'RESULT|%s|ERROR|registration-failed|%s\n' "$unique" "$detail"
+        registration_error=1
+        continue
+    fi
+    returned_state="$(shortcut_state "$response" "$code")"
+    if [[ "$returned_state" == "MATCH" ]]; then
         printf 'RESULT|%s|OK|%s\n' "$unique" "$code"
-    elif [[ "$returned" == "0" ]]; then
+    elif [[ "$returned_state" == "EMPTY" ]]; then
         printf 'RESULT|%s|CONFLICT|%s\n' "$unique" "$code"
     else
-        printf 'RESULT|%s|ERROR|registration-failed\n' "$unique"
+        printf 'RESULT|%s|ERROR|registration-failed|unexpected-return\n' "$unique"
         registration_error=1
     fi
 done

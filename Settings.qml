@@ -22,6 +22,10 @@ import "."
 QtObject {
     id: root
     property bool loaded: false
+    // True while one complete disk/profile/reset snapshot is being applied.
+    // Long-lived services use this transaction boundary to avoid starting work
+    // against a partially updated set of module flags.
+    property bool applying: false
     property string weatherToken: ""
     // Last weather token confirmed by disk load or a successful settings write.
     // Full UI snapshots use this baseline to avoid overwriting a newer CLI update.
@@ -71,9 +75,35 @@ QtObject {
     property var profiles: ({})
     property var profileList: []
     property string activeProfile: ""
-    // Cached sparse overrides used by reset-button visibility. Recomputed once
-    // when the settings snapshot is prepared for persistence, never per button.
+    // Text controls refresh only for explicit Reset/profile changes, never for
+    // every persisted setting edit. This keeps font edits from invalidating all
+    // 57 text editors and their five child controls.
+    property int textStyleResetRevision: 0
+    onActiveProfileChanged: textStyleResetRevision++
+    // Cached sparse overrides used by reset-button visibility. Rebuilt from
+    // the live settings snapshot after edits and when persistence is prepared,
+    // never per individual button.
     property var resetOverrides: ({})
+    // Precompute dirty paths once per cache update. Scoped Save bindings then
+    // apply their path matcher without traversing the full override tree for
+    // every row/page button independently.
+    readonly property var resetOverridePaths: SettingsProfiles.changedPathsFromDelta(resetOverrides)
+    // Explicit reactive token for QML bindings that query the imported JS
+    // visibility helper. Profile controls observe this scalar revision
+    // directly whenever the sparse cache is replaced.
+    property int resetOverridesRevision: 0
+    onResetOverridesChanged: resetOverridesRevision++
+    // Track the complete persisted settings snapshot independently of whether
+    // an individual editor calls save(). QML records every Config/Settings
+    // property read made by snapshotObject() as a binding dependency, so edits
+    // on every page invalidate this probe.
+    property var resetOverridesSnapshotProbe: root.loaded
+        ? SettingsPersistence.snapshotObject(root, Config) : null
+    // Snapshot changes refresh only the sparse Save/Reset visibility cache.
+    // Text controls use the targeted textStyleResetRevision instead, so a
+    // normal font edit never fans out to every editor on the page.
+    onResetOverridesSnapshotProbeChanged: root.scheduleResetOverridesRefresh()
+    property bool resetOverridesRefreshQueued: false
     property int profilesRevision: 0
     // Profiles store deltas relative to this immutable startup baseline.
     property var profileDefaults: ({})
@@ -91,12 +121,13 @@ QtObject {
         return SettingsThemeManager.isCurrentThemeModified(root, SettingsThemes, colorNames, Config)
     }
     readonly property var moduleNames: SettingsMetadata.moduleNames
+    readonly property var moduleOverviewNames: SettingsMetadata.moduleOverviewNames
     readonly property var moduleLabels: SettingsMetadata.moduleLabels
     readonly property var colorNames: SettingsMetadata.colorNames
     readonly property var themeManagedColorNames: SettingsMetadata.themeManagedColorNames
     readonly property var independentThemeColorNames: SettingsMetadata.independentThemeColorNames
-    // Built-in defaults used by the reset controls in the settings UI.
-    // These values are intentionally taken from the current settings.json baseline.
+    // Canonical defaults shared by Config initialization, profile migration and Reset.
+    // SettingsDefaults.js is the single source of truth for persisted and runtime settings.
     readonly property var defaultConfig: SettingsDefaults.defaultConfig
     readonly property string defaultWeatherToken: SettingsMetadata.defaultWeatherToken
     readonly property var defaultTimerPresetDefaults: SettingsMetadata.defaultTimerPresetDefaults
@@ -119,7 +150,18 @@ QtObject {
     function settingsNavigationOrderFromLegacyTabOrder(value) {
         return SettingsPageRegistry.navigationOrderFromLegacyTabOrder(value)
     }
-    function applyObject(o) { return SettingsApply.applyObject(root, Config, o, moduleNames, defaultModuleFrames, defaultModuleBackgrounds, colorNames, defaultModuleBlurEnabled) }
+    function applyObject(o) {
+        if (!o) return
+        var wasApplying = root.applying
+        root.applying = true
+        try {
+            SettingsApply.applyObject(root, Config, o, moduleNames, defaultModuleFrames, defaultModuleBackgrounds, colorNames, defaultModuleBlurEnabled)
+        } finally {
+            // Keep nested callers inside the outer transaction, if one is ever
+            // introduced, and publish completion only at the outer boundary.
+            if (!wasApplying) root.applying = false
+        }
+    }
     function setModuleBlurEnabled(moduleName, enabled) {
         var values = Object.assign({}, root.moduleBlurEnabled || {})
         values[String(moduleName)] = !!enabled
@@ -373,7 +415,7 @@ QtObject {
         root.save()
     }
 
-    function resetConfigKeys(names) { SettingsResets.resetConfigKeys(root, Config, names) }
+    function resetConfigKeys(names) { SettingsResets.resetConfigKeys(root, Config, names); root.markTextStyleReset() }
 
     // Reset-button visibility follows the sparse profileOverrides payload used by
     // settings.json: a present override means the setting differs from the active
@@ -382,54 +424,95 @@ QtObject {
         return SettingsResetVisibility.hasResetChanges(root, activeProfile, profiles, colorNames, scope, argument)
     }
 
+    function hasSaveChanges(scope, argument) {
+        return SettingsProfiles.hasSaveChanges(root, scope, argument)
+    }
+
+    function refreshResetOverridesNow() {
+        if (!root.loaded) return false
+        SettingsPersistence.refreshResetOverridesCache(root, Config)
+        return true
+    }
+
+    function scheduleResetOverridesRefresh() {
+        if (!root.loaded || root.resetOverridesRefreshQueued) return
+        root.resetOverridesRefreshQueued = true
+        Qt.callLater(function() {
+            root.resetOverridesRefreshQueued = false
+            root.refreshResetOverridesNow()
+        })
+    }
+
     function activeProfileData() { return SettingsResets.activeProfileData(root) }
 
     function expandedProfileData(name) { return SettingsProfiles.expandedProfileByName(root, name) }
 
-    function applyConfigKeysFromProfile(profile, names) { SettingsResets.applyConfigKeysFromProfile(root, Config, profile, names) }
+    function markTextStyleReset() { root.textStyleResetRevision++ }
 
-    function resetColorsFromProfile(names) { SettingsResets.resetColorsFromProfile(root, Config, names, SettingsThemes, colorNames) }
+    function applyConfigKeysFromProfile(profile, names) {
+        SettingsResets.applyConfigKeysFromProfile(root, Config, profile, names)
+        root.markTextStyleReset()
+    }
 
-    function resetSettingsWindowFromProfile() { SettingsResets.resetSettingsWindowFromProfile(root, Config) }
+    function resetColorsFromProfile(names) {
+        SettingsResets.resetColorsFromProfile(root, Config, names, SettingsThemes, colorNames)
+        root.markTextStyleReset()
+    }
 
-    function resetModule(moduleName) { SettingsResets.resetModule(root, Config, moduleName) }
+    function resetSettingsWindowFromProfile() { SettingsResets.resetSettingsWindowFromProfile(root, Config); root.markTextStyleReset() }
 
-    function resetModules() { SettingsResets.resetModules(root, Config) }
+    function resetModule(moduleName) { SettingsResets.resetModule(root, Config, moduleName); root.markTextStyleReset() }
 
-    function resetColors(names) { SettingsResets.resetColors(root, Config, names, SettingsThemes, colorNames) }
+    function resetModuleRow(moduleName) { SettingsResets.resetModuleRow(root, Config, moduleName); root.markTextStyleReset() }
 
-    function resetCpuSettings() { SettingsResets.resetCpuSettings(root, Config) }
+    function resetModules() { SettingsResets.resetModules(root, Config); root.markTextStyleReset() }
 
-    function resetNetworkSettings() { SettingsResets.resetNetworkSettings(root, Config, SettingsThemes, colorNames) }
+    function resetColors(names) { SettingsResets.resetColors(root, Config, names, SettingsThemes, colorNames); root.markTextStyleReset() }
 
-    function resetVolumeSettings() { SettingsResets.resetVolumeSettings(root, Config) }
-    function resetOsdSettings() { SettingsResets.resetOsdSettings(root, Config) }
+    function resetThemesSettings() { SettingsResets.resetThemesSettings(root, Config, SettingsThemes, colorNames); root.markTextStyleReset() }
 
-    function resetTimerSettings() { SettingsResets.resetTimerSettings(root, Config) }
+    function resetCpuSettings() { SettingsResets.resetCpuSettings(root, Config); root.markTextStyleReset() }
 
-    function resetPlayerSettings() { SettingsResets.resetPlayerSettings(root, Config) }
-    function resetMopidySettings() { SettingsResets.resetMopidySettings(root, Config) }
+    function resetNetworkSettings() { SettingsResets.resetNetworkSettings(root, Config, SettingsThemes, colorNames); root.markTextStyleReset() }
 
-    function resetWeatherSettings() { SettingsResets.resetWeatherSettings(root, Config) }
+    function resetVolumeSettings() { SettingsResets.resetVolumeSettings(root, Config); root.markTextStyleReset() }
+    function resetOsdSettings() { SettingsResets.resetOsdSettings(root, Config); root.markTextStyleReset() }
 
-    function resetCalendarSettings() { SettingsResets.resetCalendarSettings(root, Config) }
+    function resetTimerSettings() { SettingsResets.resetTimerSettings(root, Config); root.markTextStyleReset() }
 
-    function resetClockSettings() { SettingsResets.resetClockSettings(root, Config) }
+    function resetPlayerSettings() { SettingsResets.resetPlayerSettings(root, Config); root.markTextStyleReset() }
+    function resetMopidySettings() { SettingsResets.resetMopidySettings(root, Config); root.markTextStyleReset() }
 
-    function resetCavaSettings() { SettingsResets.resetCavaSettings(root, Config) }
+    function resetWeatherSettings() { SettingsResets.resetWeatherSettings(root, Config); root.markTextStyleReset() }
 
-    function resetGeneralSettings() { SettingsResets.resetGeneralSettings(root, Config) }
-    function resetHotkeysSettings() { SettingsResets.resetHotkeysSettings(root, Config) }
+    function resetCalendarSettings() { SettingsResets.resetCalendarSettings(root, Config); root.markTextStyleReset() }
+
+    function resetClockSettings() { SettingsResets.resetClockSettings(root, Config); root.markTextStyleReset() }
+
+    function resetCavaSettings() { SettingsResets.resetCavaSettings(root, Config); root.markTextStyleReset() }
+
+    function resetGeneralSettings() { SettingsResets.resetGeneralSettings(root, Config); root.markTextStyleReset() }
+    function resetHotkeysSettings() { SettingsResets.resetHotkeysSettings(root, Config); root.markTextStyleReset() }
+    function resetPowerWindowSettings() { SettingsResets.resetPowerWindowSettings(root, Config) }
 
 
-    function resetSettingsWindow() { SettingsResets.resetSettingsWindow(root, Config) }
+    function resetSettingsWindow() { SettingsResets.resetSettingsWindow(root, Config); root.markTextStyleReset() }
 
-    function resetDashboardSettings() { SettingsResets.resetDashboardSettings(root, Config) }
-    function resetDashboardModule() { SettingsResets.resetDashboardModule(root, Config) }
-    function resetLauncherSettings() { SettingsResets.resetLauncherSettings(root, Config) }
-    function resetNotificationsSettings() { SettingsResets.resetNotificationsSettings(root, Config) }
+    function resetDashboardSettings() { SettingsResets.resetDashboardSettings(root, Config); root.markTextStyleReset() }
+    function resetDashboardModule() { SettingsResets.resetDashboardModule(root, Config); root.markTextStyleReset() }
+    function resetLauncherSettings() { SettingsResets.resetLauncherSettings(root, Config); root.markTextStyleReset() }
+    function resetNotificationsSettings() { SettingsResets.resetNotificationsSettings(root, Config); root.markTextStyleReset() }
 
-    function resetAllSettings() { SettingsResets.resetAllSettings(root, SettingsThemes, colorNames) }
+    function resetAllSettings() {
+        var reset = SettingsResets.resetAllSettings(root, SettingsThemes, colorNames)
+        if (!reset) return false
+        // A disk writer can still be busy and only queue the refreshed snapshot;
+        // clear the live dirty cache immediately so every page heading hides its
+        // Save/Reset actions as soon as the active profile has been re-applied.
+        SettingsPersistence.refreshResetOverridesCache(root, Config)
+        root.markTextStyleReset()
+        return true
+    }
 
     function snapshotObject() { return SettingsPersistence.snapshotObject(root, Config) }
 
@@ -489,7 +572,9 @@ QtObject {
     }
 
     function loadProfile(name) {
-        return SettingsProfiles.loadProfile(root, name)
+        var result = SettingsProfiles.loadProfile(root, name)
+        if (result) root.markTextStyleReset()
+        return result
     }
 
     function deleteProfile(name) {

@@ -98,7 +98,7 @@ ShellRoot {
                        "Config exposes the localized Interface label")
             Test.check(defaults.text().indexOf('interface:"Интерфейс"') >= 0,
                        "profile defaults expose the same localized Interface label")
-            Test.check(config.text().indexOf('property string settingsLastActivePageId: "interface"') >= 0,
+            Test.check(config.text().indexOf('property string settingsLastActivePageId: SettingsDefaults.value("settingsLastActivePageId")') >= 0,
                        "fresh installations open Interface by default")
             Test.same(ApplyCore.normalizeSettingsLastActivePageId("unknown-page"), "interface",
                       "unknown persisted page IDs fall back to Interface")

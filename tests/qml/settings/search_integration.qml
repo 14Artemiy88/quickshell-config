@@ -20,18 +20,7 @@ ShellRoot {
     FileView { id: tabBase; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsTabBase.qml"); blockLoading: true; printErrors: false }
     FileView { id: windowSection; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsWindowSection.qml"); blockLoading: true; printErrors: false }
     FileView { id: defaults; path: Qt.resolvedUrl("../../../js/settings/SettingsDefaults.js"); blockLoading: true; printErrors: false }
-
-    function countLiteral(source, needle) {
-        var count = 0
-        var offset = 0
-        while (true) {
-            var found = source.indexOf(needle, offset)
-            if (found < 0) break
-            count++
-            offset = found + needle.length
-        }
-        return count
-    }
+    FileView { id: shellSource; path: Qt.resolvedUrl("../../../shell.qml"); blockLoading: true; printErrors: false }
 
     Component.onCompleted: {
         Test.begin()
@@ -76,7 +65,7 @@ ShellRoot {
             Test.check(widget.text().indexOf("function settingsSearchPageMatchCount(pageId)") >= 0, "widget forwards page count")
             Test.check(navigation.text().indexOf("searchMatchCount: root.host.settingsSearchNavigationGroupMatchCount(groupId)") >= 0, "folder displays group count")
             Test.check(pageHost.text().indexOf("settingsSearchSubTabMatchCount(root.host.currentPageId, index)") >= 0, "page host displays subtab count")
-            Test.check(config.text().indexOf("property int settingsSearchMatchCountFontSize: 8") >= 0, "match count font size has a dedicated setting")
+            Test.check(config.text().indexOf("property int settingsSearchMatchCountFontSize: SettingsDefaults.value(\"settingsSearchMatchCountFontSize\")") >= 0, "match count font size has a dedicated setting")
         })
 
         Test.runCase("search match hints retain label, keyword, parameter, page and synonym categories", function() {
@@ -94,9 +83,9 @@ ShellRoot {
         })
 
         Test.runCase("search visibility, outline width and Mopidy icon search remain in profile scope", function() {
-            Test.check(config.text().indexOf("property bool settingsSearchVisible: true") >= 0, "search visibility defaults to enabled")
-            Test.check(navigation.text().indexOf("Config.settingsSearchVisible ? 8 : 0") >= 0, "hidden search removes its vertical spacing")
-            Test.check(navigation.text().indexOf("enabled: Config.settingsSearchVisible") >= 0, "hidden search is disabled")
+            Test.check(config.text().indexOf("property bool settingsSearchVisible: SettingsDefaults.value(\"settingsSearchVisible\")") >= 0, "search visibility defaults to enabled")
+            Test.check(navigation.text().indexOf("root.searchVisible ? 8 : 0") >= 0, "hidden search removes its vertical spacing")
+            Test.check(navigation.text().indexOf("enabled: root.searchVisible") >= 0, "hidden search is disabled")
             Test.check(windowSection.text().indexOf("Показывать поиск в боковой панели") >= 0, "Settings Window exposes visibility toggle")
             Test.check(windowSection.text().indexOf("host.clearSettingsSearchQuery()") >= 0, "disabling search clears active query")
             Test.check(defaults.text().indexOf("settingsSearchVisible: true") >= 0, "default profile enables search")
@@ -119,12 +108,41 @@ ShellRoot {
             var iconSource = mopidyIcons.text()
             Test.check(iconSource.indexOf("property int settingsSearchSubTabIndex: 2") >= 0, "Mopidy icon panel retains subtab routing")
             Test.check(iconSource.indexOf('settingsSearchLabel: "Иконка:') >= 0, "Mopidy icon controls expose searchable labels")
-            Test.same(countLiteral(iconSource, 'settingsSearchLabel: "Иконка:'), 11, "all eleven Mopidy icon controls are searchable")
+            Test.same(Test.countLiteral(iconSource, 'settingsSearchLabel: "Иконка:'), 11, "all eleven Mopidy icon controls are searchable")
             var iconIds = ["stopIconField", "refreshIconField", "openAddIconField", "addIconField", "shuffleIconField", "repeatIconField", "switchPlaylistIconField", "playlistDeleteIconField", "volumeIconField", "mutedIconField", "clearIconField"]
             for (var i = 0; i < iconIds.length; ++i)
                 Test.check(iconSource.indexOf("id: " + iconIds[i] + ";") >= 0, "Mopidy icon field is present: " + iconIds[i])
         })
 
-        Test.finish("settings-search-integration", 5)
+        Test.runCase("Ctrl+F reveals temporary search, preserves the query, and ends with the window session", function() {
+            var widgetText = widget.text()
+            var navigationText = navigation.text()
+            var shellText = shellSource.text()
+            Test.check(widgetText.indexOf('property bool settingsActive: false') >= 0, "widget receives the active Settings window state")
+            Test.check(widgetText.indexOf('property bool settingsSearchTemporarilyVisible: false') >= 0, "temporary visibility is separate from the persistent profile preference")
+            Test.check(widgetText.indexOf('Config.settingsSearchVisible || root.settingsSearchTemporarilyVisible') >= 0, "effective visibility combines preference and temporary reveal")
+            var focusStart = widgetText.indexOf("function openSettingsSearch()")
+            var focusEnd = widgetText.indexOf("function finishTemporarySettingsSearchIfIdle()", focusStart)
+            var focusBlock = focusStart >= 0 && focusEnd > focusStart ? widgetText.slice(focusStart, focusEnd) : ""
+            Test.check(focusBlock.indexOf("root.settingsSearchTemporarilyVisible = true") >= 0, "Ctrl+F can temporarily reveal a hidden search field")
+            Test.check(focusBlock.indexOf("input.forceActiveFocus(Qt.ShortcutFocusReason)") >= 0, "Ctrl+F autofocuses the search field after reveal")
+            Test.check(focusBlock.indexOf("input.text =") < 0 && focusBlock.indexOf("clearSettingsSearchQuery") < 0, "repeated Ctrl+F never clears an existing query")
+            Test.check(widgetText.indexOf('function endSettingsSearchSession()') >= 0, "closing Settings ends the search session")
+            Test.check(widgetText.indexOf('onSettingsActiveChanged: {') >= 0, "window deactivation clears the search session")
+            Test.check(widgetText.indexOf('function finishTemporarySettingsSearchIfIdle()') >= 0, "idle temporary search can be hidden")
+            var idleStart = widgetText.indexOf("function finishTemporarySettingsSearchIfIdle()")
+            var idleEnd = widgetText.indexOf("function endSettingsSearchSession()", idleStart)
+            var idleBlock = idleStart >= 0 && idleEnd > idleStart ? widgetText.slice(idleStart, idleEnd) : ""
+            Test.check(idleBlock.indexOf('settingsSearchQuery || "").trim().length > 0') >= 0, "search stays visible while a query remains")
+            Test.check(idleBlock.indexOf("input.activeFocus") >= 0, "empty search stays visible until focus leaves the field")
+            Test.check(idleBlock.indexOf("settingsSearchTemporarilyVisible = false") >= 0, "empty unfocused search hides the temporary row")
+            Test.check(navigationText.indexOf('root.host ? root.host.settingsSearchVisible : Config.settingsSearchVisible') >= 0, "navigation follows the effective visibility")
+            Test.check(navigationText.indexOf('Qt.callLater(function() { root.host.finishTemporarySettingsSearchIfIdle() })') >= 0, "losing search focus evaluates the end condition")
+            Test.check(shellText.indexOf('sequence: "Ctrl+F"') >= 0, "the Settings window owns Ctrl+F")
+            Test.check(shellText.indexOf('enabled: shell.settingsVisible && !settingsWidget.hotkeyCaptureActive') >= 0, "Ctrl+F is active only in Settings outside hotkey capture")
+            Test.check(shellText.indexOf('settingsActive: shell.settingsVisible') >= 0, "Settings visibility is passed to the widget")
+        })
+
+        Test.finish("settings-search-integration", 6)
     }
 }

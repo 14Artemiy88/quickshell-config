@@ -14,7 +14,7 @@ get_deadbeef_player_metadata() {
     # title is deliberately the final field so a literal pipe in the title is
     # preserved by Bash's last read variable rather than shifting other fields.
     # Strip only the known startup banner used by older DeaDBeeF builds.
-    meta_output=$(deadbeef --nowplaying-tf '$if(%ispaused%,1,0)|%artist%|%year%|%album%|%length_seconds%|%playback_time_seconds%|-%playback_time_remaining%|%path%|%title%' 2>/dev/null) || return
+    meta_output=$(player_run_bounded deadbeef --nowplaying-tf '$if(%ispaused%,1,0)|%artist%|%year%|%album%|%length_seconds%|%playback_time_seconds%|-%playback_time_remaining%|%path%|%title%' 2>/dev/null) || return
     meta="$meta_output"
     # Strip the known startup banner only when it is the first line. Keep the
     # rest intact because a track title itself may contain embedded newlines.

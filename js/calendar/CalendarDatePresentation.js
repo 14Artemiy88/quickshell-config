@@ -14,7 +14,7 @@ function calendarDayColor(config, calendar, key, day) {
     if (calendar.isWeekendDateKey(key)) return config.calendarWeekendColor
     if (config.calendarPastDaysColorEnabled && calendar.isPastDateKey(key))
         return config.calendarPastDaysColor
-    return config.text
+    return config.calendarDayColor || config.text
 }
 
 // Today always uses the active-date color; hover behavior remains unchanged

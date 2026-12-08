@@ -38,6 +38,16 @@ for key in launcherTabOrder launcherTabVisible launcherTabLabels launcherTabIcon
 grep -Fq 'if (profile.launcherTabLabels === undefined) config.launcherTabLabels' "$RESETS"
 grep -Fq 'if (profile.launcherTabIcons === undefined) config.launcherTabIcons' "$RESETS"
 
+# Launcher is a standalone interface, not a built-in module. Its tab icons stay
+# on the established lightweight glyph customization and must not adopt the
+# module-only six-parameter SettingsIconStyleEditor contract.
+for file in "$CONFIG" "$DEFAULTS" "$PERSIST" "$APPLY" "$RESETS" "$SECTION" "$LAUNCHER" "$ROOT/components/settings/SettingsNavigationController.qml"; do
+  ! grep -Fq 'launcherTabIconStyles' "$file" || { printf 'Launcher icon-style primitive leaked into %s\n' "$file" >&2; exit 1; }
+  ! grep -Fq 'LauncherTabIconStyles' "$file" || { printf 'Launcher icon-style helper leaked into %s\n' "$file" >&2; exit 1; }
+done
+! grep -Fq 'SettingsIconStyleEditor {' "$SECTION"
+grep -Fq 'id: launcherTabIconField' "$SECTION"
+
 # Player keeps the seven original settings subtabs; this task is specifically for the launcher.
 ! grep -Fq 'playerSettingsTabLabels' "$CONFIG"
 ! grep -Fq 'playerSettingsTabIcons' "$CONFIG"

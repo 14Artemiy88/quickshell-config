@@ -82,7 +82,7 @@ prefer_active_jitsi_browser_call() {
     # Fetch the full backend payload once. The same response supplies the
     # priority decision and is consumed by get_mpris_player_metadata if the
     # browser wins, avoiding a second playerctl process on every browser poll.
-    metadata=$(playerctl -p "$player" metadata -f "$params" 2>/dev/null) || return 1
+    metadata=$(player_run_bounded playerctl -p "$player" metadata -f "$params" 2>/dev/null) || return 1
     [[ -n "$metadata" ]] || return 1
     remaining="$metadata"
     while [[ "$remaining" == *"$s"* ]]; do

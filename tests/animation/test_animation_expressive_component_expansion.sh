@@ -18,10 +18,10 @@ qsw_assert_count "$FORECAST" 'readonly property int forecastMorphDuration: Confi
 
 qsw_assert_count "$PLAYER" 'animationProfile: Config.animationPlayerMorphProfile' 3 'player morph profiles'
 qsw_assert_count "$PLAYER" 'animationPhase: root.playerMetadataExpanding ? "enter" : "exit"' 1 'player metadata phase'
-qsw_assert_count "$PLAYER" 'animationPhase: root.playerNextSupported ? "enter" : "exit"' 1 'player next phase'
+qsw_assert_count "$PLAYER" 'animationPhase: root.playerNextControlVisible ? "enter" : "exit"' 1 'player next phase'
 qsw_assert_count "$PLAYER" 'animationPhase: Config.playerShowProgress ? "enter" : "exit"' 1 'player progress phase'
 qsw_assert_count "$PLAYER" 'Config.animationEasingType(Config.animationPlayerMorphProfile, root.playerMetadataExpanding ? "enter" : "exit")' 1 'player metadata easing'
-qsw_assert_count "$PLAYER" 'Config.animationEasingType(Config.animationPlayerMorphProfile, root.playerNextSupported ? "enter" : "exit")' 1 'player next easing'
+qsw_assert_count "$PLAYER" 'Config.animationEasingType(Config.animationPlayerMorphProfile, root.playerNextControlVisible ? "enter" : "exit")' 1 'player next easing'
 qsw_assert_count "$PLAYER" 'Config.animationEasingType(Config.animationPlayerMorphProfile, Config.playerShowProgress ? "enter" : "exit")' 1 'player progress easing'
 qsw_assert_count "$PLAYER" 'animationDuration: Config.animationDurationForProfile(Config.animationPlayerMorphEnabled, Config.animationPlayerMorphProfile, Config.animationPlayerMorphDuration, "appearance")' 3 'player morph durations'
 

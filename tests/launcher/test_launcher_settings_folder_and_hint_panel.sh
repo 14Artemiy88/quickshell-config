@@ -32,14 +32,14 @@ for token in \
     'Config.launcherShowNavigationHints' 'heading: "Панель подсказок"' 'label: "Отображать панель подсказок"' \
     'id: launcherNavigationHintsControlsClip' 'height: Config.launcherShowNavigationHints ? launcherNavigationHintsControls.implicitHeight : 0' \
     'opacity: Config.launcherShowNavigationHints ? 1 : 0' 'Behavior on height' 'Behavior on opacity' \
-    'minimum: 0' 'maximum: 48' 'label: "Смещение текста по Y"' 'minimum: -48' 'maximum: 48'; do
+    'minimum: 0' 'maximum: 48' 'heading: "Оформление текста подсказок"' 'offsetXProperty: "launcherNavigationHintsTextX"' 'offsetYProperty: "launcherNavigationHintsTextY"' 'offsetMinimum: -48' 'offsetMaximum: 48'; do
     qsw_assert_contains "$section" "$token"
 done
 qsw_assert_contains "$launcher" 'Layout.preferredHeight: Config.launcherNavigationHintsHeight'
 qsw_assert_contains "$launcher" 'Layout.minimumHeight: 0'
 qsw_assert_not_contains "$launcher" 'Layout.maximumHeight: Config.launcherNavigationHintsHeight'
-qsw_assert_contains "$launcher" 'transform: Translate { y: Config.launcherNavigationHintsTextY }'
-for pair in 'launcherNavigationHintsHeight:24' 'launcherNavigationHintsTextY:0'; do
+qsw_assert_contains "$launcher" 'transform: Translate { x: Config.launcherNavigationHintsTextX; y: Config.launcherNavigationHintsTextY }'
+for pair in 'launcherNavigationHintsHeight:24' 'launcherNavigationHintsTextX:0' 'launcherNavigationHintsTextY:0'; do
     key="${pair%%:*}"; value="${pair#*:}"
     qsw_assert_contains "$config" "property int $key: $value"
     qsw_assert_contains "$defaults" "$key: $value"

@@ -16,6 +16,7 @@ Column {
     property var searchResults: []
     property alias searchInput: settingsSearchInput
     readonly property bool compactNavigation: width < 148
+    readonly property bool searchVisible: root.host ? root.host.settingsSearchVisible : Config.settingsSearchVisible
 
     signal searchQueryEdited(string query)
 
@@ -39,7 +40,7 @@ Column {
 
     width: 176
     height: parent.height
-    spacing: Config.settingsSearchVisible ? 8 : 0
+    spacing: root.searchVisible ? 8 : 0
     Behavior on spacing {
         NumberAnimation {
             duration: Config.animationDuration(180, "size")
@@ -50,10 +51,10 @@ Column {
     Item {
         id: settingsSearchContainer
         width: parent.width
-        height: Config.settingsSearchVisible ? 30 : 0
-        opacity: Config.settingsSearchVisible ? 1 : 0
+        height: root.searchVisible ? 30 : 0
+        opacity: root.searchVisible ? 1 : 0
         clip: true
-        enabled: Config.settingsSearchVisible
+        enabled: root.searchVisible
 
         Behavior on height {
             NumberAnimation {
@@ -80,7 +81,15 @@ Column {
             font.family: Config.settingsFontFamily
             font.pixelSize: Config.settingsUiSize(root.compactNavigation ? 9 : 10)
             onTextChanged: root.searchQueryEdited(text)
-            onActiveFocusChanged: if (activeFocus) Qt.callLater(root.host.rebuildSettingsSearchIndex)
+            onActiveFocusChanged: {
+                if (activeFocus) {
+                    Qt.callLater(function() {
+                        if (root.host) root.host.rebuildSettingsSearchIndex()
+                    })
+                } else if (root.host && root.host.finishTemporarySettingsSearchIfIdle) {
+                    Qt.callLater(function() { root.host.finishTemporarySettingsSearchIfIdle() })
+                }
+            }
             Keys.onPressed: event => root.host.handleSettingsSearchKey(event)
         }
     }
@@ -88,7 +97,7 @@ Column {
     Item {
         id: settingsSearchStatus
         width: parent.width
-        height: Config.settingsSearchVisible && root.searchQuery.trim().length > 0 ? 17 : 0
+        height: root.searchVisible && root.searchQuery.trim().length > 0 ? 17 : 0
         opacity: height > 0 ? 1 : 0
         clip: true
 
@@ -169,6 +178,7 @@ Column {
                         // Keep the active sidebar page highlighted even when a
                         // horizontal subtab owns keyboard focus.
                         persistentSelectionHighlight: true
+                        persistentSelectionKind: "sidebar"
                         normalBackground: Config.transparent
                         normalBorderColor: Config.transparent
                         modified: visible && root.host.settingsTabHasChanges(modelData.items[0].id)
@@ -227,6 +237,7 @@ Column {
                                     // Sidebar page selection and horizontal subtab
                                     // selection are independent visual states.
                                     persistentSelectionHighlight: true
+                                    persistentSelectionKind: "sidebar"
                                     modified: root.host.settingsTabHasChanges(parent.modelData.id)
                                     settingsSearchMatched: root.host.settingsSearchPageHasMatches(parent.modelData.id)
                                     settingsSearchMatchHint: root.host.settingsSearchPageMatchHint(parent.modelData.id)

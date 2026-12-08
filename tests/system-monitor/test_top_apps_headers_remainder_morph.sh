@@ -26,10 +26,12 @@ done
 
 for token in \
   'CPU' 'Память' 'Основной заголовок' 'Подзаголовок' \
-  'Размер основного заголовка' 'Размер подзаголовка' \
+  'fontFamilyProperty: "topAppsCpuTitleFont"' 'fontSizeProperty: "topAppsCpuTitleFontSize"' \
+  'fontFamilyProperty: "topAppsCpuSubtitleFont"' 'fontFamilyProperty: "topAppsRamTitleFont"' \
+  'fontFamilyProperty: "topAppsRamSubtitleFont"' \
   'topAppsCpuHeaderTitleField' 'topAppsCpuHeaderSubtitleField' \
   'topAppsRamHeaderTitleField' 'topAppsRamHeaderSubtitleField' \
-  'topAppsHeaderTitleFontSize' 'topAppsHeaderSubtitleFontSize'; do
+  'topAppsCpuTitleFontSize' 'topAppsCpuSubtitleFontSize' 'topAppsRamTitleFontSize' 'topAppsRamSubtitleFontSize'; do
   qsw_assert_ancestor_object_contains "$QML" 'MorphGeometry {' 'id: topAppsHeadersMorph' "$token" "header morph content: $token"
 done
 for token in 'Название строки остатка' 'topAppsSystemRemainderLabelField' 'topAppsSystemRemainderLabel'; do

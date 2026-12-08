@@ -59,7 +59,8 @@ ShellRoot {
     FileView { id: sectionPlayerAnimation; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsPlayerAnimationSection.qml"); blockLoading: true; printErrors: false }
     FileView { id: sectionWeatherAnimation; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsWeatherAnimationSection.qml"); blockLoading: true; printErrors: false }
     FileView { id: sectionHotkeyActionRows; path: Qt.resolvedUrl("../../../components/settings/sections/HotkeyActionRows.qml"); blockLoading: true; printErrors: false }
-    FileView { id: sectionWeatherRows; path: Qt.resolvedUrl("../../../components/settings/sections/WeatherWindDirectionSettingsRow.qml"); blockLoading: true; printErrors: false }
+    FileView { id: settingsHotkeyEditor; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsHotkeyEditor.qml"); blockLoading: true; printErrors: false }
+    FileView { id: sectionWeatherSettings; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsWeatherSection.qml"); blockLoading: true; printErrors: false }
 
     Component.onCompleted: {
         Test.begin()
@@ -175,7 +176,7 @@ ShellRoot {
                                   sectionHotkeys.text(), sectionModules.text(), sectionNetwork.text(), sectionDnd.text(), sectionOsd.text(),
                                   sectionPlayer.text(), sectionTime.text(), sectionVolume.text(), sectionCalendar.text(), sectionLauncher.text(),
                                   sectionNotifications.text(), sectionCava.text(), sectionPlayerAnimation.text(), sectionWeatherAnimation.text(),
-                                  sectionWeatherRows.text(), sectionHotkeyActionRows.text(), interfaceSource.text(), settingsWindowSource.text(), timerSection.text()]
+                                  sectionWeatherSettings.text(), sectionHotkeyActionRows.text(), settingsHotkeyEditor.text(), interfaceSource.text(), settingsWindowSource.text(), timerSection.text()]
             for (var sectionIndex = 0; sectionIndex < sectionSources.length; ++sectionIndex) {
                 var lines = sectionSources[sectionIndex].split(/\r?\n/)
                 for (var lineIndex = 0; lineIndex < lines.length; ++lineIndex) {

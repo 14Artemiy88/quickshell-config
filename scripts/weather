@@ -12,6 +12,23 @@ fi
 source "$SCRIPT_DIR/weather.d/common.sh"
 source "$SCRIPT_DIR/weather.d/gismeteo.sh"
 
+# A refresh worker can launch curl and jq below the shell Process managed by
+# Quickshell. Stop the worker first; its EXIT trap then terminates and reaps its
+# direct fetch children before releasing the per-endpoint lock.
+weather_worker_pid=""
+cleanup_weather_worker() {
+    if [[ -n "$weather_worker_pid" ]]; then
+        kill -TERM "$weather_worker_pid" 2>/dev/null || true
+        wait "$weather_worker_pid" 2>/dev/null || true
+        weather_worker_pid=""
+    fi
+}
+
+trap 'exit 143' TERM
+trap 'exit 130' INT
+trap 'exit 129' HUP
+trap cleanup_weather_worker EXIT
+
 # The weather entry point is polled frequently. The cache directory is stable
 # after initialization, so avoid spawning `mkdir` for every fresh-cache hit.
 [[ -d "$WEATHER_CACHE_DIR" ]] || mkdir -p "$WEATHER_CACHE_DIR"
@@ -64,9 +81,52 @@ get_weather() {
     # second caller rechecks the cache after the first refresh finishes, rather
     # than starting another curl process with a stale pre-lock decision.
     (
-        exec 9>"$lock_file" || exit 1
-        chmod 600 "$lock_file" 2>/dev/null || true
-        flock -x 9 || exit 1
+        WEATHER_FETCH_CURL_PID=""
+        WEATHER_FETCH_JQ_PID=""
+        WEATHER_FETCH_DIR=""
+        cleanup_weather_fetch_children() {
+            [[ -n "$WEATHER_FETCH_CURL_PID" ]] && kill "$WEATHER_FETCH_CURL_PID" 2>/dev/null || true
+            [[ -n "$WEATHER_FETCH_JQ_PID" ]] && kill "$WEATHER_FETCH_JQ_PID" 2>/dev/null || true
+            local pid needs_escalation=false
+            # curl/jq normally stop on TERM. Keep shutdown bounded if either
+            # child is wedged or deliberately ignores it; the worker still
+            # owns both PIDs and must reap them before removing its FIFOs.
+            for pid in "$WEATHER_FETCH_CURL_PID" "$WEATHER_FETCH_JQ_PID"; do
+                [[ -n "$pid" ]] || continue
+                if kill -0 "$pid" 2>/dev/null; then
+                    needs_escalation=true
+                fi
+            done
+            if [[ "$needs_escalation" == true ]]; then
+                sleep 0.25 2>/dev/null || true
+                for pid in "$WEATHER_FETCH_CURL_PID" "$WEATHER_FETCH_JQ_PID"; do
+                    [[ -n "$pid" ]] || continue
+                    kill -KILL "$pid" 2>/dev/null || true
+                done
+            fi
+            [[ -n "$WEATHER_FETCH_CURL_PID" ]] && wait "$WEATHER_FETCH_CURL_PID" 2>/dev/null || true
+            [[ -n "$WEATHER_FETCH_JQ_PID" ]] && wait "$WEATHER_FETCH_JQ_PID" 2>/dev/null || true
+            [[ -n "$WEATHER_FETCH_DIR" ]] && rm -rf -- "$WEATHER_FETCH_DIR"
+            WEATHER_FETCH_CURL_PID=""
+            WEATHER_FETCH_JQ_PID=""
+            WEATHER_FETCH_DIR=""
+        }
+        trap 'exit 143' TERM
+        trap 'exit 130' INT
+        trap 'exit 129' HUP
+        trap cleanup_weather_fetch_children EXIT
+
+        exec 9>>"$lock_file" || exit 1
+        # Do not block inside `flock -x`: Bash cannot run its TERM trap while
+        # waiting for that foreground helper. Poll with non-blocking attempts
+        # so shell shutdown can interrupt the wait promptly and release fd 9.
+        while true; do
+            flock -n -E 75 9
+            lock_status=$?
+            (( lock_status == 0 )) && break
+            (( lock_status == 75 )) || exit "$lock_status"
+            sleep 0.05
+        done
 
         local now payload=""
         if [[ "$force" != "true" ]] && weather_cache_valid "$cache_file"; then
@@ -91,7 +151,7 @@ get_weather() {
         fi
 
         weather_mark_attempt "$attempt_file" "$now" || true
-        payload=$(weather_gismeteo_fetch "$token" "$endpoint_type" "$params") || payload=""
+        weather_gismeteo_fetch_into payload "$token" "$endpoint_type" "$params" || payload=""
         # The Gismeteo parser emits only the endpoint's expected non-empty JSON
         # type (object for current weather, array for forecasts). An empty
         # payload means the request or response validation failed.
@@ -109,7 +169,12 @@ get_weather() {
             exit 0
         }
         printf '%s\n' "$payload"
-    )
+    ) &
+    weather_worker_pid=$!
+    wait "$weather_worker_pid"
+    local worker_status=$?
+    weather_worker_pid=""
+    return "$worker_status"
 }
 
 force=false

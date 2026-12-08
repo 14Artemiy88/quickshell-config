@@ -25,6 +25,19 @@ ShellRoot {
             Test.same(HotkeyRegistry.actionById("missing.action"), null, "unknown action ID is rejected")
         })
 
+        Test.runCase("Power window owns a separate global toggle and local close action", function() {
+            var open = HotkeyRegistry.actionById("shell.togglePowerWindow")
+            var close = HotkeyRegistry.actionById("powerWindow.close")
+            Test.check(!!open && !!close, "both Power window hotkey actions are registered")
+            Test.same(open.context, "shell", "Power window toggle is globally available")
+            Test.same(open.defaultSequence, "", "Power window has no conflicting default global chord")
+            Test.same(close.context, "powerWindow", "close shortcut is limited to the visible Power window")
+            Test.same(HotkeyRegistry.sequenceFor({}, "powerWindow.close"), "Esc", "Escape closes the Power window by default")
+            var bound = HotkeyRegistry.setBinding({}, "shell.togglePowerWindow", "Ctrl+Alt+P")
+            Test.same(bound.ok, true, "custom global Power window chord is accepted")
+            Test.same(HotkeyRegistry.sequenceFor(bound.bindings, "shell.togglePowerWindow"), "Ctrl+Alt+P", "custom Power binding reads back")
+        })
+
         // Port of test_hotkey_launcher_context_actions.sh.
         Test.runCase("Launcher hotkey actions are grouped by category and context", function() {
             var launcher = HotkeyRegistry.actionsForCategory("Лаунчер")
@@ -104,9 +117,9 @@ ShellRoot {
                 "quickshell_widgets")
             Test.same(wrongSender.state.mode, "", "well-known sender is rejected")
             Test.check(managerSource.text().indexOf("KdeSignalParser.js") >= 0, "HotkeyManager uses strict KDE signal parser")
-            Test.check(globalBackendSource.text().indexOf("setShortcutKeys") >= 0, "KDE backend registers global shortcuts through KGlobalAccel")
+            Test.check(globalBackendSource.text().indexOf("setShortcut") >= 0, "KDE backend registers global shortcuts through KGlobalAccel")
         })
 
-        Test.finish("hotkeys-global-action", 6)
+        Test.finish("hotkeys-global-action", 7)
     }
 }

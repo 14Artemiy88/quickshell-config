@@ -6,6 +6,8 @@ import "../../../js/settings/SettingsSchema.js" as SettingsSchema
 import "../../../js/settings/SettingsProfiles.js" as SettingsProfiles
 import "../../../js/settings/SettingsApplyCore.js" as SettingsApplyCore
 import "../../../js/settings/SettingsResets.js" as SettingsResets
+import "../../../js/settings/SettingsResetVisibility.js" as SettingsResetVisibility
+import "../../../js/settings/SettingsPageRegistry.js" as SettingsPageRegistry
 import "../lib/TestAssertions.js" as Test
 
 ShellRoot {
@@ -23,8 +25,10 @@ ShellRoot {
             var config = {}
             SettingsApplyCore.apply({}, config, {
                 clockFont: "  Clock\nFont  ", clockDateFont: "  Date\tFont ", clockFontSize: 999, clockDateFontSize: 1,
-                clockWeekdayFont: "  Week\tFont ", clockWeekdayFontSize: 100, clockPaddingX: 99, clockPaddingY: -5,
-                clockTimeOffsetY: 999, clockColumnSpacing: 999, clockDetailsRightPadding: 25
+                clockWeekdayFont: "  Week\tFont ", clockWeekdayFontSize: 100,
+                clockTimeOffsetX: -999, clockTimeOffsetY: 999,
+                clockDateOffsetX: 35, clockDateOffsetY: -45,
+                clockWeekdayOffsetX: 999, clockWeekdayOffsetY: -999
             })
             Test.same(config.clockFont, "Clock Font", "clock font strips controls")
             Test.same(config.clockDateFont, "Date Font", "date font strips controls")
@@ -32,26 +36,60 @@ ShellRoot {
             Test.same(config.clockDateFontSize, 12, "date size clamps low")
             Test.same(config.clockWeekdayFont, "Week Font", "weekday font strips controls")
             Test.same(config.clockWeekdayFontSize, 24, "weekday size clamps high")
-            Test.same(config.clockPaddingX, 24, "horizontal padding clamps")
-            Test.same(config.clockPaddingY, 0, "negative vertical padding clamps")
-            Test.same(config.clockTimeOffsetY, 30, "time Y offset clamps")
-            Test.same(config.clockColumnSpacing, 24, "column spacing clamps")
-            Test.same(config.clockDetailsRightPadding, 24, "details right padding clamps")
+            Test.same(config.clockTimeOffsetX, -100, "time X offset clamps low")
+            Test.same(config.clockTimeOffsetY, 100, "time Y offset clamps high")
+            Test.same(config.clockDateOffsetX, 35, "date X offset is stored")
+            Test.same(config.clockDateOffsetY, -45, "date Y offset is stored")
+            Test.same(config.clockWeekdayOffsetX, 100, "weekday X offset clamps high")
+            Test.same(config.clockWeekdayOffsetY, -100, "weekday Y offset clamps low")
             var profile = { clockFont: "", clockDateFont: "", clockFontSize: 55, clockDateFontSize: 25,
-                            clockWeekdayFont: "Ubuntu", clockWeekdayFontSize: 15, clockPaddingX: 2, clockPaddingY: 0,
-                            clockTimeOffsetY: -6, clockColumnSpacing: 4, clockDetailsRightPadding: 6 }
+                            clockWeekdayFont: "Ubuntu", clockWeekdayFontSize: 15,
+                            clockTimeOffsetX: 4, clockTimeOffsetY: -6,
+                            clockDateOffsetX: -8, clockDateOffsetY: 9,
+                            clockWeekdayOffsetX: 12, clockWeekdayOffsetY: -13 }
             var owner = { activeProfile: "Default", profiles: { Default: profile }, expandedProfileData: function() { return profile }, saved: false,
                           save: function() { this.saved = true }, resetUnavailable: function(message) { throw new Error(message) } }
             SettingsResets.resetClockSettings(owner, config)
             Test.same(config.clockFont, "", "Clock reset restores inherited family")
             Test.same(config.clockFontSize, 55, "Clock reset restores profile size")
             Test.same(config.clockWeekdayFont, "Ubuntu", "Clock reset restores weekday family")
-            Test.same(config.clockTimeOffsetY, -6, "Clock reset restores vertical offset")
+            Test.same(config.clockTimeOffsetX, 4, "Clock reset restores time X")
+            Test.same(config.clockTimeOffsetY, -6, "Clock reset restores time Y")
+            Test.same(config.clockDateOffsetX, -8, "Clock reset restores date X")
+            Test.same(config.clockDateOffsetY, 9, "Clock reset restores date Y")
+            Test.same(config.clockWeekdayOffsetX, 12, "Clock reset restores weekday X")
+            Test.same(config.clockWeekdayOffsetY, -13, "Clock reset restores weekday Y")
             Test.same(owner.saved, true, "Clock reset persists once")
             Test.same(SettingsProfiles.modulePathMatches(["clockDateFont"], "time"), true, "date font belongs to Clock module")
             Test.same(SettingsProfiles.modulePathMatches(["timerFont"], "time"), false, "Timer font stays outside Clock scope")
-            Test.check(timeWidget.text().indexOf("Config.clockFont || Config.ledFont") >= 0 && timeSettings.text().indexOf('settingsSearchId: "clock-font"') >= 0,
+            Test.check(timeWidget.text().indexOf("Config.clockFont || Config.ledFont") >= 0 &&
+                       timeSettings.text().indexOf('searchPrefix: "clock-time-text"') >= 0,
                        "Clock runtime and searchable settings expose the font override")
+            Test.check(timeWidget.text().indexOf("Config.clockTimeOffsetX") >= 0 &&
+                       timeWidget.text().indexOf("Config.clockDateOffsetY") >= 0 &&
+                       timeWidget.text().indexOf("Config.clockWeekdayOffsetX") >= 0,
+                       "all clock text roles have independent X/Y positioning")
+        })
+
+        Test.runCase("Clock typography remains connected to shared profile Save/Reset actions", function() {
+            var clockKeys = ["clockFont", "clockFontSize", "clockTimeColor", "clockTimeOffsetX", "clockTimeOffsetY",
+                             "clockDateFont", "clockDateFontSize", "clockDateColor", "clockDateOffsetX", "clockDateOffsetY",
+                             "clockWeekdayFont", "clockWeekdayFontSize", "clockWeekdayColor", "clockWeekdayOffsetX", "clockWeekdayOffsetY"]
+            Test.same(SettingsPageRegistry.saveScopeForPageId("time", 0), "clock",
+                      "Clock page resolves its shared profile action scope")
+            for (var i = 0; i < clockKeys.length; ++i) {
+                var overrides = {}
+                overrides[clockKeys[i]] = (clockKeys[i].indexOf("Font") >= 0 && clockKeys[i].indexOf("Size") < 0) ? "Custom" : 7
+                var owner = { activeProfile: "Work", profiles: { Work: {} }, resetOverrides: overrides, colorNames: [] }
+                Test.same(SettingsResetVisibility.hasResetChanges(owner, "Work", owner.profiles, [], "clock"), true,
+                          clockKeys[i] + " enables the Clock page Save/Reset actions")
+                Test.same(SettingsResetVisibility.hasResetChanges(owner, "Work", owner.profiles, [], "all"), true,
+                          clockKeys[i] + " enables Save All")
+                Test.same(SettingsResetVisibility.hasResetChanges(owner, "Work", owner.profiles, [], "module", "time"), true,
+                          clockKeys[i] + " enables the Clock module Save/Reset actions")
+                Test.same(SettingsProfiles.profileSavePathMatches(owner, "clock", null, [clockKeys[i]]), true,
+                          clockKeys[i] + " is captured by a scoped Clock profile save")
+            }
         })
 
         // Port of test_visibility_animation_easing_profiles.sh.
@@ -91,6 +129,6 @@ ShellRoot {
                        "module window passes its per-module visibility curve")
         })
 
-        Test.finish("settings-clock-widget-animation", 3)
+        Test.finish("settings-clock-widget-animation", 4)
     }
 }

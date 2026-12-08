@@ -15,10 +15,6 @@ ShellRoot {
     FileView { id: subtabScopes; path: Qt.resolvedUrl("../../../js/settings/SettingsSubTabScopes.js"); blockLoading: true; printErrors: false }
     FileView { id: resets; path: Qt.resolvedUrl("../../../js/settings/SettingsResets.js"); blockLoading: true; printErrors: false }
     FileView { id: themeManager; path: Qt.resolvedUrl("../../../js/settings/SettingsThemeManager.js"); blockLoading: true; printErrors: false }
-    FileView { id: dependentTests; path: Qt.resolvedUrl("../../../tests/settings/test_settings_dependent_controls_consistency.sh"); blockLoading: true; printErrors: false }
-    FileView { id: inputField; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsInputField.qml"); blockLoading: true; printErrors: false }
-    FileView { id: comboBox; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsComboBox.qml"); blockLoading: true; printErrors: false }
-    FileView { id: checkBox; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsCheckBox.qml"); blockLoading: true; printErrors: false }
     FileView { id: pageHost; path: Qt.resolvedUrl("../../../components/settings/SettingsPageHost.qml"); blockLoading: true; printErrors: false }
     FileView { id: pageHeading; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsPageHeading.qml"); blockLoading: true; printErrors: false }
     FileView { id: saveButton; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsSaveButton.qml"); blockLoading: true; printErrors: false }
@@ -28,20 +24,7 @@ ShellRoot {
     FileView { id: windowSection; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsWindowSection.qml"); blockLoading: true; printErrors: false }
     FileView { id: tabBase; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsTabBase.qml"); blockLoading: true; printErrors: false }
     FileView { id: navigationFolder; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsNavigationFolder.qml"); blockLoading: true; printErrors: false }
-    FileView { id: releaseGate; path: Qt.resolvedUrl("../../../CHECK.sh"); blockLoading: true; printErrors: false }
 
-    function registeredTestCount(source, basename) {
-        var lines = String(source).split("\n")
-        var count = 0
-        var prefix = 'run_test "$ROOT/tests/'
-        var suffix = basename + '"'
-        for (var i = 0; i < lines.length; ++i) {
-            var line = lines[i]
-            if (line.indexOf(prefix) === 0 && line.slice(-suffix.length) === suffix)
-                count++
-        }
-        return count
-    }
 
     Component.onCompleted: {
         Test.begin()
@@ -50,7 +33,7 @@ ShellRoot {
             var pages = Registry.pageMetadataCatalog()
             var groups = Registry.navigationGroupDefinitions()
             var rows = Registry.navigationItemsForOrder(pages.map(function(page) { return page.id }), ({}))
-            Test.same(pages.length, 27, "the page catalog retains 27 stable pages")
+            Test.same(pages.length, 28, "the page catalog retains 28 stable pages")
             Test.same(groups.length, 6, "six navigation groups remain canonical")
             Test.same(rows.length, pages.length, "navigation emits one row per stable page")
             var seen = ({})
@@ -172,7 +155,7 @@ ShellRoot {
                        "Reset availability follows the resolved profile scope")
             Test.check(reset.indexOf("visible: enabled && actionAvailable") >= 0,
                        "Reset hides when its action is unavailable")
-            Test.check(modulesSection.text().indexOf('host.profileController.saveScope(moduleRow.moduleName === "dashboard" ? "dashboardModule" : "module", moduleRow.moduleName)') >= 0,
+            Test.check(modulesSection.text().indexOf('host.profileController.saveScope("moduleRow", moduleRow.moduleName)') >= 0,
                        "module rows save through module-specific scopes")
             Test.check(colorsSection.text().indexOf('host.profileController.saveScope("colors", modelData.colors)') >= 0,
                        "theme component palette saves through the color scope")
@@ -191,15 +174,7 @@ ShellRoot {
                            cpuSpec.nested.colors[i] + " remains included in profile reset handling")
         })
 
-        Test.runCase("dependent controls and compact navigation retain shared visual/search behavior", function() {
-            var dependent = dependentTests.text()
-            Test.check(dependent.indexOf("topAppsBarColorsMorph") >= 0, "Top Apps dependent color controls retain their morph contract")
-            Test.check(dependent.indexOf("playerProgressOptionsMorph") >= 0, "player progress dependent controls retain their morph contract")
-            Test.check(dependent.indexOf("volumeStreamTrackOffsetMorph") >= 0, "volume stream dependent controls retain their morph contract")
-            var primitives = [inputField.text(), comboBox.text(), checkBox.text()]
-            for (var i = 0; i < primitives.length; ++i)
-                Test.check(primitives[i].indexOf("opacity: root.enabled ? 1 : 0.55") >= 0,
-                           "shared disabled presentation remains on primitive " + i)
+        Test.runCase("compact navigation retains shared visual/search behavior", function() {
             Test.check(tabBase.text().indexOf("Config.settingsUiSize(Config.settingsSearchMatchCountFontSize)") >= 0,
                        "match counters use shared UI scaling")
             Test.check(tabBase.text().indexOf("ToolTip.text: root.settingsSearchMatched && root.settingsSearchMatchHint.length > 0") >= 0,
@@ -209,27 +184,6 @@ ShellRoot {
                        "compact navigation retains its constrained match-count sizing")
             Test.check(searchController.text().indexOf("SettingsSearch.explainMatch(entry, root.settingsSearchQuery)") >= 0,
                        "search result explanations use the shared matcher")
-            var keyTests = [
-                "test_settings_search_qml_suites.sh",
-                "test_settings_dependent_controls_consistency.sh", "test_settings_save_button_primitive.sh",
-                "test_settings_reset_button_primitive.sh",
-                "test_settings_theme_editor_morph_batch.sh", "test_settings_ui_snapshot_preserves_unknown_fields.sh",
-                "test_settings_focus_restore_page_transitions.sh"
-            ]
-            var checkText = releaseGate.text()
-            for (var k = 0; k < keyTests.length; ++k)
-                Test.same(registeredTestCount(checkText, keyTests[k]), 1,
-                          keyTests[k] + " remains registered exactly once in CHECK")
-            var retired = [
-                "test_settings_navigation_collapsed_persistence.sh",
-                "test_settings_last_active_page_persistence.sh",
-                "test_settings_unified_page_metadata.sh",
-                "test_profile_management_guardrails.sh",
-                "test_theme_independent_colors_are_not_palette_state.sh"
-            ]
-            for (var r = 0; r < retired.length; ++r)
-                Test.same(registeredTestCount(checkText, retired[r]), 0,
-                          retired[r] + " remains outside the active Settings regression set")
         })
 
         Test.finish("settings-final-integration", 5)

@@ -199,6 +199,40 @@ function uniqueRuleIds(entry, peers) {
     return canonicalRuleIds(entry).concat(uniqueLegacyRuleIds(entry, peers))
 }
 
+// Sender snapshots are plain bounded objects. This equality check lets the
+// notification hot path avoid publishing a fresh Config array and re-running
+// three legacy-rule migrations when an already-known sender did not change.
+function sameCatalogValue(a, b) {
+    if (a === b) return true
+    if (a === null || b === null || a === undefined || b === undefined) return a === b
+    if (Array.isArray(a) || Array.isArray(b)) {
+        if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false
+        for (var i = 0; i < a.length; ++i)
+            if (!sameCatalogValue(a[i], b[i])) return false
+        return true
+    }
+    if (typeof a === "object" && typeof b === "object") {
+        var aKeys = Object.keys(a).sort()
+        var bKeys = Object.keys(b).sort()
+        if (aKeys.length !== bKeys.length) return false
+        for (var keyIndex = 0; keyIndex < aKeys.length; ++keyIndex) {
+            var key = aKeys[keyIndex]
+            if (key !== bKeys[keyIndex] || !sameCatalogValue(a[key], b[key])) return false
+        }
+        return true
+    }
+    return false
+}
+
+function sameSenderCatalog(currentEntries, nextEntries) {
+    var current = valuesOf(currentEntries)
+    var next = valuesOf(nextEntries)
+    if (current.length !== next.length) return false
+    for (var i = 0; i < current.length; ++i)
+        if (!sameCatalogValue(current[i], next[i])) return false
+    return true
+}
+
 function upsertSender(entries, notification, lookupDesktopEntry) {
     var source = valuesOf(entries).slice()
     var candidate = makeSenderEntry(notification, lookupDesktopEntry)

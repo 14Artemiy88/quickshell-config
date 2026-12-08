@@ -7,6 +7,8 @@ var ACTIONS = [
     { id: "shell.openDashboard", category: "Dashboard", label: "Открыть Dashboard", description: "Открывает панель Dashboard.", defaultSequence: "", context: "shell" },
     { id: "shell.openSettings", category: "Окно настроек", label: "Открыть настройки", description: "Открывает окно настроек.", defaultSequence: "", context: "shell" },
     { id: "shell.toggleDnd", category: "Dashboard", label: "Переключить режим Не беспокоить", description: "Включает или выключает DND, если модуль Уведомления включён.", defaultSequence: "", context: "shell" },
+    { id: "shell.togglePowerWindow", category: "Питание", label: "Открыть или скрыть окно питания", description: "Открывает отдельное окно блокировки, сна, перезагрузки и выключения.", defaultSequence: "", context: "shell" },
+    { id: "powerWindow.close", category: "Питание", label: "Закрыть окно питания", description: "Закрывает окно питания.", defaultSequence: "Esc", context: "powerWindow" },
     { id: "launcher.tab.1", category: "Лаунчер", label: "Перейти к вкладке 1", description: "Вкладка по текущему видимому порядку.", defaultSequence: "Alt+1", context: "launcher" },
     { id: "launcher.tab.2", category: "Лаунчер", label: "Перейти к вкладке 2", description: "Вкладка по текущему видимому порядку.", defaultSequence: "Alt+2", context: "launcher" },
     { id: "launcher.tab.3", category: "Лаунчер", label: "Перейти к вкладке 3", description: "Вкладка по текущему видимому порядку.", defaultSequence: "Alt+3", context: "launcher" },

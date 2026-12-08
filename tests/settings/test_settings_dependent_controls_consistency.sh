@@ -25,11 +25,9 @@ SettingsCpuRamSection.qml|topAppsBarGeometryMorph|Config.topAppsShowBars
 SettingsCpuRamSection.qml|topAppsBarColorsMorph|Config.topAppsShowBars
 SettingsCpuRamSection.qml|topAppsSystemRemainderMorph|Config.topAppsShowSystemRemainder
 SettingsCalendarSection.qml|calendarPastDaysColorMorph|Config.calendarPastDaysColorEnabled
-SettingsPlayerSection.qml|playerTextOutlineColorMorph|Config.playerTextOutlineEnabled
 SettingsPlayerSection.qml|playerProgressOptionsMorph|Config.playerShowProgress
 SettingsTimersSection.qml|timerRandomCustomColorsMorph|Config.timerRandomColorMode === "custom"
 SettingsTimersSection.qml|timerFinishedImageOptionsMorph|Config.timerFinishedImageEnabled
-SettingsTimersSection.qml|timerFinishedTitleColorMorph|!Config.timerFinishedTitleUsesTimerColor
 SettingsTimersSection.qml|timerFinishedBackgroundColorMorph|!Config.timerFinishedBackgroundUsesTimerColor
 ROWS
 for item in 'SettingsInputField.qml|opacity: root.enabled ? 1 : 0.55' 'SettingsComboBox.qml|opacity: root.enabled ? 1 : 0.55' 'SettingsCheckBox.qml|opacity: root.enabled ? 1 : 0.55' 'SettingsLabel.qml|color: root.enabled ? Config.text : Config.textMuted' 'SettingsRow.qml|color: root.enabled ? root.labelColor : Config.textMuted'; do
@@ -46,4 +44,5 @@ SettingsCpuRamSection.qml|topAppsBarColorsMorph|Config.topAppsShowBars
 SettingsPlayerSection.qml|playerProgressOptionsMorph|Config.playerShowProgress
 SettingsTimersSection.qml|timerFinishedImageOptionsMorph|Config.timerFinishedImageEnabled
 ROWS
-echo 'dependent settings and control consistency: OK (19 dependent groups, 5 shared primitives)'
+qsw_assert_contains "$ROOT/components/settings/groups/SettingsTextStyleEditor.qml" 'progress: root.hasOutlineSettings && root.currentOutlineValue("enabled") === true ? 1 : 0' 'shared text outline settings collapse with their enable option'
+echo 'dependent settings and control consistency: OK (18 dependent groups, shared text outline primitive)'

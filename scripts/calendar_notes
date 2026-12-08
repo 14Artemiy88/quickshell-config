@@ -15,7 +15,7 @@ while :; do
   [[ -n "$CFG_DIR" ]] || CFG_DIR="/"
   LOCK="$CFG_DIR/.calendar-notes.lock"
   mkdir -p "$CFG_DIR"
-  exec {lock_fd}>"$LOCK"
+  exec {lock_fd}>>"$LOCK"
   flock -x "$lock_fd"
   previous_file="$FILE"
   qs_refresh_storage_file_paths
@@ -27,8 +27,10 @@ done
 # Reads and read-modify-write updates share one stable lock. Without it, two
 # concurrent edits to different dates can both read the same old JSON object
 # and the later atomic rename silently loses the earlier edit.
-: > "$CFG_DIR/.migration-calendar-notes-v1"
-chmod 600 "$CFG_DIR/.migration-calendar-notes-v1" 2>/dev/null || true
+if [[ ! -e "$CFG_DIR/.migration-calendar-notes-v1" ]]; then
+  (set -o noclobber; : > "$CFG_DIR/.migration-calendar-notes-v1") 2>/dev/null || true
+  chmod 600 "$CFG_DIR/.migration-calendar-notes-v1" 2>/dev/null || true
+fi
 
 # Initialize the data file atomically and with private permissions. The lock
 # prevents concurrent calendar_notes invocations from racing this creation.

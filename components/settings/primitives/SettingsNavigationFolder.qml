@@ -34,7 +34,7 @@ Item {
     // remains visually open; only the selected page gets a filled tab.
     Rectangle {
         anchors.fill: parent
-        visible: !root.collapsed || navigationItems.height > 0.5
+        visible: true
         z: -1
         radius: Config.scaledCornerRadius(Config.frameRadius)
         color: Config.transparent
@@ -143,12 +143,16 @@ Item {
                 Text {
                     width: root.compactNavigation ? 14 : 18
                     height: parent.height
-                    text: root.collapsed ? "⌄" : "⌃"
+                    text: "⌄"
                     color: Config.textMuted
                     font.family: Config.settingsFontFamily
                     font.pixelSize: Config.settingsUiSize(root.compactNavigation ? 10 : 12)
                     horizontalAlignment: Text.AlignRight
                     verticalAlignment: Text.AlignVCenter
+                    rotation: root.collapsed ? 0 : 180
+                    Behavior on rotation {
+                        NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                    }
                 }
             }
 

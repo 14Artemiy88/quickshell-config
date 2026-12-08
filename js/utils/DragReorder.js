@@ -21,6 +21,74 @@ function destinationIndex(sourceIndex, targetIndex, afterTarget, count) {
     return Math.max(0, Math.min(length - 1, insertion))
 }
 
+// Dropping directly on a row targets that row's final index. This is useful
+// for compact two-item settings lists where there may be no intuitive gap to
+// release on; source/target validation stays shared with the normal reorder API.
+function rowDropDestination(sourceIndex, targetIndex, count) {
+    var source = Number(sourceIndex)
+    var target = Number(targetIndex)
+    var length = Number(count)
+    if (!validIndex(source, length) || !validIndex(target, length) || source === target)
+        return -1
+    return target
+}
+
+// Resolve compact-list drops against row centers. A pointer in the narrow gap
+// should select the row it has crossed toward, rather than snapping back to the
+// source-adjacent no-op insertion slot.
+function nearestRowDropDestination(sourceIndex, rowGeometries, pointerX, pointerY, horizontalSlop) {
+    var rows = Array.isArray(rowGeometries) ? rowGeometries : []
+    var source = Number(sourceIndex)
+    var x = Number(pointerX)
+    var y = Number(pointerY)
+    var slop = Number(horizontalSlop)
+    if (!validIndex(source, rows.length) || !isFinite(x) || !isFinite(y))
+        return -1
+    if (!isFinite(slop) || slop < 0)
+        slop = 0
+
+    var sourceRow = rows[source]
+    if (!sourceRow)
+        return -1
+    var sourceX = Number(sourceRow.x)
+    var sourceWidth = Number(sourceRow.width)
+    var sourceY = Number(sourceRow.y)
+    var sourceHeight = Number(sourceRow.height)
+    if (![sourceX, sourceWidth, sourceY, sourceHeight].every(isFinite)
+            || sourceWidth < 0 || sourceHeight < 0)
+        return -1
+    var sourceCenterY = sourceY + sourceHeight / 2
+    var sourceDistance = Math.abs(y - sourceCenterY)
+    var bestIndex = -1
+    var bestDistance = Number.POSITIVE_INFINITY
+
+    for (var i = 0; i < rows.length; ++i) {
+        if (i === source)
+            continue
+        var row = rows[i]
+        if (!row)
+            continue
+        var rowX = Number(row.x)
+        var rowWidth = Number(row.width)
+        var rowY = Number(row.y)
+        var rowHeight = Number(row.height)
+        if (![rowX, rowWidth, rowY, rowHeight].every(isFinite)
+                || rowWidth < 0 || rowHeight < 0)
+            continue
+        if (x < rowX - slop || x > rowX + rowWidth + slop)
+            continue
+        var distance = Math.abs(y - (rowY + rowHeight / 2))
+        if (distance < bestDistance) {
+            bestDistance = distance
+            bestIndex = i
+        }
+    }
+
+    if (bestIndex >= 0 && bestDistance < sourceDistance)
+        return rowDropDestination(source, bestIndex, rows.length)
+    return -1
+}
+
 function move(items, fromIndex, toIndex) {
     var result = Array.isArray(items) ? items.slice(0) : []
     var from = Number(fromIndex)

@@ -42,9 +42,11 @@ cache="$TMP/cache.json"
 cache_time="$TMP/cache-time"
 payload='[{"name":"cached connection","type":"wifi","status":"on"}]'
 printf '%s\n' "$payload" > "$cache"
-# A comfortably future timestamp keeps the fixture on the cache-hit path even
-# if the test runs across a wall-clock second boundary.
-printf '%s\n' "$(( ${EPOCHSECONDS:-0} + 60 ))" > "$cache_time"
+# Freeze Bash's clock so a legitimate fresh timestamp remains inside the TTL
+# without relying on a future timestamp.
+EPOCHSECONDS=1000
+export EPOCHSECONDS
+printf '%s\n' "$EPOCHSECONDS" > "$cache_time"
 
 PATH="$TMP/bin:$PATH"
 export PATH

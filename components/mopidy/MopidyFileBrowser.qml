@@ -64,12 +64,14 @@ Item {
                 sourceSize.height: 76
             }
 
-            Text {
+            Primitives.StyledText {
+                       styleId: "mopidyAlbumFont"
                 width: Math.max(0, parent.width - folderCoverImage.width - parent.spacing)
                 height: parent.height
                 text: controller.browseBusy ? "Загрузка…" : controller.browseTitle
-                color: Config.accent
+                color: String(Config.mopidyAlbumColor || "").trim().length > 0 ? Config.mopidyAlbumColor : Config.accent
                 font.family: Config.mopidyAlbumFont
+                transform: Translate { x: Config.mopidyAlbumX; y: Config.mopidyAlbumY }
                 font.pixelSize: Config.uiFontSize(controller.mopidyFontSize(Config.mopidyAlbumFontSize))
                 font.bold: Config.mopidyAlbumBold
                 elide: Text.ElideRight
@@ -178,6 +180,14 @@ Item {
                 Component.onDestruction: controller.releaseBrowseEntryCover(modelData.uri)
                 property bool addButtonVisible: Config.mopidyShowAddIcon && (modelData.type === "directory" || modelData.type === "track")
                 property bool rowHovered: browseMouse.containsMouse
+                readonly property bool parentEntry: modelData.type === "parent"
+                readonly property bool directoryEntry: modelData.type === "directory"
+                readonly property string browseIconGlyph: parentEntry ? Config.mopidyBrowseParentIcon : (directoryEntry ? Config.mopidyBrowseFolderIcon : Config.mopidyBrowseTrackIcon)
+                readonly property int browseIconSize: parentEntry ? Config.mopidyBrowseParentIconSize : (directoryEntry ? Config.mopidyBrowseFolderIconSize : Config.mopidyBrowseTrackIconSize)
+                readonly property string browseIconCustomColor: parentEntry ? Config.mopidyBrowseParentIconColor : (directoryEntry ? Config.mopidyBrowseFolderIconColor : Config.mopidyBrowseTrackIconColor)
+                readonly property real browseIconOffsetX: parentEntry ? Config.mopidyBrowseParentIconX : (directoryEntry ? Config.mopidyBrowseFolderIconX : Config.mopidyBrowseTrackIconX)
+                readonly property real browseIconOffsetY: parentEntry ? Config.mopidyBrowseParentIconY : (directoryEntry ? Config.mopidyBrowseFolderIconY : Config.mopidyBrowseTrackIconY)
+                readonly property bool browseIconEnabled: parentEntry ? Config.mopidyShowBrowseParentIcon : (directoryEntry ? Config.mopidyShowBrowseFolderIcon : Config.mopidyShowBrowseTrackIcon)
                 color: Config.transparent
 
                 Rectangle {
@@ -211,26 +221,37 @@ Item {
                 Text {
                     id: browseIcon
                     z: 1
-                    visible: !browseFolderCoverThumb.visible
+                    visible: !browseFolderCoverThumb.visible && browseRow.browseIconEnabled
                     x: 34
                     width: 28
                     height: parent.height
-                    text: modelData.type === "parent" ? "" : (modelData.type === "directory" ? "" : "")
-                    color: controller.hoverTextColor(rowHovered && modelData.type !== "parent", modelData.type === "parent" || modelData.type === "directory" ? Config.accent : Config.textMuted)
+                    text: browseRow.browseIconGlyph
+                    color: controller.hoverTextColor(rowHovered && !browseRow.parentEntry,
+                        String(browseRow.browseIconCustomColor || "").trim().length > 0
+                            ? browseRow.browseIconCustomColor
+                            : (browseRow.parentEntry || browseRow.directoryEntry ? Config.accent : Config.textMuted))
                     font.family: Config.font
-                    font.pixelSize: Config.uiFontSize(Config.fontSize)
+                    font.pixelSize: Config.uiFontSize(browseRow.browseIconSize)
+                    transform: Translate { x: browseRow.browseIconOffsetX; y: browseRow.browseIconOffsetY }
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }
 
-                Text {
+                Primitives.StyledText {
+                       styleId: (modelData.type === "parent" || modelData.type === "directory") ? "mopidyAlbumFont" : "mopidyTrackFont"
                     x: modelData.type === "parent" ? 66 : (addButtonVisible ? 66 : 38)
                     z: 1
                     width: Math.max(0, parent.width - x - 5)
                     height: parent.height
                     text: modelData.name || "Без названия"
-                    color: controller.hoverTextColor(rowHovered && modelData.type !== "parent", Config.text)
+                    color: (modelData.type === "parent" || modelData.type === "directory")
+                        ? (String(Config.mopidyAlbumColor || "").trim().length > 0 ? Config.mopidyAlbumColor : controller.hoverTextColor(rowHovered && modelData.type !== "parent", Config.text))
+                        : (String(Config.mopidyTrackColor || "").trim().length > 0 ? Config.mopidyTrackColor : controller.hoverTextColor(rowHovered, Config.text))
                     font.family: modelData.type === "parent" || modelData.type === "directory" ? Config.mopidyAlbumFont : Config.mopidyTrackFont
+                    transform: Translate {
+                        x: modelData.type === "parent" || modelData.type === "directory" ? Config.mopidyAlbumX : Config.mopidyTrackX
+                        y: modelData.type === "parent" || modelData.type === "directory" ? Config.mopidyAlbumY : Config.mopidyTrackY
+                    }
                     font.pixelSize: Config.uiFontSize(controller.mopidyFontSize(modelData.type === "parent" || modelData.type === "directory" ? Config.mopidyAlbumFontSize : Config.mopidyTrackFontSize))
                     font.bold: false
                     elide: Text.ElideRight
@@ -256,7 +277,7 @@ Item {
                         width: Math.max(1, implicitWidth)
                         height: Math.max(1, implicitHeight)
                         text: Config.mopidyAddIcon
-                        color: controller.hoverTextColor(browseAddMouse.containsMouse, Config.mopidyControlIconColor)
+                        color: controller.hoverTextColor(browseAddMouse.containsMouse, Config.mopidyAddIconColor || Config.mopidyControlIconColor)
                         font.family: Config.font
                         font.pixelSize: Config.uiFontSize(Config.mopidyAddIconSize)
                         horizontalAlignment: Text.AlignHCenter

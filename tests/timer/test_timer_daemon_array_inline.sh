@@ -48,7 +48,7 @@ if [ "$count" -ge 3 ]; then kill -TERM "$PPID" 2>/dev/null || true; fi
 exit 0
 WRAPPER
 chmod +x "$work/bin/jq" "$work/bin/sleep"
-now="${EPOCHSECONDS:-$(date +%s)}"
+now="$(timer_boottime)"
 printf '60 %s 0 aabbcc 0 focused-test, with comma\n' "$((now + 3600))" > "$TIMER_TEST_TIMER_ROOT/active-timer"
 rm -f "$TIMER_TEST_JQ_LOG" "$TIMER_TEST_SLEEP_COUNT"
 PATH="$work/bin:$PATH" bash -c 'source "$1/scripts/timer.d/common.sh"; source "$1/scripts/timer.d/daemon.sh"; run_daemon' _ "$ROOT" > "$work/daemon-output.log" 2>&1 &

@@ -15,7 +15,6 @@ ShellRoot {
     FileView { id: settingsSource; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsLauncherSection.qml"); blockLoading: true; printErrors: false }
 
     function score(text, query) { return String(text).toLowerCase().indexOf(String(query).toLowerCase()) >= 0 ? 100 : -1 }
-    function has(source, token, label) { Test.check(String(source).indexOf(token) >= 0, label || token) }
 
     Component.onCompleted: {
         Test.begin()
@@ -97,18 +96,18 @@ ShellRoot {
                 "Quickshell.shellDir + \"/scripts/launcher_wallpapers\"", "Quickshell.shellDir + \"/scripts/set_wallpaper\"",
                 "function expandedWallpaperDirectory()"
             ]
-            for (var t = 0; t < uiTokens.length; ++t) has(launcherText, uiTokens[t], "wallpaper UI contract: " + uiTokens[t])
+            for (var t = 0; t < uiTokens.length; ++t) Test.includesText(launcherText, uiTokens[t], "wallpaper UI contract: " + uiTokens[t])
             Test.check(launcherText.indexOf("GridView.LeftToRight") < 0, "legacy GridView flow enum is absent")
             Test.check(launcherText.indexOf("GridView.TopToBottom") < 0, "legacy GridView flow enum is absent")
-            has(configSource.text(), "property string launcherWallpaperDirectory: \"\"", "wallpaper directory Config property")
-            has(defaultsSource.text(), "launcherWallpaperDirectory: \"\"", "wallpaper directory profile default")
-            has(persistSource.text(), "launcherWallpaperDirectory: String(config.launcherWallpaperDirectory || \"\")", "wallpaper directory persistence")
-            has(applySource.text(), "Config.launcherWallpaperDirectory = String(o.launcherWallpaperDirectory || \"\")", "wallpaper directory restore")
-            has(resetsSource.text(), '"launcherWallpaperDirectory"', "wallpaper directory participates in reset")
-            has(navigationSource.text(), "launcherWallpaperDirectory", "wallpaper directory participates in dirty state")
-            has(settingsSource.text(), 'heading: "Обои рабочего стола"', "wallpaper preferences have a settings frame")
-            has(settingsSource.text(), "launcherWallpaperDirectoryField", "wallpaper directory field is present")
-            has(settingsSource.text(), 'placeholderText: "~/Pictures/Wallpapers"', "wallpaper directory example path is present")
+            Test.includesText(configSource.text(), "property string launcherWallpaperDirectory: SettingsDefaults.value(\"launcherWallpaperDirectory\")", "wallpaper directory Config property")
+            Test.includesText(defaultsSource.text(), "launcherWallpaperDirectory: \"\"", "wallpaper directory profile default")
+            Test.includesText(persistSource.text(), "launcherWallpaperDirectory: String(config.launcherWallpaperDirectory || \"\")", "wallpaper directory persistence")
+            Test.includesText(applySource.text(), "Config.launcherWallpaperDirectory = String(o.launcherWallpaperDirectory || \"\")", "wallpaper directory restore")
+            Test.includesText(resetsSource.text(), '"launcherWallpaperDirectory"', "wallpaper directory participates in reset")
+            Test.includesText(navigationSource.text(), "launcherWallpaperDirectory", "wallpaper directory participates in dirty state")
+            Test.includesText(settingsSource.text(), 'heading: "Обои рабочего стола"', "wallpaper preferences have a settings frame")
+            Test.includesText(settingsSource.text(), "launcherWallpaperDirectoryField", "wallpaper directory field is present")
+            Test.includesText(settingsSource.text(), 'placeholderText: "~/Pictures/Wallpapers"', "wallpaper directory example path is present")
         })
 
         Test.finish("launcher-wallpaper-picker", 1)

@@ -1,0 +1,210 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Recover Quickshell's process-wide NotificationServer after its session-bus
+# connection is lost. Reloading QML is not sufficient: NotificationServerQml
+# reconnects to the same process-wide C++ singleton.
+
+qs_pid="${1:-}"
+[[ "$qs_pid" =~ ^[1-9][0-9]*$ ]] || exit 0
+
+proc_root="${QSW_PROC_ROOT:-/proc}"
+interval="${QSW_WATCHDOG_INTERVAL:-1}"
+startup_attempts="${QSW_WATCHDOG_STARTUP_ATTEMPTS:-30}"
+mismatch_limit="${QSW_WATCHDOG_MISMATCH_LIMIT:-4}"
+shutdown_attempts="${QSW_WATCHDOG_SHUTDOWN_ATTEMPTS:-20}"
+
+[[ "$startup_attempts" =~ ^[1-9][0-9]*$ ]] || startup_attempts=30
+[[ "$mismatch_limit" =~ ^[1-9][0-9]*$ ]] || mismatch_limit=4
+[[ "$shutdown_attempts" =~ ^[1-9][0-9]*$ ]] || shutdown_attempts=20
+[[ "$interval" =~ ^[0-9]+([.][0-9]+)?$ ]] || interval=1
+
+log() {
+    printf 'NotificationServer watchdog: %s\n' "$1" >&2
+}
+
+runtime_dir="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/quickshell-widgets"
+mkdir -p -- "$runtime_dir" 2>/dev/null || exit 0
+umask 077
+exec {watchdog_lock_fd}>"$runtime_dir/.notification-server-watchdog.$qs_pid.lock" || exit 0
+flock -n "$watchdog_lock_fd" || exit 0
+
+if ! command -v busctl >/dev/null 2>&1 && ! command -v gdbus >/dev/null 2>&1 \
+    && ! command -v qdbus6 >/dev/null 2>&1 && ! command -v qdbus >/dev/null 2>&1; then
+    log "no D-Bus query tool is available; automatic reconnect monitoring is disabled"
+    exit 0
+fi
+
+process_exe="$(readlink -f -- "$proc_root/$qs_pid/exe" 2>/dev/null || true)"
+process_cwd="$(readlink -- "$proc_root/$qs_pid/cwd" 2>/dev/null || true)"
+process_cmdline="$proc_root/$qs_pid/cmdline"
+process_stat="$proc_root/$qs_pid/stat"
+[[ -n "$process_exe" && -r "$process_cmdline" && -r "$process_stat" ]] || exit 0
+mapfile -d '' -t process_argv < "$process_cmdline" || true
+((${#process_argv[@]} >= 1)) || exit 0
+process_argv0="${process_argv[0]}"
+
+read_process_identity() {
+    local stat_line
+    local -a stat_fields=()
+    IFS= read -r stat_line < "$process_stat" || return 1
+    # Strip PID and comm (which may itself contain spaces or parentheses).
+    stat_line="${stat_line##*) }"
+    read -r -a stat_fields <<< "$stat_line"
+    # The remaining array begins at proc stat field 3 (state); starttime is
+    # field 22, therefore offset 19 in this array.
+    [[ -n "${stat_fields[0]-}" && "${stat_fields[19]-}" =~ ^[0-9]+$ ]] || return 1
+    printf '%s %s' "${stat_fields[0]}" "${stat_fields[19]}"
+}
+
+process_identity="$(read_process_identity 2>/dev/null || true)"
+[[ -n "$process_identity" ]] || exit 0
+process_state="${process_identity%% *}"
+process_start_time="${process_identity##* }"
+[[ "$process_state" != Z && "$process_state" != X && -n "$process_start_time" ]] || exit 0
+
+process_is_original() {
+    local current_exe current_identity current_state current_start_time
+    kill -0 "$qs_pid" 2>/dev/null || return 1
+    current_exe="$(readlink -f -- "$proc_root/$qs_pid/exe" 2>/dev/null || true)"
+    current_identity="$(read_process_identity 2>/dev/null || true)"
+    [[ -n "$current_identity" ]] || return 1
+    current_state="${current_identity%% *}"
+    current_start_time="${current_identity##* }"
+    [[ "$current_state" != Z && "$current_state" != X \
+        && -n "$current_exe" && "$current_exe" == "$process_exe" \
+        && -n "$current_start_time" && "$current_start_time" == "$process_start_time" ]]
+}
+
+bus_is_reachable() {
+    local output
+    if command -v busctl >/dev/null 2>&1; then
+        output="$(busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
+            org.freedesktop.DBus GetId 2>/dev/null)" && [[ -n "$output" ]] && return 0
+    fi
+    if command -v gdbus >/dev/null 2>&1; then
+        output="$(gdbus call --session --dest org.freedesktop.DBus \
+            --object-path /org/freedesktop/DBus \
+            --method org.freedesktop.DBus.GetId 2>/dev/null)" && [[ -n "$output" ]] && return 0
+    fi
+    if command -v qdbus6 >/dev/null 2>&1; then
+        output="$(qdbus6 org.freedesktop.DBus /org/freedesktop/DBus \
+            org.freedesktop.DBus.GetId 2>/dev/null)" && [[ -n "$output" ]] && return 0
+    fi
+    if command -v qdbus >/dev/null 2>&1; then
+        output="$(qdbus org.freedesktop.DBus /org/freedesktop/DBus \
+            org.freedesktop.DBus.GetId 2>/dev/null)" && [[ -n "$output" ]] && return 0
+    fi
+    return 1
+}
+
+notification_server_pid() {
+    local owner_reply owner pid_reply server_pid
+    if command -v busctl >/dev/null 2>&1; then
+        if owner_reply="$(busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
+            org.freedesktop.DBus GetNameOwner s org.freedesktop.Notifications 2>/dev/null)"; then
+            owner="$(sed -n 's/^s "\(:[0-9][0-9]*\.[0-9][0-9]*\)"$/\1/p' <<< "$owner_reply")"
+            if [[ -n "$owner" ]] && pid_reply="$(busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
+                org.freedesktop.DBus GetConnectionUnixProcessID s "$owner" 2>/dev/null)"; then
+                server_pid="${pid_reply#u }"
+                [[ "$server_pid" =~ ^[1-9][0-9]*$ ]] && { printf '%s' "$server_pid"; return 0; }
+            fi
+        fi
+    fi
+    if command -v gdbus >/dev/null 2>&1; then
+        if owner_reply="$(gdbus call --session --dest org.freedesktop.DBus \
+            --object-path /org/freedesktop/DBus \
+            --method org.freedesktop.DBus.GetNameOwner org.freedesktop.Notifications 2>/dev/null)"; then
+            owner="$(sed -n "s/^('\(:[0-9][0-9]*\\.[0-9][0-9]*\)',)$/\1/p" <<< "$owner_reply")"
+            if [[ -n "$owner" ]] && pid_reply="$(gdbus call --session --dest org.freedesktop.DBus \
+                --object-path /org/freedesktop/DBus \
+                --method org.freedesktop.DBus.GetConnectionUnixProcessID "$owner" 2>/dev/null)"; then
+                server_pid="$(sed -n 's/^(uint32 \([0-9][0-9]*\),)$/\1/p' <<< "$pid_reply")"
+                [[ "$server_pid" =~ ^[1-9][0-9]*$ ]] && { printf '%s' "$server_pid"; return 0; }
+            fi
+        fi
+    fi
+    local qdbus_command
+    for qdbus_command in qdbus6 qdbus; do
+        command -v "$qdbus_command" >/dev/null 2>&1 || continue
+        owner="$($qdbus_command org.freedesktop.DBus /org/freedesktop/DBus \
+            org.freedesktop.DBus.GetNameOwner org.freedesktop.Notifications 2>/dev/null)" || continue
+        [[ "$owner" =~ ^:[0-9]+\.[0-9]+$ ]] || continue
+        server_pid="$($qdbus_command org.freedesktop.DBus /org/freedesktop/DBus \
+            org.freedesktop.DBus.GetConnectionUnixProcessID "$owner" 2>/dev/null)" || continue
+        [[ "$server_pid" =~ ^[1-9][0-9]*$ ]] || continue
+        printf '%s' "$server_pid"
+        return 0
+    done
+    return 1
+}
+
+# Do not arm the watchdog unless this exact Quickshell process first acquired
+# the notification name. This avoids fighting a deliberately configured
+# external notification daemon when the initial registration never succeeded.
+initial_owner_confirmed=0
+for ((attempt = 0; attempt < startup_attempts; ++attempt)); do
+    process_is_original || exit 0
+    if bus_is_reachable; then
+        if current_server_pid="$(notification_server_pid 2>/dev/null)" \
+            && [[ "$current_server_pid" == "$qs_pid" ]]; then
+            initial_owner_confirmed=1
+            break
+        fi
+    fi
+    sleep "$interval"
+done
+
+if (( ! initial_owner_confirmed )); then
+    log "initial NotificationServer ownership was not confirmed; leaving the session untouched"
+    exit 0
+fi
+
+log "monitoring D-Bus ownership for Quickshell PID $qs_pid"
+mismatch_count=0
+while process_is_original; do
+    if ! bus_is_reachable; then
+        # A dead session bus is a transient state. Wait for it to return before
+        # deciding whether the process-wide NotificationServer has recovered.
+        mismatch_count=0
+        sleep "$interval"
+        continue
+    fi
+
+    if current_server_pid="$(notification_server_pid 2>/dev/null)" \
+        && [[ "$current_server_pid" == "$qs_pid" ]]; then
+        mismatch_count=0
+    else
+        ((mismatch_count += 1))
+    fi
+
+    if (( mismatch_count >= mismatch_limit )); then
+        break
+    fi
+    sleep "$interval"
+done
+
+# If Quickshell exited intentionally or was replaced by another supervisor,
+# do not resurrect it. Restart only the still-running process we initially
+# verified and only after a stable loss of notification-server ownership.
+process_is_original || exit 0
+log "NotificationServer ownership was lost; restarting this Quickshell instance"
+
+# process_argv and process_exe were captured before shutdown so the restarted
+# process receives the same config selection, arguments, working directory and
+# inherited session environment (including Wayland and D-Bus variables).
+kill -TERM "$qs_pid" 2>/dev/null || exit 0
+for ((attempt = 0; attempt < shutdown_attempts; ++attempt)); do
+    kill -0 "$qs_pid" 2>/dev/null || break
+    sleep 0.25
+done
+if kill -0 "$qs_pid" 2>/dev/null; then
+    kill -KILL "$qs_pid" 2>/dev/null || true
+    sleep 0.1
+fi
+
+if [[ -n "$process_cwd" && -d "$process_cwd" ]]; then
+    cd -- "$process_cwd" || exit 1
+fi
+exec {watchdog_lock_fd}>&-
+exec -a "$process_argv0" "$process_exe" "${process_argv[@]:1}"

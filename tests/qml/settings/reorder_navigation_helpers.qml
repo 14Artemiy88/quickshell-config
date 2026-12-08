@@ -25,6 +25,25 @@ ShellRoot {
             Test.same(DragReorder.insertionGapCenter(4, 20, 2, "before"), 19, "insertion center uses previous bottom and spacing")
             Test.same(DragReorder.pointerInsideSourceRow(10, 20, 20, 0), true, "pointer inside source row is recognized")
             Test.same(DragReorder.nearestInsertionSlot([10, 30, 50], 34), 1, "nearest insertion slot selected")
+            var forwardDrop = DragReorder.rowDropDestination(0, 1, 2)
+            var backwardDrop = DragReorder.rowDropDestination(1, 0, 2)
+            Test.same(forwardDrop, 1, "dropping the first compact row on the second row moves to its index")
+            Test.same(backwardDrop, 0, "dropping the second compact row on the first row moves to its index")
+            Test.deepSame(DragReorder.move(["upload", "download"], 0, forwardDrop), ["download", "upload"], "forward row drop swaps the saved order")
+            Test.deepSame(DragReorder.move(["upload", "download"], 1, backwardDrop), ["download", "upload"], "backward row drop swaps the saved order")
+            Test.same(DragReorder.rowDropDestination(1, 1, 2), -1, "dropping onto the source row remains a no-op")
+            var compactRows = [
+                { x: 8, y: 0, width: 260, height: 30 },
+                { x: 8, y: 34, width: 260, height: 30 }
+            ]
+            Test.same(DragReorder.nearestRowDropDestination(0, compactRows, 250, 33, 120), 1,
+                      "a forward drag released in the row gap selects the row crossed toward")
+            Test.same(DragReorder.nearestRowDropDestination(1, compactRows, 250, 31, 120), 0,
+                      "a backward drag released in the row gap selects the row crossed toward")
+            Test.same(DragReorder.nearestRowDropDestination(0, compactRows, 400, 50, 20), -1,
+                      "compact row drop ignores pointers outside the horizontal target band")
+            Test.same(DragReorder.nearestRowDropDestination(0, compactRows, 250, 20, 120), -1,
+                      "pointer closer to the source center remains a no-op")
         })
 
         // Port of test_launcher_builtin_action_subtabs.sh.
@@ -54,7 +73,8 @@ ShellRoot {
                           "CAVA page exposes main, bars and animation subtabs")
             var source = cavaSource.text()
             var labels = ["Режим CAVA", "Скрывать полоски без звука", "Скрывать пустые полоски",
-                          "Частота обновления CAVA (FPS)", "Количество полос CAVA", "Зазор между слотами CAVA", "Ширина полоски (% слота)"]
+                          "Частота обновления CAVA (FPS)", "Количество полос CAVA", "Зазор между слотами CAVA", "Ширина полоски (% слота)",
+                          "Цвет полос", "Цвет обводки", "Толщина обводки"]
             for (var i = 0; i < labels.length; ++i)
                 Test.same(source.indexOf('label: "' + labels[i] + '"') >= 0, true, "CAVA control exists: " + labels[i])
             Test.check(source.indexOf('host.currentPageId === "cava" && host.currentPageSubTabIndex === 0') >= 0,
@@ -63,17 +83,21 @@ ShellRoot {
                        "bar controls are scoped to second subtab")
             Test.check(source.indexOf('changeKeys: ({ keys: ["cavaFramerate", "cavaHideWhenSilent", "cavaHideZeroBars", "cavaMode"] })') >= 0,
                        "main frame dirty keys match controls")
-            Test.check(source.indexOf('changeKeys: ({ keys: ["cavaBars", "cavaBarWidthRatio", "cavaRowSpacing"] })') >= 0,
+            Test.check(source.indexOf('changeKeys: ({ keys: ["cavaBars", "cavaBarWidthRatio", "cavaRowSpacing", "cavaBarColor", "cavaBarOutlineColor", "cavaBarOutlineWidth"] })') >= 0,
                        "bars frame dirty keys match controls")
             var config = configSource.text()
-            Test.check(config.indexOf("property string cavaMode:") >= 0 && config.indexOf("property int cavaBars:") >= 0,
-                       "CAVA persisted properties exist in Config")
+            Test.check(config.indexOf("property string cavaMode: SettingsDefaults.value(\"cavaMode\")") >= 0
+                       && config.indexOf("property int cavaBars: SettingsDefaults.value(\"cavaBars\")") >= 0
+                       && config.indexOf("property string cavaBarColor: SettingsDefaults.value(\"cavaBarColor\")") >= 0
+                       && config.indexOf("property string cavaBarOutlineColor: SettingsDefaults.value(\"cavaBarOutlineColor\")") >= 0
+                       && config.indexOf("property int cavaBarOutlineWidth: SettingsDefaults.value(\"cavaBarOutlineWidth\")") >= 0,
+                       "CAVA geometry, fill and outline properties exist in Config")
             var cavaMainScope = SettingsSubTabScopes.changeSpec("cava", 0)
             var cavaBarsScope = SettingsSubTabScopes.changeSpec("cava", 1)
             Test.deepSame(cavaMainScope.keys, ["cavaMode", "cavaFramerate", "cavaHideWhenSilent", "cavaHideZeroBars"],
                           "CAVA main selector owns its four controls")
-            Test.deepSame(cavaBarsScope.keys, ["cavaBars", "cavaRowSpacing", "cavaBarWidthRatio"],
-                          "CAVA bars selector owns its three controls")
+            Test.deepSame(cavaBarsScope.keys, ["cavaBars", "cavaRowSpacing", "cavaBarWidthRatio", "cavaBarColor", "cavaBarOutlineColor", "cavaBarOutlineWidth"],
+                          "CAVA bars selector owns geometry and appearance controls")
         })
 
         Test.finish("settings-reorder-navigation-helpers", 3)

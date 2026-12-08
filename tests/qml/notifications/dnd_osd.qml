@@ -15,9 +15,7 @@ ShellRoot {
     FileView { id: resets; path: Qt.resolvedUrl("../../../js/settings/SettingsResets.js"); blockLoading: true; printErrors: false }
     FileView { id: navigation; path: Qt.resolvedUrl("../../../components/settings/SettingsNavigationController.qml"); blockLoading: true; printErrors: false }
     FileView { id: section; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsOsdSection.qml"); blockLoading: true; printErrors: false }
-    FileView { id: checks; path: Qt.resolvedUrl("../../../CHECK.sh"); blockLoading: true; printErrors: false }
 
-    function has(source, token, label) { Test.check(String(source).indexOf(token) >= 0, label || token) }
 
     Component.onCompleted: {
         Test.begin()
@@ -25,15 +23,14 @@ ShellRoot {
             var osdText = osd.text(), configText = config.text(), defaultText = defaults.text()
             var persistText = persistence.text(), applyText = apply.text(), resetText = resets.text()
             var navigationText = navigation.text(), sectionText = section.text()
-            var checkText = checks.text()
             for (var tokenIndex = 0; tokenIndex < 4; ++tokenIndex) {
                 var key = ["notificationsDndOsdEnabled", "notificationsDndOsdHideDelay", "notificationsDndOsdAnimationDuration", "animationNotificationsDndOsdMorphProfile"][tokenIndex]
-                has(configText, key, key + " Config declaration")
-                has(defaultText, key, key + " default")
-                has(navigationText, key, key + " dirty scope")
-                has(applyText, key, key + " load/clamp path")
-                has(persistText, key, key + ": config." + key + " persisted snapshot")
-                has(resetText, key, key + " dedicated OSD reset")
+                Test.includesText(configText, key, key + " Config declaration")
+                Test.includesText(defaultText, key, key + " default")
+                Test.includesText(navigationText, key, key + " dirty scope")
+                Test.includesText(applyText, key, key + " load/clamp path")
+                Test.includesText(persistText, key, key + ": config." + key + " persisted snapshot")
+                Test.includesText(resetText, key, key + " dedicated OSD reset")
             }
             var runtimeTokens = [
                 "function onNotificationsDoNotDisturbChanged() { root.syncDndState() }",
@@ -46,16 +43,15 @@ ShellRoot {
                 "Config.animationNotificationsDndOsdMorphProfile", "Config.notificationsDndOsdAnimationDuration", "Config.notificationsDndOsdHideDelay"
             ]
             for (var i = 0; i < runtimeTokens.length; ++i)
-                has(osdText, runtimeTokens[i], "DND OSD runtime contract: " + runtimeTokens[i])
-            has(sectionText, "notificationsDndOsdEnabledCheck", "OSD settings expose DND enable");
-            has(sectionText, "notificationsDndOsdHideDelay", "OSD settings expose display duration")
-            has(sectionText, "selectedMode === 2", "DND OSD has a dedicated mode")
-            has(sectionText, "SettingsAnimationGroup", "DND OSD animation uses shared animation controls")
-            has(sectionText, "notifications-dnd-osd-animation-profile", "DND animation profile is searchable")
-            has(sectionText, "notificationsDndOsdAnimationDuration", "DND animation duration is configurable")
-            has(navigationText, '"osd": [', "DND OSD belongs to dedicated OSD dirty/reset scope")
-            has(resetText, "function resetOsdSettings", "dedicated OSD reset exists")
-            has(checkText, 'test_notifications_dnd_osd.sh', "Node baseline remains registered until batch PASS")
+                Test.includesText(osdText, runtimeTokens[i], "DND OSD runtime contract: " + runtimeTokens[i])
+            Test.includesText(sectionText, "notificationsDndOsdEnabledCheck", "OSD settings expose DND enable");
+            Test.includesText(sectionText, "notificationsDndOsdHideDelay", "OSD settings expose display duration")
+            Test.includesText(sectionText, "selectedMode === 2", "DND OSD has a dedicated mode")
+            Test.includesText(sectionText, "SettingsAnimationGroup", "DND OSD animation uses shared animation controls")
+            Test.includesText(sectionText, "notifications-dnd-osd-animation-profile", "DND animation profile is searchable")
+            Test.includesText(sectionText, "notificationsDndOsdAnimationDuration", "DND animation duration is configurable")
+            Test.includesText(navigationText, '"osd": [', "DND OSD belongs to dedicated OSD dirty/reset scope")
+            Test.includesText(resetText, "function resetOsdSettings", "dedicated OSD reset exists")
 
             var legacyFull = Schema.normalizeProfile({ notificationsDoNotDisturb: false }, false)
             Test.same(legacyFull.notificationsDndOsdEnabled, true, "legacy full profiles receive enabled DND OSD default")

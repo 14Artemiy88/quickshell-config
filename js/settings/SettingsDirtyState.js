@@ -19,7 +19,7 @@ function settingsTabHasChanges(root, settings, id) {
         }
 
         var scopes = {
-            modules: "modules", dashboard: "dashboard", themes: "themes", interface: "general", hotkeys: "hotkeys",
+            modules: "modules", dashboard: "dashboard", themes: "themes", interface: "general", hotkeys: "hotkeys", powerWindow: "powerWindow",
             timers: "timer", player: "player", mopidy: "mopidy",
             weather: "weather", cava: "cava", cpuRam: "cpu",
             network: "network", volume: "volume", osd: "osd", calendar: "calendar",

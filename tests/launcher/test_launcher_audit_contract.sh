@@ -26,8 +26,8 @@ need "$LAUNCHER" 'function buildCalculatorResults()'
 
 # Window sizing remains driven by the existing persisted launcher dimensions;
 # this audit does not silently introduce screen-specific geometry overrides.
-need "$CONFIG" 'property int launcherWidth: 720'
-need "$CONFIG" 'property int launcherHeight: 640'
+need "$CONFIG" 'property int launcherWidth: SettingsDefaults.value("launcherWidth")'
+need "$CONFIG" 'property int launcherHeight: SettingsDefaults.value("launcherHeight")'
 need "$LAUNCHER" 'width: Config.launcherWidth'
 need "$LAUNCHER" 'height: Config.launcherHeight'
 need "$LAUNCHER" 'Settings.geometryForLayout("launcher")'

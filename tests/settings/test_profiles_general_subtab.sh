@@ -3,6 +3,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 WIDGET="$ROOT/components/settings/SettingsWidget.qml"
 HOST="$ROOT/components/settings/SettingsPageHost.qml"
+HEADING="$ROOT/components/settings/primitives/SettingsPageHeading.qml"
 REGISTRY="$ROOT/js/settings/SettingsPageRegistry.js"
 GENERAL="$ROOT/components/settings/sections/SettingsGeneralSection.qml"
 WINDOW="$ROOT/components/settings/sections/SettingsWindowSection.qml"
@@ -21,14 +22,17 @@ grep -Fq 'label: "Толщина рамки карточек (0 = выкл.)"' "
 grep -Fq 'label: "Радиус внешних рамок"' "$ROOT/components/settings/sections/SettingsInterfaceSection.qml"
 ! grep -Fq 'visible: host.currentPageId === "general" && host.currentPageSubTabIndex === 0' "$GENERAL"
 
-# Profiles have their own all-settings reset; don't show a redundant tab reset.
+# Total Reset is a global action in the shared page heading, not a General-only row.
 grep -Fq 'readonly property bool currentPageResetAvailable:' "$WIDGET"
 grep -Fq 'root.currentPageId !== "general"' "$WIDGET"
 grep -Fq 'showResetButton: root.host && root.host.currentPageResetAvailable' "$HOST"
 grep -Fq 'SettingsPageRegistry.saveScopeForPageId(' "$WIDGET"
 grep -Fq 'profileController.canResetScope(root.currentPageSaveScope)' "$WIDGET"
 grep -Fq 'showResetButton: root.host && root.host.currentPageResetAvailable' "$HOST"
-grep -Fq 'visible: host.currentPageId === "general" && host.currentPageSubTabIndex === 0 && host.profileController.canResetScope("all")' "$GENERAL"
-grep -Fq 'settings.resetAllSettings()' "$GENERAL"
+! grep -Fq 'settings.resetAllSettings()' "$GENERAL"
+grep -Fq 'readonly property bool canResetAll:' "$HEADING"
+grep -Fq 'root.host.requestTotalResetConfirmation()' "$HEADING"
+grep -Fq 'function requestTotalResetConfirmation()' "$WIDGET"
+grep -Fq 'onAccepted: root.performTotalReset()' "$WIDGET"
 
 echo 'profiles under General; Interface moved to Appearance: OK'

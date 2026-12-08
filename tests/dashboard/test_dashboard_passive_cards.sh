@@ -12,7 +12,7 @@ qsw_assert_section_contains "$DASH" 'component InfoCard: Rectangle {' '// In Sma
 qsw_assert_section_contains "$DASH" 'component InfoCard: Rectangle {' '// In Smart Editing, the fullscreen Dashboard surface' 'id: cardHover'
 qsw_assert_contains "$DASH" 'mouse.accepted = true'
 qsw_assert_not_contains "$SHELL" 'openDashboardModuleSettings'; qsw_assert_not_contains "$SHELL" 'onModuleSettingsRequested'
-qsw_assert_contains "$SHELL" 'onSettingsRequested: shell.settingsVisible = true'
+qsw_assert_contains "$SHELL" 'onSettingsRequested: shell.showSettings()'
 qsw_assert_contains "$README" 'Карточки информационные: клик по их поверхности ничего не открывает'
 qsw_assert_contains "$README" 'кнопка общих настроек в правом верхнем углу'
 qsw_assert_not_contains "$README" 'быстрые переходы к Launcher, календарю и Settings'

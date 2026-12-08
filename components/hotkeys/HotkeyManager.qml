@@ -21,6 +21,9 @@ Item {
         || desktopEnvironment.toUpperCase().indexOf("PLASMA") >= 0
     property var kdeGlobalBindingsReady: ({})
     property var kdeGlobalBindingsStatus: ({})
+    property string kdeLastBindingSignature: ""
+    property string kdeObservedBindingSignature: ""
+    property bool kdeInitialBindingsReady: false
     property string kdeBackendStatus: ""
     property string kdeBackendRegistrationStatus: ""
     property string kdeBackendRegistrationState: ""
@@ -33,6 +36,12 @@ Item {
     property int kdeSyncTimeoutRequestId: 0
     property var kdeSyncTargetActionIds: []
     property var kdeRecoveryActionIds: []
+    // Backend registration failures are shown in Settings only when the
+    // request follows an explicit hotkey/profile binding change. Startup,
+    // reconnect and recovery checks are maintenance, not user assignments.
+    property bool kdePendingExplicitBindingChange: false
+    property bool kdeReportFailuresUntilSuccess: false
+    property bool kdeSyncReportFailures: false
     property bool kdeSyncPending: false
     property int kdeRecoveryAttempt: 0
     property int kdeSignalMonitorRecoveryAttempt: 0
@@ -61,18 +70,22 @@ Item {
     }
 
     function qtCombinedKeyCodeFor(actionId) {
-        if (String(actionId || "") === "shell.toggleDnd" && !Settings.notifications)
-            return 0
         return HotkeyRegistry.qtCombinedKeyCode(sequenceFor(actionId))
     }
 
     function inShellContext() {
-        return !!shellHost && !shellHost.settingsVisible && !shellHost.settingsMoveMode
-            && !shellHost.dashboardVisible && !shellHost.layoutEditMode
+        // Shell-level surface shortcuts must remain active while another surface is open;
+        // activation routes atomically between Settings, Dashboard and Launcher.
+        return !!shellHost && !shellHost.settingsMoveMode && !shellHost.layoutEditMode
+            && !(settingsHost && settingsHost.hotkeyCaptureActive)
     }
 
     function inSettingsContext() {
+        // Settings stays mounted underneath Dashboard. While Dashboard owns the
+        // visible surface, its Escape binding must win instead of closing the
+        // hidden Settings window behind it.
         return !!shellHost && shellHost.settingsVisible && !shellHost.settingsMoveMode
+            && !shellHost.dashboardVisible && !shellHost.powerWindowVisible
             && !(settingsHost && settingsHost.hotkeyCaptureActive)
     }
 
@@ -82,9 +95,18 @@ Item {
         return inSettingsContext() && (!settingsHost || String(settingsHost.settingsSearchQuery || "").trim().length === 0)
     }
 
+    function inPowerWindowContext() {
+        return !!shellHost && shellHost.powerWindowVisible === true
+            && !shellHost.settingsMoveMode && !shellHost.layoutEditMode
+    }
+
     function inDashboardContext() {
+        // Settings intentionally remains visible underneath Dashboard so it
+        // can reappear when the overlay closes. Do not treat that retained
+        // Settings state as ownership of keyboard input.
         if (!shellHost || !dashboardHost || !dashboardHost.open
-                || shellHost.settingsVisible || shellHost.settingsMoveMode || shellHost.layoutEditMode)
+                || shellHost.settingsMoveMode || shellHost.layoutEditMode
+                || shellHost.powerWindowVisible || (settingsHost && settingsHost.hotkeyCaptureActive))
             return false
         return !dashboardHost.historyClearConfirmationPending
             && String(dashboardHost.historyGroupDeleteConfirmationPending || "").length === 0
@@ -94,7 +116,7 @@ Item {
     function inLauncherContext() {
         return !!shellHost && !!launcherHost && !!launcherHost.visible
             && !shellHost.settingsVisible && !shellHost.settingsMoveMode
-            && !shellHost.dashboardVisible && !shellHost.layoutEditMode
+            && !shellHost.dashboardVisible && !shellHost.powerWindowVisible && !shellHost.layoutEditMode
     }
 
     function inLauncherInputContext(expectedMode) {
@@ -125,16 +147,22 @@ Item {
             if (inShellContext() && Config.launcherEnabled) shellHost.toggleLauncher()
             return
         case "shell.openDashboard":
-            if (inShellContext() && Settings.dashboard) shellHost.dashboardVisible = true
+            if (inShellContext() && Settings.dashboard && shellHost.showDashboard) shellHost.showDashboard()
             return
         case "shell.openSettings":
-            if (inShellContext()) shellHost.settingsVisible = true
+            if (inShellContext() && shellHost.showSettings) shellHost.showSettings()
             return
         case "shell.toggleDnd":
             if (inShellContext() && Settings.notifications) {
                 Config.notificationsDoNotDisturb = !Config.notificationsDoNotDisturb
                 Settings.save()
             }
+            return
+        case "shell.togglePowerWindow":
+            if (inShellContext() && shellHost.togglePowerWindow) shellHost.togglePowerWindow()
+            return
+        case "powerWindow.close":
+            if (inPowerWindowContext()) shellHost.powerWindowVisible = false
             return
         case "launcher.showApps":
             if (inLauncherContext()) launcherHost.setMode(launcherHost.modeApps)
@@ -186,6 +214,7 @@ Item {
         case "open_dashboard": activate("shell.openDashboard"); return
         case "open_settings": activate("shell.openSettings"); return
         case "toggle_dnd": activate("shell.toggleDnd"); return
+        case "toggle_power_window": activate("shell.togglePowerWindow"); return
         }
     }
 
@@ -226,8 +255,61 @@ Item {
             "shell.toggleLauncher": sequenceFor("shell.toggleLauncher"),
             "shell.openDashboard": sequenceFor("shell.openDashboard"),
             "shell.openSettings": sequenceFor("shell.openSettings"),
-            "shell.toggleDnd": sequenceFor("shell.toggleDnd")
+            "shell.toggleDnd": sequenceFor("shell.toggleDnd"),
+            "shell.togglePowerWindow": sequenceFor("shell.togglePowerWindow")
         }
+    }
+
+    function currentKdeBindingSignature() {
+        return [
+            qtCombinedKeyCodeFor("shell.toggleLauncher"),
+            qtCombinedKeyCodeFor("shell.openDashboard"),
+            qtCombinedKeyCodeFor("shell.openSettings"),
+            qtCombinedKeyCodeFor("shell.toggleDnd"),
+            qtCombinedKeyCodeFor("shell.togglePowerWindow")
+        ].join("|")
+    }
+
+    function initializeKdeBindingsAfterSettingsLoad() {
+        if (!Settings.loaded || kdeInitialBindingsReady)
+            return false
+        // Config.hotkeyBindings is populated while Settings loads from disk.
+        // Capture the final persisted values before the first KDE registration;
+        // those startup assignments are not user edits and must not enable red
+        // assignment-error feedback in the Hotkeys page.
+        kdeObservedBindingSignature = currentKdeBindingSignature()
+        kdeInitialBindingsReady = true
+        queueKdeGlobalBindingsSync()
+        return true
+    }
+
+    function handleHotkeyBindingsChanged() {
+        var nextSignature = currentKdeBindingSignature()
+        if (!Settings.loaded || !kdeInitialBindingsReady)
+            return false
+        var previousSignature = kdeObservedBindingSignature
+        kdeObservedBindingSignature = nextSignature
+        if (!KdeStatusParser.hasExplicitBindingChange(previousSignature, nextSignature))
+            return false
+        // Only a real global binding signature change made after persisted
+        // settings were loaded is an explicit user/profile assignment.
+        return syncKdeGlobalBindings(false, true)
+    }
+
+    function changedKdeBindingActionIds(previousSignature, nextSignature) {
+        var actionIds = [
+            "shell.toggleLauncher", "shell.openDashboard", "shell.openSettings", "shell.toggleDnd", "shell.togglePowerWindow"
+        ]
+        var previousCodes = String(previousSignature || "").split("|")
+        var nextCodes = String(nextSignature || "").split("|")
+        if (previousCodes.length !== actionIds.length || nextCodes.length !== actionIds.length)
+            return actionIds.slice()
+        var changed = []
+        for (var i = 0; i < actionIds.length; ++i) {
+            if (previousCodes[i] !== nextCodes[i])
+                changed.push(actionIds[i])
+        }
+        return changed
     }
 
     function setKdeActionBackendStatuses(statuses) {
@@ -257,8 +339,9 @@ Item {
         kdeRecoveryAttempt = Math.min(index + 1, delays.length - 1)
         kdeRecoveryTimer.interval = delay
         kdeRecoveryTimer.restart()
-        setKdeBackendStatus(kdeBackendRegistrationStatus + " Повторная попытка через "
-            + Math.ceil(delay / 1000) + " с.", kdeBackendRegistrationState)
+        if (kdeBackendRegistrationStatus.length > 0)
+            setKdeBackendStatus(kdeBackendRegistrationStatus + " Повторная попытка через "
+                + Math.ceil(delay / 1000) + " с.", kdeBackendRegistrationState)
         return true
     }
 
@@ -289,9 +372,16 @@ Item {
 
         if (kdeBindingsSuspended) {
             var suspendDetail = "KGlobalAccel не завершил приостановку сочетаний за отведённое время. Зависший запрос остановлен."
-            setKdeActionBackendStatuses(KdeStatusParser.failureStatuses(
-                currentGlobalBindingSequences(), Settings.notifications, suspendDetail))
-            setKdeBackendStatus(suspendDetail, "error")
+            if (kdeSyncReportFailures) {
+                setKdeActionBackendStatuses(KdeStatusParser.failureStatuses(
+                    currentGlobalBindingSequences(), Settings.notifications, suspendDetail))
+                setKdeBackendStatus(suspendDetail, "error")
+            } else {
+                setKdeActionBackendStatuses(KdeStatusParser.suspendedStatuses(
+                    currentGlobalBindingSequences(), Settings.notifications))
+                setKdeBackendStatus("", "")
+            }
+            kdeSyncReportFailures = false
             return true
         }
 
@@ -313,6 +403,9 @@ Item {
         if (kdeSyncProcess.running)
             kdeSyncProcess.running = false
         kdeSignalMonitorSyncPending = true
+        // The service/owner may have changed while we were disconnected.
+        // Force the next healthy monitor event to revalidate registrations.
+        kdeLastBindingSignature = ""
         kdeGlobalBindingsReady = ({})
         setKdeActionBackendStatuses(KdeStatusParser.waitingStatuses(
             currentGlobalBindingSequences(), Settings.notifications))
@@ -328,7 +421,7 @@ Item {
         var mergedStatuses = ({})
         var ready = ({})
         var globalActionIds = [
-            "shell.toggleLauncher", "shell.openDashboard", "shell.openSettings", "shell.toggleDnd"
+            "shell.toggleLauncher", "shell.openDashboard", "shell.openSettings", "shell.toggleDnd", "shell.togglePowerWindow"
         ]
         var targets = kdeSyncTargetActionIds.length > 0
             ? kdeSyncTargetActionIds : globalActionIds
@@ -336,23 +429,37 @@ Item {
             var actionId = globalActionIds[i]
             var targeted = targets.indexOf(actionId) >= 0
             var status = targeted ? failures[actionId] : kdeGlobalBindingsStatus[actionId]
+            if (targeted && !kdeSyncReportFailures)
+                status = KdeStatusParser.settingsPresentationStatus(status, false)
             if (status)
                 mergedStatuses[actionId] = status
             ready[actionId] = !!status && status.state === "active"
         }
         kdeGlobalBindingsReady = ready
         setKdeActionBackendStatuses(mergedStatuses)
-        setKdeBackendStatus("Не удалось подключить глобальные сочетания KDE: " + detail
-            + ". Локальный fallback доступен для сочетаний с основной клавишей.", "error")
+        if (kdeSyncReportFailures) {
+            setKdeBackendStatus("Не удалось подключить глобальные сочетания KDE: " + detail
+                + ". Локальный fallback доступен для сочетаний с основной клавишей.", "error")
+        } else {
+            // Do not turn a transient startup/reconnect probe into a persistent
+            // red warning in the Hotkeys page. The backend will retry silently.
+            setKdeBackendStatus("", "")
+        }
         if (!Array.isArray(kdeRecoveryActionIds) || kdeRecoveryActionIds.length === 0)
             kdeRecoveryActionIds = targets.slice()
+        kdeSyncReportFailures = false
         scheduleKdeRecovery()
     }
 
-    function syncKdeGlobalBindings(isRecovery) {
+    function syncKdeGlobalBindings(isRecovery, explicitBindingChange) {
+        if (explicitBindingChange === true)
+            kdePendingExplicitBindingChange = true
         if (!isRecovery)
             cancelKdeRecovery(true)
         if (!kdeSession) {
+            kdePendingExplicitBindingChange = false
+            kdeReportFailuresUntilSuccess = false
+            kdeSyncReportFailures = false
             cancelKdeRecovery(true)
             kdeGlobalBindingsReady = ({})
             setKdeActionBackendStatuses(KdeStatusParser.localFallbackStatuses(
@@ -361,6 +468,7 @@ Item {
                 || HotkeyRegistry.isModifierOnlySequence(root.sequenceFor("shell.openDashboard"))
                 || HotkeyRegistry.isModifierOnlySequence(root.sequenceFor("shell.openSettings"))
                 || HotkeyRegistry.isModifierOnlySequence(root.sequenceFor("shell.toggleDnd"))
+                || HotkeyRegistry.isModifierOnlySequence(root.sequenceFor("shell.togglePowerWindow"))
             setKdeBackendStatus(hasModifierOnly
                 ? "Сочетания только из модификаторов требуют KDE KGlobalAccel; в этой среде они не могут быть зарегистрированы глобально."
                 : "Глобальная регистрация доступна только в KDE; в других окружениях сочетания работают внутри Quickshell.",
@@ -384,10 +492,11 @@ Item {
                 currentGlobalBindingSequences(), Settings.notifications))
             if (!kdeBindingsSuspended) {
                 kdeBindingsSuspended = true
+                kdeLastBindingSignature = ""
                 var suspendRequestId = beginKdeSyncRequest(12000)
                 setKdeBackendStatus(captureActive
                     ? "Запись сочетания: глобальные действия оболочки временно приостановлены."
-                    : "Глобальные сочетания оболочки приостановлены, пока открыты Settings, Dashboard или редактор расположения.", "suspended")
+                    : "Глобальные сочетания оболочки приостановлены во время перемещения настроек или редактирования расположения.", "suspended")
                 kdeSyncProcess.exec(["bash", script, "suspend", String(suspendRequestId),
                     kdeManagerInstanceToken])
             }
@@ -404,33 +513,49 @@ Item {
         }
 
         kdeSignalMonitorSyncPending = false
-        kdeBindingsSuspended = false
+        var requestedSignature = currentKdeBindingSignature()
         var allActionIds = [
-            "shell.toggleLauncher", "shell.openDashboard", "shell.openSettings", "shell.toggleDnd"
+            "shell.toggleLauncher", "shell.openDashboard", "shell.openSettings", "shell.toggleDnd", "shell.togglePowerWindow"
         ]
         var targetActionIds = allActionIds.slice()
         if (isRecovery && Array.isArray(kdeRecoveryActionIds) && kdeRecoveryActionIds.length > 0) {
             targetActionIds = allActionIds.filter(function(actionId) {
                 return kdeRecoveryActionIds.indexOf(actionId) >= 0
             })
+        } else if (!kdeBindingsSuspended && kdeLastBindingSignature.length > 0) {
+            if (!kdeSyncPending && kdeLastBindingSignature === requestedSignature)
+                return false
+            targetActionIds = changedKdeBindingActionIds(kdeLastBindingSignature, requestedSignature)
         }
-        if (targetActionIds.length === 0)
-            targetActionIds = allActionIds.slice()
+        if (targetActionIds.length === 0) {
+            kdePendingExplicitBindingChange = false
+            return false
+        }
+        // A fresh manager, a resumed shortcut set, or a new KGlobalAccel
+        // owner must mark every stored action present. A profile edit only
+        // touches the action whose key code actually changed.
+        kdeBindingsSuspended = false
         kdeSyncTargetActionIds = targetActionIds.slice()
+        if (kdePendingExplicitBindingChange)
+            kdeReportFailuresUntilSuccess = true
+        kdeSyncReportFailures = kdeReportFailuresUntilSuccess
+        kdePendingExplicitBindingChange = false
         var registrationRequestId = beginKdeSyncRequest(25000)
         var registrationArgs = [
             "bash", script, "register", String(registrationRequestId), kdeManagerInstanceToken,
             String(qtCombinedKeyCodeFor("shell.toggleLauncher")),
             String(qtCombinedKeyCodeFor("shell.openDashboard")),
             String(qtCombinedKeyCodeFor("shell.openSettings")),
-            String(qtCombinedKeyCodeFor("shell.toggleDnd"))
+            String(qtCombinedKeyCodeFor("shell.toggleDnd")),
+            String(qtCombinedKeyCodeFor("shell.togglePowerWindow"))
         ]
         if (targetActionIds.length < allActionIds.length) {
             var uniqueIds = {
                 "shell.toggleLauncher": "toggle_launcher",
                 "shell.openDashboard": "open_dashboard",
                 "shell.openSettings": "open_settings",
-                "shell.toggleDnd": "toggle_dnd"
+                "shell.toggleDnd": "toggle_dnd",
+                "shell.togglePowerWindow": "toggle_power_window"
             }
             var targetUniqueIds = targetActionIds.map(function(actionId) { return uniqueIds[actionId] })
             registrationArgs.push(targetUniqueIds.join(","))
@@ -449,40 +574,55 @@ Item {
         kdeSyncReceivedProtocolOutput = true
         kdeSyncPending = false
         kdeSyncTimeout.stop()
+        kdeLastBindingSignature = parsed.suspended ? "" : currentKdeBindingSignature()
         var ready = ({})
         var mergedStatuses = ({})
         var globalActionIds = [
-            "shell.toggleLauncher", "shell.openDashboard", "shell.openSettings", "shell.toggleDnd"
+            "shell.toggleLauncher", "shell.openDashboard", "shell.openSettings", "shell.toggleDnd", "shell.togglePowerWindow"
         ]
         for (var i = 0; i < globalActionIds.length; ++i) {
             var actionId = globalActionIds[i]
             var status = kdeSyncTargetActionIds.indexOf(actionId) >= 0
                 ? parsed.statuses[actionId] : kdeGlobalBindingsStatus[actionId]
+            var backendState = status
+            if (kdeSyncTargetActionIds.indexOf(actionId) >= 0 && !kdeSyncReportFailures)
+                status = KdeStatusParser.settingsPresentationStatus(status, false)
             if (status)
                 mergedStatuses[actionId] = status
-            ready[actionId] = !!status && status.state === "active"
+            ready[actionId] = !!backendState && backendState.state === "active"
         }
 
         kdeGlobalBindingsReady = ready
         setKdeActionBackendStatuses(mergedStatuses)
         if (parsed.suspended) {
             cancelKdeRecovery(true)
-            setKdeBackendStatus("Глобальные сочетания временно приостановлены, пока открыты Settings, Dashboard или идёт запись.", "suspended")
+            setKdeBackendStatus("Глобальные сочетания временно приостановлены во время перемещения настроек, редактирования расположения или записи сочетания.", "suspended")
         } else if (parsed.conflicts.length > 0) {
-            var conflictLabels = []
-            for (var j = 0; j < parsed.conflicts.length; ++j) {
-                var conflictAction = HotkeyRegistry.actionById(parsed.conflicts[j])
-                if (conflictAction)
-                    conflictLabels.push(conflictAction.label + " (" + sequenceFor(parsed.conflicts[j]) + ")")
+            if (kdeSyncReportFailures) {
+                var conflictLabels = []
+                for (var j = 0; j < parsed.conflicts.length; ++j) {
+                    var conflictAction = HotkeyRegistry.actionById(parsed.conflicts[j])
+                    if (conflictAction)
+                        conflictLabels.push(conflictAction.label + " (" + sequenceFor(parsed.conflicts[j]) + ")")
+                }
+                setKdeBackendStatus("KDE не принял глобальные сочетания: " + conflictLabels.join(", ")
+                    + ". Освободи их в Параметры системы → Клавиатура → Комбинации клавиш (например, KRunner/Plasma Search).", "conflict")
+            } else {
+                setKdeBackendStatus("", "")
             }
-            setKdeBackendStatus("KDE не принял глобальные сочетания: " + conflictLabels.join(", ")
-                + ". Освободи их в Параметры системы → Клавиатура → Комбинации клавиш (например, KRunner/Plasma Search).", "conflict")
         } else if (parsed.errors.length > 0) {
-            setKdeBackendStatus("Не удалось подключить глобальные сочетания KDE: " + parsed.errors.join(", ")
-                + ". Локальные сочетания остаются доступны внутри Quickshell.", "error")
+            if (kdeSyncReportFailures) {
+                setKdeBackendStatus("Не удалось подключить глобальные сочетания KDE: " + parsed.errors.join(", ")
+                    + ". Локальные сочетания остаются доступны внутри Quickshell.", "error")
+            } else {
+                setKdeBackendStatus("", "")
+            }
         } else {
             setKdeBackendStatus("Глобальные сочетания KDE активны и работают поверх других приложений. Настраивай их здесь, чтобы сохранять в активном профиле.", "active")
         }
+        if (!parsed.suspended && parsed.conflicts.length === 0 && parsed.errors.length === 0)
+            kdeReportFailuresUntilSuccess = false
+        kdeSyncReportFailures = false
         if (parsed.retryable) {
             if (parsed.retryableActionIds && parsed.retryableActionIds.length > 0)
                 kdeRecoveryActionIds = parsed.retryableActionIds.slice()
@@ -686,18 +826,23 @@ Item {
         stdout: SplitParser {
             onRead: data => root.consumeKdeSignalLine(data)
         }
-        stderr: SplitParser {
-            onRead: data => {
-                var message = String(data || "").trim()
-                if (message.length > 0)
-                    root.setKdeSignalMonitorIssue("Не удалось слушать глобальные сочетания KDE: " + message, "error")
-            }
-        }
+        // dbus-monitor may write diagnostic/non-protocol text to stderr while
+        // remaining connected. Process exit and the startup handshake are the
+        // authoritative failure signals; stderr text alone is not a hotkey error.
+        stderr: StdioCollector {}
     }
 
     Connections {
         target: Config
-        function onHotkeyBindingsChanged() { root.syncKdeGlobalBindings() }
+        function onHotkeyBindingsChanged() { root.handleHotkeyBindingsChanged() }
+    }
+
+    Connections {
+        target: Settings
+        function onLoadedChanged() {
+            if (Settings.loaded)
+                root.initializeKdeBindingsAfterSettingsLoad()
+        }
     }
 
     Connections {
@@ -707,21 +852,26 @@ Item {
     }
 
     Connections {
-        target: Settings
-        ignoreUnknownSignals: true
-        function onNotificationsChanged() { root.syncKdeGlobalBindings() }
-    }
-
-    Connections {
         target: root.shellHost
         ignoreUnknownSignals: true
-        function onSettingsVisibleChanged() { root.syncKdeGlobalBindings() }
+        // Only transitions which require global shortcuts to be paused affect
+        // KGlobalAccel. Ordinary Settings/Dashboard visibility is irrelevant
+        // to the stored bindings and must not trigger another registration.
         function onSettingsMoveModeChanged() { root.syncKdeGlobalBindings() }
-        function onDashboardVisibleChanged() { root.syncKdeGlobalBindings() }
         function onLayoutEditModeChanged() { root.syncKdeGlobalBindings() }
     }
 
-    Component.onCompleted: root.queueKdeGlobalBindingsSync()
+    Component.onCompleted: {
+        // SettingsWidget can outlive a manager reload. Clear any presentation
+        // snapshot left by the previous manager before the next background
+        // validation starts; persisted shortcuts themselves are untouched.
+        root.setKdeActionBackendStatuses(({}))
+        root.setKdeBackendStatus("", "")
+        // Settings loads asynchronously from disk. Do not register the empty
+        // QML defaults and then immediately overwrite them with the profile;
+        // wait for the single authoritative persisted binding set.
+        root.initializeKdeBindingsAfterSettingsLoad()
+    }
     Component.onDestruction: {
         // Stop deferred work before terminating the helper processes. This
         // prevents queued recovery/sync callbacks from restarting KDE work
@@ -773,6 +923,13 @@ Item {
             && Settings.notifications
             && (!root.kdeSession || !root.kdeGlobalBindingsReady["shell.toggleDnd"])
         onActivated: root.activate("shell.toggleDnd")
+    }
+    Shortcut {
+        sequence: root.localSequenceFor("shell.togglePowerWindow")
+        context: Qt.ApplicationShortcut
+        enabled: root.localSequenceFor("shell.togglePowerWindow").length > 0 && root.inShellContext()
+            && (!root.kdeSession || !root.kdeGlobalBindingsReady["shell.togglePowerWindow"])
+        onActivated: root.activate("shell.togglePowerWindow")
     }
     Shortcut {
         sequence: root.sequenceFor("launcher.tab.1")
@@ -859,12 +1016,6 @@ Item {
         context: Qt.ApplicationShortcut
         enabled: root.sequenceFor("settings.exitMoveMode").length > 0 && root.shellHost && root.shellHost.settingsMoveMode
         onActivated: root.activate("settings.exitMoveMode")
-    }
-    Shortcut {
-        sequence: root.sequenceFor("settings.close")
-        context: Qt.ApplicationShortcut
-        enabled: root.sequenceFor("settings.close").length > 0 && root.inSettingsCloseContext()
-        onActivated: root.activate("settings.close")
     }
     Shortcut {
         sequence: root.sequenceFor("settings.search.next")

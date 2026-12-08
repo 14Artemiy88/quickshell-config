@@ -1,7 +1,7 @@
 import Quickshell
 import QtQml
 import "../../../js/settings/SettingsSearch.js" as Search
-import "../../../tests/qml/lib/TestAssertions.js" as Test
+import "../lib/TestAssertions.js" as Test
 
 ShellRoot {
     function ids(items) {

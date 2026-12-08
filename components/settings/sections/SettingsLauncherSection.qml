@@ -3,6 +3,7 @@ import QtQuick.Controls
 import Quickshell
 import "../../.."
 import "../primitives"
+import "../groups"
 import "../../primitives"
 import "../../../js/settings/SettingsLauncherActions.js" as LauncherActions
 import "../../../js/launcher/LauncherAppPreferences.js" as LauncherAppPreferences
@@ -343,7 +344,7 @@ Column {
 
         width: parent.width
         showFrame: true
-        changeKeys: ({ keys: ["launcherShowNavigationHints", "launcherNavigationHintsHeight", "launcherNavigationHintsFontSize", "launcherNavigationHintsTextY"] })
+        changeKeys: ({ keys: ["launcherShowNavigationHints", "launcherNavigationHintsHeight"] })
         heading: "Панель подсказок"
         padding: 8
         contentSpacing: 6
@@ -421,53 +422,11 @@ Column {
                     }
                 }
 
-                SettingsRow {
-                    width: parent.width
-                    height: 34
-                    spacing: 8
-                    labelWidth: 190
-                    label: "Размер шрифта"
-                    SettingsNumberField {
-                        width: 100
-                        compact: true
-                        fieldWidth: 100
-                        value: Config.launcherNavigationHintsFontSize
-                        minimum: 8
-                        maximum: 18
-                        step: 1
-                        wheelStep: 1
-                        targetObject: Config
-                        targetProperty: "launcherNavigationHintsFontSize"
-                        settingsObject: root.settings
-                        saveOnEdit: true
-                    }
-                }
-
-                SettingsRow {
-                    width: parent.width
-                    height: 34
-                    spacing: 8
-                    labelWidth: 190
-                    label: "Смещение текста по Y"
-                    SettingsNumberField {
-                        width: 100
-                        compact: true
-                        fieldWidth: 100
-                        value: Config.launcherNavigationHintsTextY
-                        minimum: -48
-                        maximum: 48
-                        step: 1
-                        wheelStep: 1
-                        targetObject: Config
-                        targetProperty: "launcherNavigationHintsTextY"
-                        settingsObject: root.settings
-                        saveOnEdit: true
-                    }
-                }
-
+                
+                
                 SettingsDescription {
                     width: parent.width
-                    text: "Высота задаёт размер нижней панели. Смещение Y перемещает подписи относительно центра; настройки действуют только на Launcher."
+                    text: "Высота задаёт размер нижней панели. Положение X/Y в таблице ниже перемещает текст подсказок, не меняя высоту панели."
                     color: Config.textMuted
                     font.family: Config.settingsFontFamily
                     font.pixelSize: Config.settingsUiSize(9)
@@ -824,6 +783,36 @@ Column {
         }
     }
 
+    SettingsTextGroup {
+        objectName: "settings-search-page:launcher"
+        visible: root.host && root.host.currentPageId === "launcher" && root.host.currentPageSubTabIndex === 1
+        settingsSearchSubTabIndex: 1
+        width: parent.width
+        heading: "Оформление текста подсказок"
+        changeKeys: ({ keys: ["launcherNavigationHintsFont", "launcherNavigationHintsFontSize", "launcherNavigationHintsColor", "launcherNavigationHintsTextX", "launcherNavigationHintsTextY"] })
+
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Подсказки"
+            showColumnHeaders: true
+            targetObject: Config
+            settingsObject: root.settings
+            fontFamilyProperty: "launcherNavigationHintsFont"
+            fontSizeProperty: "launcherNavigationHintsFontSize"
+            colorProperty: "launcherNavigationHintsColor"
+            colorFallback: Config.textMuted
+            offsetXProperty: "launcherNavigationHintsTextX"
+            offsetYProperty: "launcherNavigationHintsTextY"
+            fontSizeMinimum: 8
+            fontSizeMaximum: 18
+            offsetMinimum: -48
+            offsetMaximum: 48
+            fieldFontSize: 11
+            searchPrefix: "launcher-navigation-hints-text"
+            searchKeywords: "launcher панель подсказок navigation hints положение x y"
+        }
+    }
+
     SettingsGroup {
         objectName: "settings-search-page:launcher"
         visible: root.host && root.host.currentPageId === "launcher" && root.host.currentPageSubTabIndex === 2
@@ -954,6 +943,36 @@ Column {
         }
     }
 
+    SettingsTextGroup {
+        objectName: "settings-search-page:launcher"
+        visible: root.host && root.host.currentPageId === "launcher" && root.host.currentPageSubTabIndex === 2
+        settingsSearchSubTabIndex: 2
+        width: parent.width
+        heading: "Оформление текста заголовка"
+        changeKeys: ({ keys: ["launcherTitleFont", "launcherTitleFontSize", "launcherTitleColor", "launcherTitleX", "launcherTitleY"] })
+
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Заголовок"
+            showColumnHeaders: true
+            targetObject: Config
+            settingsObject: root.settings
+            fontFamilyProperty: "launcherTitleFont"
+            fontSizeProperty: "launcherTitleFontSize"
+            colorProperty: "launcherTitleColor"
+            colorFallback: Config.text
+            offsetXProperty: "launcherTitleX"
+            offsetYProperty: "launcherTitleY"
+            fontSizeMinimum: 6
+            fontSizeMaximum: 40
+            offsetMinimum: -40
+            offsetMaximum: 40
+            fieldFontSize: 11
+            searchPrefix: "launcher-title-text"
+            searchKeywords: "launcher заголовок title положение x y"
+        }
+    }
+
     SettingsGroup {
         objectName: "settings-search-page:launcher"
         visible: root.host && root.host.currentPageId === "launcher" && root.host.currentPageSubTabIndex === 2
@@ -961,7 +980,7 @@ Column {
 
         width: parent.width
         showFrame: true
-        changeKeys: ({ keys: ["launcherTitleBold", "launcherTitleColor", "launcherTitleFont", "launcherTitleFontSize", "launcherTitleLetterSpacing", "launcherTitleText", "launcherTitleY"] })
+        changeKeys: ({ keys: ["launcherTitleLetterSpacing", "launcherTitleText", "launcherTitleBold"] })
         heading: "Заголовок лаунчера"
         padding: 8
         contentSpacing: 6
@@ -989,58 +1008,10 @@ Column {
             }
         }
 
-        SettingsRow {
-            width: parent.width
-            height: 34
-            spacing: 8
-            labelWidth: 190
-            label: "Шрифт заголовка"
-            SettingsFontField {
-                width: parent.width
-                height: 30
-                compact: true
-                fieldWidth: Math.max(80, Math.min(222, parent.width - 38))
-                fieldFontSize: 11
-                value: Config.launcherTitleFont
-                targetObject: Config
-                targetProperty: "launcherTitleFont"
-                settingsObject: root.settings
-                saveOnEdit: true
-            }
-        }
-
-        SettingsRow {
-            width: parent.width
-            height: 34
-            spacing: 8
-            labelWidth: 190
-            label: "Размер шрифта заголовка"
-            SettingsNumberField { width: 100; compact: true; fieldWidth: 100; value: Config.launcherTitleFontSize; minimum: 6; maximum: 40; step: 1; wheelStep: 1; targetObject: Config; targetProperty: "launcherTitleFontSize"; settingsObject: root.settings; saveOnEdit: true }
-        }
-
-        SettingsRow {
-            width: parent.width
-            height: 34
-            spacing: 8
-            labelWidth: 190
-            label: "Положение Y заголовка"
-            SettingsNumberField { width: 100; compact: true; fieldWidth: 100; value: Config.launcherTitleY; minimum: -40; maximum: 40; step: 1; wheelStep: 1; targetObject: Config; targetProperty: "launcherTitleY"; settingsObject: root.settings; saveOnEdit: true }
-        }
-
-        SettingsColorField {
-            width: parent.width
-            label: "Цвет заголовка"
-            value: String(Config.launcherTitleColor)
-            targetObject: Config
-            targetProperty: "launcherTitleColor"
-            settingsObject: root.settings
-            saveOnEdit: true
-            allowAlpha: true
-            allowTransparent: false
-            labelWidth: 190
-            fieldWidth: 120
-        }
-
+        
+        
+        
+        
         SettingsRow {
             width: parent.width
             height: 34
@@ -1066,6 +1037,36 @@ Column {
         }
     }
 
+    SettingsTextGroup {
+        objectName: "settings-search-page:launcher"
+        visible: root.host && root.host.currentPageId === "launcher" && root.host.currentPageSubTabIndex === 2
+        settingsSearchSubTabIndex: 2
+        width: parent.width
+        heading: "Оформление текста поиска"
+        changeKeys: ({ keys: ["launcherSearchFont", "launcherSearchFontSize", "launcherSearchTextColor", "launcherSearchTextX", "launcherSearchTextY"] })
+
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Поиск"
+            showColumnHeaders: true
+            targetObject: Config
+            settingsObject: root.settings
+            fontFamilyProperty: "launcherSearchFont"
+            fontSizeProperty: "launcherSearchFontSize"
+            colorProperty: "launcherSearchTextColor"
+            colorFallback: Config.text
+            offsetXProperty: "launcherSearchTextX"
+            offsetYProperty: "launcherSearchTextY"
+            fontSizeMinimum: 8
+            fontSizeMaximum: 40
+            offsetMinimum: -100
+            offsetMaximum: 100
+            fieldFontSize: 11
+            searchPrefix: "launcher-search-text"
+            searchKeywords: "launcher поиск search поле ввода положение x y"
+        }
+    }
+
     SettingsGroup {
         objectName: "settings-search-page:launcher"
         visible: root.host && root.host.currentPageId === "launcher" && root.host.currentPageSubTabIndex === 2
@@ -1073,31 +1074,12 @@ Column {
 
         width: parent.width
         showFrame: true
-        changeKeys: ({ keys: ["launcherSearchBackground", "launcherSearchFont", "launcherSearchFontSize", "launcherSearchHeight", "launcherSearchPlaceholder", "launcherSearchRadius"] })
+        changeKeys: ({ keys: ["launcherSearchBackground", "launcherSearchHeight", "launcherSearchPlaceholder", "launcherSearchRadius"] })
         heading: "Строка поиска"
         padding: 8
         contentSpacing: 6
 
-        SettingsRow {
-            width: parent.width
-            height: 34
-            spacing: 8
-            labelWidth: 190
-            label: "Шрифт поиска"
-            SettingsFontField {
-                width: parent.width
-                height: 30
-                compact: true
-                fieldWidth: Math.max(80, Math.min(222, parent.width - 38))
-                fieldFontSize: 11
-                value: Config.launcherSearchFont
-                targetObject: Config
-                targetProperty: "launcherSearchFont"
-                settingsObject: root.settings
-                saveOnEdit: true
-            }
-        }
-
+        
         SettingsRow {
             width: parent.width
             height: 34
@@ -1118,15 +1100,7 @@ Column {
             }
         }
 
-        SettingsRow {
-            width: parent.width
-            height: 34
-            spacing: 8
-            labelWidth: 190
-            label: "Размер шрифта поиска"
-            SettingsNumberField { width: 100; compact: true; fieldWidth: 100; value: Config.launcherSearchFontSize; minimum: 8; maximum: 40; step: 1; wheelStep: 1; targetObject: Config; targetProperty: "launcherSearchFontSize"; settingsObject: root.settings; saveOnEdit: true }
-        }
-
+        
         SettingsRow {
             width: parent.width
             height: 34
@@ -1711,6 +1685,106 @@ Column {
         onProfileEdited: function(value) {
             Config.animationLauncherMorphProfile = value
             root.settings.save()
+        }
+    }
+
+    SettingsGroup {
+        objectName: "settings-search-page:launcherAnimationEntrance"
+        visible: root.host && root.host.currentPageId === "launcherAnimation"
+
+        width: parent.width
+        showFrame: true
+        settings: root.settings
+        heading: "Появление Launcher"
+        changeKeys: ({ keys: ["launcherEntranceStyle", "animationLauncherEntranceProfile", "animationLauncherEntranceDuration"] })
+        padding: 8
+        contentSpacing: 6
+
+        SettingsRow {
+            width: parent.width
+            height: 30
+            spacing: 8
+            label: "Направление"
+            labelWidth: 190
+
+            SettingsComboBox {
+                id: launcherAnimationStyleCombo
+                width: 190
+                height: 30
+                property var values: ["auto", "none", "fade", "slideLeft", "slideRight", "slideUp", "slideDown"]
+                model: ["Автоматически от края", "Без анимации", "Плавное затухание", "Слева", "Справа", "Сверху", "Снизу"]
+                currentIndex: Math.max(0, values.indexOf(Config.launcherEntranceStyle))
+                settingsSearchable: true
+                settingsSearchId: "launcher-visibility-animation-direction"
+                settingsSearchLabel: "Направление появления и исчезновения Launcher"
+                settingsSearchKeywords: "launcher анимация появления закрытия выезд сторона слева справа сверху снизу автоматически ближайший край animation direction slide fade none"
+                onItemChosen: function(index) {
+                    if (index < 0 || index >= values.length) return
+                    Config.launcherEntranceStyle = values[index]
+                    root.settings.save()
+                }
+                Connections {
+                    target: Config
+                    function onLauncherEntranceStyleChanged() {
+                        launcherAnimationStyleCombo.currentIndex = Math.max(0, launcherAnimationStyleCombo.values.indexOf(Config.launcherEntranceStyle))
+                    }
+                }
+            }
+        }
+
+        SettingsDescription {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            text: Config.launcherEntranceStyle === "auto"
+                ? "Автоматически выбирается ближайший край монитора к положению Launcher. При закрытии окно уходит в ту же сторону."
+                : (Config.launcherEntranceStyle === "none"
+                    ? "Появление и закрытие Launcher происходят без анимации."
+                    : "Выбранное направление используется и при появлении, и при исчезновении Launcher.")
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
+        }
+
+        SettingsAnimationCurveControl {
+            profile: Config.animationLauncherEntranceProfile
+            searchId: "launcher-visibility-animation-curve"
+            searchLabel: "Кривая анимации появления Launcher"
+            searchKeywords: "launcher окно появление закрытие сглаживание easing кривая"
+            onProfileEdited: function(value) {
+                Config.animationLauncherEntranceProfile = value
+                root.settings.save()
+            }
+        }
+
+        SettingsRow {
+            width: parent.width
+            height: 30
+            spacing: 8
+            label: "Длительность (мс)"
+            labelWidth: 190
+
+            SettingsNumberField {
+                width: 100
+                height: 30
+                value: Config.animationLauncherEntranceDuration
+                minimum: 0
+                maximum: 5000
+                step: 50
+                wheelStep: 50
+                decimals: 0
+                compact: true
+                fieldWidth: 100
+                fieldFontSize: 11
+                inputMethodHints: Qt.ImhDigitsOnly
+                targetObject: Config
+                targetProperty: "animationLauncherEntranceDuration"
+                settingsObject: root.settings
+                saveOnEdit: true
+                settingsSearchable: true
+                settingsSearchId: "launcher-visibility-animation-duration"
+                settingsSearchLabel: "Длительность анимации Launcher"
+                settingsSearchKeywords: "время скорость продолжительность миллисекунды ms duration animation launcher"
+            }
         }
     }
 

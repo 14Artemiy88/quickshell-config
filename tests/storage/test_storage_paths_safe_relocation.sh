@@ -41,24 +41,59 @@ compgen -G "$PROFILES_SOURCE.qsw-backup-*" >/dev/null
 "$ROOT/scripts/settings" set-json-ui '{"profiles":{"Work":{"fontSize":19}},"activeProfile":"Work","profileOverrides":{"fontSize":18},"weatherToken":"updated-after-move"}' updated-after-move >/dev/null
 jq -e '.Work.fontSize == 19' "$PROFILES_TARGET" >/dev/null
 
-# Refuse an existing destination rather than overwriting unrelated content.
+# Reconnect an existing custom calendar file when its registry pointer was
+# lost. Adoption must never overwrite the selected file; the previous active
+# file is kept as a dated rollback copy.
 NOTES_SOURCE="$DATA/calendar-notes.json"
 "$ROOT/scripts/calendar_notes" set 2026-10-24 "preserve this note"
 EXISTING="$TMP/existing/calendar-notes.json"
 mkdir -p "$(dirname "$EXISTING")"
-printf '{"foreign":"do-not-overwrite"}\n' > "$EXISTING"
-if "$ROOT/scripts/storage_paths" set calendarNotes "$EXISTING" > "$TMP/collision.json"; then
-    echo 'existing destination should have been rejected' >&2
+printf '{"foreign":"keep existing custom notes"}\n' > "$EXISTING"
+"$ROOT/scripts/storage_paths" set calendarNotes "$EXISTING" > "$TMP/adopt.json"
+jq -e '.ok == true and (.message | contains("подключён без перезаписи"))' "$TMP/adopt.json" >/dev/null
+jq -e '.foreign == "keep existing custom notes"' "$EXISTING" >/dev/null
+[[ "$("$ROOT/scripts/storage_paths" | jq -r '.entries[]|select(.id=="calendarNotes")|.path')" == "$EXISTING" ]]
+compgen -G "$NOTES_SOURCE.qsw-backup-*" >/dev/null
+
+# Simulate a lost registry entry after the application has returned to its
+# default location. Re-selecting the existing custom file must reactivate it,
+# without replacing its contents, while preserving the fallback file too.
+registry="$CONFIG/.storage-paths.conf"
+registry_tmp="$TMP/storage-paths-no-notes.conf"
+grep -v '^calendarNotes=' "$registry" > "$registry_tmp" || true
+mv "$registry_tmp" "$registry"
+printf '{broken fallback data; keep as rollback\n' > "$NOTES_SOURCE"
+"$ROOT/scripts/storage_paths" set calendarNotes "$EXISTING" > "$TMP/readopt.json"
+jq -e '.ok == true and (.message | contains("подключён без перезаписи"))' "$TMP/readopt.json" >/dev/null
+jq -e '.foreign == "keep existing custom notes"' "$EXISTING" >/dev/null
+compgen -G "$NOTES_SOURCE.qsw-backup-*" >/dev/null
+backup_initial_found=0
+backup_fallback_found=0
+while IFS= read -r backup_file; do
+    jq -e '.["2026-10-24"] == "preserve this note"' "$backup_file" >/dev/null 2>&1 && backup_initial_found=1
+    grep -Fq '{broken fallback data; keep as rollback' "$backup_file" && backup_fallback_found=1
+done < <(compgen -G "$NOTES_SOURCE.qsw-backup-*")
+[[ "$backup_initial_found" == 1 && "$backup_fallback_found" == 1 ]] || {
+    echo 'previous default notes files were not preserved as rollback copies' >&2
+    exit 1
+}
+"$ROOT/scripts/calendar_notes" get | jq -e '.foreign == "keep existing custom notes"' >/dev/null
+
+# Invalid existing JSON is rejected without changing either active path or data.
+INVALID_EXISTING="$TMP/invalid-existing/calendar-notes.json"
+mkdir -p "$(dirname "$INVALID_EXISTING")"
+printf '{broken json\n' > "$INVALID_EXISTING"
+if "$ROOT/scripts/storage_paths" set calendarNotes "$INVALID_EXISTING" > "$TMP/invalid-existing.json"; then
+    echo 'invalid existing custom file should have been rejected' >&2
     exit 1
 fi
-jq -e '.foreign == "do-not-overwrite"' "$EXISTING" >/dev/null
-[[ "$("$ROOT/scripts/storage_paths" | jq -r '.entries[]|select(.id=="calendarNotes")|.path')" == "$NOTES_SOURCE" ]]
+[[ "$("$ROOT/scripts/storage_paths" | jq -r '.entries[]|select(.id=="calendarNotes")|.path')" == "$EXISTING" ]]
 
 # Notes and marks preserve existing entries and all subsequent writes use the
 # new file. Their previous locations remain as dated rollback copies.
 NOTES_TARGET="$TMP/custom notes/calendar-notes.json"
 "$ROOT/scripts/storage_paths" set calendarNotes "$NOTES_TARGET" | jq -e '.ok == true' >/dev/null
-"$ROOT/scripts/calendar_notes" get | jq -e '.["2026-10-24"] == "preserve this note"' >/dev/null
+"$ROOT/scripts/calendar_notes" get | jq -e '.foreign == "keep existing custom notes"' >/dev/null
 "$ROOT/scripts/calendar_notes" set 2026-10-25 "new path write"
 "$ROOT/scripts/calendar_notes" get | jq -e '.["2026-10-25"] == "new path write"' >/dev/null
 compgen -G "$NOTES_SOURCE.qsw-backup-*" >/dev/null
@@ -70,6 +105,17 @@ MARKS_TARGET="$TMP/custom marks/calendar-marks.json"
 "$ROOT/scripts/calendar_marks" get | jq -e '.["2026-10-24"] == true' >/dev/null
 "$ROOT/scripts/calendar_marks" set 2026-10-25 true
 "$ROOT/scripts/calendar_marks" get | jq -e '.["2026-10-25"] == true' >/dev/null
+compgen -G "$MARKS_SOURCE.qsw-backup-*" >/dev/null
+
+# The same recovery behavior applies to calendar marks, using its own lock and
+# preserving both the selected custom file and the fallback source.
+marks_registry_tmp="$TMP/storage-paths-no-marks.conf"
+grep -v '^calendarMarks=' "$CONFIG/.storage-paths.conf" > "$marks_registry_tmp" || true
+mv "$marks_registry_tmp" "$CONFIG/.storage-paths.conf"
+printf '{"fallback":true}\n' > "$MARKS_SOURCE"
+"$ROOT/scripts/storage_paths" set calendarMarks "$MARKS_TARGET" > "$TMP/adopt-marks.json"
+jq -e '.ok == true and (.message | contains("подключён без перезаписи"))' "$TMP/adopt-marks.json" >/dev/null
+"$ROOT/scripts/calendar_marks" get | jq -e '.["2026-10-24"] == true and .["2026-10-25"] == true' >/dev/null
 compgen -G "$MARKS_SOURCE.qsw-backup-*" >/dev/null
 
 # Invalid JSON refuses the migration without deleting the source or publishing
@@ -91,6 +137,10 @@ qsw_assert_contains "$ROOT/scripts/settings" "qs_refresh_storage_file_paths" "se
 qsw_assert_before "$ROOT/scripts/settings" 'flock -x "$settings_lock_fd"' "qs_refresh_storage_file_paths" "settings path refresh must happen under lock"
 qsw_assert_contains "$ROOT/scripts/calendar_notes" "qs_refresh_storage_file_paths" "calendar notes writer path refresh"
 qsw_assert_contains "$ROOT/scripts/calendar_marks" "qs_refresh_storage_file_paths" "calendar marks writer path refresh"
+qsw_assert_before "$ROOT/scripts/storage_paths" 'flock -x "$registry_fd"' 'qs_refresh_storage_file_paths' \
+    "storage path registry refresh must happen after acquiring the registry lock"
+qsw_assert_before "$ROOT/scripts/storage_paths" 'flock -x "$data_lock_fd"' 'flock -x "$target_lock_fd"' \
+    "storage relocation must lock the current file before an existing target"
 # Paths must remain absolute and keep the canonical filename.
 if "$ROOT/scripts/storage_paths" set calendarMarks 'relative/calendar-marks.json' > "$TMP/relative.json"; then
     echo 'relative target should have been rejected' >&2
@@ -104,6 +154,8 @@ fi
 # Moving settings back to its default path removes that per-file override.
 "$ROOT/scripts/storage_paths" set settings "$CONFIG/settings.json" | jq -e '.ok == true' >/dev/null
 [[ "$("$ROOT/scripts/storage_paths" | jq -r '.entries[]|select(.id=="settings")|.path')" == "$CONFIG/settings.json" ]]
+[[ "$("$ROOT/scripts/storage_paths" | jq -r '.entries[]|select(.id=="calendarNotes")|.path')" == "$NOTES_TARGET" ]]
+[[ "$("$ROOT/scripts/storage_paths" | jq -r '.entries[]|select(.id=="calendarMarks")|.path')" == "$MARKS_TARGET" ]]
 "$ROOT/scripts/settings" get | jq -e '.weatherToken == "updated-after-move"' >/dev/null
 
 printf 'storage paths safe relocation: OK\n'

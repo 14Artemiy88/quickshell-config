@@ -26,6 +26,15 @@ Primitives.ModuleFrame {
     signal topPanelHideRequested()
 
     property bool queueAvailable: false
+    // Invalidate in-flight snapshots when the module is disabled/re-enabled.
+    property int queuePollGeneration: 0
+    property int queuePositionPollGeneration: 0
+    property int statusPollGeneration: 0
+    property bool applicationWasSuspended: Qt.application.state === Qt.ApplicationSuspended
+    property bool resumePollPending: false
+    property bool shuttingDown: false
+    property double lastPlaybackPollTickAt: Date.now()
+    property double lastResumeRefreshAt: 0
     property bool mopidyLaunchCooldown: false
     property int currentTlid: -1
     property int currentPositionMs: 0
@@ -276,9 +285,10 @@ Primitives.ModuleFrame {
         return artistMarkup + root.escapeRichText(Config.mopidyTrackArtistSeparator) + root.escapeRichText(trackName)
     }
 
-    function playlistDeleteIconColor(hovered) {
+    function playlistDeleteIconColor(hovered, normalColor) {
         if (hovered) return "#ff5555"
-        return Config.mopidyControlIconColor
+        return normalColor === undefined || normalColor === null || String(normalColor).trim() === ""
+            ? Config.mopidyControlIconColor : normalColor
     }
 
     function showAddNotice(label) {
@@ -509,7 +519,8 @@ Primitives.ModuleFrame {
     }
 
     function refreshQueue() {
-        if (!Settings.mopidy) return
+        if (root.shuttingDown) return
+        if (!Settings.mopidy || root.resumePollPending) return
         if (root.queueMovePending || root.queueReorderDragging) {
             root.queueRefreshPending = true
             return
@@ -517,11 +528,16 @@ Primitives.ModuleFrame {
         if (queueProcess.running) return
         root.queueRefreshPending = false
         root.rememberQueueScroll()
+        root.queuePollGeneration += 1
+        queueProcess.requestGeneration = root.queuePollGeneration
         queueProcess.running = true
     }
 
     function refreshPlaybackPosition() {
-        if (!Settings.mopidy || queuePositionProcess.running || root.queueMovePending || root.queueReorderDragging) return
+        if (root.shuttingDown) return
+        if (!Settings.mopidy || root.resumePollPending || queuePositionProcess.running || root.queueMovePending || root.queueReorderDragging) return
+        root.queuePositionPollGeneration += 1
+        queuePositionProcess.requestGeneration = root.queuePositionPollGeneration
         queuePositionProcess.running = true
     }
 
@@ -530,6 +546,7 @@ Primitives.ModuleFrame {
     }
 
     function requestMopidyStart() {
+        if (root.shuttingDown) return
         if (root.queueAvailable || root.mopidyLaunchCooldown || mopidyLaunchProcess.running)
             return
         root.mopidyLaunchCooldown = true
@@ -538,6 +555,7 @@ Primitives.ModuleFrame {
     }
 
     function runQueueCommand(args) {
+        if (root.shuttingDown) return
         if (!Settings.mopidy || queueBusy) return
         queueBusy = true
         queueActionProcess.command = [Quickshell.shellDir + "/scripts/mopidy/tracklist.sh"].concat(args)
@@ -554,6 +572,7 @@ Primitives.ModuleFrame {
         runQueueCommand(args)
     }
     function moveTrack(tlid, position) {
+        if (root.shuttingDown) return
         var target = Number(position)
         var trackId = Number(tlid)
         if (!Settings.mopidy || !root.queueReorderEnabled || !isFinite(trackId)
@@ -570,11 +589,49 @@ Primitives.ModuleFrame {
     function clearQueue() { runQueueCommand(["clear"]) }
     function stopPlayback() { runQueueCommand(["stop"]) }
     function refreshMopidyStatus() {
-        if (!Settings.mopidy || mopidyStatusProcess.running || mixerActionProcess.running ||
+        if (root.shuttingDown) return
+        if (!Settings.mopidy || root.resumePollPending || mopidyStatusProcess.running || mixerActionProcess.running ||
                 mixerSoftMuteMigrationProcess.running || playbackPrefsActionProcess.running) return
+        root.statusPollGeneration += 1
+        mopidyStatusProcess.requestGeneration = root.statusPollGeneration
         mopidyStatusProcess.running = true
     }
     function refreshMopidyStatusAfterPending() {
+        root.refreshMopidyStatus()
+    }
+
+    // A QML Timer may not fire while the system is suspended. Invalidate any
+    // snapshots started before sleep, then wait for their bounded read-only RPC
+    // processes to exit before starting fresh polls. The pending gate coalesces
+    // the wake signal with normal timer ticks without orphaning child curl calls.
+    function refreshAfterSystemResume() {
+        if (root.shuttingDown) return
+        if (!Settings.mopidy)
+            return
+
+        var now = Date.now()
+        if (root.lastResumeRefreshAt > 0 && now - root.lastResumeRefreshAt < 4000)
+            return
+        root.lastResumeRefreshAt = now
+
+        root.resumePollPending = true
+        root.queuePollGeneration += 1
+        root.queuePositionPollGeneration += 1
+        root.statusPollGeneration += 1
+
+        Qt.callLater(function() { root.maybeRunResumePolls() })
+    }
+
+    function maybeRunResumePolls() {
+        if (root.shuttingDown) return
+        if (!root.resumePollPending || !Settings.mopidy)
+            return
+        if (queueProcess.running || queuePositionProcess.running || mopidyStatusProcess.running)
+            return
+
+        root.resumePollPending = false
+        root.refreshQueue()
+        root.refreshPlaybackPosition()
         root.refreshMopidyStatus()
     }
 
@@ -587,6 +644,7 @@ Primitives.ModuleFrame {
     }
 
     function setMixerVolume(value) {
+        if (root.shuttingDown) return
         var next = Math.max(0, Math.min(100, Math.round(Number(value))))
         if (!isFinite(next) || mixerActionProcess.running) return
         var wasMuted = root.mopidyMuted
@@ -612,11 +670,13 @@ Primitives.ModuleFrame {
         setMixerVolume(base + delta)
     }
     function toggleRandom() {
+        if (root.shuttingDown) return
         if (!root.playbackPrefsAvailable || playbackPrefsActionProcess.running) return
         playbackPrefsActionProcess.command = [Quickshell.shellDir + "/scripts/mopidy/playback.sh", "random", String(!root.mopidyRandom)]
         playbackPrefsActionProcess.running = true
     }
     function cycleRepeat() {
+        if (root.shuttingDown) return
         if (!root.playbackPrefsAvailable || playbackPrefsActionProcess.running) return
         var nextMode = root.mopidySingle ? 0 : (root.mopidyRepeat ? 2 : 1)
         playbackPrefsActionProcess.command = [Quickshell.shellDir + "/scripts/mopidy/playback.sh", "repeat", String(nextMode)]
@@ -624,6 +684,7 @@ Primitives.ModuleFrame {
     }
 
     function toggleMixerMute() {
+        if (root.shuttingDown) return
         if (mixerActionProcess.running || root.mixerSoftMuteMigrationPending || !root.mixerAvailable) return
         if (!root.mopidyMuted) {
             var current = Number(root.mopidyVolume)
@@ -724,6 +785,7 @@ Primitives.ModuleFrame {
     }
 
     function requestBrowseEntryCover(uri) {
+        if (root.shuttingDown) return
         var key = String(uri || "")
         if (!key || Config.mopidyBrowseCoverMode === "off" || root.browseBusy) return
         var current = root.browseEntryCoverStates[key]
@@ -761,6 +823,7 @@ Primitives.ModuleFrame {
     }
 
     function pumpBrowseEntryCoverQueue() {
+        if (root.shuttingDown) return
         if (browseEntryCoverProcess.running || root.browseEntryCoverActiveUri) return
         while (root.browseEntryCoverQueue.length > 0) {
             var queue = root.browseEntryCoverQueue.slice(0)
@@ -781,6 +844,7 @@ Primitives.ModuleFrame {
     }
 
     function finishBrowseEntryCover(uri, generation, exitCode, output) {
+        if (root.shuttingDown) return
         var key = String(uri || "")
         var resultPath = String(output || "").trim()
         if (generation === root.browseEntryCoverGeneration && key) {
@@ -796,6 +860,7 @@ Primitives.ModuleFrame {
     }
 
     function openBrowseRoot() {
+        if (root.shuttingDown) return
         if (root.reorderInteractionLocked) return
         root.resetBrowseEntryCoverQueue()
         root.fileFilterOpen = false
@@ -812,6 +877,7 @@ Primitives.ModuleFrame {
     }
 
     function browseUriAt(uri, title) {
+        if (root.shuttingDown) return
         if (root.reorderInteractionLocked || root.browseBusy) return
         root.resetBrowseEntryCoverQueue()
         root.fileFilterOpen = false
@@ -826,6 +892,7 @@ Primitives.ModuleFrame {
     }
 
     function browseBack() {
+        if (root.shuttingDown) return
         if (root.reorderInteractionLocked || root.browseBusy || root.browseStack.length === 0) return
         root.resetBrowseEntryCoverQueue()
         root.fileFilterOpen = false
@@ -915,6 +982,7 @@ Primitives.ModuleFrame {
     }
 
     function loadPlaylists() {
+        if (root.shuttingDown) return
         if (root.reorderInteractionLocked || root.playlistsBusy) return
         root.playlistsBusy = true
         playlistsProcess.command = [Quickshell.shellDir + "/scripts/mopidy/playlists.sh", "list"]
@@ -922,6 +990,7 @@ Primitives.ModuleFrame {
     }
 
     function openPlaylist(uri, title) {
+        if (root.shuttingDown) return
         if (root.reorderInteractionLocked || !uri || root.playlistsBusy) return
         root.libraryMode = "playlistItems"
         root.playlistUri = String(uri)
@@ -964,6 +1033,7 @@ Primitives.ModuleFrame {
     }
 
     function switchPlaylist(uri, label) {
+        if (root.shuttingDown) return
         if (root.reorderInteractionLocked || !uri || playlistSwitchProcess.running) return
         root.playlistSwitchNotice = String(label || "плейлист")
         playlistSwitchProcess.command = [Quickshell.shellDir + "/scripts/mopidy/playlists.sh", "switch_playlist", uri]
@@ -971,6 +1041,7 @@ Primitives.ModuleFrame {
     }
 
     function addPlaylist(uri, label) {
+        if (root.shuttingDown) return
         if (root.reorderInteractionLocked || !uri || playlistActionProcess.running) return
         root.playlistActionNotice = String(label || "плейлист")
         playlistActionProcess.command = [Quickshell.shellDir + "/scripts/mopidy/playlists.sh", "add_playlist", uri]
@@ -978,6 +1049,7 @@ Primitives.ModuleFrame {
     }
 
     function addPlaylistItem(uri, label) {
+        if (root.shuttingDown) return
         if (root.reorderInteractionLocked || !uri || playlistActionProcess.running) return
         root.playlistActionNotice = String(label || "трек")
         playlistActionProcess.command = [Quickshell.shellDir + "/scripts/mopidy/playlists.sh", "add_track", uri]
@@ -997,6 +1069,7 @@ Primitives.ModuleFrame {
     }
 
     function removePlaylistItem(index, label) {
+        if (root.shuttingDown) return
         if (!root.playlistUri || playlistContentActionProcess.running
                 || playlistContentMoveProcess.running || root.playlistContentReorderDragging) return
         root.playlistContentActionNotice = String(label || "трек")
@@ -1005,6 +1078,7 @@ Primitives.ModuleFrame {
     }
 
     function movePlaylistItem(index, newIndex, label, expectedUri) {
+        if (root.shuttingDown) return
         // This callback is invoked by the active drag handle before its
         // draggingChanged(false) notification. Allow that one gesture to
         // commit, while rejecting any already-running backend mutation.
@@ -1077,6 +1151,7 @@ Primitives.ModuleFrame {
     }
 
     function submitPlaylistDialog() {
+        if (root.shuttingDown) return
         if (root.reorderInteractionLocked || playlistManageProcess.running) return
         var name = String(root.playlistDialogInput || "").trim()
         if (root.playlistDialogMode !== "delete" && !name) {
@@ -1096,6 +1171,7 @@ Primitives.ModuleFrame {
     }
 
     function searchLibrary() {
+        if (root.shuttingDown) return
         var query = String(root.searchQuery || "").trim()
         if (!query || searchBusy) {
             if (!query) root.searchResults = []
@@ -1107,6 +1183,7 @@ Primitives.ModuleFrame {
     }
 
     function addBrowseFolder(uri, label) {
+        if (root.shuttingDown) return
         if (root.reorderInteractionLocked || !uri) return
         if (root.addingToPlaylist) {
             if (!root.playlistUri || playlistEditProcess.running) return
@@ -1122,6 +1199,7 @@ Primitives.ModuleFrame {
     }
 
     function addSearchResult(uri, label) {
+        if (root.shuttingDown) return
         if (root.reorderInteractionLocked || !uri) return
         if (root.addingToPlaylist) {
             if (!root.playlistUri || playlistEditProcess.running) return
@@ -1214,6 +1292,7 @@ Primitives.ModuleFrame {
         stdout: StdioCollector {}
         stderr: StdioCollector {}
         onExited: function(exitCode) {
+            if (root.shuttingDown) return
             if (exitCode !== 0)
                 root.showErrorNotice("Не удалось запустить Mopidy")
             // The queue poller will detect when the RPC service becomes ready.
@@ -1231,7 +1310,7 @@ Primitives.ModuleFrame {
     Timer {
         interval: 16
         repeat: true
-        running: root.queueReorderDragging
+        running: !root.shuttingDown && root.queueReorderDragging
         onTriggered: {
             var pointerY = Number(root.queueDragPointerY)
             if (!isFinite(pointerY) || pointerY < 0 || !queueView)
@@ -1254,10 +1333,16 @@ Primitives.ModuleFrame {
 
     Process {
         id: queuePositionProcess
+        property int requestGeneration: -1
         command: [Quickshell.shellDir + "/scripts/mopidy/tracklist.sh", "position"]
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.shuttingDown) return
+                if (queuePositionProcess.requestGeneration !== root.queuePositionPollGeneration) {
+                    queuePositionProcess.running = false
+                    return
+                }
                 var refreshFullQueue = false
                 try {
                     var data = JSON.parse(this.text.trim() || "{}")
@@ -1271,14 +1356,21 @@ Primitives.ModuleFrame {
             }
         }
         stderr: StdioCollector {}
+        onExited: { if (!root.shuttingDown) root.maybeRunResumePolls() }
     }
 
     Process {
         id: queueProcess
+        property int requestGeneration: -1
         command: [Quickshell.shellDir + "/scripts/mopidy/tracklist.sh", "get"]
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.shuttingDown) return
+                if (queueProcess.requestGeneration !== root.queuePollGeneration) {
+                    queueProcess.running = false
+                    return
+                }
                 try {
                     const data = JSON.parse(this.text.trim() || "{}")
                     root.queueAvailable = data.ok !== false
@@ -1301,6 +1393,7 @@ Primitives.ModuleFrame {
                 queueProcess.running = false
             }
         }
+        onExited: { if (!root.shuttingDown) root.maybeRunResumePolls() }
     }
 
     Process {
@@ -1310,12 +1403,14 @@ Primitives.ModuleFrame {
         property var result: null
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.shuttingDown) return
                 try { queueReorderProcess.result = JSON.parse(this.text.trim() || "{}") }
                 catch (e) { queueReorderProcess.result = {ok: false, error: "invalid_response"} }
             }
         }
         stderr: StdioCollector {}
         onExited: function(exitCode) {
+            if (root.shuttingDown) return
             var data = queueReorderProcess.result || {}
             queueReorderProcess.result = null
             queueReorderProcess.running = false
@@ -1348,6 +1443,7 @@ Primitives.ModuleFrame {
         stdout: StdioCollector {}
         stderr: StdioCollector {}
         onExited: {
+            if (root.shuttingDown) return
             queueBusy = false
             root.refreshQueue()
         }
@@ -1355,10 +1451,16 @@ Primitives.ModuleFrame {
 
     Process {
         id: mopidyStatusProcess
+        property int requestGeneration: -1
         command: [Quickshell.shellDir + "/scripts/mopidy/status.sh", "state"]
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.shuttingDown) return
+                if (mopidyStatusProcess.requestGeneration !== root.statusPollGeneration) {
+                    mopidyStatusProcess.running = false
+                    return
+                }
                 try {
                     var data = JSON.parse(this.text.trim() || "{}")
                     var mixer = data.mixer || ({})
@@ -1447,6 +1549,7 @@ Primitives.ModuleFrame {
             }
         }
         stderr: StdioCollector {}
+        onExited: { if (!root.shuttingDown) root.maybeRunResumePolls() }
     }
 
     Process {
@@ -1456,6 +1559,7 @@ Primitives.ModuleFrame {
         stdout: StdioCollector {}
         stderr: StdioCollector {}
         onExited: {
+            if (root.shuttingDown) return
             mixerSoftMuteMigrationProcess.running = false
             root.mixerSoftMuteMigrationPending = false
             root.refreshMopidyStatus()
@@ -1469,6 +1573,7 @@ Primitives.ModuleFrame {
         stdout: StdioCollector {}
         stderr: StdioCollector {}
         onExited: {
+            if (root.shuttingDown) return
             mixerActionProcess.running = false
             root.refreshMopidyStatus()
         }
@@ -1481,6 +1586,7 @@ Primitives.ModuleFrame {
         stdout: StdioCollector {}
         stderr: StdioCollector {}
         onExited: {
+            if (root.shuttingDown) return
             playbackPrefsActionProcess.running = false
             root.refreshMopidyStatus()
         }
@@ -1493,6 +1599,7 @@ Primitives.ModuleFrame {
         stdout: StdioCollector { id: browseEntryCoverStdout }
         stderr: StdioCollector {}
         onExited: function(exitCode) {
+            if (root.shuttingDown) return
             browseEntryCoverProcess.running = false
             root.finishBrowseEntryCover(
                 root.browseEntryCoverActiveUri,
@@ -1509,6 +1616,7 @@ Primitives.ModuleFrame {
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.shuttingDown) return
                 try {
                     var data = JSON.parse(this.text.trim() || "{}")
                     root.browseEntries = data.ok === false ? [] : (Array.isArray(data.entries) ? data.entries : [])
@@ -1530,6 +1638,7 @@ Primitives.ModuleFrame {
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.shuttingDown) return
                 try {
                     var data = JSON.parse(this.text.trim() || "{}")
                     root.searchResults = data.ok === false ? [] : (Array.isArray(data.results) ? data.results : [])
@@ -1550,6 +1659,7 @@ Primitives.ModuleFrame {
         stdout: StdioCollector {}
         stderr: StdioCollector {}
         onExited: {
+            if (root.shuttingDown) return
             root.showAddNotice(root.addTrackNotice)
             root.refreshQueue()
         }
@@ -1562,6 +1672,7 @@ Primitives.ModuleFrame {
         stdout: StdioCollector {}
         stderr: StdioCollector {}
         onExited: {
+            if (root.shuttingDown) return
             root.showAddNotice(root.addFolderNotice)
             root.refreshQueue()
         }
@@ -1573,6 +1684,7 @@ Primitives.ModuleFrame {
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.shuttingDown) return
                 try {
                     var data = JSON.parse(this.text.trim() || "{}")
                     if (root.libraryMode === "playlists")
@@ -1598,6 +1710,7 @@ Primitives.ModuleFrame {
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.shuttingDown) return
                 try {
                     playlistEditProcess.result = JSON.parse(this.text.trim() || "{}")
                 } catch (e) {
@@ -1608,6 +1721,7 @@ Primitives.ModuleFrame {
         stderr: StdioCollector {}
         property var result: null
         onExited: {
+            if (root.shuttingDown) return
             var data = playlistEditProcess.result || {}
             playlistEditProcess.result = null
             playlistEditProcess.running = false
@@ -1632,12 +1746,14 @@ Primitives.ModuleFrame {
         property var result: null
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.shuttingDown) return
                 try { playlistContentActionProcess.result = JSON.parse(this.text.trim() || "{}") }
                 catch (e) { playlistContentActionProcess.result = {ok: false, error: "invalid_response"} }
             }
         }
         stderr: StdioCollector {}
         onExited: {
+            if (root.shuttingDown) return
             var data = playlistContentActionProcess.result || {}
             playlistContentActionProcess.result = null
             playlistContentActionProcess.running = false
@@ -1661,12 +1777,14 @@ Primitives.ModuleFrame {
         property var result: null
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.shuttingDown) return
                 try { playlistContentMoveProcess.result = JSON.parse(this.text.trim() || "{}") }
                 catch (e) { playlistContentMoveProcess.result = {ok: false, error: "invalid_response"} }
             }
         }
         stderr: StdioCollector {}
         onExited: {
+            if (root.shuttingDown) return
             var data = playlistContentMoveProcess.result || {}
             var moveUri = String(root.playlistContentMoveUri || "")
             playlistContentMoveProcess.result = null
@@ -1699,12 +1817,14 @@ Primitives.ModuleFrame {
         property var result: null
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.shuttingDown) return
                 try { playlistSwitchProcess.result = JSON.parse(this.text.trim() || "{}") }
                 catch (e) { playlistSwitchProcess.result = {ok: false, error: "invalid_response"} }
             }
         }
         stderr: StdioCollector {}
         onExited: {
+            if (root.shuttingDown) return
             var data = playlistSwitchProcess.result || {}
             playlistSwitchProcess.result = null
             playlistSwitchProcess.running = false
@@ -1723,6 +1843,7 @@ Primitives.ModuleFrame {
         stdout: StdioCollector {}
         stderr: StdioCollector {}
         onExited: {
+            if (root.shuttingDown) return
             playlistActionProcess.running = false
             root.showAddNotice(root.playlistActionNotice)
             root.refreshQueue()
@@ -1740,6 +1861,7 @@ Primitives.ModuleFrame {
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.shuttingDown) return
                 try {
                     root.playlistManageResult = JSON.parse(this.text.trim() || "{}")
                 } catch (e) {
@@ -1749,6 +1871,7 @@ Primitives.ModuleFrame {
         }
         stderr: StdioCollector {}
         onExited: {
+            if (root.shuttingDown) return
             var data = root.playlistManageResult || {}
             var mode = root.playlistDialogMode
             var targetTitle = root.playlistManageTitle
@@ -1826,20 +1949,44 @@ Primitives.ModuleFrame {
     Timer {
         // Keep countdown labels smooth without downloading and rebuilding the
         // complete queue every second. Queue data refreshes when its version or
-        // the current track changes.
+        // the current track changes. A long gap catches system sleep/resume on
+        // desktop platforms that do not emit Qt.ApplicationSuspended.
         interval: 1000
-        running: Settings.loaded && Settings.mopidy
+        running: !root.shuttingDown && Settings.loaded && Settings.mopidy
         repeat: true
         triggeredOnStart: true
-        onTriggered: root.refreshPlaybackPosition()
+        onTriggered: {
+            var now = Date.now()
+            var elapsed = now - root.lastPlaybackPollTickAt
+            root.lastPlaybackPollTickAt = now
+            if (elapsed > 5000)
+                root.refreshAfterSystemResume()
+            root.refreshPlaybackPosition()
+        }
     }
 
     Timer {
         interval: 1200
-        running: Settings.loaded && Settings.mopidy
+        running: !root.shuttingDown && Settings.loaded && Settings.mopidy
         repeat: true
         triggeredOnStart: true
         onTriggered: root.refreshMopidyStatus()
+    }
+
+    Connections {
+        target: Qt.application
+        function onStateChanged() {
+            if (root.shuttingDown) return
+            if (Qt.application.state === Qt.ApplicationSuspended) {
+                root.applicationWasSuspended = true
+                return
+            }
+            if (Qt.application.state !== Qt.ApplicationActive || !root.applicationWasSuspended)
+                return
+
+            root.applicationWasSuspended = false
+            root.refreshAfterSystemResume()
+        }
     }
 
     Connections {
@@ -1858,10 +2005,16 @@ Primitives.ModuleFrame {
     Connections {
         target: Settings
         function onMopidyChanged() {
+            if (root.shuttingDown) return
             if (Settings.mopidy) {
+                root.lastPlaybackPollTickAt = Date.now()
                 root.refreshQueue()
                 root.refreshMopidyStatus()
             } else {
+                root.resumePollPending = false
+                root.queuePollGeneration += 1
+                root.queuePositionPollGeneration += 1
+                root.statusPollGeneration += 1
                 if (queueProcess.running) queueProcess.running = false
                 if (queuePositionProcess.running) queuePositionProcess.running = false
                 if (queueActionProcess.running) queueActionProcess.running = false
@@ -1929,11 +2082,54 @@ Primitives.ModuleFrame {
             }
         }
         function onLoadedChanged() {
+            if (root.shuttingDown) return
             if (Settings.loaded && Settings.mopidy) {
                 root.refreshQueue()
                 root.refreshMopidyStatus()
             }
         }
+    }
+
+    function stopMopidyProcess(process) {
+        if (process && process.running)
+            process.running = false
+    }
+
+    Component.onDestruction: {
+        root.shuttingDown = true
+        root.resumePollPending = false
+        root.queueRefreshPending = false
+        root.browseEntryCoverGeneration += 1
+        root.browseEntryCoverQueue = []
+        root.browseEntryCoverActiveUri = ""
+        root.queuePollGeneration += 1
+        root.queuePositionPollGeneration += 1
+        root.statusPollGeneration += 1
+        mopidyLaunchCooldownTimer.stop()
+        addNoticeTimer.stop()
+        mixerPendingRefreshTimer.stop()
+        mixerPendingFallbackTimer.stop()
+        root.stopMopidyProcess(mopidyLaunchProcess)
+        root.stopMopidyProcess(queuePositionProcess)
+        root.stopMopidyProcess(queueProcess)
+        root.stopMopidyProcess(queueReorderProcess)
+        root.stopMopidyProcess(queueActionProcess)
+        root.stopMopidyProcess(mopidyStatusProcess)
+        root.stopMopidyProcess(mixerSoftMuteMigrationProcess)
+        root.stopMopidyProcess(mixerActionProcess)
+        root.stopMopidyProcess(playbackPrefsActionProcess)
+        root.stopMopidyProcess(browseEntryCoverProcess)
+        root.stopMopidyProcess(browseProcess)
+        root.stopMopidyProcess(searchProcess)
+        root.stopMopidyProcess(addTrackProcess)
+        root.stopMopidyProcess(addFolderProcess)
+        root.stopMopidyProcess(playlistsProcess)
+        root.stopMopidyProcess(playlistEditProcess)
+        root.stopMopidyProcess(playlistContentActionProcess)
+        root.stopMopidyProcess(playlistContentMoveProcess)
+        root.stopMopidyProcess(playlistSwitchProcess)
+        root.stopMopidyProcess(playlistActionProcess)
+        root.stopMopidyProcess(playlistManageProcess)
     }
 
     MouseArea {
@@ -1969,13 +2165,16 @@ Primitives.ModuleFrame {
             height: Math.max(0, parent.height - mopidyTopPanel.height - 6)
             clip: true
 
-            Text {
+            Primitives.StyledText {
+                       styleId: "mopidyStatusFont"
                 id: queueStatusText
                 anchors.centerIn: parent
+                anchors.horizontalCenterOffset: Config.mopidyStatusX
+                anchors.verticalCenterOffset: Config.mopidyStatusY
                 width: Math.min(Config.mopidyStatusWidth, parent.width)
                 visible: !root.searchOpen && root.tracks.length === 0
                 text: root.queueAvailable ? Config.mopidyEmptyQueueText : Config.mopidyUnavailableText
-                color: Config.textMuted
+                color: String(Config.mopidyStatusColor || "").trim().length > 0 ? Config.mopidyStatusColor : Config.textMuted
                 font.family: Config.mopidyStatusFont
                 font.pixelSize: Config.uiFontSize(Config.mopidyStatusFontSize)
                 fontSizeMode: Text.HorizontalFit

@@ -3,6 +3,7 @@ import Quickshell.Io
 import QtQml
 import "../../../js/notifications/NotificationHistory.js" as History
 import "../../../js/notifications/NotificationDnd.js" as Dnd
+import "../../../js/notifications/NotificationAppCatalog.js" as Catalog
 import "../lib/TestAssertions.js" as Test
 
 ShellRoot {
@@ -163,6 +164,85 @@ ShellRoot {
             Test.same(History.upsertEntry(replaced, { summary: "missing ID" }, 30).length, replaced.length, "invalid ID is ignored")
         })
 
-        Test.finish("notifications-history-filters", 9)
+        // test_notifications_history_batching.sh
+        Test.runCase("batched history upserts preserve replacement order and stay bounded", function() {
+            var original = [
+                { id: "a", summary: "A old", receivedAt: 10 },
+                { id: "b", summary: "B", receivedAt: 20 },
+                { id: "c", summary: "C", receivedAt: 30 }
+            ]
+            var batch = [
+                { id: "d", summary: "D first", receivedAt: 40 },
+                { id: "a", summary: "A new", receivedAt: 50 },
+                { id: "d", summary: "D latest", receivedAt: 60 },
+                { id: "c", summary: "C new", receivedAt: 70 },
+                { summary: "invalid ID is ignored" }
+            ]
+            var updated = History.upsertEntries(original, batch, 10)
+            Test.deepSame(updated.map(function(entry) { return entry.id }), ["b", "a", "d", "c"], "last-update order matches sequential upserts")
+            Test.same(updated[2].summary, "D latest", "the final duplicate snapshot wins")
+            Test.same(original[0].summary, "A old", "batch upserts do not mutate the input history")
+            var capped = History.upsertEntries(original, batch, 3)
+            Test.deepSame(capped.map(function(entry) { return entry.id }), ["a", "d", "c"], "the configured history limit applies after the whole batch")
+            Test.same(History.upsertEntries(original, [{ summary: "no ID" }], 10).length, 3, "a batch without valid IDs is a no-op")
+
+            var stress = []
+            for (var i = 0; i < 12000; ++i)
+                stress.push({ id: "batch-" + (i % 300), summary: "Update " + i, receivedAt: i })
+            var stressResult = History.upsertEntries([], stress, 200)
+            Test.same(stressResult.length, 200, "large batches remain within the hard history bound")
+            Test.same(stressResult[stressResult.length - 1].summary, "Update 11999", "latest snapshot is retained for every repeated ID")
+
+            var senderSnapshot = [{ id: "org.example.mail", desktopEntry: "org.example.mail", name: "Mail", appNameAliases: ["Mail"] }]
+            Test.same(Catalog.sameSenderCatalog(senderSnapshot, JSON.parse(JSON.stringify(senderSnapshot))), true, "unchanged sender snapshots are detected without republishing")
+            Test.same(Catalog.sameSenderCatalog(senderSnapshot, [{ id: "org.example.mail", desktopEntry: "org.example.mail", name: "Mail 2", appNameAliases: ["Mail"] }]), false, "changed sender metadata remains observable")
+        })
+
+        // test_notifications_history_batching.sh
+        Test.runCase("timer remaining replacements preserve read state and DND recency", function() {
+            var notificationQml = notifications.text()
+            var committed = [
+                { id: "timer-1", summary: "Осталось времени", body: "00:30", receivedAt: 100, unread: false },
+                { id: "mail-1", summary: "Mail", receivedAt: 90, unread: true }
+            ]
+            var pending = [
+                { id: "timer-1", summary: "Осталось времени", body: "00:20", receivedAt: 110, unread: true }
+            ]
+            var timerUpdate = {
+                id: "timer-1", summary: "Осталось времени", body: "00:10", receivedAt: 300, unread: true
+            }
+            var preserved = History.preserveReplacementState(committed, pending, timerUpdate)
+            Test.same(preserved.unread, false, "the committed read state wins over an older pending unread snapshot")
+            Test.same(preserved.receivedAt, 100, "timer progress does not change the original history timestamp")
+            Test.same(preserved.body, "00:10", "the latest timer text can still refresh")
+            Test.same(committed[0].body, "00:30", "history replacement does not mutate the committed entry")
+            Test.includesText(notificationQml, "NotificationHistory.preserveReplacementState(",
+                              "timer replacement handling is wired into the notification history recorder")
+            Test.includesText(notificationQml, "root.pendingNotificationHistoryEntries = pending.map(",
+                              "opening history also marks not-yet-flushed snapshots as read")
+
+            var pendingOnly = History.preserveReplacementState([], [
+                { id: "timer-2", receivedAt: 50, unread: false }
+            ], { id: "timer-2", receivedAt: 500, unread: true, body: "00:05" })
+            Test.same(pendingOnly.unread, false, "pending timer snapshots preserve a user read action before flush")
+            Test.same(pendingOnly.receivedAt, 50, "pending timer snapshots retain their first receipt time")
+            var fresh = History.preserveReplacementState([], [], { id: "timer-3", receivedAt: 600, unread: true })
+            Test.same(fresh.unread, true, "a genuinely new timer notification starts unread")
+
+            var dndHistory = [
+                { id: "timer-1", body: "00:30", receivedAt: 100 },
+                { id: "message-1", body: "A real message", receivedAt: 200 }
+            ]
+            var refreshedDnd = Dnd.upsertTimerRemainingSnapshot(dndHistory, {
+                id: "timer-1", body: "00:10", receivedAt: 700
+            }, 200)
+            Test.deepSame(refreshedDnd.map(function(entry) { return entry.id }), ["timer-1", "message-1"],
+                          "timer progress refresh keeps its original DND history position")
+            Test.same(refreshedDnd[0].receivedAt, 100, "DND timer refresh preserves its original receipt time")
+            Test.same(refreshedDnd[0].body, "00:10", "DND timer refresh still updates the current snapshot")
+            Test.same(dndHistory[0].body, "00:30", "DND snapshot update does not mutate the source")
+        })
+
+        Test.finish("notifications-history-filters", 11)
     }
 }

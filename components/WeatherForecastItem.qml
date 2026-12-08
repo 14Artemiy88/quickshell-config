@@ -22,18 +22,25 @@ Item {
     }
     readonly property bool hasHighTemperature: root.highText(root.entry) !== ""
     readonly property bool hasLowTemperature: !root.hourly && root.lowText(root.entry) !== ""
-    readonly property int effectiveHighTemperatureX: root.presentationMode === "compact" ? 0 : Config.weatherDailyHighTempX
-    readonly property int effectiveLowTemperatureX: root.presentationMode === "compact" ? 0 : Config.weatherDailyLowTempX
+    // Keep text offsets responsive: compact slots scale, rather than discard,
+    // the user's X adjustment.
+    readonly property int effectiveHighTemperatureX: Math.round(Config.weatherDailyHighTempX * root.presentationScale)
+    readonly property int effectiveLowTemperatureX: Math.round(Config.weatherDailyLowTempX * root.presentationScale)
     readonly property string iconCode: DashboardCards.normalizeWeatherIconCode(root.entry && root.entry.icon)
     readonly property int forecastMorphDuration: Config.animationDurationForProfile(Config.animationWeatherMorphEnabled, Config.animationWeatherMorphProfile, Config.animationWeatherMorphDuration, "appearance")
 
-    Text {
-        x: 0
+    Primitives.StyledText {
+                       styleId: root.hourly ? "weatherHourlyDayFont" : "weatherDailyDayFont"
+        x: Math.round((root.hourly ? Config.weatherHourlyDayX : Config.weatherDailyDayX) * root.presentationScale)
         y: root.hourly ? Config.weatherHourlyDayY : Config.weatherDailyDayY
         width: parent.width
         height: implicitHeight
         text: root.dayText(root.entry)
-        color: Config.tempZero
+        color: {
+            const override = String((root.hourly ? Config.weatherHourlyDayColor : Config.weatherDailyDayColor) || "").trim()
+            return override !== "" ? override : Config.tempZero
+        }
+        font.family: (root.hourly ? Config.weatherHourlyDayFont : Config.weatherDailyDayFont) || Config.font
         font.pixelSize: Config.uiFontSize(Math.max(6, Math.round((root.hourly ? Config.weatherHourlyDayFontSize : Config.weatherDailyDayFontSize) * root.presentationScale)))
         elide: root.presentationMode === "compact" ? Text.ElideRight : Text.ElideNone
         horizontalAlignment: Text.AlignHCenter
@@ -74,7 +81,7 @@ Item {
     Primitives.MorphGeometry {
         id: forecastHighTemperatureMorph
         fromGeometry: Qt.rect(
-            root.hourly ? 0 : root.effectiveHighTemperatureX,
+            root.hourly ? Math.round(Config.weatherHourlyTempX * root.presentationScale) : root.effectiveHighTemperatureX,
             root.hourly ? Config.weatherHourlyTempY : Config.weatherDailyHighTempY,
             parent.width,
             root.hourly ? Config.weatherHourlyTempHeight : Config.weatherDailyHighTempHeight)
@@ -86,10 +93,15 @@ Item {
         animationPhase: root.hasHighTemperature ? "enter" : "exit"
         animationEasing: Config.animationEasingType(Config.animationWeatherMorphProfile, root.hasHighTemperature ? "enter" : "exit")
 
-        Text {
+        Primitives.StyledText {
+                       styleId: root.hourly ? "weatherHourlyTempFont" : "weatherDailyHighTempFont"
             anchors.fill: parent
             text: root.highText(root.entry)
-            color: root.tempColor(root.highNumber(root.entry))
+            color: {
+                const override = String((root.hourly ? Config.weatherHourlyTempColor : Config.weatherDailyHighTempColor) || "").trim()
+                return override !== "" ? override : root.tempColor(root.highNumber(root.entry))
+            }
+            font.family: (root.hourly ? Config.weatherHourlyTempFont : Config.weatherDailyHighTempFont) || Config.font
             font.pixelSize: root.hourly
                 ? Config.uiFontSize(Math.max(6, Math.round(Config.weatherHourlyTempFontSize * root.presentationScale)))
                 : Config.uiFontSize(Math.max(6, Math.round(Config.weatherDailyHighTempFontSize * root.presentationScale)))
@@ -113,10 +125,13 @@ Item {
         animationPhase: root.hasLowTemperature ? "enter" : "exit"
         animationEasing: Config.animationEasingType(Config.animationWeatherMorphProfile, root.hasLowTemperature ? "enter" : "exit")
 
-        Text {
+        Primitives.StyledText {
+                       styleId: "weatherDailyLowTempFont"
             anchors.fill: parent
             text: root.lowText(root.entry)
-            color: root.tempColor(root.lowNumber(root.entry))
+            color: String(Config.weatherDailyLowTempColor || "").trim() !== ""
+                ? Config.weatherDailyLowTempColor : root.tempColor(root.lowNumber(root.entry))
+            font.family: Config.weatherDailyLowTempFont || Config.font
             font.pixelSize: Config.uiFontSize(Math.max(6, Math.round(Config.weatherDailyLowTempFontSize * root.presentationScale)))
             elide: Text.ElideNone
             horizontalAlignment: Text.AlignHCenter

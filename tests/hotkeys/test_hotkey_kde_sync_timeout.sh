@@ -25,9 +25,9 @@ set -euo pipefail
 printf '%s\n' "$*" >> "$BUSCTL_LOG"
 case " $* " in
   *" getComponent "*) printf 'o "/component/quickshell_widgets"\n' ;;
-  *" setShortcutKeys "*)
+  *" setShortcut "*)
     code="${@: -2:1}"
-    if [[ "$code" == "0" ]]; then printf 'a(ai) 0\n'; else printf 'a(ai) 1 1 %s\n' "$code"; fi
+    if [[ "$code" == "0" ]]; then printf 'ai 0\n'; else printf 'ai 1 %s\n' "$code"; fi
     ;;
   *) : ;;
 esac
@@ -39,10 +39,10 @@ export XDG_RUNTIME_DIR="$TMP/runtime"
 script="$ROOT/scripts/kde_global_hotkeys.sh"
 token="qs-timeout-test"
 
-output="$(bash "$script" register 501 "$token" 268435546 268435488 0 0)"
+output="$(bash "$script" register 501 "$token" 268435546 268435488 0 0 0)"
 grep -Fq 'REQUEST|501' <<< "$output"
 grep -Fq 'PATH|/component/quickshell_widgets' <<< "$output"
-[[ "$(wc -l < "$BUSCTL_LOG")" -eq 9 ]]
+[[ "$(wc -l < "$BUSCTL_LOG")" -eq 11 ]]
 while IFS= read -r call; do
   [[ "$call" == --timeout=2\ --user\ call\ * ]]
 done < "$BUSCTL_LOG"
@@ -50,7 +50,7 @@ done < "$BUSCTL_LOG"
 : > "$BUSCTL_LOG"
 output="$(bash "$script" suspend 502 "$token")"
 grep -Fq 'STATUS|SUSPENDED' <<< "$output"
-[[ "$(wc -l < "$BUSCTL_LOG")" -eq 4 ]]
+[[ "$(wc -l < "$BUSCTL_LOG")" -eq 5 ]]
 while IFS= read -r call; do
   [[ "$call" == --timeout=2\ --user\ call\ * ]]
 done < "$BUSCTL_LOG"

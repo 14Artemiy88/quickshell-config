@@ -3,7 +3,7 @@ import Quickshell.Io
 import QtQml
 import "../../../js/settings/SettingsPageRegistry.js" as Registry
 import "../../../js/settings/SettingsSearch.js" as Search
-import "../../../tests/qml/lib/TestAssertions.js" as Test
+import "../lib/TestAssertions.js" as Test
 
 ShellRoot {
     FileView { id: controllerSource; path: Qt.resolvedUrl("../../../components/settings/SettingsSearchController.qml"); blockLoading: true; printErrors: false }
@@ -38,7 +38,7 @@ ShellRoot {
             playerTabs = Registry.pageMetadataForId("player").subTabs
             osdTabs = Registry.pageMetadataForId("osd").subTabs
             cpuTabs = Registry.pageMetadataForId("cpuRam").subTabs
-            Test.same(pages.length, 27, "all settings pages participate in synonym search")
+            Test.same(pages.length, 28, "all 28 settings pages participate in synonym search")
 
             var subtabCount = 0
             var keywordPageCount = 0

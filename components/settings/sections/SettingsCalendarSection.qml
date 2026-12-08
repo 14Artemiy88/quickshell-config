@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import "../../.."
 import "../primitives"
+import "../groups"
 import "../../primitives"
 
 Item {
@@ -48,12 +49,15 @@ settingsSearchSubTabIndex: 0
     }
 
     SettingsGroup {
-                visible: host && host.currentPageId === "calendar" && host.currentPageSubTabIndex === 0
-settingsSearchSubTabIndex: 0
+        visible: host && host.currentPageId === "calendar" && host.currentPageSubTabIndex === 0
+        settingsSearchSubTabIndex: 0
         width: parent.width
         showFrame: true
         heading: "Стрелки навигации"
-        changeKeys: ({ keys: ["calendarArrowY", "calendarNextIcon", "calendarNextSize", "calendarNextX", "calendarPreviousIcon", "calendarPreviousSize", "calendarPreviousX"] })
+        changeKeys: ({ keys: [
+            "calendarPreviousIcon", "calendarPreviousSize", "calendarPreviousColor", "calendarPreviousX", "calendarPreviousY", "calendarPreviousEnabled",
+            "calendarNextIcon", "calendarNextSize", "calendarNextColor", "calendarNextX", "calendarNextY", "calendarNextEnabled"
+        ] })
         padding: 8
         contentSpacing: 6
 
@@ -61,331 +65,141 @@ settingsSearchSubTabIndex: 0
             visible: host.currentPageId === "calendar" && host.currentPageSubTabIndex === 0
             width: parent.width
             height: 24
-            spacing: 8
-            Item { width: 210; height: parent.height }
-            Text { width: 80; height: parent.height; text: "Иконка"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
-            Text { width: 58; height: parent.height; text: "Размер"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
-            Text { width: 58; height: parent.height; text: "X"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
-            Text { width: 58; height: parent.height; text: "Y"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+            spacing: 4
+            Text { width: 150; height: parent.height; text: ""; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10) }
+            Text { width: 56; height: parent.height; text: "Иконка"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+            Text { width: 48; height: parent.height; text: "Размер"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+            Text { width: 104; height: parent.height; text: "Цвет"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+            Text { width: 42; height: parent.height; text: "X"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+            Text { width: 42; height: parent.height; text: "Y"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+            Text { width: 30; height: parent.height; text: "Вкл."; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
         }
 
-        SettingsRow {
-
-            label: "Предыдущий месяц"
-            labelWidth: 210
-            labelElide: Text.ElideRight
-            controlSpacing: 8
-            visible: host.currentPageId === "calendar" && host.currentPageSubTabIndex === 0
-            width: parent.width; height: 30; spacing: 8
-            
-            SettingsTextField { id: calendarPrevIconField; width: 80; height: 30; text: Config.calendarPreviousIcon; color: Config.text; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(12); horizontalAlignment: Text.AlignHCenter; onEditingFinished: { Config.calendarPreviousIcon = text; settings.save() } }
-            SettingsNumberField {
-            id: calendarArrowSizeField
-            width: 58
-            height: 30
-            value: Config.calendarPreviousSize
-            minimum: 8
-            maximum: 64
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 58
-            fieldFontSize: 11
-            inputMethodHints: Qt.ImhDigitsOnly
+        SettingsIconStyleEditor {
+            width: parent.width
+            sectionLabel: "Предыдущий месяц"
+            iconProperty: "calendarPreviousIcon"
+            sizeProperty: "calendarPreviousSize"
+            colorProperty: "calendarPreviousColor"
+            offsetXProperty: "calendarPreviousX"
+            offsetYProperty: "calendarPreviousY"
+            enabledProperty: "calendarPreviousEnabled"
             targetObject: Config
-            targetProperty: "calendarPreviousSize"
             settingsObject: root.settings
-            saveOnEdit: true
-        }
-            SettingsNumberField {
-            id: calendarPrevXField
-            width: 58
-            height: 30
-            value: Config.calendarPreviousX
-            minimum: -20
-            maximum: 20
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 58
-            fieldFontSize: 11
-            inputMethodHints: Qt.ImhFormattedNumbersOnly
-            targetObject: Config
-            targetProperty: "calendarPreviousX"
-            settingsObject: root.settings
-            saveOnEdit: true
-        }
-            SettingsNumberField {
-            id: calendarArrowYField
-            width: 58
-            height: 30
-            value: Config.calendarArrowY
-            minimum: -20
-            maximum: 20
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 58
-            fieldFontSize: 11
-            inputMethodHints: Qt.ImhFormattedNumbersOnly
-            targetObject: Config
-            targetProperty: "calendarArrowY"
-            settingsObject: root.settings
-            saveOnEdit: true
-        }
+            labelWidth: 150
+            iconWidth: 56
+            sizeWidth: 48
+            offsetWidth: 42
+            enabledWidth: 30
+            columnSpacing: 4
+            sizeMinimum: 8
+            sizeMaximum: 64
+            offsetMinimum: -20
+            offsetMaximum: 20
+            colorSearchLabel: "Цвет стрелки предыдущего месяца"
+            iconFallback: "←"
+            searchPrefix: "calendar-arrow-previous"
+            searchKeywords: "calendar календарь навигация стрелка предыдущий прошлый месяц"
         }
 
-        SettingsRow {
-
-            label: "Следующий месяц"
-            labelWidth: 210
-            labelElide: Text.ElideRight
-            controlSpacing: 8
-            visible: host.currentPageId === "calendar" && host.currentPageSubTabIndex === 0
-            width: parent.width; height: 30; spacing: 8
-            
-            SettingsTextField { id: calendarNextIconField; width: 80; height: 30; text: Config.calendarNextIcon; color: Config.text; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(12); horizontalAlignment: Text.AlignHCenter; onEditingFinished: { Config.calendarNextIcon = text; settings.save() } }
-            SettingsNumberField {
-            id: calendarNextSizeField
-            width: 58
-            height: 30
-            value: Config.calendarNextSize
-            minimum: 8
-            maximum: 64
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 58
-            fieldFontSize: 11
-            inputMethodHints: Qt.ImhDigitsOnly
+        SettingsIconStyleEditor {
+            width: parent.width
+            sectionLabel: "Следующий месяц"
+            iconProperty: "calendarNextIcon"
+            sizeProperty: "calendarNextSize"
+            colorProperty: "calendarNextColor"
+            offsetXProperty: "calendarNextX"
+            offsetYProperty: "calendarNextY"
+            enabledProperty: "calendarNextEnabled"
             targetObject: Config
-            targetProperty: "calendarNextSize"
             settingsObject: root.settings
-            saveOnEdit: true
+            labelWidth: 150
+            iconWidth: 56
+            sizeWidth: 48
+            offsetWidth: 42
+            enabledWidth: 30
+            columnSpacing: 4
+            sizeMinimum: 8
+            sizeMaximum: 64
+            offsetMinimum: -20
+            offsetMaximum: 20
+            colorSearchLabel: "Цвет стрелки следующего месяца"
+            iconFallback: "→"
+            searchPrefix: "calendar-arrow-next"
+            searchKeywords: "calendar календарь навигация стрелка следующий будущий месяц"
         }
-            SettingsNumberField {
-            id: calendarNextXField
-            width: 58
-            height: 30
-            value: Config.calendarNextX
-            minimum: -20
-            maximum: 20
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 58
-            fieldFontSize: 11
-            inputMethodHints: Qt.ImhFormattedNumbersOnly
-            targetObject: Config
-            targetProperty: "calendarNextX"
-            settingsObject: root.settings
-            saveOnEdit: true
-        }
-            Text { width: 58; height: 30; text: ""; color: Config.text; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(11); verticalAlignment: Text.AlignVCenter }
-        }
-
     }
 
-    SettingsGroup {
-                visible: host && host.currentPageId === "calendar" && host.currentPageSubTabIndex === 0
-settingsSearchSubTabIndex: 0
+    SettingsTextGroup {
+        visible: host && host.currentPageId === "calendar" && host.currentPageSubTabIndex === 0
+        settingsSearchSubTabIndex: 0
         width: parent.width
-        showFrame: true
-        changeKeys: ({ keys: ["calendarDayFont", "calendarDayFontSize", "calendarDayY", "calendarTitleFont", "calendarTitleFontSize", "calendarTitleY", "calendarWeekdayFont", "calendarWeekdayFontSize", "calendarWeekdayY"] })
-        padding: 8
-        contentSpacing: 6
+        heading: "Оформление текста календаря"
+        changeKeys: ({ keys: [
+            "calendarDayColor", "calendarDayFont", "calendarDayFontSize", "calendarDayX", "calendarDayY",
+            "calendarTitleColor", "calendarTitleFont", "calendarTitleFontSize", "calendarTitleX", "calendarTitleY",
+            "calendarWeekdayColor", "calendarWeekdayFont", "calendarWeekdayFontSize", "calendarWeekdayX", "calendarWeekdayY"
+        ] })
 
-        Row {
-            visible: host.currentPageId === "calendar" && host.currentPageSubTabIndex === 0
-            width: parent.width; height: 24; spacing: 8
-            Item { width: 210; height: parent.height }
-            Text { width: 58; height: parent.height; text: "Y"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
-            Text { width: 58; height: parent.height; text: "Размер"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
-            Text { width: 130; height: parent.height; text: "Шрифт"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
-        }
-        SettingsRow {
-
-            label: "Месяц"
-            labelWidth: 210
-            controlSpacing: 8
-            visible: host.currentPageId === "calendar" && host.currentPageSubTabIndex === 0
-            width: parent.width; height: 30; spacing: 8
-            
-            SettingsNumberField {
-            id: calendarTitleY2Field
-            width: 58
-            height: 30
-            value: Config.calendarTitleY
-            minimum: -20
-            maximum: 20
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 58
-            fieldFontSize: 11
-            inputMethodHints: Qt.ImhFormattedNumbersOnly
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Месяц"
+            showColumnHeaders: true
             targetObject: Config
-            targetProperty: "calendarTitleY"
             settingsObject: root.settings
-            saveOnEdit: true
-        }
-            SettingsNumberField {
-            id: calendarTitleSizeField2
-            width: 58
-            height: 30
-            value: Config.calendarTitleFontSize
-            minimum: 8
-            maximum: 48
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 58
+            fontFamilyProperty: "calendarTitleFont"
+            colorProperty: "calendarTitleColor"
+            colorFallback: Config.text
+            fontSizeProperty: "calendarTitleFontSize"
+            offsetXProperty: "calendarTitleX"
+            offsetYProperty: "calendarTitleY"
+            fontSizeMinimum: 8
+            fontSizeMaximum: 48
+            offsetMinimum: -20
+            offsetMaximum: 20
             fieldFontSize: 11
-            inputMethodHints: Qt.ImhDigitsOnly
-            targetObject: Config
-            targetProperty: "calendarTitleFontSize"
-            settingsObject: root.settings
-            saveOnEdit: true
-        }
-            SettingsFontField {
-                width: 130
-                height: 30
-                compact: true
-                fieldWidth: 92
-                fieldFontSize: 10
-                value: Config.calendarTitleFont
-                targetObject: Config
-                targetProperty: "calendarTitleFont"
-                settingsObject: root.settings
-                saveOnEdit: true
-            }
+            searchPrefix: "calendar-title-text"
+            searchKeywords: "calendar месяц заголовок"
         }
 
-        SettingsRow {
-
-            label: "Дни недели"
-            labelWidth: 210
-            controlSpacing: 8
-            visible: host.currentPageId === "calendar" && host.currentPageSubTabIndex === 0
-            width: parent.width; height: 30; spacing: 8
-            
-            SettingsNumberField {
-            id: calendarWeekdayYField
-            width: 58
-            height: 30
-            value: Config.calendarWeekdayY
-            minimum: -20
-            maximum: 20
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 58
-            fieldFontSize: 11
-            inputMethodHints: Qt.ImhFormattedNumbersOnly
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Дни недели"
             targetObject: Config
-            targetProperty: "calendarWeekdayY"
             settingsObject: root.settings
-            saveOnEdit: true
-        }
-            SettingsNumberField {
-            id: calendarWeekdaySizeField
-            width: 58
-            height: 30
-            value: Config.calendarWeekdayFontSize
-            minimum: 8
-            maximum: 32
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 58
+            fontFamilyProperty: "calendarWeekdayFont"
+            colorProperty: "calendarWeekdayColor"
+            colorFallback: Config.textDim
+            fontSizeProperty: "calendarWeekdayFontSize"
+            offsetXProperty: "calendarWeekdayX"
+            offsetYProperty: "calendarWeekdayY"
+            fontSizeMinimum: 8
+            fontSizeMaximum: 32
+            offsetMinimum: -20
+            offsetMaximum: 20
             fieldFontSize: 11
-            inputMethodHints: Qt.ImhDigitsOnly
-            targetObject: Config
-            targetProperty: "calendarWeekdayFontSize"
-            settingsObject: root.settings
-            saveOnEdit: true
-        }
-            SettingsFontField {
-                width: 130
-                height: 30
-                compact: true
-                fieldWidth: 92
-                fieldFontSize: 10
-                value: Config.calendarWeekdayFont
-                targetObject: Config
-                targetProperty: "calendarWeekdayFont"
-                settingsObject: root.settings
-                saveOnEdit: true
-            }
+            searchPrefix: "calendar-weekday-text"
+            searchKeywords: "calendar дни недели"
         }
 
-        SettingsRow {
-
-            label: "Дни"
-            labelWidth: 210
-            controlSpacing: 8
-            visible: host.currentPageId === "calendar" && host.currentPageSubTabIndex === 0
-            width: parent.width; height: 30; spacing: 8
-            
-            SettingsNumberField {
-            id: calendarDayYField
-            width: 58
-            height: 30
-            value: Config.calendarDayY
-            minimum: -20
-            maximum: 20
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 58
-            fieldFontSize: 11
-            inputMethodHints: Qt.ImhFormattedNumbersOnly
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Дни месяца"
             targetObject: Config
-            targetProperty: "calendarDayY"
             settingsObject: root.settings
-            saveOnEdit: true
-        }
-            SettingsNumberField {
-            id: calendarDaySizeField
-            width: 58
-            height: 30
-            value: Config.calendarDayFontSize
-            minimum: 8
-            maximum: 32
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 58
+            fontFamilyProperty: "calendarDayFont"
+            colorProperty: "calendarDayColor"
+            colorFallback: Config.text
+            fontSizeProperty: "calendarDayFontSize"
+            offsetXProperty: "calendarDayX"
+            offsetYProperty: "calendarDayY"
+            fontSizeMinimum: 8
+            fontSizeMaximum: 32
+            offsetMinimum: -20
+            offsetMaximum: 20
             fieldFontSize: 11
-            inputMethodHints: Qt.ImhDigitsOnly
-            targetObject: Config
-            targetProperty: "calendarDayFontSize"
-            settingsObject: root.settings
-            saveOnEdit: true
-        }
-            SettingsFontField {
-                width: 130
-                height: 30
-                compact: true
-                fieldWidth: 92
-                fieldFontSize: 10
-                value: Config.calendarDayFont
-                targetObject: Config
-                targetProperty: "calendarDayFont"
-                settingsObject: root.settings
-                saveOnEdit: true
-            }
+            searchPrefix: "calendar-day-text"
+            searchKeywords: "calendar дни числа"
         }
     }
 
@@ -539,7 +353,7 @@ settingsSearchSubTabIndex: 1
 settingsSearchSubTabIndex: 2
         width: parent.width
         showFrame: true
-        changeKeys: ({ keys: ["calendarNoteFrameColor", "calendarNoteMarkerPosition", "calendarNoteMarkerStyle"] })
+        changeKeys: ({ keys: ["calendarNoteFrameColor", "calendarNoteMarkerPosition", "calendarNoteMarkerStyle", "calendarNoteMarkerIcon", "calendarNoteMarkerIconSize", "calendarNoteMarkerIconColor", "calendarNoteMarkerIconX", "calendarNoteMarkerIconY", "calendarNoteMarkerIconEnabled"] })
         padding: 8
         contentSpacing: 6
 
@@ -626,6 +440,56 @@ settingsSearchSubTabIndex: 2
                 }
                 background: Rectangle { color: "transparent"; border.color: (calendarNoteMarkerPositionBox.activeFocus || calendarNoteMarkerPositionBox.pointerHovered) ? Config.accent : Config.baseColor; border.width: (Config.inputBordersEnabled || calendarNoteMarkerPositionBox.activeFocus) ? 1 : 0; radius: Config.scaledCornerRadius(Config.settingsUiSize(4)) }
                 contentItem: Text { text: calendarNoteMarkerPositionBox.currentText; color: Config.text; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(11); verticalAlignment: Text.AlignVCenter; leftPadding: 8; elide: Text.ElideRight }
+            }
+        }
+
+        Column {
+            width: parent.width
+            visible: host.currentPageId === "calendar" && host.currentPageSubTabIndex === 2
+                && Config.calendarNoteMarkerStyle === "note"
+            spacing: 4
+
+            Row {
+                width: parent.width
+                height: 22
+                spacing: 4
+                Text { width: 150; height: parent.height; text: ""; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10) }
+                Text { width: 56; height: parent.height; text: "Иконка"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                Text { width: 48; height: parent.height; text: "Размер"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                Text { width: 104; height: parent.height; text: "Цвет"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                Text { width: 42; height: parent.height; text: "X"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                Text { width: 42; height: parent.height; text: "Y"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                Text { width: 30; height: parent.height; text: "Вкл."; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            }
+
+            SettingsIconStyleEditor {
+                width: parent.width
+                sectionLabel: "Значок заметки"
+                iconProperty: "calendarNoteMarkerIcon"
+                sizeProperty: "calendarNoteMarkerIconSize"
+                colorProperty: "calendarNoteMarkerIconColor"
+                offsetXProperty: "calendarNoteMarkerIconX"
+                offsetYProperty: "calendarNoteMarkerIconY"
+                enabledProperty: "calendarNoteMarkerIconEnabled"
+                targetObject: Config
+                settingsObject: root.settings
+                labelWidth: 150
+                iconWidth: 56
+                sizeWidth: 48
+                offsetWidth: 42
+                enabledWidth: 30
+                columnSpacing: 4
+                sizeMinimum: 6
+                sizeMaximum: 32
+                offsetMinimum: -20
+                offsetMaximum: 20
+                iconFallback: "✎"
+                colorFallback: Config.accent
+                colorAllowAlpha: false
+                colorAllowTransparent: false
+                colorSearchLabel: "Цвет значка заметки; пустое значение использует цвет метки даты"
+                searchPrefix: "calendar-note-marker-icon"
+                searchKeywords: "calendar календарь заметка маркер карандаш glyph icon значок"
             }
         }
 

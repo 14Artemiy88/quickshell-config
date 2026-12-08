@@ -61,6 +61,11 @@ qml_test="$1"
     printf 'QML test file does not exist: %s\n' "$qml_test" >&2
     exit 2
 }
+qml_test_dir="$(cd -- "$(dirname -- "$qml_test")" && pwd -P)" || {
+    printf 'Cannot resolve QML test directory: %s\n' "$qml_test" >&2
+    exit 2
+}
+qml_test="$qml_test_dir/$(basename -- "$qml_test")"
 
 if ! binary="$(resolve_quickshell)"; then
     unavailable 'Quickshell runtime unavailable (looked for quickshell or qs)'
@@ -71,113 +76,15 @@ command -v timeout >/dev/null 2>&1 || {
     exit $?
 }
 
-log_file="$(mktemp)"
-stage_dir=""
-runtime_pid=""
-cleanup() {
-    if [[ -n "${runtime_pid:-}" ]] && kill -0 "$runtime_pid" 2>/dev/null; then
-        if ! timeout --signal=TERM --kill-after=1s 4s \
-            "$binary" kill --pid "$runtime_pid" >/dev/null 2>&1; then
-            kill -TERM "$runtime_pid" 2>/dev/null || true
-        fi
-    fi
-    rm -f -- "$log_file"
-    if [[ -n "$stage_dir" && -d "$stage_dir" ]]; then
-        rm -rf -- "$stage_dir"
-    fi
-}
-trap cleanup EXIT
-
-# Quickshell treats the directory containing a standalone --path QML file as
-# the config root. The feature suites live under tests/qml/<subsystem>/
-# and intentionally read/import project files three levels above that folder.
-# Quickshell blocks those escaping qs: URLs as qrc:/qs-blackhole. Stage the
-# project as a normal config directory instead, keeping every imported file
-# below one config root while preserving the suites' original relative layout.
-stage_dir="$(mktemp -d "${TMPDIR:-/tmp}/qsw-qml-test.XXXXXX")"
-if ! tar -C "$ROOT" \
-    --exclude='./.git' \
-    --exclude='./node_modules' \
-    --exclude='./.qmlcache' \
-    --exclude='./__pycache__' \
-    --exclude='./build' \
-    --exclude='./dist' \
-    --exclude='./target' \
-    --exclude='./settings.json' \
-    --exclude='./profiles.json' \
-    --exclude='./secrets.json' \
-    --exclude='./.secrets.json*' \
-    -cf - . | tar -C "$stage_dir" -xf -; then
-    printf 'Failed to stage the project for QML test: %s\n' "$ROOT" >&2
-    exit 1
-fi
-[[ -f "$stage_dir/shell.qml" ]] || {
-    printf 'Project shell.qml is missing from QML test staging root: %s\n' "$ROOT" >&2
-    exit 1
-}
-mv -- "$stage_dir/shell.qml" "$stage_dir/project-shell.qml"
-
-# Rebase paths from the original test directory onto the staged config root.
-# The original shell source is renamed because the generated test entrypoint
-# must occupy shell.qml for Quickshell's folder-based --path mode. Existing
-# pilot files under tests/qml use ../../ while migration batches use ../../../.
-relative_test="${qml_test#"$ROOT"/}"
-if [[ "$relative_test" != "$qml_test" && "$relative_test" == */* ]]; then
-    relative_dir="${relative_test%/*}"
-    IFS='/' read -r -a relative_parts <<< "$relative_dir"
-    up_prefix=""
-    for _part in "${relative_parts[@]}"; do up_prefix+="../"; done
-else
-    up_prefix=""
-fi
-
-if [[ -n "$up_prefix" ]]; then
-    # FileView reads from the local filesystem. In folder-based Quickshell
-    # configs, Qt.resolvedUrl() for the generated shell entrypoint may resolve
-    # through the qrc resource view, which is importable by QML but not a
-    # readable local path for FileView. Rebase FileView paths to the physical
-    # staged files while keeping ordinary QML imports resource-relative.
-    up_prefix_regex="${up_prefix//./\\.}"
-    sed -E \
-        -e "s#path: Qt\\.resolvedUrl\\(\"${up_prefix_regex}shell\\.qml\"\\)#path: \"${stage_dir}/project-shell.qml\"#g" \
-        -e "s#path: Qt\\.resolvedUrl\\(\"${up_prefix_regex}([^\"]+)\"\\)#path: \"${stage_dir}/\\1\"#g" \
-        -e "s#\"${up_prefix}#\"#g" \
-        -e 's#"../lib/TestAssertions\.js"#"tests/qml/lib/TestAssertions.js"#g' \
-        -e 's#Qt\.resolvedUrl("shell\.qml")#Qt.resolvedUrl("project-shell.qml")#g' \
-        "$qml_test" > "$stage_dir/shell.qml"
-else
-    sed -E \
-        -e "s#path: Qt\\.resolvedUrl\\(\"shell\\.qml\"\\)#path: \"${stage_dir}/project-shell.qml\"#g" \
-        -e "s#path: Qt\\.resolvedUrl\\(\"([^\"]+)\"\\)#path: \"${stage_dir}/\\1\"#g" \
-        -e 's#"../lib/TestAssertions\.js"#"tests/qml/lib/TestAssertions.js"#g' \
-        -e 's#Qt\.resolvedUrl("shell\.qml")#Qt.resolvedUrl("project-shell.qml")#g' \
-        "$qml_test" > "$stage_dir/shell.qml"
-fi
-
-if grep -Eq '^[[:space:]]*import \"\.\./|Qt\.resolvedUrl\(\"\.\./|path: Qt\.resolvedUrl\(' "$stage_dir/shell.qml"; then
-    printf 'QML test staging left a path outside its config root: %s\n' "$qml_test" >&2
-    exit 1
-fi
-
-# Quickshell does not connect QQmlEngine::quit() to its application event loop
-# for a headless ShellRoot test config. The QML suite therefore reports a
-# result marker and stays alive; this runner observes the marker and asks the
-# exact runtime instance to stop through Quickshell IPC (`kill --pid`).
-# This avoids Qt.quit()'s "no receivers connected" warning and avoids signaling
-# an unrelated Quickshell instance on the same desktop.
-"$binary" --no-color -v --path "$stage_dir" >"$log_file" 2>&1 &
-runtime_pid=$!
-started_at=$SECONDS
-runtime_status=0
-timed_out=0
-result_seen=0
-stop_failed=0
 qml_timeout_seconds="${QSW_QML_TIMEOUT_SECONDS:-20}"
 [[ "$qml_timeout_seconds" =~ ^[1-9][0-9]*$ ]] || {
     printf 'QSW_QML_TIMEOUT_SECONDS must be a positive integer: %s\n' "$qml_timeout_seconds" >&2
-    kill -TERM "$runtime_pid" 2>/dev/null || true
     exit 2
 }
+
+log_file="$(mktemp)"
+stage_dir=""
+runtime_pid=""
 
 process_running() {
     local state
@@ -206,6 +113,123 @@ stop_runtime() {
     kill -KILL "$pid" 2>/dev/null || true
     return 1
 }
+
+cleanup() {
+    if [[ -n "${runtime_pid:-}" ]] && process_running "$runtime_pid"; then
+        # Reuse the PID-scoped shutdown path on EXIT as well as after a normal
+        # result marker. This covers TERM/INT/HUP and unexpected runner exits.
+        stop_runtime "$runtime_pid" || true
+    fi
+    rm -f -- "$log_file"
+    if [[ -n "$stage_dir" && -d "$stage_dir" ]]; then
+        rm -rf -- "$stage_dir"
+    fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+
+# Quickshell treats the directory containing a standalone --path QML file as
+# the config root. The feature suites live under tests/qml/<subsystem>/
+# and intentionally read/import project files three levels above that folder.
+# Quickshell blocks those escaping qs: URLs as qrc:/qs-blackhole. Stage the
+# project as a normal config directory instead, keeping every imported file
+# below one config root while preserving the suites' original relative layout.
+stage_dir="$(mktemp -d "${TMPDIR:-/tmp}/qsw-qml-test.XXXXXX")"
+
+# The staging path is embedded in a generated QML string inside a sed
+# replacement. Escape it for both QML string syntax and sed replacement syntax
+# so TMPDIR values containing spaces, quotes, ampersands, or the delimiter work.
+escape_stage_path_for_sed() {
+    local value="$1"
+    value=${value//\\/\\\\}
+    value=${value//\"/\\\"}
+    value=${value//\\/\\\\}
+    value=${value//&/\\&}
+    value=${value//#/\\#}
+    printf '%s' "$value"
+}
+stage_dir_sed="$(escape_stage_path_for_sed "$stage_dir")"
+
+if ! tar -C "$ROOT" \
+    --exclude='./.git' \
+    --exclude='./node_modules' \
+    --exclude='./.qmlcache' \
+    --exclude='./__pycache__' \
+    --exclude='./build' \
+    --exclude='./dist' \
+    --exclude='./target' \
+    --exclude='./settings.json' \
+    --exclude='./profiles.json' \
+    --exclude='./secrets.json' \
+    --exclude='./.secrets.json*' \
+    -cf - . | tar -C "$stage_dir" -xf -; then
+    printf 'Failed to stage the project for QML test: %s\n' "$ROOT" >&2
+    exit 1
+fi
+[[ -f "$stage_dir/shell.qml" ]] || {
+    printf 'Project shell.qml is missing from QML test staging root: %s\n' "$ROOT" >&2
+    exit 1
+}
+mv -- "$stage_dir/shell.qml" "$stage_dir/project-shell.qml"
+
+# Rebase paths from the original test directory onto the staged config root.
+# The original shell source is renamed because the generated test entrypoint
+# must occupy shell.qml for Quickshell's folder-based --path mode.
+# Feature suites import the shared assertion helper through ../lib; source and
+# FileView paths retain their project-relative depth.
+relative_test="${qml_test#"$ROOT"/}"
+if [[ "$relative_test" != "$qml_test" && "$relative_test" == */* ]]; then
+    relative_dir="${relative_test%/*}"
+    IFS='/' read -r -a relative_parts <<< "$relative_dir"
+    up_prefix=""
+    for _part in "${relative_parts[@]}"; do up_prefix+="../"; done
+else
+    up_prefix=""
+fi
+
+if [[ -n "$up_prefix" ]]; then
+    # FileView reads from the local filesystem. In folder-based Quickshell
+    # configs, Qt.resolvedUrl() for the generated shell entrypoint may resolve
+    # through the qrc resource view, which is importable by QML but not a
+    # readable local path for FileView. Rebase FileView paths to the physical
+    # staged files while keeping ordinary QML imports resource-relative.
+    up_prefix_regex="${up_prefix//./\\.}"
+    sed -E \
+        -e "s#path: Qt\\.resolvedUrl\\(\"${up_prefix_regex}shell\\.qml\"\\)#path: \"${stage_dir_sed}/project-shell.qml\"#g" \
+        -e "s#path: Qt\\.resolvedUrl\\(\"${up_prefix_regex}([^\"]+)\"\\)#path: \"${stage_dir_sed}/\\1\"#g" \
+        -e "s#\"${up_prefix}#\"#g" \
+        -e 's#"../lib/TestAssertions\.js"#"tests/qml/lib/TestAssertions.js"#g' \
+        -e 's#Qt\.resolvedUrl("shell\.qml")#Qt.resolvedUrl("project-shell.qml")#g' \
+        "$qml_test" > "$stage_dir/shell.qml"
+else
+    sed -E \
+        -e "s#path: Qt\\.resolvedUrl\\(\"shell\\.qml\"\\)#path: \"${stage_dir_sed}/project-shell.qml\"#g" \
+        -e "s#path: Qt\\.resolvedUrl\\(\"([^\"]+)\"\\)#path: \"${stage_dir_sed}/\\1\"#g" \
+        -e 's#"../lib/TestAssertions\.js"#"tests/qml/lib/TestAssertions.js"#g' \
+        -e 's#Qt\.resolvedUrl("shell\.qml")#Qt.resolvedUrl("project-shell.qml")#g' \
+        "$qml_test" > "$stage_dir/shell.qml"
+fi
+
+if grep -Eq '^[[:space:]]*import \"\.\./|Qt\.resolvedUrl\(\"\.\./|path: Qt\.resolvedUrl\(' "$stage_dir/shell.qml"; then
+    printf 'QML test staging left a path outside its config root: %s\n' "$qml_test" >&2
+    exit 1
+fi
+
+# Quickshell does not connect QQmlEngine::quit() to its application event loop
+# for a headless ShellRoot test config. The QML suite therefore reports a
+# result marker and stays alive; this runner observes the marker and asks the
+# exact runtime instance to stop through Quickshell IPC (`kill --pid`).
+# This avoids Qt.quit()'s "no receivers connected" warning and avoids signaling
+# an unrelated Quickshell instance on the same desktop.
+"$binary" --no-color -v --path "$stage_dir" >"$log_file" 2>&1 &
+runtime_pid=$!
+started_at=$SECONDS
+runtime_status=0
+timed_out=0
+result_seen=0
+stop_failed=0
 
 while process_running "$runtime_pid"; do
     if grep -Fq 'QML_TEST_RESULT: FAIL' "$log_file" || \

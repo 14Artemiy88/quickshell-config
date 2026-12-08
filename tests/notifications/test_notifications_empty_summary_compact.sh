@@ -8,10 +8,10 @@ for needle in \
  'String(notification.summary || "").trim().length > 0' \
  'property real measuredSummaryHeight: root.notificationHasSummary(notification) ? summaryMeasure.implicitHeight : 0' \
  'visible: root.notificationHasSummary(card.notification)' \
- 'anchors.top: root.notificationHasSummary(card.notification) ? summaryText.bottom : appLabel.bottom' \
+ 'Config.notificationsShowAppName !== false ? appLabel.bottom : parent.top' \
  'summaryTopOffset + measuredSummaryHeight + (measuredSummaryHeight > 0 ? Math.round(3 * root.notificationUiScale) : 0)' \
  'return Math.max(minimumCardHeight, Math.ceil(contentBottomOffset + imageSpace + bottomSpace + progressSpace))' \
- 'root.notificationCardHeight(card.measuredSummaryHeight, bodyMeasure.implicitHeight, root.notificationHasBody(notification), Config.notificationsShowProgress && card.progressValue >= 0, card.hasNotificationImage, card.hasLeadingVisual)'; do
+ 'root.notificationCardHeight(card.measuredSummaryHeight, bodyMeasure.implicitHeight, root.notificationHasBody(notification), card.showsProgressTrack, card.hasNotificationImage, card.hasLeadingVisual, card.effectiveCardPadding, card.effectiveLeadingVisualSize, card.effectiveAppNameFontSize, card.effectiveProgressBarHeight, card.effectiveProgressBarGap)'; do
  qsw_assert_contains "$FILE" "$needle" "empty notification summary contract: $needle"
 done
 echo 'notifications empty-summary compact card: OK'

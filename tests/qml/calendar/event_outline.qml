@@ -19,7 +19,7 @@ ShellRoot {
         var config = {
             accent: "#00cccc", calendarWeekendColor: "#d98282",
             calendarAdjacentDaysColor: "#555555", calendarPastDaysColorEnabled: true,
-            calendarPastDaysColor: "#777777", text: "#dddddd"
+            calendarPastDaysColor: "#777777", calendarDayColor: "", text: "#dddddd"
         }
         var marked = ({ "2026-11-14": true, "2026-11-15": true })
         var calendar = {
@@ -44,14 +44,19 @@ ShellRoot {
             Test.same(DatePresentation.calendarDayColor(config, calendar, "2026-11-15", 15), config.calendarWeekendColor, "other marked dates use event color")
             Test.same(DatePresentation.calendarDayColor(config, calendar, "2026-11-22", 22), config.calendarWeekendColor, "weekend dates use weekend color")
             Test.same(DatePresentation.calendarDayColor(config, calendar, "2026-11-10", 10), config.calendarPastDaysColor, "past dates use past color when enabled")
-            Test.same(DatePresentation.calendarDayColor(config, calendar, "2026-11-12", 12), config.text, "ordinary dates use theme text")
+            Test.same(DatePresentation.calendarDayColor(config, calendar, "2026-11-12", 12), config.text, "ordinary dates follow theme text when no override exists")
+            config.calendarDayColor = "#abcdef"
+            Test.same(DatePresentation.calendarDayColor(config, calendar, "2026-11-12", 12), "#abcdef", "ordinary dates use the configured text color")
+            Test.same(DatePresentation.calendarDayColor(config, calendar, "2026-11-14", 14), config.accent, "custom text color does not override today's accent")
+            Test.same(DatePresentation.calendarDayColor(config, calendar, "2026-11-15", 15), config.calendarWeekendColor, "custom text color does not override event colors")
+            Test.same(DatePresentation.calendarDayColor(config, calendar, "2026-11-00", 0), config.calendarAdjacentDaysColor, "custom text color does not override adjacent-day colors")
         })
 
         Test.runCase("text color preserves today's active color and ordinary hover behavior", function() {
             Test.same(DatePresentation.calendarDayTextColor(config, calendar, "2026-11-14", 14, false), config.accent, "today keeps accent without hover")
             Test.same(DatePresentation.calendarDayTextColor(config, calendar, "2026-11-14", 14, true), config.accent, "today keeps accent while hovered")
             Test.same(DatePresentation.calendarDayTextColor(config, calendar, "2026-11-12", 12, true), config.accent, "ordinary hover still uses accent")
-            Test.same(DatePresentation.calendarDayTextColor(config, calendar, "2026-11-12", 12, false), config.text, "ordinary unhovered date uses theme text")
+            Test.same(DatePresentation.calendarDayTextColor(config, calendar, "2026-11-12", 12, false), "#abcdef", "ordinary unhovered date uses the configured text color")
         })
 
         Test.runCase("CalendarWidget renders the four-direction event-color glyph halo", function() {

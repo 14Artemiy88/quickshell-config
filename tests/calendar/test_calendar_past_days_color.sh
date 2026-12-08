@@ -15,8 +15,8 @@ for path in "$CONFIG" "$DEFAULTS" "$APPLY" "$PERSIST" "$RESETS" "$CALENDAR" "$SE
     test -f "$path"
 done
 
-grep -Fq 'property bool calendarPastDaysColorEnabled: false' "$CONFIG"
-grep -Fq 'property string calendarPastDaysColor: "#888888"' "$CONFIG"
+grep -Fq 'property bool calendarPastDaysColorEnabled: SettingsDefaults.value("calendarPastDaysColorEnabled")' "$CONFIG"
+grep -Fq 'property string calendarPastDaysColor: SettingsDefaults.value("calendarPastDaysColor")' "$CONFIG"
 grep -Fq 'calendarPastDaysColorEnabled: false' "$DEFAULTS"
 grep -Fq 'calendarPastDaysColor: "#888888"' "$DEFAULTS"
 grep -Fq 'calendarPastDaysColorEnabled: config.calendarPastDaysColorEnabled' "$PERSIST"
@@ -41,12 +41,14 @@ grep -Fq 'test_calendar_past_days_color.sh' "$CHECK"
 source "$ROOT/tests/lib/assertions.sh"
 calendar="$CALENDAR"; settings="$SETTINGS"
 qsw_assert_contains "$calendar" 'function currentDateKey()' 'current date key helper'
+qsw_assert_contains "$calendar" 'const today = root.date' 'current date comes from reactive Clock binding'
 qsw_assert_contains "$calendar" 'String(today.getMonth() + 1).padStart(2, "0")' 'month formatting'
 qsw_assert_contains "$calendar" 'String(today.getDate()).padStart(2, "0")' 'day formatting'
+qsw_assert_not_contains "$calendar" 'const today = new Date()' 'current-day helper does not read an untracked wall clock'
 qsw_assert_contains "$PRESENTATION" 'if (String(key || "") === calendar.currentDateKey()) return config.accent' 'today accent color'
 qsw_assert_contains "$PRESENTATION" 'if (config.calendarPastDaysColorEnabled && calendar.isPastDateKey(key))' 'past-day color enable gate'
 qsw_assert_contains "$CALENDAR" 'return CalendarDatePresentation.calendarDayColor(Config, root, key, day)' 'calendar color policy delegation'
-qsw_assert_contains "$calendar" 'color: noteMarker.markerColor' 'marker color binding'
+qsw_assert_contains "$calendar" 'color: noteMarker.noteIconColor' 'marker icon color binding'
 qsw_assert_contains "$calendar" 'property color markerColor: root.noteMarkerColor(dateKey, Config.accent)' 'marker color source'
 qsw_assert_contains "$settings" 'onCalendarPastDaysColorEnabledChanged()' 'past-day setting change'
 qsw_assert_contains "$settings" 'settings.save()' 'settings persistence'

@@ -470,14 +470,19 @@ Item {
                 root.openSettingsSearchResult(root.settingsSearchResults[0])
             event.accepted = true
         } else if (event.key === Qt.Key_Escape) {
-            root.settingsSearchQuery = ""
-            root.settingsSearchActiveMatchId = ""
-            root.settingsSearchResults = []
-            root.applySettingsSearchHighlights()
-            if (root.searchInput)
-                root.searchInput.text = ""
-            root.host.clearSettingsFocus()
-            event.accepted = true
+            // Escape belongs to search only while there is a query to clear.
+            // With an empty query, let the event propagate to the global
+            // settings.close Shortcut so the Settings surface can close.
+            if (String(root.settingsSearchQuery || "").trim().length > 0) {
+                root.settingsSearchQuery = ""
+                root.settingsSearchActiveMatchId = ""
+                root.settingsSearchResults = []
+                root.applySettingsSearchHighlights()
+                if (root.searchInput)
+                    root.searchInput.text = ""
+                root.host.clearSettingsFocus()
+                event.accepted = true
+            }
         }
     }
 }

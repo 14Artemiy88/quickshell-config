@@ -103,6 +103,11 @@ Column {
                 root.storagePathEditId = ""
                 root.storagePathEditValue = ""
                 storagePathsProcess.running = true
+                // CalendarNotes is a long-lived singleton. Its startup read may
+                // have completed against the previous path before storage_paths
+                // atomically switched the registry; reload it after the move.
+                if (completedId === "calendarNotes")
+                    CalendarNotes.reload()
             }
         }
     }
@@ -411,34 +416,12 @@ settingsSearchSubTabIndex: 0
                                     PropertyAction { target: profileActionFeedback; property: "message"; value: "" }
                                 }
                             }
-
-
-                            Row {
-                                visible: host.currentPageId === "general" && host.currentPageSubTabIndex === 0 && host.profileController.canResetScope("all")
-                                width: parent.width
-                                height: 30
-                                spacing: 8
-                                Text {
-                                    width: parent.width - 38
-                                    text: "Сбросить все настройки"
-                                    color: Config.textMuted
-                                    font.family: Config.settingsFontFamily
-                                    font.pixelSize: Config.settingsUiSize(10)
-                                    verticalAlignment: Text.AlignVCenter
-                                }
-                                SettingsResetButton {
-                                    enabled: host.profileController.hasActiveProfile
-                                    actionAvailable: host.profileController.canResetScope("all")
-                                    tooltip: "Сбросить все параметры"
-                                    onClicked: settings.resetAllSettings()
-                                }
-                            }
     }
 
     SettingsDescription {
         descriptionConditionVisible: host && host.currentPageId === "general" && host.currentPageSubTabIndex === 1
         width: parent.width
-        text: "Пути вычисляются автоматически. Перемещать можно settings.json, profiles.json, calendar-notes.json и calendar-marks.json. Файл переносится с проверкой JSON; старый вариант сохраняется как резервная копия. После смены расположения рекомендуется перезапустить Quickshell."
+        text: "Пути вычисляются автоматически. Можно перенести хранилище в новое место. Для заметок и отметок календаря также можно повторно подключить существующий корректный JSON-файл. Существующий файл не перезаписывается; прежнее активное хранилище сохраняется как резервная копия. Для settings.json и profiles.json место назначения должно быть свободным. После смены расположения рекомендуется перезапустить Quickshell."
         color: Config.textMuted
         font.family: Config.settingsFontFamily
         font.pixelSize: Config.settingsUiSize(10)
@@ -583,10 +566,12 @@ settingsSearchSubTabIndex: 0
                                 id: relocatePathButton
                                 width: 94
                                 height: 28
-                                text: "Перенести"
+                                text: "Применить"
                                 fontSize: 9
                                 enabled: !storagePathApplyProcess.running
-                                tooltip: "Проверить JSON, скопировать файл и переключить расположение"
+                                tooltip: (modelData.id === "calendarNotes" || modelData.id === "calendarMarks")
+                                    ? "Перенести файл или подключить существующий корректный JSON без перезаписи"
+                                    : "Перенести файл в новое свободное расположение"
                                 onClicked: root.requestStoragePathMove(modelData.id, storagePathTargetField.text)
                             }
                         }

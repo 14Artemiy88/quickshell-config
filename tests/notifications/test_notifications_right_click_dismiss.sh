@@ -3,7 +3,7 @@ set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$ROOT/tests/lib/assertions.sh"
 FILE="$ROOT/components/notifications/Notifications.qml"
-start='id: cardContextMouseArea'; end=$'\n                    Timer {'
+start='id: cardContextMouseArea'; end=$'\n                    Item {\n                        id: timeoutIndicatorTrack'
 for token in 'anchors.fill: parent' 'acceptedButtons: Qt.RightButton' 'enabled: !root.layoutEditMode && card.notification !== null && !card.removalPending' 'mouse.button === Qt.RightButton' 'card.notification.dismiss()' 'id: cardContextMouseArea'; do qsw_assert_section_contains "$FILE" "$start" "$end" "$token" 'notification right-click dismissal handler'; done
 for token in 'id: summaryText' 'id: bodyText' 'enabled: !root.layoutEditMode'; do qsw_assert_contains "$FILE" "$token"; done
 for token in 'card.defaultAction.invoke()' 'notificationTextContextMenu'; do qsw_assert_section_not_contains "$FILE" "$start" "$end" "$token" 'right-click must not invoke default action or text menu'; done

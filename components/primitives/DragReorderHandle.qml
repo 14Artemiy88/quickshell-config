@@ -18,6 +18,9 @@ Item {
     // Some cross-list editors must let a singleton page leave its current
     // group, even though there is no second row for an in-list reorder.
     property bool allowSingleItemDrag: false
+    // When enabled, releasing over another delegate targets that delegate's final index.
+    // Gap-based insertion remains available outside row bounds.
+    property bool dropOnRowTarget: false
     property real horizontalSlop: 120
     property real verticalSlop: 76
     property int dragSourceIndex: -1
@@ -289,6 +292,23 @@ Item {
         return true
     }
 
+    function rowDropDestinationAt(pointer) {
+        if (!root.dropOnRowTarget || root.dragSourceIndex < 0 || !pointer)
+            return -1
+
+        var x = Number(pointer.x)
+        var y = Number(pointer.y)
+        if (!isFinite(x) || !isFinite(y))
+            return -1
+
+        var rows = []
+        for (var i = 0; i < root.itemCount(); ++i)
+            rows.push(root.targetGeometry(i))
+
+        return DragReorder.nearestRowDropDestination(
+                    root.dragSourceIndex, rows, x, y, root.horizontalSlop)
+    }
+
     function updateDropTarget(sceneX, sceneY) {
         if (!root.enabled || root.dragSourceIndex < 0)
             return
@@ -300,6 +320,15 @@ Item {
         }
 
         var pointer = host.mapFromItem(null, sceneX, sceneY)
+        // Compact reorder controls (notably Upload/Download) should accept a
+        // drop on the destination row itself, not only on a narrow insertion
+        // gap. This avoids a visual drag with a no-op drop at the row centre.
+        var rowDestination = root.rowDropDestinationAt(pointer)
+        if (rowDestination >= 0) {
+            root.setDropTarget(rowDestination, true, "slot")
+            return
+        }
+
         var slotPositions = []
         var slotCandidates = []
 
@@ -394,6 +423,14 @@ Item {
 
     function finishDrag() {
         var from = root.dragSourceIndex
+
+        // Pointer-handler position notifications may be coalesced with release.
+        // Resolve the complete target one last time from the latest scene point
+        // before reading dropIndex or clearing the marker. This keeps the
+        // committed destination in sync with the final pointer location.
+        if (from >= 0 && root.dragPointerMoved)
+            root.updateDropTarget(root.lastDragSceneX, root.lastDragSceneY)
+
         var to = root.dropIndex
         root.dropIndicatorAnimatePosition = false
         root.dragSourceIndex = -1

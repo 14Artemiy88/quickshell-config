@@ -19,7 +19,7 @@ while :; do
   [[ -n "$CFG_DIR" ]] || CFG_DIR="/"
   LOCK="$CFG_DIR/.calendar-marks.lock"
   mkdir -p "$CFG_DIR"
-  exec {lock_fd}>"$LOCK"
+  exec {lock_fd}>>"$LOCK"
   flock -x "$lock_fd"
   previous_file="$FILE"
   qs_refresh_storage_file_paths
@@ -28,8 +28,15 @@ while :; do
   exec {lock_fd}>&-
 done
 
-: > "$CFG_DIR/.migration-calendar-marks-v1"
-chmod 600 "$CFG_DIR/.migration-calendar-marks-v1" 2>/dev/null || true
+# Create the migration marker once; reads must not truncate or rewrite this
+# persistent file on every calendar refresh. noclobber makes concurrent first
+# reads safe without a separate marker lock.
+marker="$CFG_DIR/.migration-calendar-marks-v1"
+if [[ ! -e "$marker" ]]; then
+  if (set -o noclobber; : > "$marker") 2>/dev/null; then
+    chmod 600 "$marker" 2>/dev/null || true
+  fi
+fi
 
 if [[ ! -f "$FILE" ]]; then
   init_tmp="$(mktemp "$CFG_DIR/.calendar-marks-init.XXXXXX")"

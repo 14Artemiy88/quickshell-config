@@ -35,6 +35,11 @@ save_restore_volume() {
     [[ "$value" =~ ^[0-9]+$ ]] && (( value >= 1 && value <= 100 )) || return 0
     state_dir="$(mopidy_state_dir)"
     path="$state_dir/mopidy-volume-restore"
+    local current=""
+    if [[ -r "$path" ]]; then
+        IFS= read -r current < "$path" || true
+        [[ "$current" == "$value" ]] && return 0
+    fi
     mkdir -p -- "$state_dir" 2>/dev/null || return 0
     tmp=$(mktemp "$state_dir/.mopidy-volume-restore.XXXXXX") || return 0
     if ! printf '%s\n' "$value" > "$tmp"; then

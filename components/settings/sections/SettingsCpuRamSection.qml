@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import "../../.."
 import "../primitives"
+import "../groups"
 import "../../primitives"
 
 Column {
@@ -264,6 +265,70 @@ settingsSearchSubTabIndex: 0
 
 
     SettingsGroup {
+        visible: host && host.currentPageId === "cpuRam" && host.currentPageSubTabIndex === 0
+        settingsSearchSubTabIndex: 0
+        width: parent.width
+        showFrame: true
+        heading: "Иконки CPU и RAM"
+        changeKeys: ({ keys: [
+            "cpuCoreIcon", "cpuCoreIconSize", "cpuCoreIconColor", "cpuCoreIconX", "cpuCoreIconY", "cpuCoreIconEnabled",
+            "cpuRamIcon", "cpuRamIconSize", "cpuRamIconColor", "cpuRamIconX", "cpuRamIconY", "cpuRamIconEnabled"
+        ] })
+        padding: 8
+        contentSpacing: 6
+
+        SettingsIconStyleEditor {
+            width: parent.width
+            sectionLabel: "CPU"
+            iconProperty: "cpuCoreIcon"
+            sizeProperty: "cpuCoreIconSize"
+            colorProperty: "cpuCoreIconColor"
+            offsetXProperty: "cpuCoreIconX"
+            offsetYProperty: "cpuCoreIconY"
+            enabledProperty: "cpuCoreIconEnabled"
+            colorFallback: Config.text
+            targetObject: Config
+            settingsObject: root.settings
+            labelWidth: 82
+            iconWidth: 58
+            sizeWidth: 58
+            offsetWidth: 58
+            enabledWidth: 58
+            sizeMinimum: 6
+            sizeMaximum: 64
+            offsetMinimum: -20
+            offsetMaximum: 20
+            searchPrefix: "cpu-ram-core-icon"
+            searchKeywords: "cpu процессор ядра glyph иконка значок размер цвет положение смещение видимость"
+        }
+
+        SettingsIconStyleEditor {
+            width: parent.width
+            sectionLabel: "RAM"
+            iconProperty: "cpuRamIcon"
+            sizeProperty: "cpuRamIconSize"
+            colorProperty: "cpuRamIconColor"
+            offsetXProperty: "cpuRamIconX"
+            offsetYProperty: "cpuRamIconY"
+            enabledProperty: "cpuRamIconEnabled"
+            colorFallback: Config.text
+            targetObject: Config
+            settingsObject: root.settings
+            labelWidth: 82
+            iconWidth: 58
+            sizeWidth: 58
+            offsetWidth: 58
+            enabledWidth: 58
+            sizeMinimum: 6
+            sizeMaximum: 64
+            offsetMinimum: -20
+            offsetMaximum: 20
+            searchPrefix: "cpu-ram-memory-icon"
+            searchKeywords: "ram память оперативная память glyph иконка значок размер цвет положение смещение видимость"
+        }
+    }
+
+    SettingsGroup {
                 visible: host && host.currentPageId === "cpuRam" && host.currentPageSubTabIndex === 1
 settingsSearchSubTabIndex: 1
         width: parent.width
@@ -382,13 +447,13 @@ settingsSearchSubTabIndex: 2
     }
 
     // Заголовки: зависимые параметры сгруппированы сразу под переключателем.
-    SettingsGroup {
+    SettingsTextGroup {
                 visible: host && host.currentPageId === "cpuRam" && host.currentPageSubTabIndex === 2
 settingsSearchSubTabIndex: 2
         width: parent.width
         showFrame: true
         heading: "Заголовки"
-        changeKeys: ({ keys: ["topAppsCpuHeaderSubtitle", "topAppsCpuHeaderTitle", "topAppsHeaderSubtitleFontSize", "topAppsHeaderTitleFontSize", "topAppsRamHeaderSubtitle", "topAppsRamHeaderTitle", "topAppsShowHeaders"] })
+        changeKeys: ({ keys: ["topAppsCpuHeaderTitle", "topAppsCpuHeaderSubtitle", "topAppsRamHeaderTitle", "topAppsRamHeaderSubtitle", "topAppsShowHeaders", "topAppsCpuTitleFont", "topAppsCpuTitleFontSize", "topAppsCpuTitleColor", "topAppsCpuTitleX", "topAppsCpuTitleY", "topAppsCpuSubtitleFont", "topAppsCpuSubtitleFontSize", "topAppsCpuSubtitleColor", "topAppsCpuSubtitleX", "topAppsCpuSubtitleY", "topAppsRamTitleFont", "topAppsRamTitleFontSize", "topAppsRamTitleColor", "topAppsRamTitleX", "topAppsRamTitleY", "topAppsRamSubtitleFont", "topAppsRamSubtitleFontSize", "topAppsRamSubtitleColor", "topAppsRamSubtitleX", "topAppsRamSubtitleY"] })
         padding: 8
         contentSpacing: 6
 
@@ -506,33 +571,72 @@ settingsSearchSubTabIndex: 2
                     }
                 }
 
-                SettingsRow {
-                    label: "Размер основного заголовка"
-                    labelWidth: 210
-                    width: parent.width; height: 30; spacing: 8
-                    
-                    SettingsNumberField {
-                        value: Config.topAppsHeaderTitleFontSize
-                        minimum: 6; maximum: 32; step: 1; wheelStep: 1
-                        labelWidth: 0; fieldWidth: 100; compact: true
-                        targetObject: Config; targetProperty: "topAppsHeaderTitleFontSize"
-                        settingsObject: root.settings; saveOnEdit: true
-                    }
+                SettingsTextStyleEditor {
+                    width: parent.width
+                    sectionLabel: "Заголовок CPU"
+                    showColumnHeaders: true
+                    targetObject: Config
+                    settingsObject: root.settings
+                    fontFamilyProperty: "topAppsCpuTitleFont"
+                    fontSizeProperty: "topAppsCpuTitleFontSize"
+                    colorProperty: "topAppsCpuTitleColor"
+                    offsetXProperty: "topAppsCpuTitleX"
+                    offsetYProperty: "topAppsCpuTitleY"
+                    colorFallback: Config.topAppsCpuBarColor
+                    searchPrefix: "top-apps-cpu-title"
+                    searchKeywords: "top apps cpu заголовок font size color x y"
+                    fontSizeMinimum: 6
+                    fontSizeMaximum: 32
+                }
+                SettingsTextStyleEditor {
+                    width: parent.width
+                    sectionLabel: "Подзаголовок CPU"
+                    targetObject: Config
+                    settingsObject: root.settings
+                    fontFamilyProperty: "topAppsCpuSubtitleFont"
+                    fontSizeProperty: "topAppsCpuSubtitleFontSize"
+                    colorProperty: "topAppsCpuSubtitleColor"
+                    offsetXProperty: "topAppsCpuSubtitleX"
+                    offsetYProperty: "topAppsCpuSubtitleY"
+                    colorFallback: Config.textMuted
+                    searchPrefix: "top-apps-cpu-subtitle"
+                    searchKeywords: "top apps cpu пояснение subtitle font size color x y"
+                    fontSizeMinimum: 6
+                    fontSizeMaximum: 32
+                }
+                SettingsTextStyleEditor {
+                    width: parent.width
+                    sectionLabel: "Заголовок памяти"
+                    targetObject: Config
+                    settingsObject: root.settings
+                    fontFamilyProperty: "topAppsRamTitleFont"
+                    fontSizeProperty: "topAppsRamTitleFontSize"
+                    colorProperty: "topAppsRamTitleColor"
+                    offsetXProperty: "topAppsRamTitleX"
+                    offsetYProperty: "topAppsRamTitleY"
+                    colorFallback: Config.topAppsRamBarColor
+                    searchPrefix: "top-apps-ram-title"
+                    searchKeywords: "top apps ram память заголовок font size color x y"
+                    fontSizeMinimum: 6
+                    fontSizeMaximum: 32
+                }
+                SettingsTextStyleEditor {
+                    width: parent.width
+                    sectionLabel: "Подзаголовок памяти"
+                    targetObject: Config
+                    settingsObject: root.settings
+                    fontFamilyProperty: "topAppsRamSubtitleFont"
+                    fontSizeProperty: "topAppsRamSubtitleFontSize"
+                    colorProperty: "topAppsRamSubtitleColor"
+                    offsetXProperty: "topAppsRamSubtitleX"
+                    offsetYProperty: "topAppsRamSubtitleY"
+                    colorFallback: Config.textMuted
+                    searchPrefix: "top-apps-ram-subtitle"
+                    searchKeywords: "top apps ram память пояснение subtitle font size color x y"
+                    fontSizeMinimum: 6
+                    fontSizeMaximum: 32
                 }
 
-                SettingsRow {
-                    label: "Размер подзаголовка"
-                    labelWidth: 210
-                    width: parent.width; height: 30; spacing: 8
-                    
-                    SettingsNumberField {
-                        value: Config.topAppsHeaderSubtitleFontSize
-                        minimum: 6; maximum: 32; step: 1; wheelStep: 1
-                        labelWidth: 0; fieldWidth: 100; compact: true
-                        targetObject: Config; targetProperty: "topAppsHeaderSubtitleFontSize"
-                        settingsObject: root.settings; saveOnEdit: true
-                    }
-                }
             }
         }
     }
@@ -847,51 +951,49 @@ settingsSearchSubTabIndex: 2
         }
     }
 
-    SettingsGroup {
+    SettingsTextGroup {
                 visible: host && host.currentPageId === "cpuRam" && host.currentPageSubTabIndex === 2
 settingsSearchSubTabIndex: 2
         width: parent.width
         showFrame: true
         heading: "Список приложений"
-        changeKeys: ({ keys: ["topAppsFont", "topAppsFontSize", "topAppsRowSpacing", "topAppsTopOffset"] })
+        changeKeys: ({ keys: ["topAppsRowSpacing", "topAppsTopOffset", "topAppsProcessNameFont", "topAppsProcessNameFontSize", "topAppsProcessNameColor", "topAppsProcessNameX", "topAppsProcessNameY", "topAppsProcessValueFont", "topAppsProcessValueFontSize", "topAppsProcessValueColor", "topAppsProcessValueX", "topAppsProcessValueY"] })
         padding: 8
         contentSpacing: 6
 
 
-            SettingsRow {
-                label: "Шрифт списка"
-                labelWidth: 210
-                labelElide: Text.ElideRight
-                visible: host.currentPageId === "cpuRam" && host.currentPageSubTabIndex === 2
-                width: parent.width; height: 30; spacing: 8
-                
-                SettingsFontField {
-                    width: 218
-                    height: 30
-                    compact: true
-                    fieldWidth: 180
-                    fieldFontSize: 11
-                    value: Config.topAppsFont
-                    targetObject: Config
-                    targetProperty: "topAppsFont"
-                    settingsObject: settings
-                    saveOnEdit: true
-                }
+            SettingsTextStyleEditor {
+                width: parent.width
+                sectionLabel: "Название процесса"
+                showColumnHeaders: true
+                targetObject: Config
+                settingsObject: root.settings
+                fontFamilyProperty: "topAppsProcessNameFont"
+                fontSizeProperty: "topAppsProcessNameFontSize"
+                colorProperty: "topAppsProcessNameColor"
+                offsetXProperty: "topAppsProcessNameX"
+                offsetYProperty: "topAppsProcessNameY"
+                colorFallback: Config.text
+                searchPrefix: "top-apps-process-name"
+                searchKeywords: "top apps process имя процесса название font size color x y"
+                fontSizeMinimum: 1
+                fontSizeMaximum: Infinity
             }
-
-            SettingsRow {
-                label: "Размер шрифта списка"
-                labelWidth: 210
-                visible: host.currentPageId === "cpuRam" && host.currentPageSubTabIndex === 2
-                width: parent.width; height: 30; spacing: 8
-                
-                SettingsNumberField {
-                    value: Config.topAppsFontSize
-                    minimum: 1; step: 1; wheelStep: 1
-                    labelWidth: 0; fieldWidth: 100; compact: true
-                    targetObject: Config; targetProperty: "topAppsFontSize"
-                    settingsObject: root.settings; saveOnEdit: true
-                }
+            SettingsTextStyleEditor {
+                width: parent.width
+                sectionLabel: "Значение"
+                targetObject: Config
+                settingsObject: root.settings
+                fontFamilyProperty: "topAppsProcessValueFont"
+                fontSizeProperty: "topAppsProcessValueFontSize"
+                colorProperty: "topAppsProcessValueColor"
+                offsetXProperty: "topAppsProcessValueX"
+                offsetYProperty: "topAppsProcessValueY"
+                colorFallback: Config.text
+                searchPrefix: "top-apps-process-value"
+                searchKeywords: "top apps process значение загрузка cpu ram font size color x y"
+                fontSizeMinimum: 1
+                fontSizeMaximum: Infinity
             }
 
             SettingsRow {

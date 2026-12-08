@@ -10,7 +10,7 @@ for needle in \
  'policy: notificationList.contentHeight > notificationList.height' 'ScrollBar.AlwaysOn : ScrollBar.AlwaysOff' \
  'acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad' 'notificationList.contentY - delta' \
  'card.mapToItem(notificationList, 0, 0)' 'notificationList.contentY' 'property real visibleTimeoutElapsed: 0' \
- 'running: card.notification !== null && !card.removalPending && !card.timeoutExpirationRequested && card.inViewport && !card.pointerHovered && card.effectiveTimeout > 0' \
+ 'NotificationTimeout.shouldTrackVisibleTimeout(' \
  'repeat: true' 'notification.tracked = true'; do
  qsw_assert_contains "$source_file" "$needle" "$needle"
 done

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import "../../.."
 import "../primitives"
 import "../../../js/hotkeys/HotkeyRegistry.js" as HotkeyRegistry
@@ -35,6 +36,7 @@ Column {
         if (category === "Лаунчер") return 0
         if (category === "Окно настроек") return 1
         if (category === "Dashboard") return 2
+        if (category === "Питание") return 3
         return -1
     }
 
@@ -358,9 +360,30 @@ Column {
         }
     }
 
+    SettingsGroup {
+        width: root.width
+        showFrame: true
+        heading: "Открытие и закрытие окна"
+        padding: 10
+        settingsSearchSubTabIndex: 3
+        changeKeys: ({ nested: { hotkeyBindings: ["shell.togglePowerWindow", "powerWindow.close"] } })
+        visible: root.host && root.host.currentPageSubTabIndex === 3
+        contentSpacing: 5
+
+        HotkeyActionRows {
+            width: parent.width
+            controller: root
+            actionIds: ["shell.togglePowerWindow", "powerWindow.close"]
+        }
+        SettingsDescription {
+            width: parent.width
+            text: "Глобальное сочетание открывает отдельное окно питания поверх приложений. Параметры доступных действий и порядка кнопок находятся на отдельной странице «Окно питания». Esc закрывает окно, не выполняя системное действие."
+        }
+    }
+
     SettingsDescription {
         width: root.width
-        text: "В KDE четыре действия оболочки регистрируются как глобальные сочетания и работают поверх других приложений. Под каждым назначенным глобальным действием отображается фактический статус регистрации и локального fallback. Сочетания вкладок Лаунчера действуют, пока Лаунчер открыт. Для Meta+Space сначала освободи это сочетание в Параметры системы → Клавиатура → Комбинации клавиш (обычно KRunner/Plasma Search). Остальные контекстные сочетания работают внутри Quickshell."
+        text: "В KDE глобальные действия оболочки регистрируются как сочетания и работают поверх других приложений. Под каждым назначенным глобальным действием отображается фактический статус регистрации и локального fallback. Сочетания вкладок Лаунчера действуют, пока Лаунчер открыт. Для Meta+Space сначала освободи это сочетание в Параметры системы → Клавиатура → Комбинации клавиш (обычно KRunner/Plasma Search). Остальные контекстные сочетания работают внутри Quickshell."
     }
 
     Text {

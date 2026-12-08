@@ -21,12 +21,12 @@ ShellRoot {
             Test.same(SettingsPageRegistry.navigationGroupForId("notifications").label, "Уведомления", "group lookup returns its label")
         })
 
-        Test.runCase("all 27 settings pages have unique IDs and valid canonical group membership", function() {
+        Test.runCase("all 28 settings pages have unique IDs and valid canonical group membership", function() {
             var pages = SettingsPageRegistry.tabDefinitions()
             var groups = SettingsPageRegistry.navigationGroupDefinitions()
             var ids = pages.map(function(page) { return page.id })
-            Test.same(pages.length, 27, "all registered settings pages are included")
-            Test.same(ids.filter(function(id, index) { return ids.indexOf(id) === index }).length, 27, "stable page IDs are unique")
+            Test.same(pages.length, 28, "all registered settings pages are included")
+            Test.same(ids.filter(function(id, index) { return ids.indexOf(id) === index }).length, 28, "stable page IDs are unique")
             for (var i = 0; i < pages.length; ++i) {
                 Test.check(groups.some(function(group) { return group.id === pages[i].groupId }),
                            pages[i].id + " belongs to a registered navigation group")
@@ -37,7 +37,7 @@ ShellRoot {
         })
 
         Test.runCase("page route metadata exposes the expected save scopes and subtabs", function() {
-            Test.same(SettingsPageRegistry.otherPageDefinitions().length, 25, "25 pages use the shared page host")
+            Test.same(SettingsPageRegistry.otherPageDefinitions().length, 26, "26 pages use the shared page host")
             Test.same(SettingsPageRegistry.saveScopeForPageId("time", 0), "clock", "Clock page keeps clock save scope")
             Test.same(SettingsPageRegistry.saveScopeForPageId("launcherActions", 1), "launcher", "Launcher subtabs share Launcher save scope")
             Test.same(SettingsPageRegistry.saveScopeForPageId("notificationsDnd", 1), "notifications", "DND history uses Notifications save scope")
@@ -46,6 +46,7 @@ ShellRoot {
             Test.same(SettingsPageRegistry.subtabsForPageId("launcherActions").length, 3, "Launcher Actions has three subtabs")
             Test.same(SettingsPageRegistry.subtabsForPageId("notifications").length, 4, "Notifications has four subtabs")
             Test.same(SettingsPageRegistry.subtabsForPageId("missing").length, 0, "unknown page has no subtabs")
+            Test.same(SettingsPageRegistry.pageMetadataForId("powerWindow").defaultLabel, "Окно питания", "Power Window receives its own sidebar tab label")
         })
 
         Test.runCase("malformed navigation order drops duplicates and unknown values then restores omissions", function() {
@@ -64,8 +65,54 @@ ShellRoot {
             Test.deepSame(normalized.pagesByGroup.modules.slice(0, 2), ["weather", "calendar"],
                           "duplicate and unknown pages are discarded")
             var flat = SettingsPageRegistry.flattenNavigationOrder(normalized)
-            Test.same(flat.length, 27, "every registered page is restored exactly once")
-            Test.same(flat.filter(function(id, index) { return flat.indexOf(id) === index }).length, 27, "normalization guarantees unique membership")
+            Test.check(normalized.pagesByGroup.general.indexOf("powerWindow") >= 0, "older saved navigation orders gain the new Power Window page")
+            Test.same(flat.length, 28, "every registered page is restored exactly once")
+            Test.same(flat.filter(function(id, index) { return flat.indexOf(id) === index }).length, 28, "normalization guarantees unique membership")
+        })
+
+        Test.runCase("standalone pages are independently sortable between top-level folders", function() {
+            var source = SettingsPageRegistry.defaultNavigationOrder()
+            source.pagesByGroup.general = source.pagesByGroup.general.filter(function(id) { return id !== "powerWindow" })
+            source.standalonePages = ["powerWindow"]
+            source.groupOrder = ["appearance", "standalone:powerWindow", "modules", "dashboard", "launcher", "notifications", "general"]
+
+            var normalized = SettingsPageRegistry.normalizeNavigationOrder(source)
+            Test.deepSame(normalized.groupOrder, source.groupOrder,
+                          "normalization preserves the standalone tab slot between folders")
+            var groups = SettingsPageRegistry.navigationGroupsForOrder(normalized, {})
+            Test.deepSame(groups.map(function(group) { return group.id; }), source.groupOrder,
+                          "sidebar and folder-order editor expose the mixed top-level order")
+            Test.same(groups[1].standalone, true, "the extracted tab remains an independent top-level entry")
+            Test.same(groups[1].items[0].id, "powerWindow", "standalone entry keeps its stable page route")
+            var flattened = SettingsPageRegistry.flattenNavigationOrder(normalized)
+            Test.check(flattened.indexOf("powerWindow") < flattened.indexOf("modules"),
+                       "flattened navigation places the extracted tab before the next folder")
+
+            var moved = normalized.groupOrder.slice()
+            var fromIndex = moved.indexOf("standalone:powerWindow")
+            moved.splice(fromIndex, 1)
+            moved.splice(moved.indexOf("general") + 1, 0, "standalone:powerWindow")
+            normalized.groupOrder = moved
+            var reordered = SettingsPageRegistry.normalizeNavigationOrder(normalized)
+            Test.same(reordered.groupOrder[reordered.groupOrder.length - 1], "standalone:powerWindow",
+                      "top-level drag order persists after normalization")
+            Test.same(SettingsPageRegistry.navigationGroupsForOrder(reordered, {}).slice(-1)[0].items[0].id,
+                      "powerWindow", "sidebar row follows the persisted top-level drag order")
+
+            var legacyStandalone = SettingsPageRegistry.normalizeNavigationOrder({
+                pagesByGroup: { general: ["general", "hotkeys"] },
+                standalonePages: ["powerWindow"]
+            })
+            Test.same(legacyStandalone.groupOrder.slice(-1)[0], "standalone:powerWindow",
+                      "older profiles without top-level tokens gain a safe trailing standalone slot")
+
+            var staleToken = SettingsPageRegistry.normalizeNavigationOrder({
+                groupOrder: ["appearance", "standalone:powerWindow", "modules"],
+                pagesByGroup: { general: ["general", "hotkeys", "powerWindow"] },
+                standalonePages: ["powerWindow"]
+            })
+            Test.same(staleToken.groupOrder.indexOf("standalone:powerWindow"), -1,
+                      "folder membership wins over a stale standalone top-level token")
         })
 
         Test.runCase("legacy flat order migration preserves page order within each canonical group", function() {
@@ -80,9 +127,10 @@ ShellRoot {
                           "legacy appearance order is retained")
             Test.deepSame(migrated.pagesByGroup.launcher.slice(0, 2), ["launcherSearch", "launcher"],
                           "legacy Launcher order is retained")
-            Test.same(SettingsPageRegistry.flattenNavigationOrder(migrated).length, 27, "migration restores every omitted page")
+            Test.check(migrated.pagesByGroup.general.indexOf("powerWindow") >= 0, "legacy navigation migration adds the new Power Window page")
+            Test.same(SettingsPageRegistry.flattenNavigationOrder(migrated).length, 28, "migration restores every omitted page")
         })
 
-        Test.finish("settings-navigation-registry", 5)
+        Test.finish("settings-navigation-registry", 6)
     }
 }

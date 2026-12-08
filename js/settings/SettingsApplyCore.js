@@ -1,8 +1,9 @@
 .pragma library
 
 .import "SettingsSchema.js" as Schema
-var SETTINGS_TAB_IDS = ["modules", "time", "dashboard", "themes", "interface", "general", "hotkeys", "timers", "player", "mopidy", "weather", "cava", "cpuRam", "network", "volume", "osd", "calendar", "launcher", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications", "notifications", "notificationsDnd", "settingsWindow"]
-var DEFAULT_SETTINGS_TAB_LABELS = ({modules:"Модули", time:"Часы", dashboard:"Dashboard", themes:"Темы", interface:"Интерфейс", general:"Общие", hotkeys:"Горячие клавиши", timers:"Таймеры", player:"Плеер", mopidy:"Mopidy", weather:"Погода", cava:"CAVA", cpuRam:"CPU/RAM", network:"Сеть", volume:"Громкость", osd:"OSD", calendar:"Календарь", launcher:"Общее", launcherSearch:"Поиск", launcherTabs:"Вкладки", launcherProjects:"Проекты", launcherActions:"Действия", launcherAnimation:"Анимация", launcherApplications:"Приложения", notifications:"Уведомления", notificationsDnd:"Не беспокоить", settingsWindow:"Окно настроек"})
+.import "../power/PowerWindowActions.js" as PowerWindowActions
+var SETTINGS_TAB_IDS = ["modules", "time", "dashboard", "themes", "interface", "general", "hotkeys", "powerWindow", "timers", "player", "mopidy", "weather", "cava", "cpuRam", "network", "volume", "osd", "calendar", "launcher", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications", "notifications", "notificationsDnd", "settingsWindow"]
+var DEFAULT_SETTINGS_TAB_LABELS = ({modules:"Модули", time:"Часы", dashboard:"Dashboard", themes:"Темы", interface:"Интерфейс", general:"Общие", hotkeys:"Горячие клавиши", powerWindow:"Окно питания", timers:"Таймеры", player:"Плеер", mopidy:"Mopidy", weather:"Погода", cava:"CAVA", cpuRam:"CPU/RAM", network:"Сеть", volume:"Громкость", osd:"OSD", calendar:"Календарь", launcher:"Общее", launcherSearch:"Поиск", launcherTabs:"Вкладки", launcherProjects:"Проекты", launcherActions:"Действия", launcherAnimation:"Анимация", launcherApplications:"Приложения", notifications:"Уведомления", notificationsDnd:"Не беспокоить", settingsWindow:"Окно настроек"})
 
 function normalizeSettingsLastActivePageId(value) {
     var pageId = typeof value === "string" ? value.trim() : ""
@@ -17,15 +18,26 @@ function fallbackNavigationOrder(source) {
         dashboard: ["dashboard"],
         launcher: ["launcher", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications"],
         notifications: ["notifications", "notificationsDnd"],
-        general: ["general", "hotkeys"]
+        general: ["general", "hotkeys", "powerWindow"]
     }
     var input = source && typeof source === "object" && !Array.isArray(source) ? source : {}
-    var result = { groupOrder: [], pagesByGroup: {} }
+    var result = { groupOrder: [], pagesByGroup: {}, standalonePages: [] }
     var seenGroups = {}
+    var savedStandaloneCandidates = Array.isArray(input.standalonePages) ? input.standalonePages : []
+    var standaloneCandidateSet = {}
+    for (var standaloneCandidateIndex = 0; standaloneCandidateIndex < savedStandaloneCandidates.length; ++standaloneCandidateIndex) {
+        var standaloneCandidateId = savedStandaloneCandidates[standaloneCandidateIndex]
+        if (typeof standaloneCandidateId === "string" && SETTINGS_TAB_IDS.indexOf(standaloneCandidateId) >= 0)
+            standaloneCandidateSet[standaloneCandidateId] = true
+    }
     var savedGroups = Array.isArray(input.groupOrder) ? input.groupOrder : []
     for (var g = 0; g < savedGroups.length; ++g) {
         var groupId = savedGroups[g]
-        if (typeof groupId === "string" && defaults[groupId] && !seenGroups[groupId]) {
+        var standalonePageId = typeof groupId === "string" && groupId.indexOf("standalone:") === 0
+            ? groupId.slice("standalone:".length) : ""
+        var validFolder = typeof groupId === "string" && !!defaults[groupId]
+        var validStandalone = standalonePageId !== "" && standaloneCandidateSet[standalonePageId] === true
+        if ((validFolder || validStandalone) && !seenGroups[groupId]) {
             seenGroups[groupId] = true
             result.groupOrder.push(groupId)
         }
@@ -48,15 +60,48 @@ function fallbackNavigationOrder(source) {
                 pages.push(pageId)
             }
         }
-        for (var d = 0; d < defaults[id].length; ++d) {
-            var defaultPageId = defaults[id][d]
-            if (!seenPages[defaultPageId]) {
-                pages.push(defaultPageId)
-                seenPages[defaultPageId] = true
-            }
-        }
         result.pagesByGroup[id] = pages
     }
+    var savedStandalone = savedStandaloneCandidates
+    for (var standaloneIndex = 0; standaloneIndex < savedStandalone.length; ++standaloneIndex) {
+        var standalonePageId = savedStandalone[standaloneIndex]
+        if (typeof standalonePageId === "string" && validPages[standalonePageId] && !seenPages[standalonePageId]) {
+            seenPages[standalonePageId] = true
+            result.standalonePages.push(standalonePageId)
+        }
+    }
+    for (var defaultGroupIndex = 0; defaultGroupIndex < groupOrder.length; ++defaultGroupIndex) {
+        var defaultGroupId = groupOrder[defaultGroupIndex]
+        for (var defaultPageIndex = 0; defaultPageIndex < defaults[defaultGroupId].length; ++defaultPageIndex) {
+            var defaultPageId = defaults[defaultGroupId][defaultPageIndex]
+            if (!seenPages[defaultPageId]) {
+                seenPages[defaultPageId] = true
+                result.pagesByGroup[defaultGroupId].push(defaultPageId)
+            }
+        }
+    }
+    // Preserve sortable top-level slots for standalone tabs. Profiles saved
+    // before mixed folder/tab ordering are upgraded by appending missing slots.
+    var normalizedTopLevelOrder = []
+    var seenStandaloneTokens = {}
+    for (var topLevelIndex = 0; topLevelIndex < result.groupOrder.length; ++topLevelIndex) {
+        var topLevelId = result.groupOrder[topLevelIndex]
+        if (topLevelId.indexOf("standalone:") === 0) {
+            var tokenPageId = topLevelId.slice("standalone:".length)
+            if (result.standalonePages.indexOf(tokenPageId) < 0 || seenStandaloneTokens[tokenPageId])
+                continue
+            seenStandaloneTokens[tokenPageId] = true
+        }
+        normalizedTopLevelOrder.push(topLevelId)
+    }
+    for (var tokenIndex = 0; tokenIndex < result.standalonePages.length; ++tokenIndex) {
+        var missingTokenPageId = result.standalonePages[tokenIndex]
+        if (!seenStandaloneTokens[missingTokenPageId]) {
+            normalizedTopLevelOrder.push("standalone:" + missingTokenPageId)
+            seenStandaloneTokens[missingTokenPageId] = true
+        }
+    }
+    result.groupOrder = normalizedTopLevelOrder
     return result
 }
 
@@ -119,6 +164,14 @@ function normalizeSettingsTabLabels(source, current) {
 
 function apply(owner, Config, o) {
         if (o.weatherToken !== undefined) owner.weatherToken = String(o.weatherToken).trim()
+        var normalizedTextStyleOutlines = Schema.normalizeTextStyleOutlineSettings(
+            o.textStyleOutlineSettings !== undefined ? o.textStyleOutlineSettings : ({}), false)
+        var hadPlayerOutlineRole = normalizedTextStyleOutlines.playerMetaFont !== undefined
+        normalizedTextStyleOutlines = Schema.migrateLegacyPlayerTextOutlineSettings(
+            o, normalizedTextStyleOutlines, false)
+        Config.textStyleOutlineSettings = normalizedTextStyleOutlines
+        if (!hadPlayerOutlineRole && normalizedTextStyleOutlines.playerMetaFont !== undefined)
+            owner.profileMigrationPending = true
         if (o.font !== undefined) Config.font = String(o.font)
         if (o.fontSize !== undefined) {
             var fs = Number(o.fontSize)
@@ -126,6 +179,22 @@ function apply(owner, Config, o) {
         }
         if (o.settingsFont !== undefined) Config.settingsFont = String(o.settingsFont)
         if (o.settingsShowDescriptions !== undefined) Config.settingsShowDescriptions = o.settingsShowDescriptions !== false
+        var activeTabStyles = ["border_text", "border", "background", "text", "underline"]
+        if (o.settingsSidebarActiveTabStyle !== undefined) {
+            var sidebarActiveTabStyle = String(o.settingsSidebarActiveTabStyle || "border_text")
+            Config.settingsSidebarActiveTabStyle = activeTabStyles.indexOf(sidebarActiveTabStyle) >= 0
+                ? sidebarActiveTabStyle : "border_text"
+        }
+        if (o.settingsSubTabActiveTabStyle !== undefined) {
+            var subTabActiveTabStyle = String(o.settingsSubTabActiveTabStyle || "border_text")
+            Config.settingsSubTabActiveTabStyle = activeTabStyles.indexOf(subTabActiveTabStyle) >= 0
+                ? subTabActiveTabStyle : "border_text"
+        }
+        if (o.settingsActiveTabColor !== undefined) {
+            var activeTabColor = String(o.settingsActiveTabColor || "")
+            Config.settingsActiveTabColor = activeTabColor === "" || /^#[0-9a-fA-F]{6}$/.test(activeTabColor)
+                || /^#[0-9a-fA-F]{8}$/.test(activeTabColor) ? activeTabColor : ""
+        }
         if (o.settingsFontSize !== undefined) {
             var sfs = Number(o.settingsFontSize)
             if (isFinite(sfs)) Config.settingsFontSize = Math.max(6, Math.min(32, Math.round(sfs)))
@@ -200,6 +269,15 @@ function apply(owner, Config, o) {
         // HotkeyRegistry performs action/sequence validation whenever bindings are read.
         Config.hotkeyBindings = o.hotkeyBindings && typeof o.hotkeyBindings === "object"
             && !Array.isArray(o.hotkeyBindings) ? o.hotkeyBindings : ({})
+        Config.powerWindowEnabledActions = PowerWindowActions.normalizeEnabledActions(o.powerWindowEnabledActions)
+        Config.powerWindowActionOrder = PowerWindowActions.normalizeActionOrder(o.powerWindowActionOrder)
+        var powerWindowStyle = String(o.animationPowerWindowVisibilityStyle || Config.animationPowerWindowVisibilityStyle)
+        if (["auto", "none", "fade", "slideLeft", "slideRight", "slideUp", "slideDown"].indexOf(powerWindowStyle) >= 0)
+            Config.animationPowerWindowVisibilityStyle = powerWindowStyle
+        Config.animationPowerWindowVisibilityProfile = Schema.normalizeAnimationProfileValue(o.animationPowerWindowVisibilityProfile) || Config.animationPowerWindowVisibilityProfile
+        var powerWindowDuration = Number(o.animationPowerWindowVisibilityDuration)
+        if (o.animationPowerWindowVisibilityDuration !== undefined && isFinite(powerWindowDuration))
+            Config.animationPowerWindowVisibilityDuration = Math.max(0, Math.min(5000, Math.round(powerWindowDuration)))
         if (o.notificationsDoNotDisturb !== undefined) Config.notificationsDoNotDisturb = o.notificationsDoNotDisturb === true
         if (o.notificationsDndAllowedApps !== undefined) Config.notificationsDndAllowedApps = String(o.notificationsDndAllowedApps || "").slice(0, 4096)
         if (o.notificationsDndBlockedApps !== undefined) Config.notificationsDndBlockedApps = String(o.notificationsDndBlockedApps || "").slice(0, 4096)
@@ -228,11 +306,22 @@ function apply(owner, Config, o) {
                 ? "" : Schema.normalizeSavedColor(timeoutIndicatorColor, "")
         }
         if (o.notificationsTimeoutIndicatorStyle !== undefined) {
-            Config.notificationsTimeoutIndicatorStyle = String(o.notificationsTimeoutIndicatorStyle) === "border" ? "border" : "bar"
+            var notificationIndicatorStyle = String(o.notificationsTimeoutIndicatorStyle)
+            Config.notificationsTimeoutIndicatorStyle = ["bar", "border", "background"].indexOf(notificationIndicatorStyle) >= 0 ? notificationIndicatorStyle : "bar"
         }
         if (o.notificationsTimeoutIndicatorDirection !== undefined) {
             Config.notificationsTimeoutIndicatorDirection = String(o.notificationsTimeoutIndicatorDirection) === "counterclockwise"
                 ? "counterclockwise" : "clockwise"
+        }
+        if (o.notificationsTimeoutBackgroundMode !== undefined) {
+            var notificationBackgroundMode = String(o.notificationsTimeoutBackgroundMode)
+            Config.notificationsTimeoutBackgroundMode = ["shrink", "fade"].indexOf(notificationBackgroundMode) >= 0
+                ? notificationBackgroundMode : "shrink"
+        }
+        if (o.notificationsTimeoutBackgroundDirection !== undefined) {
+            var notificationBackgroundDirection = String(o.notificationsTimeoutBackgroundDirection)
+            Config.notificationsTimeoutBackgroundDirection = ["left-to-right", "right-to-left", "top-to-bottom", "bottom-to-top"].indexOf(notificationBackgroundDirection) >= 0
+                ? notificationBackgroundDirection : "left-to-right"
         }
         // One-time compatibility inputs for older corner/offset placement.
         // Notifications.qml converts them to absolute module geometry once a target screen is known.
@@ -267,6 +356,28 @@ function apply(owner, Config, o) {
         if (o.notificationsCardSpacing !== undefined) { var notificationSpacing = Number(o.notificationsCardSpacing); if (isFinite(notificationSpacing)) Config.notificationsCardSpacing = Math.max(0, Math.min(32, Math.round(notificationSpacing))) }
         if (o.notificationsImageHeight !== undefined) { var notificationImageHeight = Number(o.notificationsImageHeight); if (isFinite(notificationImageHeight)) Config.notificationsImageHeight = Math.max(0, Math.min(320, Math.round(notificationImageHeight))) }
         if (o.notificationsBackgroundColor !== undefined) Config.notificationsBackgroundColor = Schema.normalizeSavedColor(o.notificationsBackgroundColor, "#4d000000")
+        if (o.notificationsCloseIcon !== undefined) {
+            var closeIcon = typeof o.notificationsCloseIcon === "string"
+                ? o.notificationsCloseIcon.replace(/[\r\n\t]/g, " ").trim().slice(0, 32) : ""
+            Config.notificationsCloseIcon = closeIcon || "×"
+        }
+        if (o.notificationsCloseIconSize !== undefined) {
+            var closeIconSize = Number(o.notificationsCloseIconSize)
+            if (isFinite(closeIconSize)) Config.notificationsCloseIconSize = Math.max(8, Math.min(48, Math.round(closeIconSize)))
+        }
+        if (o.notificationsCloseIconColor !== undefined) {
+            var closeIconColor = typeof o.notificationsCloseIconColor === "string" ? o.notificationsCloseIconColor.trim() : ""
+            Config.notificationsCloseIconColor = closeIconColor === "" ? "" : Schema.normalizeSavedColor(closeIconColor, "")
+        }
+        if (o.notificationsCloseIconX !== undefined) {
+            var closeIconX = Number(o.notificationsCloseIconX)
+            if (isFinite(closeIconX)) Config.notificationsCloseIconX = Math.max(-20, Math.min(20, Math.round(closeIconX)))
+        }
+        if (o.notificationsCloseIconY !== undefined) {
+            var closeIconY = Number(o.notificationsCloseIconY)
+            if (isFinite(closeIconY)) Config.notificationsCloseIconY = Math.max(-20, Math.min(20, Math.round(closeIconY)))
+        }
+        if (o.notificationsCloseIconEnabled !== undefined) Config.notificationsCloseIconEnabled = !!o.notificationsCloseIconEnabled
         if (o.notificationsSummaryFont !== undefined) {
             Config.notificationsSummaryFont = typeof o.notificationsSummaryFont === "string"
                 ? o.notificationsSummaryFont.replace(/[\r\n\t]/g, " ").trim().slice(0, 128) : ""
@@ -279,6 +390,8 @@ function apply(owner, Config, o) {
             var summaryColor = typeof o.notificationsSummaryColor === "string" ? o.notificationsSummaryColor.trim() : ""
             Config.notificationsSummaryColor = summaryColor === "" ? "" : Schema.normalizeSavedColor(summaryColor, "")
         }
+        if (o.notificationsSummaryX !== undefined) { var notificationSummaryX = Number(o.notificationsSummaryX); if (isFinite(notificationSummaryX)) Config.notificationsSummaryX = Math.max(-100, Math.min(100, Math.round(notificationSummaryX))) }
+        if (o.notificationsSummaryY !== undefined) { var notificationSummaryY = Number(o.notificationsSummaryY); if (isFinite(notificationSummaryY)) Config.notificationsSummaryY = Math.max(-100, Math.min(100, Math.round(notificationSummaryY))) }
         if (o.notificationsAppNameFont !== undefined) {
             Config.notificationsAppNameFont = typeof o.notificationsAppNameFont === "string"
                 ? o.notificationsAppNameFont.replace(/[\r\n\t]/g, " ").trim().slice(0, 128) : ""
@@ -291,6 +404,8 @@ function apply(owner, Config, o) {
             var appNameColor = typeof o.notificationsAppNameColor === "string" ? o.notificationsAppNameColor.trim() : ""
             Config.notificationsAppNameColor = appNameColor === "" ? "" : Schema.normalizeSavedColor(appNameColor, "")
         }
+        if (o.notificationsAppNameX !== undefined) { var notificationAppNameX = Number(o.notificationsAppNameX); if (isFinite(notificationAppNameX)) Config.notificationsAppNameX = Math.max(-100, Math.min(100, Math.round(notificationAppNameX))) }
+        if (o.notificationsAppNameY !== undefined) { var notificationAppNameY = Number(o.notificationsAppNameY); if (isFinite(notificationAppNameY)) Config.notificationsAppNameY = Math.max(-100, Math.min(100, Math.round(notificationAppNameY))) }
         if (o.notificationsAppNameBold !== undefined) Config.notificationsAppNameBold = !!o.notificationsAppNameBold
         if (o.notificationsLeadingVisualSize !== undefined) {
             var leadingVisualSize = Number(o.notificationsLeadingVisualSize)
@@ -316,6 +431,9 @@ function apply(owner, Config, o) {
             var bodyColor = typeof o.notificationsBodyColor === "string" ? o.notificationsBodyColor.trim() : ""
             Config.notificationsBodyColor = bodyColor === "" ? "" : Schema.normalizeSavedColor(bodyColor, "")
         }
+        if (o.notificationsBodyX !== undefined) { var notificationBodyX = Number(o.notificationsBodyX); if (isFinite(notificationBodyX)) Config.notificationsBodyX = Math.max(-100, Math.min(100, Math.round(notificationBodyX))) }
+        if (o.notificationsBodyY !== undefined) { var notificationBodyY = Number(o.notificationsBodyY); if (isFinite(notificationBodyY)) Config.notificationsBodyY = Math.max(-100, Math.min(100, Math.round(notificationBodyY))) }
+        if (o.notificationsShowAppName !== undefined) Config.notificationsShowAppName = !!o.notificationsShowAppName
         if (o.notificationsShowAppIcon !== undefined) Config.notificationsShowAppIcon = !!o.notificationsShowAppIcon
         if (o.notificationsShowAppIconBackground !== undefined) Config.notificationsShowAppIconBackground = !!o.notificationsShowAppIconBackground
         if (o.notificationsShowBodyImages !== undefined) Config.notificationsShowBodyImages = !!o.notificationsShowBodyImages
@@ -348,17 +466,19 @@ function apply(owner, Config, o) {
             var clockWeekdayColor = typeof o.clockWeekdayColor === "string" ? o.clockWeekdayColor.trim() : ""
             Config.clockWeekdayColor = clockWeekdayColor === "" ? "" : Schema.normalizeSavedColor(clockWeekdayColor, "")
         }
-        if (o.clockPaddingX !== undefined) { var clockPaddingX = Number(o.clockPaddingX); if (isFinite(clockPaddingX)) Config.clockPaddingX = Math.max(0, Math.min(24, Math.round(clockPaddingX))) }
-        if (o.clockPaddingY !== undefined) { var clockPaddingY = Number(o.clockPaddingY); if (isFinite(clockPaddingY)) Config.clockPaddingY = Math.max(0, Math.min(18, Math.round(clockPaddingY))) }
-        if (o.clockColumnSpacing !== undefined) { var clockColumnSpacing = Number(o.clockColumnSpacing); if (isFinite(clockColumnSpacing)) Config.clockColumnSpacing = Math.max(0, Math.min(24, Math.round(clockColumnSpacing))) }
-        if (o.clockTimeOffsetY !== undefined) { var clockTimeOffsetY = Number(o.clockTimeOffsetY); if (isFinite(clockTimeOffsetY)) Config.clockTimeOffsetY = Math.max(-30, Math.min(30, Math.round(clockTimeOffsetY))) }
-        if (o.clockDetailsRightPadding !== undefined) { var clockDetailsRightPadding = Number(o.clockDetailsRightPadding); if (isFinite(clockDetailsRightPadding)) Config.clockDetailsRightPadding = Math.max(0, Math.min(24, Math.round(clockDetailsRightPadding))) }
+        if (o.clockTimeOffsetX !== undefined) { var clockTimeOffsetX = Number(o.clockTimeOffsetX); if (isFinite(clockTimeOffsetX)) Config.clockTimeOffsetX = Math.max(-100, Math.min(100, Math.round(clockTimeOffsetX))) }
+        if (o.clockTimeOffsetY !== undefined) { var clockTimeOffsetY = Number(o.clockTimeOffsetY); if (isFinite(clockTimeOffsetY)) Config.clockTimeOffsetY = Math.max(-100, Math.min(100, Math.round(clockTimeOffsetY))) }
+        if (o.clockDateOffsetX !== undefined) { var clockDateOffsetX = Number(o.clockDateOffsetX); if (isFinite(clockDateOffsetX)) Config.clockDateOffsetX = Math.max(-100, Math.min(100, Math.round(clockDateOffsetX))) }
+        if (o.clockDateOffsetY !== undefined) { var clockDateOffsetY = Number(o.clockDateOffsetY); if (isFinite(clockDateOffsetY)) Config.clockDateOffsetY = Math.max(-100, Math.min(100, Math.round(clockDateOffsetY))) }
+        if (o.clockWeekdayOffsetX !== undefined) { var clockWeekdayOffsetX = Number(o.clockWeekdayOffsetX); if (isFinite(clockWeekdayOffsetX)) Config.clockWeekdayOffsetX = Math.max(-100, Math.min(100, Math.round(clockWeekdayOffsetX))) }
+        if (o.clockWeekdayOffsetY !== undefined) { var clockWeekdayOffsetY = Number(o.clockWeekdayOffsetY); if (isFinite(clockWeekdayOffsetY)) Config.clockWeekdayOffsetY = Math.max(-100, Math.min(100, Math.round(clockWeekdayOffsetY))) }
         if (o.playerFont !== undefined) Config.playerFont = String(o.playerFont)
         if (o.playerMetaFont !== undefined) Config.playerMetaFont = String(o.playerMetaFont)
         if (o.playerSilenceText !== undefined) Config.playerSilenceText = String(o.playerSilenceText)
         if (o.playerSilenceOutlineColor !== undefined) Config.playerSilenceOutlineColor = String(o.playerSilenceOutlineColor)
         if (o.playerTextOutlineEnabled !== undefined) Config.playerTextOutlineEnabled = !!o.playerTextOutlineEnabled
         if (o.playerTextOutlineColor !== undefined) Config.playerTextOutlineColor = String(o.playerTextOutlineColor)
+        if (o.playerTextOutlineWidth !== undefined) { var playerTextOutlineWidth = Number(o.playerTextOutlineWidth); if (isFinite(playerTextOutlineWidth)) Config.playerTextOutlineWidth = Math.max(0, Math.min(4, Math.round(playerTextOutlineWidth))) }
         if (o.playerPlayingIcon !== undefined) Config.playerPlayingIcon = String(o.playerPlayingIcon)
         if (o.playerPausedIcon !== undefined) Config.playerPausedIcon = String(o.playerPausedIcon)
         if (o.playerNextIcon !== undefined) Config.playerNextIcon = String(o.playerNextIcon)
@@ -376,23 +496,47 @@ function apply(owner, Config, o) {
         if (o.timerIconEnabled !== undefined) Config.timerIconEnabled = !!o.timerIconEnabled
         if (o.timerAlarmIcon !== undefined) Config.timerAlarmIcon = String(o.timerAlarmIcon)
         if (o.timerAlarmIconEnabled !== undefined) Config.timerAlarmIconEnabled = !!o.timerAlarmIconEnabled
+        var timerIconColorKeys = ["timerIconColor", "timerAlarmIconColor"]
+        for (var tic = 0; tic < timerIconColorKeys.length; ++tic) {
+            var timerIconColorKey = timerIconColorKeys[tic]
+            if (o[timerIconColorKey] !== undefined) {
+                var timerIconColorValue = String(o[timerIconColorKey] || "").trim()
+                if (timerIconColorValue === "" || /^#[0-9a-fA-F]{6,8}$/.test(timerIconColorValue) || timerIconColorValue.toLowerCase() === "transparent")
+                    Config[timerIconColorKey] = timerIconColorValue
+            }
+        }
 
         var timerOptionsActionIds = ["comment", "duration", "refresh", "toggle_pause", "color"]
         if (o.timerOptionsCommentIcon !== undefined) Config.timerOptionsCommentIcon = String(o.timerOptionsCommentIcon)
         if (o.timerOptionsCommentIconEnabled !== undefined) Config.timerOptionsCommentIconEnabled = !!o.timerOptionsCommentIconEnabled
         if (o.timerOptionsCommentIconSize !== undefined) { var tcis = Number(o.timerOptionsCommentIconSize); if (isFinite(tcis)) Config.timerOptionsCommentIconSize = Math.max(8, Math.min(40, Math.round(tcis))) }
+        if (o.timerOptionsCommentIconColor !== undefined) Config.timerOptionsCommentIconColor = Schema.normalizeSavedColor(o.timerOptionsCommentIconColor, "")
+        if (o.timerOptionsCommentIconX !== undefined) { var timerOptionsCommentIconX = Number(o.timerOptionsCommentIconX); if (isFinite(timerOptionsCommentIconX)) Config.timerOptionsCommentIconX = Math.max(-20, Math.min(20, Math.round(timerOptionsCommentIconX))) }
+        if (o.timerOptionsCommentIconY !== undefined) { var timerOptionsCommentIconY = Number(o.timerOptionsCommentIconY); if (isFinite(timerOptionsCommentIconY)) Config.timerOptionsCommentIconY = Math.max(-20, Math.min(20, Math.round(timerOptionsCommentIconY))) }
         if (o.timerOptionsDurationIcon !== undefined) Config.timerOptionsDurationIcon = String(o.timerOptionsDurationIcon)
         if (o.timerOptionsDurationIconEnabled !== undefined) Config.timerOptionsDurationIconEnabled = !!o.timerOptionsDurationIconEnabled
         if (o.timerOptionsDurationIconSize !== undefined) { var tdis = Number(o.timerOptionsDurationIconSize); if (isFinite(tdis)) Config.timerOptionsDurationIconSize = Math.max(8, Math.min(40, Math.round(tdis))) }
+        if (o.timerOptionsDurationIconColor !== undefined) Config.timerOptionsDurationIconColor = Schema.normalizeSavedColor(o.timerOptionsDurationIconColor, "")
+        if (o.timerOptionsDurationIconX !== undefined) { var timerOptionsDurationIconX = Number(o.timerOptionsDurationIconX); if (isFinite(timerOptionsDurationIconX)) Config.timerOptionsDurationIconX = Math.max(-20, Math.min(20, Math.round(timerOptionsDurationIconX))) }
+        if (o.timerOptionsDurationIconY !== undefined) { var timerOptionsDurationIconY = Number(o.timerOptionsDurationIconY); if (isFinite(timerOptionsDurationIconY)) Config.timerOptionsDurationIconY = Math.max(-20, Math.min(20, Math.round(timerOptionsDurationIconY))) }
         if (o.timerOptionsRefreshIcon !== undefined) Config.timerOptionsRefreshIcon = String(o.timerOptionsRefreshIcon)
         if (o.timerOptionsRefreshIconEnabled !== undefined) Config.timerOptionsRefreshIconEnabled = !!o.timerOptionsRefreshIconEnabled
         if (o.timerOptionsRefreshIconSize !== undefined) { var tris = Number(o.timerOptionsRefreshIconSize); if (isFinite(tris)) Config.timerOptionsRefreshIconSize = Math.max(8, Math.min(40, Math.round(tris))) }
+        if (o.timerOptionsRefreshIconColor !== undefined) Config.timerOptionsRefreshIconColor = Schema.normalizeSavedColor(o.timerOptionsRefreshIconColor, "")
+        if (o.timerOptionsRefreshIconX !== undefined) { var timerOptionsRefreshIconX = Number(o.timerOptionsRefreshIconX); if (isFinite(timerOptionsRefreshIconX)) Config.timerOptionsRefreshIconX = Math.max(-20, Math.min(20, Math.round(timerOptionsRefreshIconX))) }
+        if (o.timerOptionsRefreshIconY !== undefined) { var timerOptionsRefreshIconY = Number(o.timerOptionsRefreshIconY); if (isFinite(timerOptionsRefreshIconY)) Config.timerOptionsRefreshIconY = Math.max(-20, Math.min(20, Math.round(timerOptionsRefreshIconY))) }
         if (o.timerOptionsPauseIcon !== undefined) Config.timerOptionsPauseIcon = String(o.timerOptionsPauseIcon)
         if (o.timerOptionsPauseIconEnabled !== undefined) Config.timerOptionsPauseIconEnabled = !!o.timerOptionsPauseIconEnabled
         if (o.timerOptionsPauseIconSize !== undefined) { var tpis = Number(o.timerOptionsPauseIconSize); if (isFinite(tpis)) Config.timerOptionsPauseIconSize = Math.max(8, Math.min(40, Math.round(tpis))) }
+        if (o.timerOptionsPauseIconColor !== undefined) Config.timerOptionsPauseIconColor = Schema.normalizeSavedColor(o.timerOptionsPauseIconColor, "")
+        if (o.timerOptionsPauseIconX !== undefined) { var timerOptionsPauseIconX = Number(o.timerOptionsPauseIconX); if (isFinite(timerOptionsPauseIconX)) Config.timerOptionsPauseIconX = Math.max(-20, Math.min(20, Math.round(timerOptionsPauseIconX))) }
+        if (o.timerOptionsPauseIconY !== undefined) { var timerOptionsPauseIconY = Number(o.timerOptionsPauseIconY); if (isFinite(timerOptionsPauseIconY)) Config.timerOptionsPauseIconY = Math.max(-20, Math.min(20, Math.round(timerOptionsPauseIconY))) }
         if (o.timerOptionsColorIcon !== undefined) Config.timerOptionsColorIcon = String(o.timerOptionsColorIcon)
         if (o.timerOptionsColorIconEnabled !== undefined) Config.timerOptionsColorIconEnabled = !!o.timerOptionsColorIconEnabled
         if (o.timerOptionsColorIconSize !== undefined) { var tcis2 = Number(o.timerOptionsColorIconSize); if (isFinite(tcis2)) Config.timerOptionsColorIconSize = Math.max(8, Math.min(40, Math.round(tcis2))) }
+        if (o.timerOptionsColorIconColor !== undefined) Config.timerOptionsColorIconColor = Schema.normalizeSavedColor(o.timerOptionsColorIconColor, "")
+        if (o.timerOptionsColorIconX !== undefined) { var timerOptionsColorIconX = Number(o.timerOptionsColorIconX); if (isFinite(timerOptionsColorIconX)) Config.timerOptionsColorIconX = Math.max(-20, Math.min(20, Math.round(timerOptionsColorIconX))) }
+        if (o.timerOptionsColorIconY !== undefined) { var timerOptionsColorIconY = Number(o.timerOptionsColorIconY); if (isFinite(timerOptionsColorIconY)) Config.timerOptionsColorIconY = Math.max(-20, Math.min(20, Math.round(timerOptionsColorIconY))) }
         if (o.timerRandomColorMode !== undefined) {
             var timerColorMode = String(o.timerRandomColorMode)
             Config.timerRandomColorMode = ["full", "light", "dark", "custom"].indexOf(timerColorMode) >= 0 ? timerColorMode : "full"
@@ -426,6 +570,13 @@ function apply(owner, Config, o) {
         }
         if (o.timerFinishedTitleUsesTimerColor !== undefined) Config.timerFinishedTitleUsesTimerColor = !!o.timerFinishedTitleUsesTimerColor
         if (o.timerFinishedTitleColor !== undefined) Config.timerFinishedTitleColor = Schema.normalizeSavedColor(o.timerFinishedTitleColor, "#ffffff")
+        if (o.timerFinishedTitleTextColor !== undefined) Config.timerFinishedTitleTextColor = Schema.normalizeSavedColor(o.timerFinishedTitleTextColor, "")
+        else if (o.timerFinishedTitleUsesTimerColor !== undefined || o.timerFinishedTitleColor !== undefined)
+            Config.timerFinishedTitleTextColor = Config.timerFinishedTitleUsesTimerColor ? "" : String(Config.timerFinishedTitleColor)
+        var timerTitleOffsetX = Number(o.timerFinishedTitleTextX)
+        if (o.timerFinishedTitleTextX !== undefined && isFinite(timerTitleOffsetX)) Config.timerFinishedTitleTextX = Math.max(-100, Math.min(100, Math.round(timerTitleOffsetX)))
+        var timerTitleOffsetY = Number(o.timerFinishedTitleTextY)
+        if (o.timerFinishedTitleTextY !== undefined && isFinite(timerTitleOffsetY)) Config.timerFinishedTitleTextY = Math.max(-100, Math.min(100, Math.round(timerTitleOffsetY)))
         if (o.timerFinishedTitleFontSize !== undefined) { var ttfs = Number(o.timerFinishedTitleFontSize); if (isFinite(ttfs)) Config.timerFinishedTitleFontSize = Math.max(8, Math.min(72, Math.round(ttfs))) }
         if (o.timerFinishedTitleFont !== undefined) Config.timerFinishedTitleFont = String(o.timerFinishedTitleFont)
         if (o.timerFinishedTitleAlignment !== undefined) { var tta = Number(o.timerFinishedTitleAlignment); if (isFinite(tta)) Config.timerFinishedTitleAlignment = Math.max(0, Math.min(2, Math.round(tta))) }

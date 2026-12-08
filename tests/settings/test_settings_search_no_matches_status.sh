@@ -11,7 +11,7 @@ source_file="$WIDGET"
 start='id: settingsSearchStatus'
 end='id: mainSettingsTabs'
 qsw_assert_contains "$source_file" "$start" 'settings search status item'
-for token in 'Config.settingsSearchVisible && root.searchQuery.trim().length > 0 ? 17 : 0' '"Совпадений не найдено"' '"Найдено совпадений: "' 'Behavior on height' 'Behavior on opacity'; do
+for token in 'root.searchVisible && root.searchQuery.trim().length > 0 ? 17 : 0' '"Совпадений не найдено"' '"Найдено совпадений: "' 'Behavior on height' 'Behavior on opacity'; do
     qsw_assert_section_contains "$source_file" "$start" "$end" "$token" 'settings search status'
 done
 qsw_assert_contains "$source_file" 'settingsSearchStatus.height' 'inline search status height'

@@ -27,11 +27,29 @@ var GLOBAL_ACTIONS = [
     { uniqueId: "toggle_launcher", actionId: "shell.toggleLauncher" },
     { uniqueId: "open_dashboard", actionId: "shell.openDashboard" },
     { uniqueId: "open_settings", actionId: "shell.openSettings" },
-    { uniqueId: "toggle_dnd", actionId: "shell.toggleDnd" }
+    { uniqueId: "toggle_dnd", actionId: "shell.toggleDnd" },
+    { uniqueId: "toggle_power_window", actionId: "shell.togglePowerWindow" }
 ]
 
 function emptyStatus() {
     return { state: "unassigned", message: "" }
+}
+
+// Background startup/reconnect checks must not look like a failed user
+// assignment. Only a result produced after an explicit binding change is
+// allowed to surface a red conflict/error message in Settings.
+function settingsPresentationStatus(status, reportFailure) {
+    if (!status) return emptyStatus()
+    var state = String(status.state || "")
+    if (!reportFailure && (state === "error" || state === "conflict"))
+        return { state: "unknown", message: "" }
+    return status
+}
+
+function hasExplicitBindingChange(previousSignature, nextSignature) {
+    var previous = String(previousSignature || "")
+    var next = String(nextSignature || "")
+    return previous.length > 0 && next.length > 0 && previous !== next
 }
 
 function actionByUniqueId(uniqueId) {
@@ -180,10 +198,15 @@ function parseOutput(output, sequences, notificationsEnabled, targetActionIds) {
             seen[action.actionId] = true
             var sequence = String(sequences && sequences[action.actionId] || "").trim()
             if (parts[2] === "OK") {
-                statuses[action.actionId] = {
-                    state: "active",
-                    message: "Глобально зарегистрировано в KDE."
-                }
+                statuses[action.actionId] = action.actionId === "shell.toggleDnd" && !notificationsEnabled
+                    ? {
+                        state: "inactive",
+                        message: "Сочетание сохранено в KDE, но действие недоступно: модуль «Уведомления» выключен."
+                    }
+                    : {
+                        state: "active",
+                        message: "Глобально зарегистрировано в KDE."
+                    }
             } else if (parts[2] === "CONFLICT") {
                 var conflictMessage = "KDE не принял сочетание: оно занято другим глобальным shortcut. Освободи его в Параметры системы → Клавиатура → Комбинации клавиш."
                 if (!sequenceIsModifierOnly(sequence))
@@ -191,14 +214,17 @@ function parseOutput(output, sequences, notificationsEnabled, targetActionIds) {
                 statuses[action.actionId] = { state: "conflict", message: conflictMessage }
                 conflicts.push(action.actionId)
             } else if (parts[2] === "ERROR") {
-                var errorMessage = "KDE не смог зарегистрировать это сочетание."
+                var errorCode = parts[3] || "unknown-error"
+                var errorDetail = parts.slice(4).join("|").trim()
+                var errorMessage = errorDetail.length > 0
+                    ? "KDE отклонил регистрацию: " + errorDetail
+                    : "KDE не смог активировать это сочетание."
                 if (!sequenceIsModifierOnly(sequence))
                     errorMessage += " Локальный fallback остаётся доступен внутри Quickshell, когда Settings и Dashboard закрыты."
                 else
                     errorMessage += " Локальный fallback для сочетаний только из модификаторов недоступен."
                 statuses[action.actionId] = { state: "error", message: errorMessage }
                 errors.push(parts[1])
-                var errorCode = parts.slice(3).join("|")
                 if (errorCode === "register-failed" || errorCode === "clear-failed"
                         || errorCode === "registration-failed")
                     retryableActionIds.push(action.actionId)

@@ -7,7 +7,7 @@ apply="$ROOT/js/settings/SettingsApplyBehaviour.js"; persist="$ROOT/js/settings/
 widget="$ROOT/components/settings/SettingsWidget.qml"; navigation="$ROOT/components/settings/SettingsNavigationController.qml"
 registry="$ROOT/js/settings/SettingsPageRegistry.js"; scopes="$ROOT/js/settings/SettingsSubTabScopes.js"; section="$ROOT/components/settings/sections/SettingsVolumeSection.qml"
 volumes="$ROOT/components/Volumes.qml"; shell="$ROOT/shell.qml"; check="$ROOT/CHECK.sh"
-for token in 'property string animationVolumeStreamsVisibilityStyle: "fade"' 'property int volumeStreamsAnimationDuration: 250' 'property string animationVolumeMorphProfile: "ease-in-out"'; do qsw_assert_contains "$config" "$token"; done
+for token in 'property string animationVolumeStreamsVisibilityStyle: SettingsDefaults.value("animationVolumeStreamsVisibilityStyle")' 'property int volumeStreamsAnimationDuration: SettingsDefaults.value("volumeStreamsAnimationDuration")' 'property string animationVolumeMorphProfile: SettingsDefaults.value("animationVolumeMorphProfile")'; do qsw_assert_contains "$config" "$token"; done
 for token in 'animationVolumeStreamsVisibilityStyle: "fade"' 'volumeStreamsAnimationDuration: 250' 'animationVolumeMorphProfile: "ease-in-out"'; do qsw_assert_contains "$defaults" "$token"; done
 qsw_assert_contains "$apply" '"animationVolumeStreamsVisibilityStyle"'
 qsw_assert_contains "$apply" '["volumeStreamsAnimationDuration", 0, 5000]'

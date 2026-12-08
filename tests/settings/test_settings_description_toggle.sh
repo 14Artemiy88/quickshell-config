@@ -5,7 +5,7 @@ source "$ROOT/tests/lib/assertions.sh"
 CONFIG="$ROOT/Config.qml"; DEFAULTS="$ROOT/js/settings/SettingsDefaults.js"; P="$ROOT/js/settings/SettingsPersistence.js"; APPLY="$ROOT/js/settings/SettingsApplyCore.js"; RESETS="$ROOT/js/settings/SettingsResets.js"; SETTINGS="$ROOT/Settings.qml"; SECTION="$ROOT/components/settings/sections/SettingsWindowSection.qml"; PRIMITIVE="$ROOT/components/settings/primitives/SettingsDescription.qml"; SCOPES="$ROOT/js/settings/SettingsSubTabScopes.js"; REGISTRY="$ROOT/js/settings/SettingsPageRegistry.js"
 for file in "$CONFIG" "$DEFAULTS" "$P" "$APPLY" "$RESETS" "$SETTINGS" "$SECTION" "$PRIMITIVE" "$SCOPES" "$REGISTRY"; do [[ -f "$file" ]] || { echo "Missing $file" >&2; exit 1; }; done
 for file_token in \
- "$CONFIG|property bool settingsShowDescriptions: true" \
+ "$CONFIG|property bool settingsShowDescriptions: SettingsDefaults.value(\"settingsShowDescriptions\")" \
  "$DEFAULTS|settingsShowDescriptions: true" \
  "$P|settingsShowDescriptions: config.settingsShowDescriptions !== false" \
  "$APPLY|if (o.settingsShowDescriptions !== undefined) Config.settingsShowDescriptions = o.settingsShowDescriptions !== false" \

@@ -96,7 +96,8 @@ Primitives.ModuleFrame {
             width: Config.weatherTempColumnWidth
             height: parent.height
 
-            Text {
+            Primitives.StyledText {
+                       styleId: "weatherNowTemperatureFont"
                 x: Config.weatherTempX + Config.weatherTempOffsetX
                 // Keep the configured position while the comfort row is present.
                 // When it collapses (disabled, unavailable, or equal to air temperature),
@@ -109,8 +110,8 @@ Primitives.ModuleFrame {
                 height: 55
                 text: root.normalizedAirTemperature
                 visible: root.normalizedAirTemperature !== ""
-                color: Config.currentWeather
-                font.family: Config.weatherFont || Config.ledFont
+                color: String(Config.weatherNowTemperatureColor || "").trim() !== "" ? Config.weatherNowTemperatureColor : Config.currentWeather
+                font.family: Config.weatherNowTemperatureFont || Config.weatherFont || Config.ledFont
                 font.pixelSize: Config.uiFontSize(Config.weatherTempFontSize)
                 lineHeight: 55
                 lineHeightMode: Text.FixedHeight
@@ -169,7 +170,7 @@ Primitives.ModuleFrame {
                     }
 
                     Repeater {
-                        model: weatherComfortLabel.outlineOffsets
+                        model: (Config.textStyleOutlineSettings || ({})).weatherNowComfortFont ? [] : weatherComfortLabel.outlineOffsets
                         delegate: Text {
                             z: -1
                             x: modelData.x
@@ -178,7 +179,7 @@ Primitives.ModuleFrame {
                             height: weatherComfortLabel.height
                             text: weatherComfortLabel.comfortValue
                             color: Config.weatherComfortOutlineColor
-                            font.family: Config.weatherFont || Config.ledFont
+                            font.family: Config.weatherNowComfortFont || Config.weatherFont || Config.ledFont
                             font.pixelSize: Config.uiFontSize(Config.weatherComfortFontSize)
                             lineHeight: Config.weatherComfortHeight
                             lineHeightMode: Text.FixedHeight
@@ -187,12 +188,13 @@ Primitives.ModuleFrame {
                         }
                     }
 
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "weatherNowComfortFont"
                         z: 1
                         anchors.fill: parent
                         text: weatherComfortLabel.comfortValue
-                        color: Config.textMuted
-                        font.family: Config.weatherFont || Config.ledFont
+                        color: String(Config.weatherNowComfortColor || "").trim() !== "" ? Config.weatherNowComfortColor : Config.textMuted
+                        font.family: Config.weatherNowComfortFont || Config.weatherFont || Config.ledFont
                         font.pixelSize: Config.uiFontSize(Config.weatherComfortFontSize)
                         lineHeight: Config.weatherComfortHeight
                         lineHeightMode: Text.FixedHeight
@@ -283,15 +285,16 @@ Primitives.ModuleFrame {
                         x: windSpeed.x - width + Config.weatherWindArrowGap
                         y: Config.weatherArrowYOffset
                         text: root.windIcon(root.weather.wind?.direction?.scale_8)
-                        visible: root.windDirectionKey(root.weather.wind?.direction?.scale_8) !== ""
-                        color: Config.text
+                        visible: root.windDirectionKey(root.weather.wind?.direction?.scale_8) !== "" && Config.weatherArrowEnabled
+                        color: String(Config.weatherArrowColor || "").trim() !== "" ? Config.weatherArrowColor : Config.text
                         font.family: root.windFont(root.weather.wind?.direction?.scale_8)
                         font.pixelSize: Config.uiFontSize(Config.weatherArrowSize)
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
 
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "weatherNowWindSpeedFont"
                         id: windSpeed
                         x: Config.weatherWindSpeedX
                         y: Config.weatherWindSpeedY
@@ -299,22 +302,23 @@ Primitives.ModuleFrame {
                         height: 25
                         text: root.normalizedWindSpeed
                         visible: root.normalizedWindSpeed !== ""
-                        color: Config.text
-                        font.family: Config.weatherFont || Config.ledFont
+                        color: String(Config.weatherNowWindSpeedColor || "").trim() !== "" ? Config.weatherNowWindSpeedColor : Config.text
+                        font.family: Config.weatherNowWindSpeedFont || Config.weatherFont || Config.ledFont
                         font.pixelSize: Config.uiFontSize(Config.weatherWindSpeedFontSize)
                         horizontalAlignment: root.textAlignment(Config.weatherRightBlockAlignment)
                         verticalAlignment: Text.AlignTop
                     }
 
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "weatherNowWindUnitFont"
                         x: Config.weatherWindUnitX
                         y: Config.weatherWindUnitY
                         width: Config.weatherWindUnitWidth
                         height: 18
                         text: "м/с"
                         visible: root.normalizedWindSpeed !== ""
-                        color: Config.text
-                        font.family: Config.weatherFont || Config.ledFont
+                        color: String(Config.weatherNowWindUnitColor || "").trim() !== "" ? Config.weatherNowWindUnitColor : Config.text
+                        font.family: Config.weatherNowWindUnitFont || Config.weatherFont || Config.ledFont
                         font.pixelSize: Config.uiFontSize(Config.weatherWindUnitFontSize)
                         horizontalAlignment: root.textAlignment(Config.weatherRightBlockAlignment)
                         verticalAlignment: Text.AlignTop
@@ -327,44 +331,48 @@ Primitives.ModuleFrame {
                     width: Config.weatherWindColumnWidth
                     height: 25
 
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "weatherNowPressureFont"
                         x: Config.weatherPressureX
-                        y: 0
+                        y: Config.weatherNowPressureTextY
                         width: Config.weatherPressureValueWidth
                         height: 20
                         text: root.normalizedPressure
                         visible: root.normalizedPressure !== ""
-                        color: Config.text
-                        font.family: Config.weatherFont || Config.ledFont
+                        color: String(Config.weatherNowPressureColor || "").trim() !== "" ? Config.weatherNowPressureColor : Config.text
+                        font.family: Config.weatherNowPressureFont || Config.weatherFont || Config.ledFont
                         font.pixelSize: Config.uiFontSize(Config.weatherPressureFontSize)
                         horizontalAlignment: root.textAlignment(Config.weatherRightBlockAlignment)
                         verticalAlignment: Text.AlignTop
                     }
 
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "weatherNowPressureUnitFont"
                         x: Config.weatherPressureUnitX
                         y: Config.weatherPressureUnitY
                         width: Math.max(1, Config.weatherWindColumnWidth - Config.weatherPressureUnitX)
                         height: 12
                         text: "MM.PT.CT"
                         visible: root.normalizedPressure !== ""
-                        color: Config.text
-                        font.family: Config.weatherFont || Config.ledFont
+                        color: String(Config.weatherNowPressureUnitColor || "").trim() !== "" ? Config.weatherNowPressureUnitColor : Config.text
+                        font.family: Config.weatherNowPressureUnitFont || Config.weatherFont || Config.ledFont
                         font.pixelSize: Config.uiFontSize(Config.weatherPressureUnitFontSize)
                         horizontalAlignment: root.textAlignment(Config.weatherRightBlockAlignment)
                         verticalAlignment: Text.AlignTop
                     }
                 }
 
-                Text {
+                Primitives.StyledText {
+                       styleId: "weatherNowDescriptionFont"
                     x: Config.weatherDescriptionX
                     y: Config.weatherDescriptionY
                     width: Config.weatherDescriptionWidth
                     height: Config.weatherDescriptionHeight
                     text: root.weather.description?.full ?? ""
-                    color: Config.text
+                    color: String(Config.weatherNowDescriptionColor || "").trim() !== "" ? Config.weatherNowDescriptionColor : Config.text
                     horizontalAlignment: root.textAlignment(Config.weatherRightBlockAlignment)
                     verticalAlignment: Text.AlignTop
+                    font.family: Config.weatherNowDescriptionFont || Config.weatherFont || Config.ledFont
                     font.pixelSize: Config.uiFontSize(Config.weatherDescriptionFontSize)
                     wrapMode: Text.NoWrap
                     elide: Text.ElideNone

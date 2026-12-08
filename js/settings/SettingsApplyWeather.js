@@ -6,6 +6,63 @@ function apply(Config, o) {
                 ? o.weatherFont.replace(/[\r\n\t]/g, " ").trim().slice(0, 128) : ""
         }
 
+        var weatherPlaceholderRoles = ["weatherPlaceholderMessage", "weatherPlaceholderButton"]
+        for (var wpr = 0; wpr < weatherPlaceholderRoles.length; ++wpr) {
+            var placeholderRole = weatherPlaceholderRoles[wpr]
+            var placeholderFontKey = placeholderRole + "Font"
+            var placeholderColorKey = placeholderRole + "Color"
+            if (o[placeholderFontKey] !== undefined) {
+                Config[placeholderFontKey] = typeof o[placeholderFontKey] === "string"
+                    ? o[placeholderFontKey].replace(/[\r\n\t]/g, " ").trim().slice(0, 128) : ""
+            }
+            if (o[placeholderColorKey] !== undefined) {
+                var placeholderColor = String(o[placeholderColorKey] === null ? "" : o[placeholderColorKey]).trim()
+                if (placeholderColor === "" || /^#[0-9a-fA-F]{6}$/.test(placeholderColor)) Config[placeholderColorKey] = placeholderColor
+            }
+        }
+
+        var weatherTextRoles = ["Temperature", "Comfort", "WindSpeed", "WindUnit", "Pressure", "PressureUnit", "Description"]
+        for (var wt = 0; wt < weatherTextRoles.length; ++wt) {
+            var weatherRole = weatherTextRoles[wt]
+            var weatherFontKey = "weatherNow" + weatherRole + "Font"
+            var weatherColorKey = "weatherNow" + weatherRole + "Color"
+            if (o[weatherFontKey] !== undefined) {
+                Config[weatherFontKey] = typeof o[weatherFontKey] === "string"
+                    ? o[weatherFontKey].replace(/[\r\n\t]/g, " ").trim().slice(0, 128) : ""
+            }
+            if (o[weatherColorKey] !== undefined) {
+                var weatherRoleColor = String(o[weatherColorKey] === null ? "" : o[weatherColorKey]).trim()
+                if (weatherRoleColor === "" || /^#[0-9a-fA-F]{6}$/.test(weatherRoleColor))
+                    Config[weatherColorKey] = weatherRoleColor
+            }
+        }
+
+        // Hourly/daily forecast text roles use independent font/color overrides.
+        // Empty font/color values preserve the system font and semantic weather colors.
+        var weatherForecastTextRoles = ["weatherHourlyDay", "weatherHourlyTemp", "weatherDailyDay", "weatherDailyHighTemp", "weatherDailyLowTemp"]
+        for (var wfr = 0; wfr < weatherForecastTextRoles.length; ++wfr) {
+            var forecastRole = weatherForecastTextRoles[wfr]
+            var forecastFontKey = forecastRole + "Font"
+            var forecastColorKey = forecastRole + "Color"
+            if (o[forecastFontKey] !== undefined) {
+                Config[forecastFontKey] = typeof o[forecastFontKey] === "string"
+                    ? o[forecastFontKey].replace(/[\r\n\t]/g, " ").trim().slice(0, 128) : ""
+            }
+            if (o[forecastColorKey] !== undefined) {
+                var forecastColor = String(o[forecastColorKey] === null ? "" : o[forecastColorKey]).trim()
+                if (forecastColor === "" || /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(forecastColor))
+                    Config[forecastColorKey] = forecastColor
+            }
+        }
+
+        if (o.weatherArrowColor !== undefined) {
+            var weatherArrowColor = String(o.weatherArrowColor === null ? "" : o.weatherArrowColor).trim()
+            if (weatherArrowColor === "" || /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(weatherArrowColor))
+                Config.weatherArrowColor = weatherArrowColor
+        }
+        if (o.weatherArrowEnabled !== undefined)
+            Config.weatherArrowEnabled = o.weatherArrowEnabled === true
+
         // Weather tuning
         var weatherNumberFields = [
             ["weatherIconSize", 16, 128], ["weatherArrowSize", 8, 64],
@@ -23,12 +80,15 @@ function apply(Config, o) {
             ["weatherWindSpeedX", 0, 250], ["weatherWindSpeedY", -20, 80], ["weatherWindSpeedWidth", 20, 150],
             ["weatherWindUnitX", 0, 300], ["weatherWindUnitY", -20, 80], ["weatherWindUnitWidth", 10, 120],
             ["weatherPressureValueWidth", 20, 180], ["weatherPressureFontSize", 8, 48],
+            ["weatherNowPressureTextY", -100, 100],
             ["weatherPressureUnitX", 0, 300], ["weatherPressureUnitY", -20, 80], ["weatherPressureUnitFontSize", 6, 30],
             ["weatherDescriptionHeight", 8, 40],
-            ["weatherHourlyTopPadding", 0, 40], ["weatherHourlyDayY", 0, 120], ["weatherHourlyDayFontSize", 6, 32],
+            ["weatherPlaceholderMessageFontSize", 6, 32], ["weatherPlaceholderMessageX", -100, 100], ["weatherPlaceholderMessageY", -100, 100],
+            ["weatherPlaceholderButtonFontSize", 6, 32], ["weatherPlaceholderButtonX", -100, 100], ["weatherPlaceholderButtonY", -100, 100],
+            ["weatherHourlyTopPadding", 0, 40], ["weatherHourlyDayX", -100, 100], ["weatherHourlyDayY", 0, 120], ["weatherHourlyDayFontSize", 6, 32],
             ["weatherHourlyIconWidth", 16, 90], ["weatherHourlyIconY", 0, 120],
-            ["weatherHourlyTempY", 0, 150], ["weatherHourlyTempHeight", 10, 50], ["weatherHourlyTempFontSize", 6, 32],
-            ["weatherDailyTopPadding", 0, 40], ["weatherDailyDayY", 0, 120], ["weatherDailyDayFontSize", 6, 32],
+            ["weatherHourlyTempX", -100, 100], ["weatherHourlyTempY", 0, 150], ["weatherHourlyTempHeight", 10, 50], ["weatherHourlyTempFontSize", 6, 32],
+            ["weatherDailyTopPadding", 0, 40], ["weatherDailyDayX", -100, 100], ["weatherDailyDayY", 0, 120], ["weatherDailyDayFontSize", 6, 32],
             ["weatherDailyIconWidth", 16, 90], ["weatherDailyIconY", 0, 120],
             ["weatherDailyHighTempX", -100, 100], ["weatherDailyHighTempY", 0, 150], ["weatherDailyHighTempFontSize", 6, 32],
             ["weatherDailyLowTempX", -100, 100], ["weatherDailyLowTempY", 0, 180], ["weatherDailyLowTempFontSize", 6, 32]
@@ -90,6 +150,34 @@ function apply(Config, o) {
 
         Config.weatherDailyCount = Math.max(1, Math.min(4, Config.weatherDailyCount))
 
+        if (o.cavaBarColor !== undefined) {
+            var cavaBarColor = String(o.cavaBarColor === null ? "" : o.cavaBarColor).trim()
+            if (cavaBarColor === "" || /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(cavaBarColor))
+                Config.cavaBarColor = cavaBarColor
+        }
+        var legacyTransparentCavaOutline = false
+        if (o.cavaBarOutlineColor !== undefined) {
+            var cavaBarOutlineColor = String(o.cavaBarOutlineColor === null ? "" : o.cavaBarOutlineColor).trim()
+            if (cavaBarOutlineColor.toLowerCase() === "transparent") {
+                // Old snapshots used the color name to disable the outline.
+                // Keep the same visual result with the new width=0 contract.
+                Config.cavaBarOutlineColor = "#ffffff"
+                Config.cavaBarOutlineWidth = 0
+                legacyTransparentCavaOutline = true
+            } else {
+                var cavaOutlineDigits = cavaBarOutlineColor.charAt(0) === "#"
+                    ? cavaBarOutlineColor.slice(1) : cavaBarOutlineColor
+                if (/^(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(cavaOutlineDigits))
+                    Config.cavaBarOutlineColor = "#" + cavaOutlineDigits
+            }
+        }
+        if (o.cavaBarOutlineWidth !== undefined) {
+            var cavaBarOutlineWidth = Number(o.cavaBarOutlineWidth)
+            if (isFinite(cavaBarOutlineWidth)) Config.cavaBarOutlineWidth = legacyTransparentCavaOutline
+                ? 0 : Math.max(0, Math.min(4, Math.round(cavaBarOutlineWidth)))
+        } else if (legacyTransparentCavaOutline) {
+            Config.cavaBarOutlineWidth = 0
+        }
         if (o.cavaBars !== undefined) Config.cavaBars = Math.max(8, Number(o.cavaBars) || Config.cavaBars)
         if (o.cavaFramerate !== undefined) Config.cavaFramerate = Math.max(1, Math.min(120, Math.round(Number(o.cavaFramerate) || Config.cavaFramerate)))
         if (o.cavaRowSpacing !== undefined) Config.cavaRowSpacing = Math.max(0, Math.min(20, Math.round(Number(o.cavaRowSpacing) || Config.cavaRowSpacing)))

@@ -7,9 +7,9 @@ source "$ROOT/tests/lib/assertions.sh"
 source_file="$ROOT/components/notifications/Notifications.qml"
 for needle in \
  'Math.ceil(contentBottomOffset + imageSpace + bottomSpace + progressSpace)' \
- $'const minimumCardHeight = hasLeadingVisual\n            ? root.notificationLeadingVisualSize + root.notificationCardPadding * 2\n            : (measuredSummaryHeight > 0 ? summaryTopOffset + measuredSummaryHeight + root.notificationCardPadding : appNameBottomOffset + root.notificationCardPadding)' \
+ $'const minimumCardHeight = hasLeadingVisual\n            ? leadingVisualSize + cardPadding * 2\n            : (measuredSummaryHeight > 0 ? summaryTopOffset + measuredSummaryHeight + cardPadding : appNameBottomOffset + cardPadding)' \
  'return Math.max(minimumCardHeight, Math.ceil(contentBottomOffset + imageSpace + bottomSpace + progressSpace))' \
- 'width: card.textColumnWidth' 'const bottomSpace = root.notificationCardPadding' \
+ 'width: card.textColumnWidth' 'const bottomSpace = cardPadding' \
  'return Math.max(leadingVisualMinimum, Math.round(52 * root.notificationUiScale), Math.ceil(summaryTopOffset + measuredSummaryHeight + summaryBottomSpace + progressSpace))'; do
  qsw_assert_contains "$source_file" "$needle" "$needle"
 done

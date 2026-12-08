@@ -32,7 +32,6 @@ ShellRoot {
         }
         return total
     }
-    function has(source, token, label) { Test.check(String(source).indexOf(token) >= 0, label || token) }
 
     Component.onCompleted: {
         Test.begin()
@@ -86,9 +85,9 @@ ShellRoot {
                       "emoji result builder does not absorb Unicode entries")
             Test.same(Picker.buildUnicodeResults("U+2014", score, 300, Picker.emptyData(), "all")[0].character, "—",
                       "Unicode result builder resolves codepoints")
-            has(launcherSource.text(), "LauncherEmojiPicker.buildResults(", "existing emoji picker remains active")
-            has(launcherSource.text(), "LauncherEmojiPicker.buildUnicodeResults(", "Launcher has a separate Unicode result builder")
-            has(unicodeSource.text(), "function findByCodepoint(value)", "curated module exports codepoint lookup")
+            Test.includesText(launcherSource.text(), "LauncherEmojiPicker.buildResults(", "existing emoji picker remains active")
+            Test.includesText(launcherSource.text(), "LauncherEmojiPicker.buildUnicodeResults(", "Launcher has a separate Unicode result builder")
+            Test.includesText(unicodeSource.text(), "function findByCodepoint(value)", "curated module exports codepoint lookup")
         })
 
         // Retains the corresponding legacy shell-test coverage.
@@ -138,23 +137,23 @@ ShellRoot {
             var launcherText = launcherSource.text(), builtinsText = builtinsSource.text()
             var settingsText = settingsSource.text(), navigationText = navigationSource.text()
             var readmeText = readmeRu.text(), englishText = readmeEn.text(), catalogText = unicodeSource.text()
-            has(launcherText, "root.copyLauncherEmoji(result.character || result.emoji)", "emoji copies its selected character")
-            has(launcherText, "root.copyLauncherEmoji(result.character || result.symbol)", "Unicode copies its selected symbol")
-            has(launcherText, "root.rememberLauncherEmojiUsage(root.emojiCopyPending)", "copy completion records usage")
-            has(launcherText, "if (exitCode === 0)", "copy usage is gated by successful process completion")
-            has(launcherText, "quickshell-launcher-emoji-data.json", "shared preference store has one stable file")
-            has(launcherText, "LauncherEmojiPicker.serializeData(root.emojiPickerData)", "preference writes use normalized schema")
+            Test.includesText(launcherText, "root.copyLauncherEmoji(result.character || result.emoji)", "emoji copies its selected character")
+            Test.includesText(launcherText, "root.copyLauncherEmoji(result.character || result.symbol)", "Unicode copies its selected symbol")
+            Test.includesText(launcherText, "root.rememberLauncherEmojiUsage(root.emojiCopyPending)", "copy completion records usage")
+            Test.includesText(launcherText, "if (exitCode === 0)", "copy usage is gated by successful process completion")
+            Test.includesText(launcherText, "quickshell-launcher-emoji-data.json", "shared preference store has one stable file")
+            Test.includesText(launcherText, "LauncherEmojiPicker.serializeData(root.emojiPickerData)", "preference writes use normalized schema")
             var processIds = ["emojiPickerReadProcess", "emojiPickerWriteProcess", "emojiCopyProcess"]
             for (var p = 0; p < processIds.length; ++p)
                 Test.same(launcherText.split("id: " + processIds[p]).length - 1, 1, processIds[p] + " is declared once")
             for (var a = 0; a < 2; ++a) {
                 var actionId = a === 0 ? "tool.emoji" : "tool.unicode"
-                has(builtinsText, actionId, actionId + " built-in action exists")
-                has(launcherText, actionId, actionId + " is routed by Launcher")
-                has(settingsText, actionId, actionId + " is configurable in Settings")
+                Test.includesText(builtinsText, actionId, actionId + " built-in action exists")
+                Test.includesText(launcherText, actionId, actionId + " is routed by Launcher")
+                Test.includesText(settingsText, actionId, actionId + " is configurable in Settings")
             }
-            has(settingsText, "launcherDisabledBuiltinActions", "Settings persists disabled built-ins")
-            has(navigationText, "SettingsSubTabScopes.changeSpec(pageId, sub)", "navigation resolves its dirty state through production subtab selectors")
+            Test.includesText(settingsText, "launcherDisabledBuiltinActions", "Settings persists disabled built-ins")
+            Test.includesText(navigationText, "SettingsSubTabScopes.changeSpec(pageId, sub)", "navigation resolves its dirty state through production subtab selectors")
             var toolScope = SubTabScopes.changeSpec("launcherActions", 1)
             Test.check(toolScope.arrayContains.launcherDisabledBuiltinActions.indexOf("tool.emoji") >= 0,
                        "tool.emoji is covered by the Launcher Actions dirty selector")
@@ -172,10 +171,10 @@ ShellRoot {
             var tabOverride = { resetOverrides: { launcherDisabledBuiltinActions: ["tab.apps"] } }
             Test.same(ResetVisibility.hasResetChanges(tabOverride, "Default", { Default: {} }, [], "keys", tabScope), true,
                       "navigation reset visibility detects a disabled built-in tab")
-            has(readmeText, ">emoji", "Russian documentation lists emoji command")
-            has(readmeText, ">u", "Russian documentation lists Unicode command")
-            has(englishText, ">emoji", "English documentation lists emoji command")
-            has(englishText, "U+codepoint", "English documentation explains codepoint syntax")
+            Test.includesText(readmeText, ">emoji", "Russian documentation lists emoji command")
+            Test.includesText(readmeText, ">u", "Russian documentation lists Unicode command")
+            Test.includesText(englishText, ">emoji", "English documentation lists emoji command")
+            Test.includesText(englishText, "U+codepoint", "English documentation explains codepoint syntax")
             Test.check(!/\b(?:Process|Timer)\s*\{/.test(catalogText), "static Unicode catalog creates no extra Process or Timer")
         })
 

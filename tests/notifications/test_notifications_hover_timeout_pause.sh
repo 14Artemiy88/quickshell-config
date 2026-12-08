@@ -6,13 +6,13 @@ source "$ROOT/tests/lib/assertions.sh"
 for needle in \
  $'HoverHandler {\n                        id: cardHoverHandler' \
  'readonly property bool pointerHovered: cardHoverHandler.hovered' \
- '&& card.inViewport && !card.pointerHovered && card.effectiveTimeout > 0' \
- 'card.inViewport && !card.pointerHovered' \
+ 'NotificationTimeout.shouldTrackVisibleTimeout(' \
+ $'inViewport,\n                            pointerHovered,' \
  'property real visibleTimeoutElapsed: 0' \
- 'card.visibleTimeoutElapsed += tickElapsed' \
- 'card.visibleTimeoutLastTick = running ? Date.now() : 0' \
- 'NotificationTimeout.remainingFraction(visibleTimeoutElapsed, effectiveTimeout)' \
- 'card.effectiveTimeout > 0'; do
+ 'visibleTimeoutElapsed = nextElapsed' \
+ 'visibleTimeoutLastTick = Date.now()' \
+ 'NotificationTimeout.remainingFraction(timeoutIndicatorElapsed, effectiveTimeout)' \
+ 'effectiveTimeout'; do
  qsw_assert_contains "$FILE" "$needle" "notification hover/timeout contract: $needle"
 done
 qsw_assert_count "$FILE" 'visibleTimeoutElapsed = 0' 1 'hovering must not reset elapsed timeout'

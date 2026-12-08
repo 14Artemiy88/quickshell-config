@@ -9,6 +9,7 @@ Column {
     property var settings: Settings
     property string heading: "Внутренние переходы"
     property string detailsHeading: "Параметры анимации"
+    property string disabledDescription: "Анимация внутренних переходов отключена. Анимация появления самого модуля управляется отдельно."
     // SettingsGroup renders its frame legend slightly above its own bounds.
     // Reserve that space inside the clipped MorphGeometry so the legend is not cropped.
     property real detailsTopInset: Math.ceil(Config.settingsUiSize(11) / 2) + 3
@@ -112,7 +113,7 @@ Column {
             width: parent.width
             wrapMode: Text.WordWrap
             text: root.normalizedProfile === "none"
-                ? "Анимация внутренних переходов отключена. Анимация появления самого модуля управляется отдельно."
+                ? root.disabledDescription
                 : (root.customBezierVisible
                     ? "Используется собственная CSS-функция cubic-bezier(x1, y1, x2, y2). Для X1 и X2 должны находиться в диапазоне от 0 до 1; Y1 и Y2 могут принимать любые конечные числовые значения."
                     : "Используется CSS-функция сглаживания «" + root.selectedProfileOption + "». Длительность перехода задаётся отдельно.")

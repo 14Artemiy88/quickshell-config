@@ -1,5 +1,7 @@
 .pragma library
 
+.import "SettingsSchema.js" as Schema
+
 function applyMorphProfile(Config, o, key) {
     if (o[key] === undefined) return
     var normalized = Config.normalizeAnimationProfile(o[key])
@@ -7,6 +9,20 @@ function applyMorphProfile(Config, o, key) {
 }
 
 function apply(Config, o) {
+        // v1819 splits a shared legacy OSD countdown setting into independent
+        // Volume, Player and DND values. Preserve old files by fanning out the
+        // legacy value only where a newer per-presentation value is absent.
+        var legacyOsdKeys = ["osdShowTimeoutIndicator", "osdTimeoutIndicatorColor", "osdTimeoutIndicatorStyle", "osdTimeoutIndicatorDirection"]
+        var osdSuffixes = ["ShowTimeoutIndicator", "TimeoutIndicatorColor", "TimeoutIndicatorStyle", "TimeoutIndicatorDirection"]
+        var osdPrefixes = ["volumeOsd", "playerOsd", "notificationsDndOsd"]
+        for (var legacyOsdIndex = 0; legacyOsdIndex < legacyOsdKeys.length; ++legacyOsdIndex) {
+            var legacyOsdKey = legacyOsdKeys[legacyOsdIndex]
+            if (o[legacyOsdKey] === undefined) continue
+            for (var osdPrefixIndex = 0; osdPrefixIndex < osdPrefixes.length; ++osdPrefixIndex) {
+                var targetOsdKey = osdPrefixes[osdPrefixIndex] + osdSuffixes[legacyOsdIndex]
+                if (o[targetOsdKey] === undefined) o[targetOsdKey] = o[legacyOsdKey]
+            }
+        }
         // General behaviour / update intervals
         var allowedVisibilityStyles = ["none", "fade", "slideLeft", "slideRight", "slideUp", "slideDown"]
         var legacyAnimationStyle = o.animationVisibilityStyle !== undefined ? String(o.animationVisibilityStyle) : ""
@@ -20,6 +36,15 @@ function apply(Config, o) {
         var dashboardVisibilityDuration = Number(o.animationDashboardVisibilityDuration)
         if (o.animationDashboardVisibilityDuration !== undefined && isFinite(dashboardVisibilityDuration))
             Config.animationDashboardVisibilityDuration = Math.max(0, Math.min(5000, Math.round(dashboardVisibilityDuration)))
+        var allowedPowerWindowVisibilityStyles = ["auto", "none", "fade", "slideLeft", "slideRight", "slideUp", "slideDown"]
+        if (o.animationPowerWindowVisibilityStyle !== undefined) {
+            var powerWindowVisibilityStyle = String(o.animationPowerWindowVisibilityStyle)
+            if (allowedPowerWindowVisibilityStyles.indexOf(powerWindowVisibilityStyle) >= 0)
+                Config.animationPowerWindowVisibilityStyle = powerWindowVisibilityStyle
+        }
+        var powerWindowVisibilityDuration = Number(o.animationPowerWindowVisibilityDuration)
+        if (o.animationPowerWindowVisibilityDuration !== undefined && isFinite(powerWindowVisibilityDuration))
+            Config.animationPowerWindowVisibilityDuration = Math.max(0, Math.min(5000, Math.round(powerWindowVisibilityDuration)))
 
         var animationStyleKeys = [
             "animationCalendarVisibilityStyle",
@@ -44,6 +69,7 @@ function apply(Config, o) {
         }
         var visibilityProfileKeys = [
             "animationDashboardVisibilityProfile",
+            "animationPowerWindowVisibilityProfile",
             "animationCalendarVisibilityProfile",
             "animationMopidyVisibilityProfile",
             "animationNetworkVisibilityProfile",
@@ -95,6 +121,37 @@ function apply(Config, o) {
             Config.notificationsDndOsdEnabled = !!o.notificationsDndOsdEnabled
         if (o.osdIntegrateWithNotifications !== undefined)
             Config.osdIntegrateWithNotifications = o.osdIntegrateWithNotifications === true
+        var compactModePrefixes = ["volumeOsd", "playerOsd", "notificationsDndOsd"]
+        for (var cmp = 0; cmp < compactModePrefixes.length; ++cmp) {
+            var compactKey = compactModePrefixes[cmp] + "CompactMode"
+            if (o[compactKey] !== undefined)
+                Config[compactKey] = o[compactKey] === true
+        }
+        var osdIndicatorPrefixes = ["volumeOsd", "playerOsd", "notificationsDndOsd"]
+        for (var oip = 0; oip < osdIndicatorPrefixes.length; ++oip) {
+            var osdPrefix = osdIndicatorPrefixes[oip]
+            var showIndicatorKey = osdPrefix + "ShowTimeoutIndicator"
+            var indicatorColorKey = osdPrefix + "TimeoutIndicatorColor"
+            var indicatorStyleKey = osdPrefix + "TimeoutIndicatorStyle"
+            var indicatorDirectionKey = osdPrefix + "TimeoutIndicatorDirection"
+            var backgroundModeKey = osdPrefix + "TimeoutBackgroundMode"
+            var backgroundDirectionKey = osdPrefix + "TimeoutBackgroundDirection"
+            if (o[showIndicatorKey] !== undefined)
+                Config[showIndicatorKey] = o[showIndicatorKey] === true
+            if (o[indicatorColorKey] !== undefined)
+                Config[indicatorColorKey] = Schema.normalizeSavedColor(o[indicatorColorKey], "")
+            if (o[indicatorStyleKey] !== undefined)
+                Config[indicatorStyleKey] = ["bar", "border", "background"].indexOf(String(o[indicatorStyleKey])) >= 0 ? String(o[indicatorStyleKey]) : "bar"
+            if (o[indicatorDirectionKey] !== undefined)
+                Config[indicatorDirectionKey] = String(o[indicatorDirectionKey]) === "counterclockwise" ? "counterclockwise" : "clockwise"
+            if (o[backgroundModeKey] !== undefined)
+                Config[backgroundModeKey] = String(o[backgroundModeKey]) === "shrink" ? "shrink" : "fade"
+            if (o[backgroundDirectionKey] !== undefined) {
+                var allowedBackgroundDirections = ["left-to-right", "right-to-left", "top-to-bottom", "bottom-to-top"]
+                var backgroundDirection = String(o[backgroundDirectionKey])
+                Config[backgroundDirectionKey] = allowedBackgroundDirections.indexOf(backgroundDirection) >= 0 ? backgroundDirection : "left-to-right"
+            }
+        }
         if (o.notificationsDndOsdHideDelay !== undefined) {
             var notificationsDndOsdHideDelay = Number(o.notificationsDndOsdHideDelay)
             if (isFinite(notificationsDndOsdHideDelay)) Config.notificationsDndOsdHideDelay = Math.max(500, Math.min(10000, Math.round(notificationsDndOsdHideDelay)))
@@ -111,6 +168,21 @@ function apply(Config, o) {
             var pod = Number(o.playerOsdHideDelay)
             if (isFinite(pod)) Config.playerOsdHideDelay = Math.max(500, Math.min(15000, Math.round(pod)))
         }
+        if (o.playerOsdFallbackIcon !== undefined)
+            Config.playerOsdFallbackIcon = String(o.playerOsdFallbackIcon).replace(/[\r\n\t]/g, " ").slice(0, 32) || "\uF001"
+        var playerOsdFallbackIconSize = Number(o.playerOsdFallbackIconSize)
+        if (o.playerOsdFallbackIconSize !== undefined && isFinite(playerOsdFallbackIconSize))
+            Config.playerOsdFallbackIconSize = Math.max(6, Math.min(64, Math.round(playerOsdFallbackIconSize)))
+        var playerOsdFallbackIconX = Number(o.playerOsdFallbackIconX)
+        if (o.playerOsdFallbackIconX !== undefined && isFinite(playerOsdFallbackIconX))
+            Config.playerOsdFallbackIconX = Math.max(-100, Math.min(100, Math.round(playerOsdFallbackIconX)))
+        var playerOsdFallbackIconY = Number(o.playerOsdFallbackIconY)
+        if (o.playerOsdFallbackIconY !== undefined && isFinite(playerOsdFallbackIconY))
+            Config.playerOsdFallbackIconY = Math.max(-100, Math.min(100, Math.round(playerOsdFallbackIconY)))
+        if (o.playerOsdFallbackIconColor !== undefined)
+            Config.playerOsdFallbackIconColor = Schema.normalizeSavedColor(o.playerOsdFallbackIconColor, "")
+        if (o.playerOsdFallbackIconEnabled !== undefined)
+            Config.playerOsdFallbackIconEnabled = o.playerOsdFallbackIconEnabled === true
         var legacyWeatherMorphEnabled = o.animationWeatherMorphEnabled
         Config.animationWeatherMorphEnabled = true
         var weatherMorphDuration = Number(o.animationWeatherMorphDuration)
@@ -160,6 +232,16 @@ function apply(Config, o) {
         if (o.animationLauncherMorphDuration !== undefined && isFinite(launcherMorphDuration))
             Config.animationLauncherMorphDuration = Math.max(0, Math.min(5000, Math.round(launcherMorphDuration)))
         applyMorphProfile(Config, o, "animationLauncherMorphProfile")
+        var allowedLauncherEntranceStyles = ["auto", "none", "fade", "slideLeft", "slideRight", "slideUp", "slideDown"]
+        if (o.launcherEntranceStyle !== undefined) {
+            var launcherEntranceStyle = String(o.launcherEntranceStyle)
+            if (allowedLauncherEntranceStyles.indexOf(launcherEntranceStyle) >= 0)
+                Config.launcherEntranceStyle = launcherEntranceStyle
+        }
+        var launcherEntranceDuration = Number(o.animationLauncherEntranceDuration)
+        if (o.animationLauncherEntranceDuration !== undefined && isFinite(launcherEntranceDuration))
+            Config.animationLauncherEntranceDuration = Math.max(0, Math.min(5000, Math.round(launcherEntranceDuration)))
+        applyMorphProfile(Config, o, "animationLauncherEntranceProfile")
         var animationNumberFields = [
             ["animationTimerOptionsDuration", 0, 5000],
             ["animationNetworkVisibilityDuration", 0, 5000],

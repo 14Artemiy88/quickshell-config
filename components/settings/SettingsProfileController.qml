@@ -13,9 +13,16 @@ Item {
 
     readonly property string activeProfileName: settings && settings.activeProfile
         ? String(settings.activeProfile) : ""
+    // QML action bindings read these monotonic tokens directly so changes to
+    // the sparse profile cache and the profile list invalidate their state.
+    readonly property int resetStateRevision: settings
+        ? Number(settings.resetOverridesRevision || 0) : 0
+    readonly property int profileStateRevision: settings
+        ? Number(settings.profilesRevision || 0) : 0
     readonly property bool hasActiveProfile: {
+        var revision = root.profileStateRevision
         var name = root.activeProfileName
-        return name.length > 0 && settings && settings.profiles
+        return revision >= 0 && name.length > 0 && settings && settings.profiles
             && Object.prototype.hasOwnProperty.call(settings.profiles, name)
     }
 
@@ -49,14 +56,18 @@ Item {
     }
 
     function canSaveScope(scope, argument) {
+        // Save and Reset availability use the same canonical scope-path catalog.
+        // The selected operation differs, but ownership/dirty-state does not.
+        var revision = root.resetStateRevision
         var key = String(scope || "")
-        return root.hasActiveProfile && key.length > 0
-            && settings.hasResetChanges(key, argument)
+        return revision >= 0 && root.hasActiveProfile && key.length > 0
+            && settings.hasSaveChanges(key, argument)
     }
 
     function canResetScope(scope, argument) {
+        var revision = root.resetStateRevision
         var key = String(scope || "")
-        return root.hasActiveProfile && key.length > 0
+        return revision >= 0 && root.hasActiveProfile && key.length > 0
             && settings.hasResetChanges(key, argument)
     }
 

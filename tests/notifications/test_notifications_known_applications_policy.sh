@@ -12,7 +12,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 # Keep discovery rooted in actual Quickshell notification events.
 grep -Fq 'root.recordNotificationSender(notification)' "$NOTIFICATIONS" || fail 'incoming NotificationServer events must populate the sender catalog'
 grep -Fq 'Config.notificationsSeenSenders || []' "$SETTINGS" || fail 'DND UI must consume the runtime-observed catalog'
-grep -Fq 'property var notificationsSeenSenders: []' "$CONFIG" || fail 'sender catalog must start empty on process startup'
+grep -Fq 'property var notificationsSeenSenders: SettingsDefaults.value("notificationsSeenSenders")' "$CONFIG" || fail 'sender catalog must start empty on process startup'
 ! grep -Fq 'notificationsSeenSenders' "$PERSISTENCE" || fail 'sender catalog must remain runtime-only'
 
 # KDE historical data was assessed but intentionally not made a hard dependency.

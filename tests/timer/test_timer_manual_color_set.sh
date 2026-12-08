@@ -7,12 +7,15 @@ export HOME="$TMP_ROOT/home" XDG_CONFIG_HOME="$HOME/config" XDG_DATA_HOME="$HOME
 mkdir -p "$HOME" "$XDG_RUNTIME_DIR/timer"
 TIMER_DIR="$XDG_RUNTIME_DIR/timer"
 file="$TIMER_DIR/manual"
-printf '5 1234567890 0 aabbcc 0 preserve fields\n' > "$file"
+read -r uptime _ < /proc/uptime
+now="${uptime%%.*}"
+end=$((now + 3600))
+printf '5 %s 0 aabbcc 0 preserve fields\n' "$end" > "$file"
 printf '77\n' > "$TIMER_DIR/.elapsed-manual"
 
 "$ROOT/scripts/timer" set_color "$file" '#12aBcD'
-read -r total end ding color paused comment < "$file"
-[[ "$total" == 5 && "$end" == 1234567890 && "$ding" == 0 && "$paused" == 0 && "$comment" == 'preserve fields' ]] || { echo 'manual color edit changed unrelated timer fields' >&2; exit 1; }
+read -r total actual_end ding color paused comment < "$file"
+[[ "$total" == 5 && "$actual_end" == "$end" && "$ding" == 0 && "$paused" == 0 && "$comment" == 'preserve fields' ]] || { echo 'manual color edit changed unrelated timer fields' >&2; exit 1; }
 [[ "$color" == '12abcd' ]] || { echo "manual color not normalized: $color" >&2; exit 1; }
 [[ "$(cat "$TIMER_DIR/.elapsed-manual")" == 77 ]] || { echo 'manual color edit changed cumulative elapsed sidecar' >&2; exit 1; }
 cp "$file" "$TMP_ROOT/before-invalid"

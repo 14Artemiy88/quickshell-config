@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import "../../.."
 import "../primitives"
+import "../groups"
 import "../../primitives"
 
 Column {
@@ -300,11 +301,255 @@ settingsSearchSubTabIndex: 0
     }
 
     SettingsGroup {
+        visible: host && host.currentPageId === "timers" && host.currentPageSubTabIndex === 1
+        settingsSearchSubTabIndex: 1
+        width: parent.width
+        showFrame: true
+        settings: root.settings
+        heading: "Оповещение об окончании"
+        changeKeys: ({ keys: ["timerFinishedNotificationMode"] })
+        padding: 8
+        contentSpacing: 6
+
+        SettingsRow {
+            width: parent.width
+            height: 30
+            label: "Способ оповещения"
+            labelWidth: 210
+            SettingsComboBox {
+                id: timerFinishedNotificationModeBox
+                width: 250
+                height: 30
+                model: ["Всплывающее окно", "Системное уведомление", "Оба варианта"]
+                currentIndex: ["popup", "system", "both"].indexOf(Config.timerFinishedNotificationMode)
+                settingsSearchId: "timers.finished.notification-mode"
+                settingsSearchLabel: "Способ оповещения об окончании таймера"
+                settingsSearchKeywords: "таймер завершение окончание системное уведомление notify popup всплывающее окно"
+                contentItem: Text {
+                    text: parent.currentText
+                    color: Config.text
+                    font.family: Config.settingsFontFamily
+                    font.pixelSize: Config.settingsUiSize(11)
+                    verticalAlignment: Text.AlignVCenter
+                    leftPadding: 8
+                    elide: Text.ElideRight
+                }
+                onItemChosen: function(index) {
+                    Config.timerFinishedNotificationMode = ["popup", "system", "both"][index] || "popup"
+                    root.settings.save()
+                }
+                Connections {
+                    target: Config
+                    function onTimerFinishedNotificationModeChanged() {
+                        timerFinishedNotificationModeBox.currentIndex = ["popup", "system", "both"].indexOf(Config.timerFinishedNotificationMode)
+                    }
+                }
+            }
+        }
+
+        SettingsDescription {
+            width: parent.width
+            text: "Для системного режима должен быть включён модуль «Уведомления». Оповещение проходит через org.freedesktop.Notifications и использует его DND и историю. Новый режим применяется к следующим завершениям; уже показанные и ожидающие в очереди окна не меняются."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(10)
+            wrapMode: Text.WordWrap
+        }
+    }
+
+    SettingsGroup {
+        visible: host && host.currentPageId === "timers" && host.currentPageSubTabIndex === 1
+        settingsSearchSubTabIndex: 1
+        width: parent.width
+        showFrame: true
+        settings: root.settings
+        heading: "Оставшееся время в уведомлении"
+        changeKeys: ({ keys: ["timerRemainingNotificationEnabled", "timerRemainingIndicatorStyle", "timerRemainingIndicatorColor", "timerRemainingIndicatorDirection", "timerRemainingBackgroundMode", "timerRemainingBackgroundDirection", "timerRemainingNotificationCompact"] })
+        padding: 8
+        contentSpacing: 6
+
+        SettingsCheckBox {
+            id: timerRemainingNotificationEnabledCheck
+            width: parent.width
+            height: 30
+            text: "Показывать оставшееся время в системном уведомлении"
+            settingsSearchId: "timers-remaining-notification-visible"
+            settingsSearchLabel: "Системное уведомление с оставшимся временем таймера"
+            settingsSearchKeywords: "таймер уведомление системное оставшееся время countdown progress"
+            settingsSearchSubTabIndex: 1
+            checked: Config.timerRemainingNotificationEnabled
+            onToggled: { Config.timerRemainingNotificationEnabled = checked; root.settings.save() }
+            Connections {
+                target: Config
+                function onTimerRemainingNotificationEnabledChanged() {
+                    timerRemainingNotificationEnabledCheck.checked = Config.timerRemainingNotificationEnabled
+                }
+            }
+        }
+
+        SettingsCheckBox {
+            id: timerRemainingNotificationCompactCheck
+            width: parent.width
+            height: 30
+            text: "Компактный вид уведомлений таймера"
+            settingsSearchId: "timers-remaining-notification-compact"
+            settingsSearchSubTabIndex: 1
+            settingsSearchLabel: "Компактный вид системных уведомлений таймера"
+            settingsSearchKeywords: "таймер уведомления компактный маленький размер отступы"
+            checked: Config.timerRemainingNotificationCompact
+            onToggled: { Config.timerRemainingNotificationCompact = checked; root.settings.save() }
+            Connections {
+                target: Config
+                function onTimerRemainingNotificationCompactChanged() {
+                    timerRemainingNotificationCompactCheck.checked = Config.timerRemainingNotificationCompact
+                }
+            }
+        }
+
+        SettingsRow {
+            width: parent.width
+            height: 30
+            spacing: 8
+            label: "Вид индикатора"
+            labelWidth: 210
+            SettingsComboBox {
+                id: timerRemainingNotificationStyleBox
+                width: 150
+                height: 30
+                model: ["Полоса", "Рамка", "Фон"]
+                currentIndex: ["bar", "border", "background"].indexOf(Config.timerRemainingIndicatorStyle)
+                settingsSearchId: "timers-remaining-notification-style"
+                settingsSearchSubTabIndex: 1
+                settingsSearchLabel: "Вид индикатора оставшегося времени таймера"
+                settingsSearchKeywords: "таймер уведомление полоса рамка фон progress border background"
+                onItemChosen: function(index) {
+                    Config.timerRemainingIndicatorStyle = ["bar", "border", "background"][index] || "bar"
+                    root.settings.save()
+                }
+                Connections {
+                    target: Config
+                    function onTimerRemainingIndicatorStyleChanged() {
+                        var styleIndex = ["bar", "border", "background"].indexOf(Config.timerRemainingIndicatorStyle)
+                        if (timerRemainingNotificationStyleBox.currentIndex !== styleIndex)
+                            timerRemainingNotificationStyleBox.currentIndex = styleIndex
+                    }
+                }
+            }
+        }
+
+        SettingsRow {
+            visible: Config.timerRemainingIndicatorStyle === "border"
+            width: parent.width
+            height: 30
+            spacing: 8
+            label: "Направление рамки"
+            labelWidth: 210
+            SettingsComboBox {
+                width: 190
+                height: 30
+                model: ["По часовой стрелке", "Против часовой стрелки"]
+                currentIndex: Config.timerRemainingIndicatorDirection === "counterclockwise" ? 1 : 0
+                settingsSearchId: "timers-remaining-notification-direction"
+                settingsSearchSubTabIndex: 1
+                settingsSearchLabel: "Направление рамки таймера"
+                onItemChosen: function(index) {
+                    Config.timerRemainingIndicatorDirection = index === 1 ? "counterclockwise" : "clockwise"
+                    root.settings.save()
+                }
+            }
+        }
+
+        SettingsRow {
+            visible: Config.timerRemainingIndicatorStyle === "background"
+            width: parent.width
+            height: 30
+            spacing: 8
+            label: "Вид фона"
+            labelWidth: 210
+            SettingsComboBox {
+                id: timerRemainingBackgroundModeBox
+                width: 190
+                height: 30
+                model: ["Уменьшение", "Затухание"]
+                currentIndex: Config.timerRemainingBackgroundMode === "fade" ? 1 : 0
+                settingsSearchId: "timers-remaining-background-mode"
+                settingsSearchSubTabIndex: 1
+                settingsSearchLabel: "Способ изменения фонового индикатора таймера"
+                settingsSearchKeywords: "таймер фон уменьшение заливка затухание прозрачность как OSD"
+                onItemChosen: function(index) {
+                    Config.timerRemainingBackgroundMode = index === 1 ? "fade" : "shrink"
+                    root.settings.save()
+                }
+                Connections {
+                    target: Config
+                    function onTimerRemainingBackgroundModeChanged() {
+                        timerRemainingBackgroundModeBox.currentIndex = Config.timerRemainingBackgroundMode === "fade" ? 1 : 0
+                    }
+                }
+            }
+        }
+
+        SettingsRow {
+            visible: Config.timerRemainingIndicatorStyle === "background" && Config.timerRemainingBackgroundMode === "shrink"
+            width: parent.width
+            height: 30
+            spacing: 8
+            label: "Направление фона"
+            labelWidth: 210
+            SettingsComboBox {
+                id: timerRemainingBackgroundDirectionBox
+                width: 190
+                height: 30
+                model: ["Слева направо", "Справа налево", "Сверху вниз", "Снизу вверх"]
+                currentIndex: ["left-to-right", "right-to-left", "top-to-bottom", "bottom-to-top"].indexOf(Config.timerRemainingBackgroundDirection)
+                settingsSearchId: "timers-remaining-background-direction"
+                settingsSearchSubTabIndex: 1
+                settingsSearchLabel: "Направление уменьшения фонового индикатора таймера"
+                settingsSearchKeywords: "таймер фон направление слева справа сверху снизу"
+                onItemChosen: function(index) {
+                    Config.timerRemainingBackgroundDirection = ["left-to-right", "right-to-left", "top-to-bottom", "bottom-to-top"][index] || "left-to-right"
+                    root.settings.save()
+                }
+                Connections {
+                    target: Config
+                    function onTimerRemainingBackgroundDirectionChanged() {
+                        timerRemainingBackgroundDirectionBox.currentIndex = ["left-to-right", "right-to-left", "top-to-bottom", "bottom-to-top"].indexOf(Config.timerRemainingBackgroundDirection)
+                    }
+                }
+            }
+        }
+
+        SettingsColorField {
+            width: parent.width
+            label: "Цвет индикатора"
+            value: String(Config.timerRemainingIndicatorColor || Config.accent)
+            allowAlpha: false
+            allowTransparent: false
+            labelWidth: 210
+            fieldWidth: 120
+            settingsSearchId: "timers-remaining-notification-color"
+            settingsSearchSubTabIndex: 1
+            settingsSearchLabel: "Цвет индикатора оставшегося времени таймера"
+            settingsSearchKeywords: "таймер уведомление цвет акцент полоска рамка"
+            onValueEdited: value => { Config.timerRemainingIndicatorColor = value; root.settings.save() }
+        }
+
+        SettingsDescription {
+            width: parent.width
+            text: "Для каждого активного таймера создаётся отдельное системное уведомление со своим индикатором и временем. При завершении или удалении таймера его уведомление закрывается. Не зависит от включения виджета «Уведомления»."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(10)
+            wrapMode: Text.WordWrap
+        }
+    }
+
+    SettingsGroup {
                 visible: host && host.currentPageId === "timers" && host.currentPageSubTabIndex === 1
 settingsSearchSubTabIndex: 1
         width: parent.width
         showFrame: true
-        changeKeys: ({ keys: ["timerFinishedBackgroundColor", "timerFinishedBackgroundUsesTimerColor", "timerFinishedBorderUsesTimerColor", "timerFinishedImageEnabled", "timerFinishedImageMargin", "timerFinishedImagePath", "timerFinishedImageWidth", "timerFinishedTitleAlignment", "timerFinishedTitleColor", "timerFinishedTitleFont", "timerFinishedTitleFontSize", "timerFinishedTitleUsesTimerColor"] })
+        changeKeys: ({ keys: ["timerFinishedBackgroundColor", "timerFinishedBackgroundUsesTimerColor", "timerFinishedBorderUsesTimerColor", "timerFinishedImageEnabled", "timerFinishedImageMargin", "timerFinishedImagePath", "timerFinishedImageWidth", "timerFinishedTitleAlignment", "timerFinishedTitleColor", "timerFinishedTitleTextColor", "timerFinishedTitleTextX", "timerFinishedTitleTextY", "timerFinishedTitleFont", "timerFinishedTitleFontSize", "timerFinishedTitleUsesTimerColor"] })
         padding: 8
         contentSpacing: 6
 
@@ -431,99 +676,29 @@ settingsSearchSubTabIndex: 1
                 }
             }
 
-            SettingsRow {
-                label: "Цвет заголовка"
-                labelWidth: 210
-
-                width: parent.width; height: 30; spacing: 8
-                SettingsComboBox {
-                    id: timerFinishedTitleColorModeBox
-                    width: 250; height: 30
-                    model: ["Цвет таймера", "Свой цвет"]
-                    currentIndex: Config.timerFinishedTitleUsesTimerColor ? 0 : 1
-                    contentItem: Text { text: parent.currentText; color: Config.text; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(11); verticalAlignment: Text.AlignVCenter; leftPadding: 8; elide: Text.ElideRight }
-                    onItemChosen: function(index) { Config.timerFinishedTitleUsesTimerColor = index === 0; root.settings.save() }
-                    Connections { target: Config; function onTimerFinishedTitleUsesTimerColorChanged() { timerFinishedTitleColorModeBox.currentIndex = Config.timerFinishedTitleUsesTimerColor ? 0 : 1 } }
-                }
-            }
-
-            MorphGeometry {
-                id: timerFinishedTitleColorMorph
+            SettingsTextGroup {
                 width: parent.width
-                enabled: !Config.timerFinishedTitleUsesTimerColor
-                clip: true
-                visible: !Config.timerFinishedTitleUsesTimerColor || normalizedProgress > 0.001
-                fromGeometry: Qt.rect(0, 0, parent.width, 0)
-                toGeometry: Qt.rect(0, 0, parent.width, 30)
-                progress: !Config.timerFinishedTitleUsesTimerColor ? 1 : 0
-                animationDuration: Config.animationDuration(180, "appearance")
-                animationEasing: Config.animationEasingType("ease-out", !Config.timerFinishedTitleUsesTimerColor ? "enter" : "exit")
+                settings: root.settings
+                heading: "Оформление текста заголовка"
+                changeKeys: ({ keys: ["timerFinishedTitleFont", "timerFinishedTitleFontSize", "timerFinishedTitleTextColor", "timerFinishedTitleTextX", "timerFinishedTitleTextY"] })
 
-                SettingsRow {
-                label: "Свой цвет заголовка"
-                labelWidth: 210
-
-                    width: parent.width; height: 30; spacing: 8
-                    SettingsColorField {
-                        id: timerFinishedTitleColorField
-                        width: 140
-                        height: 30
-                        value: Config.timerFinishedTitleColor
-                        targetObject: Config
-                        targetProperty: "timerFinishedTitleColor"
-                        settingsObject: root.settings
-                        saveOnEdit: true
-                        allowAlpha: true
-                        allowTransparent: true
-                        compact: true
-                        fieldWidth: 108
-                        swatchSize: 24
-                    }
-                }
-            }
-
-            SettingsRow {
-                label: "Размер заголовка"
-                labelWidth: 210
-
-                width: parent.width; height: 30; spacing: 8
-                SettingsNumberField {
-            id: timerFinishedTitleFontSizeField
-            width: 100
-            height: 30
-            value: Config.timerFinishedTitleFontSize
-            minimum: 8
-            maximum: 72
-            step: 1
-            wheelStep: 1
-            decimals: 0
-            compact: true
-            fieldWidth: 100
-            fieldFontSize: 11
-            inputMethodHints: Qt.ImhDigitsOnly
-            targetObject: Config
-            targetProperty: "timerFinishedTitleFontSize"
-            settingsObject: root.settings
-            saveOnEdit: true
-        }
-            }
-
-            SettingsRow {
-                label: "Шрифт заголовка"
-                labelWidth: 210
-
-                width: parent.width; height: 30; spacing: 8
-                SettingsFontField {
-                    width: 288
-                    height: 30
-                    compact: true
-                    fieldWidth: 250
-                    fieldFontSize: 11
-                    value: Config.timerFinishedTitleFont
+                SettingsTextStyleEditor {
+                    width: parent.width
                     targetObject: Config
-                    targetProperty: "timerFinishedTitleFont"
                     settingsObject: root.settings
-                    saveOnEdit: true
+                    sectionLabel: "Заголовок"
+                    fontFamilyProperty: "timerFinishedTitleFont"
+                    fontSizeProperty: "timerFinishedTitleFontSize"
+                    colorProperty: "timerFinishedTitleTextColor"
+                    offsetXProperty: "timerFinishedTitleTextX"
+                    offsetYProperty: "timerFinishedTitleTextY"
+                    colorFallback: Config.text
+                    fontSizeMinimum: 8
+                    fontSizeMaximum: 72
+                    colorAllowAlpha: true
+                    searchPrefix: "timer-finished-title-text"
+                    searchKeywords: "таймер завершение заголовок надпись finished title"
+                    showColumnHeaders: true
                 }
             }
 
@@ -632,7 +807,7 @@ settingsSearchSubTabIndex: 2
         width: parent.width
         showFrame: true
         heading: "Иконки таймера и будильника"
-        changeKeys: ({ keys: ["timerAlarmIcon", "timerAlarmIconEnabled", "timerIcon", "timerIconEnabled"] })
+        changeKeys: ({ keys: ["timerAlarmIcon", "timerAlarmIconEnabled", "timerAlarmIconSize", "timerAlarmIconX", "timerAlarmIconY", "timerAlarmIconColor", "timerIcon", "timerIconEnabled", "timerIconSize", "timerIconX", "timerIconY", "timerIconColor"] })
         padding: 8
         contentSpacing: 6
 
@@ -646,11 +821,13 @@ settingsSearchSubTabIndex: 2
                     height: 18
                     spacing: 6
                     Item { width: 110; height: 18 }
-                    Text { width: 30; text: "Вкл."; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
                     Text { width: 58; text: "Иконка"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
                     Text { width: 58; text: "Размер"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+                    Text { width: 104; text: "Цвет"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
                     Text { width: 58; text: "X"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
                     Text { width: 58; text: "Y"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+                    Text { width: 30; text: "Вкл."; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+                    Item { width: 26; height: 18 }
                 }
 
                 Repeater {
@@ -664,127 +841,31 @@ settingsSearchSubTabIndex: 2
                         height: 30
                         spacing: 6
 
-                        Text {
-                            width: 110
-                            height: 30
-                            text: modelData === "alarm" ? "Будильник" : "Таймер"
-                            color: Config.text
-                            font.family: Config.settingsFontFamily
-                            font.pixelSize: Config.settingsUiSize(11)
-                            verticalAlignment: Text.AlignVCenter
-                            elide: Text.ElideRight
-                        }
-
-                        SettingsCheckBox {
-                            width: 30
-                            height: 30
-                            indicatorOnly: true
-                            settingsSearchId: "timers.icon." + String(modelData) + ".enabled"
-                            settingsSearchLabel: (modelData === "timer" ? "Таймер" : "Будильник") + " — показывать иконку"
-                            settingsSearchKeywords: "таймер будильник иконка включить выключить"
-                            checked: modelData === "timer" ? Config.timerIconEnabled : Config.timerAlarmIconEnabled
-                            onToggled: {
-                                if (modelData === "timer") Config.timerIconEnabled = checked
-                                else Config.timerAlarmIconEnabled = checked
-                                root.settings.save()
-                            }
-                        }
-
-                        SettingsTextField {
-                            id: timerIconValueField
-                            width: 58
-                            height: 30
-                            settingsSearchId: "timers.icon." + String(modelData) + ".glyph"
-                            settingsSearchLabel: "Символ иконки " + (modelData === "timer" ? "таймера" : "будильника")
-                            settingsSearchKeywords: "таймер будильник иконка символ glyph"
-                            text: modelData === "timer" ? Config.timerIcon : Config.timerAlarmIcon
-                            color: Config.text
-                            font.family: Config.settingsFontFamily
-                            font.pixelSize: Config.settingsUiSize(12)
-                            horizontalAlignment: Text.AlignHCenter
-                            activeFocusOnTab: true
-                            background: Rectangle {
-                                color: "transparent"
-                                border.color: (timerIconValueField.activeFocus || timerIconValueField.pointerHovered) ? Config.accent : Config.baseColor
-                                border.width: (Config.inputBordersEnabled || timerIconValueField.activeFocus) ? 1 : 0
-                                radius: Config.scaledCornerRadius(Config.settingsUiSize(4))
-                            }
-                            onEditingFinished: {
-                                if (modelData === "timer") Config.timerIcon = text
-                                else Config.timerAlarmIcon = text
-                                root.settings.save()
-                            }
-                            Connections {
-                                target: Config
-                                function onTimerIconChanged() {
-                                    if (modelData === "timer") timerIconValueField.text = Config.timerIcon
-                                }
-                                function onTimerAlarmIconChanged() {
-                                    if (modelData === "alarm") timerIconValueField.text = Config.timerAlarmIcon
-                                }
-                            }
-                        }
-
-                        SettingsNumberField {
-                            width: 58
-                            height: 30
-                            settingsSearchId: "timers.icon." + String(modelData) + ".size"
-                            settingsSearchLabel: "Размер иконки " + (modelData === "timer" ? "таймера" : "будильника")
-                            settingsSearchKeywords: "таймер будильник иконка размер"
-                            value: modelData === "timer" ? Config.timerIconSize : Config.timerAlarmIconSize
-                            minimum: 8
-                            maximum: 64
-                            step: 1
-                            wheelStep: 1
-                            decimals: 0
-                            compact: true
-                            fieldWidth: 58
-                            fieldFontSize: 11
-                            inputMethodHints: Qt.ImhDigitsOnly
+                        SettingsIconStyleEditor {
+                            width: parent.width - 32
+                            sectionLabel: modelData === "alarm" ? "Будильник" : "Таймер"
+                            iconProperty: modelData === "timer" ? "timerIcon" : "timerAlarmIcon"
+                            sizeProperty: modelData === "timer" ? "timerIconSize" : "timerAlarmIconSize"
+                            colorProperty: modelData === "timer" ? "timerIconColor" : "timerAlarmIconColor"
+                            offsetXProperty: modelData === "timer" ? "timerIconX" : "timerAlarmIconX"
+                            offsetYProperty: modelData === "timer" ? "timerIconY" : "timerAlarmIconY"
+                            enabledProperty: modelData === "timer" ? "timerIconEnabled" : "timerAlarmIconEnabled"
+                            iconFallback: modelData === "timer" ? "󰁫" : "󰀠"
                             targetObject: Config
-                            targetProperty: modelData === "timer" ? "timerIconSize" : "timerAlarmIconSize"
                             settingsObject: root.settings
-                            saveOnEdit: true
+                            labelWidth: 110
+                            enabledWidth: 30
+                            iconWidth: 58
+                            sizeWidth: 58
+                            offsetWidth: 58
+                            colorFallback: Config.text
+                            sizeMinimum: 8
+                            sizeMaximum: 64
+                            offsetMinimum: -100
+                            offsetMaximum: 100
+                            searchPrefix: "timers.icon." + String(modelData)
+                            searchKeywords: "таймер будильник иконка символ glyph размер цвет положение"
                         }
-
-                        SettingsNumberField {
-                            width: 58
-                            height: 30
-                            value: modelData === "timer" ? Config.timerIconX : Config.timerAlarmIconX
-                            minimum: -100
-                            maximum: 100
-                            step: 1
-                            wheelStep: 1
-                            decimals: 0
-                            compact: true
-                            fieldWidth: 58
-                            fieldFontSize: 11
-                            inputMethodHints: Qt.ImhFormattedNumbersOnly
-                            targetObject: Config
-                            targetProperty: modelData === "timer" ? "timerIconX" : "timerAlarmIconX"
-                            settingsObject: root.settings
-                            saveOnEdit: true
-                        }
-
-                        SettingsNumberField {
-                            width: 58
-                            height: 30
-                            value: modelData === "timer" ? Config.timerIconY : Config.timerAlarmIconY
-                            minimum: -100
-                            maximum: 100
-                            step: 1
-                            wheelStep: 1
-                            decimals: 0
-                            compact: true
-                            fieldWidth: 58
-                            fieldFontSize: 11
-                            inputMethodHints: Qt.ImhFormattedNumbersOnly
-                            targetObject: Config
-                            targetProperty: modelData === "timer" ? "timerIconY" : "timerAlarmIconY"
-                            settingsObject: root.settings
-                            saveOnEdit: true
-                        }
-
                         DragReorderHandle {
                             width: 26
                             height: 26
@@ -801,49 +882,47 @@ settingsSearchSubTabIndex: 2
             }
     }
 
-    SettingsGroup {
-                visible: host && host.currentPageId === "timers" && host.currentPageSubTabIndex === 3
-settingsSearchSubTabIndex: 3
+    SettingsTextGroup {
+        visible: host && host.currentPageId === "timers" && host.currentPageSubTabIndex === 3
+        settingsSearchSubTabIndex: 3
         width: parent.width
-        showFrame: true
-        heading: "Отображение времени"
-        changeKeys: ({ keys: ["timerElapsedFont", "timerElapsedFontSize"] })
-        padding: 8
-        contentSpacing: 6
+        settings: root.settings
+        heading: "Оформление текста таймеров"
+        changeKeys: ({ keys: ["timerElapsedFont", "timerElapsedFontSize", "timerElapsedColor", "timerElapsedX", "timerElapsedY", "timerCommentFont", "timerCommentFontSize", "timerCommentColor", "timerCommentX", "timerCommentY"] })
 
-        SettingsRow {
-            label: "Шрифт времени таймера"
-            labelWidth: 210
+        SettingsTextStyleEditor {
             width: parent.width
-            height: 30
-            SettingsFontField {
-                compact: true
-                fieldWidth: 180
-                value: Config.timerElapsedFont
-                targetObject: Config
-                targetProperty: "timerElapsedFont"
-                settingsObject: root.settings
-                saveOnEdit: true
-            }
+            targetObject: Config
+            settingsObject: root.settings
+            sectionLabel: "Отсчёт"
+            fontFamilyProperty: "timerElapsedFont"
+            fontSizeProperty: "timerElapsedFontSize"
+            colorProperty: "timerElapsedColor"
+            offsetXProperty: "timerElapsedX"
+            offsetYProperty: "timerElapsedY"
+            colorFallback: Config.text
+            fontSizeMinimum: 8
+            fontSizeMaximum: 60
+            searchPrefix: "timer-elapsed-text"
+            searchKeywords: "таймер время отсчёт countdown"
+            showColumnHeaders: true
         }
-
-        SettingsRow {
-            label: "Размер времени таймера"
-            labelWidth: 210
+        SettingsTextStyleEditor {
             width: parent.width
-            height: 30
-            SettingsNumberField {
-                compact: true
-                fieldWidth: 100
-                value: Config.timerElapsedFontSize
-                minimum: 8
-                maximum: 60
-                step: 1
-                targetObject: Config
-                targetProperty: "timerElapsedFontSize"
-                settingsObject: root.settings
-                saveOnEdit: true
-            }
+            targetObject: Config
+            settingsObject: root.settings
+            sectionLabel: "Комментарий"
+            fontFamilyProperty: "timerCommentFont"
+            fontSizeProperty: "timerCommentFontSize"
+            colorProperty: "timerCommentColor"
+            offsetXProperty: "timerCommentX"
+            offsetYProperty: "timerCommentY"
+            colorFallback: Config.text
+            fontPlaceholderText: "Pixel LCD7"
+            fontSizeMinimum: 6
+            fontSizeMaximum: 48
+            searchPrefix: "timer-comment-text"
+            searchKeywords: "таймер комментарий подпись timer comment"
         }
     }
 
@@ -1292,10 +1371,13 @@ settingsSearchSubTabIndex: 5
             height: 18
             spacing: 6
             Item { width: 110; height: 18 }
-            Text { width: 30; text: "Вкл."; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
             Text { width: 58; text: "Иконка"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
             Text { width: 58; text: "Размер"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
-            Item { width: 44; height: 18 }
+            Text { width: 104; text: "Цвет"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+            Text { width: 58; text: "X"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+            Text { width: 58; text: "Y"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+            Text { width: 30; text: "Вкл."; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter }
+            Item { width: 26; height: 18 }
         }
 
         Repeater {
@@ -1310,81 +1392,27 @@ settingsSearchSubTabIndex: 5
                 spacing: 6
                 property string keyPrefix: root.timerOptionsActionIconPrefix(modelData)
 
-                Text {
-                    width: 110
-                    height: 30
-                    text: root.timerOptionsActionIconLabel(modelData)
-                    color: Config.text
-                    font.family: Config.settingsFontFamily
-                    font.pixelSize: Config.settingsUiSize(11)
-                    verticalAlignment: Text.AlignVCenter
-                    elide: Text.ElideRight
-                }
-
-                SettingsCheckBox {
-                    width: 30
-                    height: 30
-                    indicatorOnly: true
-                    settingsSearchId: "timers.options-icon." + String(modelData) + ".enabled"
-                    settingsSearchLabel: timerOptionsActionIconLabel(modelData) + " — показывать иконку"
-                    settingsSearchKeywords: "таймер параметры иконка включить выключить"
-                    checked: Config[timerOptionsActionIconRow.keyPrefix + "IconEnabled"]
-                    onToggled: {
-                        Config[timerOptionsActionIconRow.keyPrefix + "IconEnabled"] = checked
-                        root.settings.save()
-                    }
-                }
-
-                SettingsTextField {
-                    id: timerOptionsActionIconField
-                    width: 58
-                    height: 30
-                    settingsSearchId: "timers.options-icon." + String(modelData) + ".glyph"
-                    settingsSearchLabel: "Иконка действия «" + timerOptionsActionIconLabel(modelData) + "»"
-                    settingsSearchKeywords: "таймер параметры действие значок символ"
-                    text: Config[timerOptionsActionIconRow.keyPrefix + "Icon"]
-                    color: Config.text
-                    font.family: Config.settingsFontFamily
-                    font.pixelSize: Config.settingsUiSize(12)
-                    horizontalAlignment: Text.AlignHCenter
-                    activeFocusOnTab: true
-                    background: Rectangle {
-                        color: "transparent"
-                        border.color: (timerOptionsActionIconField.activeFocus || timerOptionsActionIconField.pointerHovered) ? Config.accent : Config.baseColor
-                        border.width: (Config.inputBordersEnabled || timerOptionsActionIconField.activeFocus) ? 1 : 0
-                        radius: Config.scaledCornerRadius(Config.settingsUiSize(4))
-                    }
-                    onEditingFinished: {
-                        Config[timerOptionsActionIconRow.keyPrefix + "Icon"] = text
-                        root.settings.save()
-                    }
-                    Connections {
-                        target: Config
-                        function onTimerOptionsCommentIconChanged() { if (modelData === "comment") timerOptionsActionIconField.text = Config.timerOptionsCommentIcon }
-                        function onTimerOptionsDurationIconChanged() { if (modelData === "duration") timerOptionsActionIconField.text = Config.timerOptionsDurationIcon }
-                        function onTimerOptionsRefreshIconChanged() { if (modelData === "refresh") timerOptionsActionIconField.text = Config.timerOptionsRefreshIcon }
-                        function onTimerOptionsPauseIconChanged() { if (modelData === "toggle_pause") timerOptionsActionIconField.text = Config.timerOptionsPauseIcon }
-                        function onTimerOptionsColorIconChanged() { if (modelData === "color") timerOptionsActionIconField.text = Config.timerOptionsColorIcon }
-                    }
-                }
-
-                SettingsNumberField {
-                    width: 58
-                    height: 30
-                    value: Config[timerOptionsActionIconRow.keyPrefix + "IconSize"]
-                    minimum: 8
-                    maximum: 40
-                    step: 1
-                    wheelStep: 1
-                    decimals: 0
-                    compact: true
-                    fieldWidth: 58
-                    fieldFontSize: 11
-                    inputMethodHints: Qt.ImhDigitsOnly
+                SettingsIconStyleEditor {
+                    width: parent.width - 32
+                    sectionLabel: root.timerOptionsActionIconLabel(modelData)
+                    iconProperty: timerOptionsActionIconRow.keyPrefix + "Icon"
+                    sizeProperty: timerOptionsActionIconRow.keyPrefix + "IconSize"
+                    colorProperty: timerOptionsActionIconRow.keyPrefix + "IconColor"
+                    offsetXProperty: timerOptionsActionIconRow.keyPrefix + "IconX"
+                    offsetYProperty: timerOptionsActionIconRow.keyPrefix + "IconY"
+                    enabledProperty: timerOptionsActionIconRow.keyPrefix + "IconEnabled"
+                    colorFallback: Config.text
                     targetObject: Config
-                    targetProperty: timerOptionsActionIconRow.keyPrefix + "IconSize"
                     settingsObject: root.settings
-                    saveOnEdit: true
+                    labelWidth: 110
+                    enabledWidth: 30
+                    iconWidth: 58
+                    sizeWidth: 58
+                    offsetWidth: 58
+                    sizeMinimum: 8
+                    sizeMaximum: 40
+                    searchPrefix: "timers.options-icon." + String(modelData)
+                    searchKeywords: "таймер параметры действие значок иконка glyph size размер цвет положение"
                 }
 
                 DragReorderHandle {

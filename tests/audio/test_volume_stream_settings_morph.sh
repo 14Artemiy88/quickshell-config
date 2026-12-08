@@ -15,11 +15,15 @@ done
 [ "$(grep -Fc 'Config.volumeShowStreams || normalizedProgress > 0.001' "$QML")" -ge 2 ] || fail "both rows must remain visible during their exit morph"
 [ "$(grep -Fc 'animationDuration: Config.animationDuration(180, "appearance")' "$QML")" -ge 2 ] || fail "shared animation duration missing"
 [ "$(grep -Fc 'animationEasing: Config.animationEasingType("ease-out", Config.volumeShowStreams ? "enter" : "exit")' "$QML")" -ge 2 ] || fail "shared enter/exit easing missing"
-for key in volumeStreamTrackOffsetY volumeStreamLabelFont volumeStreamLabelFontSize; do
+for key in volumeStreamTrackOffsetY; do
     grep -Fq "targetProperty: \"$key\"" "$QML" || fail "$key editor missing"
+done
+for fragment in 'fontFamilyProperty: "volumeStreamLabelFont"' 'fontSizeProperty: "volumeStreamLabelFontSize"' 'colorProperty: "volumeStreamLabelColor"' 'offsetXProperty: "volumeStreamLabelX"' 'offsetYProperty: "volumeStreamLabelY"'; do
+    grep -Fq "$fragment" "$QML" || fail "$fragment shared text editor binding missing"
 done
 grep -Fq 'Config.volumeShowStreams=checked; settings.save()' "$QML" || fail "stream visibility toggle save path changed"
 grep -Fq 'targetProperty: "volumeMainIconWidth"' "$QML" || fail "independent main icon width setting was removed"
 grep -Fq 'targetProperty: "volumeTrackRadius"' "$QML" || fail "independent track radius setting was removed"
-grep -Fq 'settingsSearchId: "volume-stream-font"' "$QML" || fail "stream font chooser missing from settings search"
+grep -Fq 'searchPrefix: "volume-stream-label"' "$QML" || fail "stream text editor missing from settings search"
+grep -Fq 'showColumnHeaders: true' "$QML" || fail "shared text column headers are missing"
 echo "Volume stream settings MorphGeometry integration: OK"

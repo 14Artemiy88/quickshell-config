@@ -2,6 +2,7 @@ import QtQuick
 import "primitives" as Primitives
 import ".."
 import "../js/volumes/VolumeLayout.js" as VolumeLayout
+import "../js/volumes/VolumePolling.js" as VolumePolling
 import Quickshell
 import Quickshell.Io
 
@@ -42,6 +43,17 @@ Primitives.ModuleFrame {
         Config.volumeMainIconWidth, Config.volumeMainTrackWidth
     )
     readonly property int effectiveMainTrackHeight: VolumeLayout.trackHeight(root.presentationMode, Config.volumeMainTrackHeight)
+    readonly property bool mainIconMuted: root.mainDragging
+        ? (root.mainMuted || root.mainDragValue <= 0)
+        : (root.mainMuted || root.mainDisplayedValue <= 0)
+    readonly property bool mainIconEnabled: root.mainIconMuted ? Config.volumeMutedIconEnabled : Config.volumeIconEnabled
+    readonly property int mainIconSize: root.mainIconMuted ? Config.volumeMutedIconSize : Config.volumeIconSize
+    readonly property color mainIconColor: {
+        var configured = String((root.mainIconMuted ? Config.volumeMutedIconColor : Config.volumeIconColor) || "").trim()
+        return configured.length > 0 ? configured : Config.text
+    }
+    readonly property int mainIconX: root.mainIconMuted ? Config.volumeMutedIconX : Config.volumeIconX
+    readonly property int mainIconY: root.mainIconMuted ? Config.volumeMutedIconY : Config.volumeIconY
     readonly property int effectiveStreamTrackHeight: VolumeLayout.trackHeight(root.presentationMode, Config.volumeStreamTrackHeight)
     readonly property int effectiveStreamRowHeight: VolumeLayout.streamRowHeight(
         root.presentationMode, Config.volumeStreamRowHeight, root.effectiveStreamTrackHeight
@@ -173,8 +185,9 @@ Primitives.ModuleFrame {
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
-                const parts = this.text.trim().split(/\s+/)
-                root.acceptBackendVolume(Number(parts[0]), parts.length > 1 ? Number(parts[1]) : undefined)
+                const backendUpdate = VolumePolling.parseBackendVolumeOutput(this.text)
+                if (backendUpdate !== null)
+                    root.acceptBackendVolume(backendUpdate.volume, backendUpdate.muted)
                 volumePoll.running = false
                 if (root.mainMuteRefreshPending && Settings.volumes) {
                     root.mainMuteRefreshPending = false
@@ -273,9 +286,11 @@ Primitives.ModuleFrame {
 
                 Text {
                     anchors.fill: parent
-                    text: root.mainDragging ? ((root.mainMuted || root.mainDragValue <= 0) ? Config.volumeMutedIcon : Config.volumeIcon) : ((root.mainMuted || root.mainDisplayedValue <= 0) ? Config.volumeMutedIcon : Config.volumeIcon)
-                    color: Config.text
-                    font.pixelSize: Config.uiFontSize(16) * root.presentationScale
+                    visible: root.mainIconEnabled
+                    text: root.mainIconMuted ? Config.volumeMutedIcon : Config.volumeIcon
+                    color: root.mainIconColor
+                    font.pixelSize: Config.uiFontSize(root.mainIconSize) * root.presentationScale
+                    transform: Translate { x: root.mainIconX; y: root.mainIconY }
                     verticalAlignment: Text.AlignVCenter
                 }
             }
@@ -412,11 +427,13 @@ Primitives.ModuleFrame {
                         onBackendValueChanged: root.reconcileStreamPending(modelData.num, backendValue)
                         Component.onCompleted: root.reconcileStreamPending(modelData.num, backendValue)
 
-                        Text {
+                        Primitives.StyledText {
+                       styleId: "volumeStreamLabelFont"
                             text: modelData.name
-                            color: Config.text
+                            color: String(Config.volumeStreamLabelColor || "").trim().length > 0 ? Config.volumeStreamLabelColor : Config.text
                             font.family: Config.resolveFontFamily(Config.volumeStreamLabelFont)
                             font.pixelSize: root.effectiveStreamLabelFontSize
+                            transform: Translate { x: Config.volumeStreamLabelX; y: Config.volumeStreamLabelY }
                             elide: Text.ElideRight
                             verticalAlignment: Text.AlignVCenter
                             width: parent.width

@@ -391,17 +391,17 @@ Item {
                             }
 
                             SettingsSaveButton {
-                                actionAvailable: host && host.profileController.canSaveScope(moduleRow.moduleName === "dashboard" ? "dashboardModule" : "module", moduleRow.moduleName)
-                                tooltip: "Сохранить настройки модуля: " + (settings.moduleLabels[moduleRow.moduleName] || moduleRow.moduleName)
-                                onClicked: host.profileController.saveScope(moduleRow.moduleName === "dashboard" ? "dashboardModule" : "module", moduleRow.moduleName)
+                                actionAvailable: host && host.profileController.canSaveScope("moduleRow", moduleRow.moduleName)
+                                tooltip: "Сохранить параметры строки: " + (settings.moduleLabels[moduleRow.moduleName] || moduleRow.moduleName)
+                                onClicked: host.profileController.saveScope("moduleRow", moduleRow.moduleName)
                             }
                             SettingsResetButton {
                                 width: 30
                                 height: 30
                                 enabled: host && host.profileController.hasActiveProfile
-                                actionAvailable: host.profileController.canResetScope(moduleRow.moduleName === "dashboard" ? "dashboardModule" : "module", moduleRow.moduleName)
-                                tooltip: "Сбросить настройки модуля"
-                                onClicked: moduleRow.moduleName === "dashboard" ? settings.resetDashboardModule() : settings.resetModule(moduleRow.moduleName)
+                                actionAvailable: host.profileController.canResetScope("moduleRow", moduleRow.moduleName)
+                                tooltip: "Сбросить параметры строки модуля"
+                                onClicked: settings.resetModuleRow(moduleRow.moduleName)
                             }
                         }
                     }
@@ -559,17 +559,17 @@ Item {
                         }
 
                         SettingsSaveButton {
-                            actionAvailable: host && host.profileController.canSaveScope("launcher")
-                            tooltip: "Сохранить настройки лаунчера"
-                            onClicked: host.profileController.saveScope("launcher")
+                            actionAvailable: host && host.profileController.canSaveScope("moduleRow", "launcher")
+                            tooltip: "Сохранить параметры строки Лаунчер"
+                            onClicked: host.profileController.saveScope("moduleRow", "launcher")
                         }
                         SettingsResetButton {
                             width: 30
                             height: 30
                             enabled: host && host.profileController.hasActiveProfile
-                            actionAvailable: host.profileController.canResetScope("launcher")
-                            tooltip: "Сбросить настройки лаунчера"
-                            onClicked: settings.resetLauncherSettings()
+                            actionAvailable: host.profileController.canResetScope("moduleRow", "launcher")
+                            tooltip: "Сбросить параметры строки лаунчера"
+                            onClicked: settings.resetModuleRow("launcher")
                         }
                     }
 

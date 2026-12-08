@@ -12,7 +12,7 @@ Primitives.ModuleFrame {
     moduleBackgroundColor: Config.calendarBackground
     width: 315
     height: 285
-    property date date: new Date()
+    property date date: CalendarNotes.now
     property int year: date.getFullYear()
     property int month: date.getMonth()
     property bool open: true
@@ -46,6 +46,9 @@ Primitives.ModuleFrame {
     readonly property int effectiveCalendarDayFontSize: Math.max(1, Math.round(Config.calendarDayFontSize * root.calendarPresentationScale))
     readonly property int effectiveCalendarDayY: Math.round(Config.calendarDayY * root.calendarPresentationScale)
     readonly property int effectiveCalendarWeekdayY: Math.round(Config.calendarWeekdayY * root.calendarPresentationScale)
+    readonly property int effectiveCalendarTitleX: Math.round(Config.calendarTitleX * root.calendarPresentationScale)
+    readonly property int effectiveCalendarWeekdayX: Math.round(Config.calendarWeekdayX * root.calendarPresentationScale)
+    readonly property int effectiveCalendarDayX: Math.round(Config.calendarDayX * root.calendarPresentationScale)
     readonly property int effectiveCalendarTitleY: Math.round(Config.calendarTitleY * root.calendarPresentationScale)
 
     Behavior on noteOverlayOpacityProgress {
@@ -116,7 +119,11 @@ Primitives.ModuleFrame {
     }
 
     function currentDateKey() {
-        const today = new Date()
+        // Derive the current day from the reactive host clock. A bare new Date()
+        // call inside this helper is invisible to QML binding dependency tracking,
+        // so day-sensitive colors and note markers could remain stale until another
+        // unrelated binding changed.
+        const today = root.date
         return String(today.getFullYear()) + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0")
     }
 
@@ -227,8 +234,9 @@ Primitives.ModuleFrame {
                     accessibleName: "Предыдущий месяц"
                     iconSize: Config.calendarPreviousSize
                     iconX: Config.calendarPreviousX
-                    iconY: Config.calendarArrowY
-                    baseColor: Config.text
+                    iconY: Config.calendarPreviousY
+                    baseColor: String(Config.calendarPreviousColor || "").trim().length > 0 ? Config.calendarPreviousColor : Config.text
+                    visible: Config.calendarPreviousEnabled
                     iconFontFamily: Config.font
                     hoverMode: "text"
                     hoverColor: Config.accent
@@ -236,12 +244,14 @@ Primitives.ModuleFrame {
                     onClicked: root.shiftMonth(-1)
                 }
 
-                Text {
+                Primitives.StyledText {
+                       styleId: "calendarTitleFont"
                     width: parent.width - 64
                     height: parent.height
                     y: root.effectiveCalendarTitleY
+                    transform: Translate { x: root.effectiveCalendarTitleX }
                     text: root.monthName(root.month) + " " + root.year
-                    color: Config.text
+                    color: String(Config.calendarTitleColor).trim().length > 0 ? Config.calendarTitleColor : Config.text
                     font.family: Config.calendarTitleFont
                     font.pixelSize: Config.uiFontSize(root.effectiveCalendarTitleFontSize)
                     horizontalAlignment: Text.AlignHCenter
@@ -255,8 +265,9 @@ Primitives.ModuleFrame {
                     accessibleName: "Следующий месяц"
                     iconSize: Config.calendarNextSize
                     iconX: Config.calendarNextX
-                    iconY: Config.calendarArrowY
-                    baseColor: Config.text
+                    iconY: Config.calendarNextY
+                    baseColor: String(Config.calendarNextColor || "").trim().length > 0 ? Config.calendarNextColor : Config.text
+                    visible: Config.calendarNextEnabled
                     iconFontFamily: Config.font
                     hoverMode: "text"
                     hoverColor: Config.accent
@@ -269,13 +280,15 @@ Primitives.ModuleFrame {
                 height: root.effectiveCalendarWeekdayHeight
                 Repeater {
                     model: root.names
-                    delegate: Text {
+                    delegate: Primitives.StyledText {
+                       styleId: "calendarWeekdayFont"
                         x: 0
                         width: parent.width / 7
                         height: parent.height
                         y: root.effectiveCalendarWeekdayY
+                        transform: Translate { x: root.effectiveCalendarWeekdayX }
                         text: modelData
-                        color: Config.textDim
+                        color: String(Config.calendarWeekdayColor).trim().length > 0 ? Config.calendarWeekdayColor : Config.textDim
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                         font.bold: true
@@ -307,9 +320,10 @@ Primitives.ModuleFrame {
                                 { dx: -0.45, dy: 0 }, { dx: 0.45, dy: 0 },
                                 { dx: 0, dy: -0.45 }, { dx: 0, dy: 0.45 }
                             ] : []
-                            delegate: Text {
+                            delegate: Primitives.StyledText {
+                       styleId: "calendarDayFont"
                                 required property var modelData
-                                x: modelData.dx
+                                x: root.effectiveCalendarDayX + modelData.dx
                                 y: root.effectiveCalendarDayY + modelData.dy
                                 width: dayCell.width
                                 height: dayCell.height
@@ -323,9 +337,10 @@ Primitives.ModuleFrame {
                             }
                         }
 
-                        Text {
+                        Primitives.StyledText {
+                       styleId: "calendarDayFont"
                             id: dayNumberText
-                            x: 0
+                            x: root.effectiveCalendarDayX
                             width: parent.width
                             height: parent.height
                             y: root.effectiveCalendarDayY
@@ -351,7 +366,7 @@ Primitives.ModuleFrame {
                             // whose glyphs can look visually cramped against a centered frame.
                             width: Math.max(8, noteDayMetrics.advanceWidth + 12)
                             height: root.effectiveCalendarDayFontSize + 6
-                            x: (parent.width - width) / 2 + 2
+                            x: (parent.width - width) / 2 + root.effectiveCalendarDayX + 2
                             y: root.effectiveCalendarDayY + (parent.height - root.effectiveCalendarDayFontSize) / 2 - 3
                             color: "transparent"
                             border.color: root.noteMarkerColor(parent.dateKey, Config.calendarNoteFrameColor)
@@ -365,35 +380,42 @@ Primitives.ModuleFrame {
                             property string markerPosition: Config.calendarNoteMarkerPosition
                             property string dateKey: parent.dateKey
                             property color markerColor: root.noteMarkerColor(dateKey, Config.accent)
+                            property real noteIconPixelSize: Math.max(6, Config.uiFontSize(Config.calendarNoteMarkerIconSize))
+                            property color noteIconColor: String(Config.calendarNoteMarkerIconColor || "").trim().length > 0
+                                ? Config.calendarNoteMarkerIconColor : markerColor
                             property real glyphWidth: Math.max(1, noteDayMetrics.advanceWidth)
-                            property real glyphLeft: (parent.width - glyphWidth) / 2
+                            property real glyphLeft: (parent.width - glyphWidth) / 2 + root.effectiveCalendarDayX
                             property real glyphRight: glyphLeft + glyphWidth
                             property real glyphTop: root.effectiveCalendarDayY + (parent.height - root.effectiveCalendarDayFontSize) / 2
                             property real glyphBottom: glyphTop + root.effectiveCalendarDayFontSize
                             property bool sideCenter: markerPosition === "leftCenter" || markerPosition === "rightCenter"
                             visible: parent.hasNote && markerStyle !== "frame"
-                            width: markerStyle === "note" ? 12
+                                && (markerStyle !== "note" || Config.calendarNoteMarkerIconEnabled)
+                            width: markerStyle === "note" ? noteIconPixelSize + 2
                                  : markerStyle === "ring" ? 7
                                  : markerStyle === "line" ? (sideCenter ? 2 : glyphWidth + 12)
                                  : 5
-                            height: markerStyle === "note" ? 12
+                            height: markerStyle === "note" ? noteIconPixelSize + 2
                                   : markerStyle === "ring" ? 7
                                   : markerStyle === "line" ? (sideCenter ? Math.max(8, root.effectiveCalendarDayFontSize - 2) : 2)
                                   : 5
                             x: {
-                                if (markerPosition === "leftCenter") return glyphLeft - width - 1
-                                if (markerPosition === "rightCenter") return glyphRight + 1
+                                var iconOffsetX = markerStyle === "note" ? Config.calendarNoteMarkerIconX : 0
+                                if (markerPosition === "leftCenter") return glyphLeft - width - 1 + iconOffsetX
+                                if (markerPosition === "rightCenter") return glyphRight + 1 + iconOffsetX
                                 if (markerPosition === "topLeft" || markerPosition === "bottomLeft")
-                                    return glyphLeft - (markerStyle === "line" ? 0 : width / 2)
+                                    return glyphLeft - (markerStyle === "line" ? 0 : width / 2) + iconOffsetX
                                 if (markerPosition === "topRight" || markerPosition === "bottomRight")
-                                    return glyphRight - (markerStyle === "line" ? width : width / 2)
+                                    return glyphRight - (markerStyle === "line" ? width : width / 2) + iconOffsetX
                                 // Match the frame's extra right-side breathing room for horizontal lines.
-                                return (parent.width - width) / 2 + (markerStyle === "line" && !sideCenter ? 2 : 0)
+                                return (parent.width - width) / 2 + root.effectiveCalendarDayX
+                                    + (markerStyle === "line" && !sideCenter ? 2 : 0) + iconOffsetX
                             }
                             y: {
-                                if (markerPosition.indexOf("top") === 0) return glyphTop - height - 1
-                                if (markerPosition.indexOf("bottom") === 0) return glyphBottom + 1
-                                return glyphTop + (root.effectiveCalendarDayFontSize - height) / 2
+                                var iconOffsetY = markerStyle === "note" ? Config.calendarNoteMarkerIconY : 0
+                                if (markerPosition.indexOf("top") === 0) return glyphTop - height - 1 + iconOffsetY
+                                if (markerPosition.indexOf("bottom") === 0) return glyphBottom + 1 + iconOffsetY
+                                return glyphTop + (root.effectiveCalendarDayFontSize - height) / 2 + iconOffsetY
                             }
 
                             Rectangle {
@@ -410,11 +432,11 @@ Primitives.ModuleFrame {
 
                             Text {
                                 anchors.fill: parent
-                                visible: noteMarker.markerStyle === "note"
-                                text: "✎"
-                                color: noteMarker.markerColor
+                                visible: noteMarker.markerStyle === "note" && Config.calendarNoteMarkerIconEnabled
+                                text: Config.calendarNoteMarkerIcon
+                                color: noteMarker.noteIconColor
                                 font.family: "Sans Serif"
-                                font.pixelSize: Config.uiFontSize(10)
+                                font.pixelSize: noteMarker.noteIconPixelSize
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
                             }

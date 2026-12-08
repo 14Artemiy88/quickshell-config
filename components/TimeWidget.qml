@@ -11,17 +11,16 @@ Primitives.ModuleFrame {
     readonly property real timePresentationScale: root.compactPresentation ? 0.86
         : root.widePresentation ? 1.04 : 1.0
     readonly property real datePresentationScale: root.compactPresentation ? 0.86 : 1.0
-    // The row's side margins and inter-column gap are accounted for once here.
-    // Keep the primary clock at its configured regular size; only the date
-    // text scales when its measured width cannot fit beside the time.
-    readonly property real availableContentWidth: Math.max(1, root.widthBudget - Config.clockPaddingX * 2 - Config.clockColumnSpacing)
+    // All placement is controlled by the individual text roles; the row has no
+    // configurable outer padding or inter-column spacing.
+    readonly property real availableContentWidth: Math.max(1, root.widthBudget)
     readonly property real effectiveCompactLayoutScale: {
         const required = configuredTimeMetrics.width + configuredDateMetrics.width
-        return Math.max(0.25, Math.min(1, (root.availableContentWidth - Config.clockDetailsRightPadding - 3) / Math.max(1, required)))
+        return Math.max(0.25, Math.min(1, (root.availableContentWidth - 2) / Math.max(1, required)))
     }
     readonly property real effectiveDateLayoutScale: {
         const dateWidth = Math.max(1, configuredDateMetrics.width)
-        const dateAvailable = root.availableContentWidth - Math.ceil(configuredTimeMetrics.width) - 2 - Config.clockDetailsRightPadding
+        const dateAvailable = root.availableContentWidth - Math.ceil(configuredTimeMetrics.width) - 2
         return Math.max(0.25, Math.min(1, dateAvailable / dateWidth))
     }
     readonly property real effectiveCompactScale: root.compactPresentation ? effectiveCompactLayoutScale : 1.0
@@ -51,30 +50,32 @@ Primitives.ModuleFrame {
 
     Row {
         anchors.fill: parent
-        anchors.leftMargin: Config.clockPaddingX
-        anchors.rightMargin: Config.clockPaddingX
-        anchors.topMargin: Config.clockPaddingY
-        anchors.bottomMargin: Config.clockPaddingY
-        spacing: Config.clockColumnSpacing
-        Text {
+        spacing: 0
+        Primitives.StyledText {
+                       styleId: "clockFont"
             id: timeText
             width: root.effectiveTimeWidth
             anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: Config.clockTimeOffsetY
+            transform: Translate {
+                x: Config.clockTimeOffsetX * root.timePresentationScale
+                y: Config.clockTimeOffsetY * root.timePresentationScale
+            }
             text: root.clock.time
             color: Config.clockTimeColor || Config.text
             font.family: Config.clockFont || Config.ledFont
             font.pixelSize: root.effectiveTimeFontSize
         }
         Column {
-            width: Math.max(0, parent.width - timeText.width - parent.spacing)
-            topPadding: 2
-            Text {
+            width: Math.max(0, parent.width - timeText.width)
+            Primitives.StyledText {
+                       styleId: "clockDateFont"
                 id: dateText
                 width: parent.width
                 horizontalAlignment: Text.AlignRight
-                topPadding: 3
-                rightPadding: Config.clockDetailsRightPadding
+                transform: Translate {
+                    x: Config.clockDateOffsetX * root.datePresentationScale
+                    y: Config.clockDateOffsetY * root.datePresentationScale
+                }
                 text: root.clock.dateText
                 color: Config.clockDateColor || Config.text
                 font.family: Config.clockDateFont || Config.clockFont || Config.ledFont
@@ -84,15 +85,19 @@ Primitives.ModuleFrame {
                     anchors.fill: parent
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     onClicked: mouse => {
-                        if (mouse.button === Qt.RightButton) root.settingsRequested()
+                        if (mouse.button === Qt.RightButton) root.settingsToggleRequested()
                         else root.calendarRequested()
                     }
                 }
             }
-            Text {
+            Primitives.StyledText {
+                       styleId: "clockWeekdayFont"
                 width: parent.width
                 horizontalAlignment: Text.AlignRight
-                rightPadding: Config.clockDetailsRightPadding
+                transform: Translate {
+                    x: Config.clockWeekdayOffsetX * root.datePresentationScale
+                    y: Config.clockWeekdayOffsetY * root.datePresentationScale
+                }
                 text: root.clock.weekday
                 color: Config.clockWeekdayColor || Config.text
                 font.family: Config.clockWeekdayFont || "Ubuntu"
@@ -103,5 +108,5 @@ Primitives.ModuleFrame {
     }
 
     signal calendarRequested()
-    signal settingsRequested()
+    signal settingsToggleRequested()
 }

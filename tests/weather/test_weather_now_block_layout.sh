@@ -31,12 +31,15 @@ for key in weatherLeftBlockAlignment weatherMiddleBlockAlignment weatherRightBlo
 done
 qsw_assert_contains "$APPLY" '["left", "center", "right"]' 'Horizontal alignment choices'
 qsw_assert_contains "$APPLY" '["left", "center", "off"]' 'Weather icon placement choices'
-for heading in 'Ширина блоков' 'Выравнивание блоков' 'Иконка текущей погоды' 'Описание погоды' 'Положение элементов'; do
+for heading in 'Ширина блоков' 'Выравнивание блоков' 'Иконка текущей погоды' 'Текст текущей погоды' 'Ширина описания' 'Базовая геометрия блоков'; do
     qsw_assert_contains "$SECTION" "heading: \"$heading\"" "Weather settings frame $heading"
 done
 for key in weatherTempColumnWidth weatherMiddleBlockWidth weatherWindColumnWidth weatherLeftBlockAlignment weatherMiddleBlockAlignment weatherRightBlockAlignment weatherIconPlacement; do
     qsw_assert_contains "$SECTION" "$key" "Weather settings control $key"
 done
+qsw_assert_contains "$SECTION" 'fontFamilyProperty: "weatherNowDescriptionFont"' 'Weather description font uses shared text editor'
+qsw_assert_contains "$SECTION" 'offsetXProperty: "weatherDescriptionX"' 'Weather description X is a text offset'
+qsw_assert_contains "$SECTION" 'offsetYProperty: "weatherDescriptionY"' 'Weather description Y is a text offset'
 qsw_assert_contains "$WEATHER" 'Config.weatherIconPlacement !== "off"' 'Weather icon visibility'
 qsw_assert_contains "$WEATHER" 'Config.weatherIconPlacement === "left"' 'Weather icon left placement'
 qsw_assert_contains "$WEATHER" 'root.textAlignment(Config.weatherLeftBlockAlignment)' 'Left alignment binding'

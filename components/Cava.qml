@@ -16,6 +16,10 @@ Primitives.ModuleFrame {
     property bool soundActive: true
     readonly property bool graphShouldBeVisible: !Config.cavaHideWhenSilent || root.soundActive
     property real graphVisibilityProgress: graphShouldBeVisible ? 1 : 0
+    // Coalesce config/profile changes into one restart after the old process exits.
+    property bool cavaRestartPending: false
+    property int cavaRestartGeneration: 0
+    property bool cavaWaitingForExit: false
 
     Behavior on graphVisibilityProgress {
         NumberAnimation {
@@ -40,14 +44,21 @@ Primitives.ModuleFrame {
 
     ListModel { id: cavaValuesModel }
 
-    Component.onCompleted: root.syncGraphValues([])
+    Component.onCompleted: {
+        root.syncGraphValues([])
+        root.syncCavaProcess()
+    }
 
     Process {
         id: cavaProc
         command: [Quickshell.shellDir + "/scripts/cava", String(Config.cavaBars), String(Config.cavaFramerate)]
-        running: Settings.loaded && Settings.cava
+        running: false
         stdout: SplitParser {
             onRead: line => {
+                // Ignore buffered audio frames while settings are being applied
+                // or after the module has been disabled.
+                if (!Settings.loaded || Settings.applying || !Settings.cava)
+                    return
                 try {
                     var sample = JSON.parse(line.trim())
                     var update = root.syncGraphValues(sample)
@@ -55,6 +66,13 @@ Primitives.ModuleFrame {
                     root.updateSignalState(sample, update.peak)
                 } catch(e) {}
             }
+        }
+        onExited: {
+            root.cavaWaitingForExit = false
+            if (root.cavaRestartPending)
+                root.scheduleCavaRestart()
+            else if (Settings.loaded && !Settings.applying && Settings.cava)
+                root.syncCavaProcess()
         }
     }
 
@@ -90,14 +108,86 @@ Primitives.ModuleFrame {
         }
     }
 
+    function scheduleCavaRestart() {
+        if (!root.cavaRestartPending || Settings.applying)
+            return
+        if (!Settings.loaded || !Settings.cava) {
+            root.cavaRestartPending = false
+            return
+        }
+        if (cavaProc.running || root.cavaWaitingForExit)
+            return
+
+        var generation = ++root.cavaRestartGeneration
+        Qt.callLater(function() {
+            if (generation !== root.cavaRestartGeneration || !root.cavaRestartPending)
+                return
+            if (Settings.applying)
+                return
+            if (!Settings.loaded || !Settings.cava) {
+                root.cavaRestartPending = false
+                return
+            }
+            if (cavaProc.running || root.cavaWaitingForExit)
+                return
+            root.cavaRestartPending = false
+            cavaProc.running = true
+        })
+    }
+
+    function stopCavaProcess() {
+        if (!cavaProc.running)
+            return
+        root.cavaWaitingForExit = true
+        cavaProc.running = false
+    }
+
+    function syncCavaProcess() {
+        if (!Settings.loaded || !Settings.cava) {
+            root.cavaRestartPending = false
+            root.cavaRestartGeneration++
+            root.stopCavaProcess()
+            return
+        }
+        if (Settings.applying) {
+            root.cavaRestartPending = true
+            root.cavaRestartGeneration++
+            root.stopCavaProcess()
+            return
+        }
+        if (root.cavaRestartPending || root.cavaWaitingForExit) {
+            root.cavaRestartPending = true
+            root.scheduleCavaRestart()
+            return
+        }
+        if (!cavaProc.running)
+            cavaProc.running = true
+    }
+
     function restartCava() {
-        if (!Settings.loaded || !Settings.cava) return
         root.values = []
         root.syncGraphValues([])
-        cavaProc.running = false
-        Qt.callLater(function() {
-            if (Settings.loaded && Settings.cava) cavaProc.running = true
-        })
+        if (!Settings.loaded || !Settings.cava) {
+            root.cavaRestartPending = false
+            root.cavaRestartGeneration++
+            root.stopCavaProcess()
+            return
+        }
+        root.cavaRestartPending = true
+        root.cavaRestartGeneration++
+        root.stopCavaProcess()
+        if (!root.cavaWaitingForExit)
+            root.scheduleCavaRestart()
+    }
+
+    Connections {
+        target: Settings
+        function onLoadedChanged() { root.syncCavaProcess() }
+        function onCavaChanged() { root.syncCavaProcess() }
+        function onApplyingChanged() {
+            if (!Settings.applying)
+                root.syncCavaProcess()
+        }
     }
 
     Connections {
@@ -150,7 +240,9 @@ Primitives.ModuleFrame {
                     spacing: Config.cavaRowSpacing
                     barWidthRatio: Config.cavaBarWidthRatio
                     hideZeroBars: Config.cavaHideWhenSilent && Config.cavaHideZeroBars
-                    barColor: Config.baseColor
+                    barColor: Config.cavaBarColor !== "" ? Config.cavaBarColor : Config.baseColor
+                    barBorderColor: Config.cavaBarOutlineColor
+                    barBorderWidth: Config.cavaBarOutlineWidth
                     direction: "up"
                 }
             }
@@ -166,7 +258,9 @@ Primitives.ModuleFrame {
                     spacing: Config.cavaRowSpacing
                     barWidthRatio: Config.cavaBarWidthRatio
                     hideZeroBars: Config.cavaHideWhenSilent && Config.cavaHideZeroBars
-                    barColor: Config.baseColor
+                    barColor: Config.cavaBarColor !== "" ? Config.cavaBarColor : Config.baseColor
+                    barBorderColor: Config.cavaBarOutlineColor
+                    barBorderWidth: Config.cavaBarOutlineWidth
                     direction: "down"
                 }
             }
@@ -184,7 +278,9 @@ Primitives.ModuleFrame {
             spacing: Config.cavaRowSpacing
             barWidthRatio: Config.cavaBarWidthRatio
             hideZeroBars: Config.cavaHideWhenSilent && Config.cavaHideZeroBars
-            barColor: Config.baseColor
+            barColor: Config.cavaBarColor !== "" ? Config.cavaBarColor : Config.baseColor
+            barBorderColor: Config.cavaBarOutlineColor
+            barBorderWidth: Config.cavaBarOutlineWidth
             direction: "up"
         }
     }
@@ -200,7 +296,9 @@ Primitives.ModuleFrame {
             spacing: Config.cavaRowSpacing
             barWidthRatio: Config.cavaBarWidthRatio
             hideZeroBars: Config.cavaHideWhenSilent && Config.cavaHideZeroBars
-            barColor: Config.baseColor
+            barColor: Config.cavaBarColor !== "" ? Config.cavaBarColor : Config.baseColor
+            barBorderColor: Config.cavaBarOutlineColor
+            barBorderWidth: Config.cavaBarOutlineWidth
             direction: "down"
         }
     }

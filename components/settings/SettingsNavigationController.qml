@@ -83,7 +83,7 @@ Item {
         var pageSpecs = {
             launcherTabs: { keys: ["launcherTabOrder", "launcherTabVisible", "launcherTabLabels", "launcherTabIcons"] },
             launcherProjects: { keys: ["launcherProjects"] },
-            launcherAnimation: { keys: ["animationLauncherMorphDuration", "animationLauncherMorphProfile"] },
+            launcherAnimation: { keys: ["animationLauncherMorphDuration", "animationLauncherMorphProfile", "launcherEntranceStyle", "animationLauncherEntranceDuration", "animationLauncherEntranceProfile"] },
             launcherApplications: { keys: ["launcherFavoriteApps", "launcherHiddenApps"] }
         }
         var pageSpec = pageSpecs[String(pageId)]
@@ -109,10 +109,12 @@ Item {
 
     function resetCurrentSettingsPage() {
         switch (root.currentPageId) {
+        case "themes": settings.resetThemesSettings(); break
         case "time": settings.resetClockSettings(); break
         case "dashboard": settings.resetDashboardSettings(); break
         case "interface": settings.resetGeneralSettings(); break
         case "hotkeys": settings.resetHotkeysSettings(); break
+        case "powerWindow": settings.resetPowerWindowSettings(); break
         case "timers": settings.resetTimerSettings(); break
         case "player": settings.resetPlayerSettings(); break
         case "weather": settings.resetWeatherSettings(); break
@@ -224,20 +226,69 @@ Item {
         if (sourceGroupId === destinationGroupId)
             return root.moveSettingsTabWithinGroupTo(sourceGroupId, pageId, toIndex)
 
-        var sourcePages = (order.pagesByGroup[sourceGroupId] || []).slice()
         var targetPages = (order.pagesByGroup[destinationGroupId] || []).slice()
-        var sourceIndex = sourcePages.indexOf(pageId)
-        if (sourceIndex < 0) return false
-        sourcePages.splice(sourceIndex, 1)
+        var sourceIsStandalone = sourceGroupId === "standalone:" + pageId
+        if (sourceIsStandalone) {
+            var standaloneIndex = order.standalonePages.indexOf(pageId)
+            if (standaloneIndex < 0) return false
+            order.standalonePages.splice(standaloneIndex, 1)
+        } else {
+            var sourcePages = (order.pagesByGroup[sourceGroupId] || []).slice()
+            var sourceIndex = sourcePages.indexOf(pageId)
+            if (sourceIndex < 0) return false
+            sourcePages.splice(sourceIndex, 1)
+            order.pagesByGroup[sourceGroupId] = sourcePages
+        }
 
         var destination = Number(toIndex)
         if (!isFinite(destination) || Math.floor(destination) !== destination)
             return false
         destination = Math.max(0, Math.min(targetPages.length, destination))
         targetPages.splice(destination, 0, pageId)
-        order.pagesByGroup[sourceGroupId] = sourcePages
         order.pagesByGroup[destinationGroupId] = targetPages
         Config.settingsNavigationOrder = SettingsPageRegistry.normalizeNavigationOrder(order)
+        root.settings.save()
+        return true
+    }
+
+    // A page can leave its folder and become a top-level standalone tab. The
+    // stable page ID, custom label and all page-specific settings are retained.
+    function moveSettingsTabToStandalone(id) {
+        var pageId = String(id)
+        if (!SettingsPageRegistry.pageMetadataForId(pageId)) return false
+        var order = root.settingsNavigationOrderNormalized()
+        var sourceGroupId = SettingsPageRegistry.navigationGroupIdForTabIdInOrder(order, pageId)
+        if (sourceGroupId === "standalone:" + pageId) return false
+        var sourcePages = (order.pagesByGroup[sourceGroupId] || []).slice()
+        var sourceIndex = sourcePages.indexOf(pageId)
+        if (sourceIndex < 0) return false
+        sourcePages.splice(sourceIndex, 1)
+        order.pagesByGroup[sourceGroupId] = sourcePages
+        if (order.standalonePages.indexOf(pageId) < 0)
+            order.standalonePages.push(pageId)
+        Config.settingsNavigationOrder = SettingsPageRegistry.normalizeNavigationOrder(order)
+        root.settings.save()
+        return true
+    }
+
+    function moveSettingsTabToStandaloneAt(id, targetPageId, afterTarget) {
+        var movedOrder = SettingsPageRegistry.movePageToStandaloneRelativeTo(
+            root.settingsNavigationOrderNormalized(), id, targetPageId, afterTarget === true)
+        if (!movedOrder)
+            return false
+        Config.settingsNavigationOrder = movedOrder
+        root.settings.save()
+        return true
+    }
+
+    // Reorder the unified top-level standalone list using the same final-index
+    // semantics as ordinary folder lists and the shared DragReorder helper.
+    function moveSettingsTabWithinStandaloneTo(id, toIndex) {
+        var movedOrder = SettingsPageRegistry.moveStandalonePageToIndex(
+            root.settingsNavigationOrderNormalized(), id, toIndex)
+        if (!movedOrder)
+            return false
+        Config.settingsNavigationOrder = movedOrder
         root.settings.save()
         return true
     }

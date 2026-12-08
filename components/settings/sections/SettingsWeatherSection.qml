@@ -1,6 +1,7 @@
 import "../../.."
 import QtQuick
 import "../primitives"
+import "../groups"
 import "../../primitives"
 
 Column {
@@ -8,8 +9,20 @@ Column {
 
     property var host
     property var settings: Settings
-    // Keep the detailed nine-direction glyph editor out of the way until needed.
+    // One runtime wind arrow selects among nine separately editable Glyph/font variants.
+    // Size, color, X/Y and visibility are shared by all nine compass directions.
     property bool windDirectionSettingsExpanded: false
+    readonly property var windDirectionIconVariants: [
+        { key: "calm", label: "Без направления (0)", iconProperty: "weatherWindCalmIcon", fontProperty: "weatherWindCalmFont" },
+        { key: "n", label: "Север (1)", iconProperty: "weatherWindNIcon", fontProperty: "weatherWindNFont" },
+        { key: "ne", label: "Северо-восток (2)", iconProperty: "weatherWindNEIcon", fontProperty: "weatherWindNEFont" },
+        { key: "e", label: "Восток (3)", iconProperty: "weatherWindEIcon", fontProperty: "weatherWindEFont" },
+        { key: "se", label: "Юго-восток (4)", iconProperty: "weatherWindSEIcon", fontProperty: "weatherWindSEFont" },
+        { key: "s", label: "Юг (5)", iconProperty: "weatherWindSIcon", fontProperty: "weatherWindSFont" },
+        { key: "sw", label: "Юго-запад (6)", iconProperty: "weatherWindSWIcon", fontProperty: "weatherWindSWFont" },
+        { key: "w", label: "Запад (7)", iconProperty: "weatherWindWIcon", fontProperty: "weatherWindWFont" },
+        { key: "nw", label: "Северо-запад (8)", iconProperty: "weatherWindNWIcon", fontProperty: "weatherWindNWFont" }
+    ]
 
     visible: host && host.currentPageId === "weather"
     width: parent ? parent.width : 0
@@ -109,176 +122,138 @@ settingsSearchSubTabIndex: 0
                                 SettingsNumberField { id: weatherManualCooldownField; width: 100; height: 30; value: Config.weatherManualRefreshCooldownSeconds; minimum: 5; maximum: 3600; step: 1; wheelStep: 1; compact: true; fieldWidth: 100; fieldFontSize: 11; targetObject: Config; targetProperty: "weatherManualRefreshCooldownSeconds"; settingsObject: settings; saveOnEdit: true }
 }
     }
-                // Keep the nine-direction glyph editor as the first visible control in this subtab.
-    SettingsGroup {
-                visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
-settingsSearchSubTabIndex: 1
-        width: parent.width
-        showFrame: true
-        changeKeys: ({ keys: ["weatherWindCalmFont", "weatherWindCalmIcon", "weatherWindEFont", "weatherWindEIcon", "weatherWindNEFont", "weatherWindNEIcon", "weatherWindNFont", "weatherWindNIcon", "weatherWindNWFont", "weatherWindNWIcon", "weatherWindSEFont", "weatherWindSEIcon", "weatherWindSFont", "weatherWindSIcon", "weatherWindSWFont", "weatherWindSWIcon", "weatherWindWFont", "weatherWindWIcon"] })
-        padding: 8
-        contentSpacing: 6
-
-                        Rectangle {
-                            id: windDirectionSettingsHeader
-                            visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
-                            width: parent.width
-                            height: 34
-                            radius: Config.scaledCornerRadius(Config.settingsUiSize(Config.radius))
-                            color: "transparent"
-                            border.color: windDirectionSettingsMouse.containsMouse ? Config.accent : Config.baseColor
-                            border.width: Config.cardBordersEnabled ? 1 : 0
-
-                            Row {
-                                anchors.fill: parent
-                                anchors.leftMargin: 8
-                                anchors.rightMargin: 8
-                                spacing: 8
-                                Text {
-                                    width: 24
-                                    height: parent.height
-                                    text: weatherSection.windDirectionSettingsExpanded ? "▾" : "▸"
-                                    color: windDirectionSettingsMouse.containsMouse ? Config.accent : Config.text
-                                    font.family: Config.settingsFontFamily
-                                    font.pixelSize: Config.settingsUiSize(17)
-                                    verticalAlignment: Text.AlignVCenter
-                                    horizontalAlignment: Text.AlignHCenter
-                                }
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: Math.max(0, parent.width - 32)
-                                    text: "Иконки направления ветра"
-                                    color: Config.text
-                                    font.family: Config.settingsFontFamily
-                                    font.pixelSize: Config.settingsUiSize(11)
-                                    elide: Text.ElideRight
-                                }
-                            }
-                            MouseArea {
-                                id: windDirectionSettingsMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: weatherSection.windDirectionSettingsExpanded = !weatherSection.windDirectionSettingsExpanded
-                            }
-                        }
-                        MorphGeometry {
-                            id: windDirectionRowsMorph
-                            width: parent.width
-                            enabled: weatherSection.windDirectionSettingsExpanded
-                            clip: true
-                            visible: weatherSection.windDirectionSettingsExpanded || normalizedProgress > 0.001
-                            fromGeometry: Qt.rect(0, 0, parent.width, 0)
-                            toGeometry: Qt.rect(0, 0, parent.width, windDirectionRowsContent.implicitHeight)
-                            progress: weatherSection.windDirectionSettingsExpanded ? 1 : 0
-                            animationDuration: Config.animationDuration(180, "appearance")
-                            animationEasing: Config.animationEasingType("ease-out", weatherSection.windDirectionSettingsExpanded ? "enter" : "exit")
-
-                            Column {
-                                id: windDirectionRowsContent
-                                width: parent.width
-                                spacing: 5
-
-                            Row {
-                                width: parent.width
-                                height: 22
-                                spacing: 6
-                                Text { width: 130; text: "Направление"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); verticalAlignment: Text.AlignVCenter }
-                                Text { width: 55; text: "Иконка"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                                Text { width: 150; text: "Шрифт"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                            }
-                            WeatherWindDirectionSettingsRow {
-                                label: "Без направления (0)"
-                                iconValue: Config.weatherWindCalmIcon
-                                fontValue: Config.weatherWindCalmFont
-                                onIconEdited: function(value) { Config.weatherWindCalmIcon = value; settings.save() }
-                                onFontEdited: function(value) { Config.weatherWindCalmFont = value; settings.save() }
-                            }
-                            WeatherWindDirectionSettingsRow {
-                                label: "Север (1)"
-                                iconValue: Config.weatherWindNIcon
-                                fontValue: Config.weatherWindNFont
-                                onIconEdited: function(value) { Config.weatherWindNIcon = value; settings.save() }
-                                onFontEdited: function(value) { Config.weatherWindNFont = value; settings.save() }
-                            }
-                            WeatherWindDirectionSettingsRow {
-                                label: "Северо-восток (2)"
-                                iconValue: Config.weatherWindNEIcon
-                                fontValue: Config.weatherWindNEFont
-                                onIconEdited: function(value) { Config.weatherWindNEIcon = value; settings.save() }
-                                onFontEdited: function(value) { Config.weatherWindNEFont = value; settings.save() }
-                            }
-                            WeatherWindDirectionSettingsRow {
-                                label: "Восток (3)"
-                                iconValue: Config.weatherWindEIcon
-                                fontValue: Config.weatherWindEFont
-                                onIconEdited: function(value) { Config.weatherWindEIcon = value; settings.save() }
-                                onFontEdited: function(value) { Config.weatherWindEFont = value; settings.save() }
-                            }
-                            WeatherWindDirectionSettingsRow {
-                                label: "Юго-восток (4)"
-                                iconValue: Config.weatherWindSEIcon
-                                fontValue: Config.weatherWindSEFont
-                                onIconEdited: function(value) { Config.weatherWindSEIcon = value; settings.save() }
-                                onFontEdited: function(value) { Config.weatherWindSEFont = value; settings.save() }
-                            }
-                            WeatherWindDirectionSettingsRow {
-                                label: "Юг (5)"
-                                iconValue: Config.weatherWindSIcon
-                                fontValue: Config.weatherWindSFont
-                                onIconEdited: function(value) { Config.weatherWindSIcon = value; settings.save() }
-                                onFontEdited: function(value) { Config.weatherWindSFont = value; settings.save() }
-                            }
-                            WeatherWindDirectionSettingsRow {
-                                label: "Юго-запад (6)"
-                                iconValue: Config.weatherWindSWIcon
-                                fontValue: Config.weatherWindSWFont
-                                onIconEdited: function(value) { Config.weatherWindSWIcon = value; settings.save() }
-                                onFontEdited: function(value) { Config.weatherWindSWFont = value; settings.save() }
-                            }
-                            WeatherWindDirectionSettingsRow {
-                                label: "Запад (7)"
-                                iconValue: Config.weatherWindWIcon
-                                fontValue: Config.weatherWindWFont
-                                onIconEdited: function(value) { Config.weatherWindWIcon = value; settings.save() }
-                                onFontEdited: function(value) { Config.weatherWindWFont = value; settings.save() }
-                            }
-                            WeatherWindDirectionSettingsRow {
-                                label: "Северо-запад (8)"
-                                iconValue: Config.weatherWindNWIcon
-                                fontValue: Config.weatherWindNWFont
-                                onIconEdited: function(value) { Config.weatherWindNWIcon = value; settings.save() }
-                                onFontEdited: function(value) { Config.weatherWindNWFont = value; settings.save() }
-                            }
-                            }
-                        }
-    }
+    // One wind arrow changes glyph by direction, but shares one consistent style.
     SettingsGroup {
         visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
         settingsSearchSubTabIndex: 1
         width: parent.width
         showFrame: true
-        heading: "Шрифт текущей погоды"
-        changeKeys: ({ keys: ["weatherFont"] })
+        heading: "Стрелка ветра"
+        changeKeys: ({ keys: [
+            "weatherArrowSize", "weatherArrowColor", "weatherWindArrowGap", "weatherArrowYOffset", "weatherArrowEnabled",
+            "weatherWindCalmIcon", "weatherWindCalmFont", "weatherWindNIcon", "weatherWindNFont",
+            "weatherWindNEIcon", "weatherWindNEFont", "weatherWindEIcon", "weatherWindEFont",
+            "weatherWindSEIcon", "weatherWindSEFont", "weatherWindSIcon", "weatherWindSFont",
+            "weatherWindSWIcon", "weatherWindSWFont", "weatherWindWIcon", "weatherWindWFont",
+            "weatherWindNWIcon", "weatherWindNWFont"
+        ] })
         padding: 8
         contentSpacing: 6
 
+        Rectangle {
+            id: windDirectionSettingsHeader
+            visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
+            width: parent.width
+            height: 34
+            radius: Config.scaledCornerRadius(Config.settingsUiSize(Config.radius))
+            color: "transparent"
+            border.color: windDirectionSettingsMouse.containsMouse ? Config.accent : Config.baseColor
+            border.width: Config.cardBordersEnabled ? 1 : 0
+
+            Row {
+                anchors.fill: parent
+                anchors.leftMargin: 8
+                anchors.rightMargin: 8
+                spacing: 8
+                Text {
+                    width: 24
+                    height: parent.height
+                    text: weatherSection.windDirectionSettingsExpanded ? "▾" : "▸"
+                    color: windDirectionSettingsMouse.containsMouse ? Config.accent : Config.text
+                    font.family: Config.settingsFontFamily
+                    font.pixelSize: Config.settingsUiSize(17)
+                    verticalAlignment: Text.AlignVCenter
+                    horizontalAlignment: Text.AlignHCenter
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(0, parent.width - 32)
+                    text: "Иконки направлений ветра"
+                    color: Config.text
+                    font.family: Config.settingsFontFamily
+                    font.pixelSize: Config.settingsUiSize(11)
+                    elide: Text.ElideRight
+                }
+            }
+            MouseArea {
+                id: windDirectionSettingsMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: weatherSection.windDirectionSettingsExpanded = !weatherSection.windDirectionSettingsExpanded
+            }
+        }
+
+        MorphGeometry {
+            id: windDirectionRowsMorph
+            width: parent.width
+            enabled: weatherSection.windDirectionSettingsExpanded
+            clip: true
+            visible: weatherSection.windDirectionSettingsExpanded || normalizedProgress > 0.001
+            fromGeometry: Qt.rect(0, 0, parent.width, 0)
+            toGeometry: Qt.rect(0, 0, parent.width, windDirectionStyleEditor.implicitHeight)
+            progress: weatherSection.windDirectionSettingsExpanded ? 1 : 0
+            animationDuration: Config.animationDuration(180, "appearance")
+            animationEasing: Config.animationEasingType("ease-out", weatherSection.windDirectionSettingsExpanded ? "enter" : "exit")
+
+            SettingsIconStyleEditor {
+                id: windDirectionStyleEditor
+                width: parent.width
+                sectionLabel: "Общий стиль"
+                targetObject: Config
+                settingsObject: weatherSection.settings
+                iconVariants: weatherSection.windDirectionIconVariants
+                iconVariantLabelWidth: 130
+                iconVariantFontWidth: 194
+                iconWidth: 54
+                sizeProperty: "weatherArrowSize"
+                colorProperty: "weatherArrowColor"
+                colorFallback: Config.text
+                offsetXProperty: "weatherWindArrowGap"
+                offsetYProperty: "weatherArrowYOffset"
+                enabledProperty: "weatherArrowEnabled"
+                labelWidth: 78
+                sizeWidth: 54
+                colorWidth: 104
+                offsetWidth: 50
+                enabledWidth: 48
+                columnSpacing: 4
+                sizeMinimum: 8
+                sizeMaximum: 64
+                offsetMinimum: -20
+                offsetMaximum: 40
+                colorLabel: "Цвет"
+                colorLabelWidth: 42
+                colorSearchLabel: "Общий цвет всех направлений стрелки ветра"
+                searchPrefix: "weather-wind-arrow"
+                searchKeywords: "погода weather ветер wind направление стрелка arrow glyph иконка значок compass"
+            }
+        }
+    }
+
+    SettingsGroup {
+        visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
+        settingsSearchSubTabIndex: 1
+        width: parent.width
+        showFrame: true
+        heading: "Шрифт по умолчанию"
+        changeKeys: ({ keys: ["weatherFont"] })
+        padding: 8
+        contentSpacing: 6
         SettingsDescription {
             width: parent.width
-            text: "Используется для температуры, ощущаемой температуры, скорости ветра и давления. Пустое поле наследует общий LED-шрифт."
+            text: "Используется как общий шрифт для текстов текущей погоды, если у конкретной строки не задано собственное семейство. Пустое поле наследует LED-шрифт."
             color: Config.textMuted
             font.family: Config.settingsFontFamily
             font.pixelSize: Config.settingsUiSize(10)
             wrapMode: Text.WordWrap
         }
-
         SettingsRow {
             width: parent.width
             height: 34
             spacing: 8
             label: "Семейство шрифта"
             labelWidth: 210
-
             SettingsFontField {
                 width: parent.width
                 height: 30
@@ -293,9 +268,148 @@ settingsSearchSubTabIndex: 1
                 settingsObject: weatherSection.settings
                 saveOnEdit: true
                 settingsSearchId: "weather-font"
-                settingsSearchLabel: "Шрифт текущей погоды"
-                settingsSearchKeywords: "погода температура ветер давление ощущения font weather typography led"
+                settingsSearchLabel: "Шрифт по умолчанию для погоды"
+                settingsSearchKeywords: "погода общий шрифт font weather typography led fallback"
             }
+        }
+    }
+
+    SettingsTextGroup {
+        visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
+        settingsSearchSubTabIndex: 1
+        width: parent.width
+        heading: "Текст текущей погоды"
+        changeKeys: ({ keys: [
+            "weatherNowTemperatureFont", "weatherTempFontSize", "weatherNowTemperatureColor", "weatherTempOffsetX", "weatherTempOffsetY",
+            "weatherNowComfortFont", "weatherComfortFontSize", "weatherNowComfortColor", "weatherComfortOffsetX", "weatherComfortOffsetY",
+            "weatherNowWindSpeedFont", "weatherWindSpeedFontSize", "weatherNowWindSpeedColor", "weatherWindSpeedX", "weatherWindSpeedY",
+            "weatherNowWindUnitFont", "weatherWindUnitFontSize", "weatherNowWindUnitColor", "weatherWindUnitX", "weatherWindUnitY",
+            "weatherNowPressureFont", "weatherPressureFontSize", "weatherNowPressureColor", "weatherPressureX", "weatherNowPressureTextY",
+            "weatherNowPressureUnitFont", "weatherPressureUnitFontSize", "weatherNowPressureUnitColor", "weatherPressureUnitX", "weatherPressureUnitY",
+            "weatherNowDescriptionFont", "weatherDescriptionFontSize", "weatherNowDescriptionColor", "weatherDescriptionX", "weatherDescriptionY"
+        ] })
+        padding: 8
+        contentSpacing: 3
+        SettingsDescription {
+            width: parent.width
+            text: "Пустой шрифт наследует общий шрифт погоды, затем LED-шрифт. Пустой цвет сохраняет исходный динамический цвет роли. X/Y задают координаты надписи в текущей раскладке; базовое положение блоков настраивается отдельно."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(10)
+            wrapMode: Text.WordWrap
+        }
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Температура"
+            showColumnHeaders: true
+            targetObject: Config; settingsObject: weatherSection.settings
+            fontFamilyProperty: "weatherNowTemperatureFont"; fontSizeProperty: "weatherTempFontSize"
+            colorProperty: "weatherNowTemperatureColor"; offsetXProperty: "weatherTempOffsetX"; offsetYProperty: "weatherTempOffsetY"
+            colorFallback: Config.currentWeather; fontPlaceholderText: "Шрифт погоды"
+            fontSizeMinimum: 12; fontSizeMaximum: 96; offsetXMinimum: -100; offsetXMaximum: 100; offsetYMinimum: -100; offsetYMaximum: 100
+            searchPrefix: "weather-now-temperature"; searchKeywords: "weather текущая температура air temp"
+        }
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Ощущается"
+            targetObject: Config; settingsObject: weatherSection.settings
+            fontFamilyProperty: "weatherNowComfortFont"; fontSizeProperty: "weatherComfortFontSize"
+            colorProperty: "weatherNowComfortColor"; offsetXProperty: "weatherComfortOffsetX"; offsetYProperty: "weatherComfortOffsetY"
+            colorFallback: Config.textMuted; fontPlaceholderText: "Шрифт погоды"
+            fontSizeMinimum: 8; fontSizeMaximum: 72; offsetXMinimum: -100; offsetXMaximum: 100; offsetYMinimum: -100; offsetYMaximum: 100
+            searchPrefix: "weather-now-comfort"; searchKeywords: "weather ощущается комфорт температура"
+        }
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Скорость ветра"
+            targetObject: Config; settingsObject: weatherSection.settings
+            fontFamilyProperty: "weatherNowWindSpeedFont"; fontSizeProperty: "weatherWindSpeedFontSize"
+            colorProperty: "weatherNowWindSpeedColor"; offsetXProperty: "weatherWindSpeedX"; offsetYProperty: "weatherWindSpeedY"
+            colorFallback: Config.text; fontPlaceholderText: "Шрифт погоды"
+            fontSizeMinimum: 8; fontSizeMaximum: 64; offsetXMinimum: 0; offsetXMaximum: 250; offsetYMinimum: -20; offsetYMaximum: 80
+            searchPrefix: "weather-now-wind-speed"; searchKeywords: "weather скорость ветра wind speed"
+        }
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Единица ветра"
+            targetObject: Config; settingsObject: weatherSection.settings
+            fontFamilyProperty: "weatherNowWindUnitFont"; fontSizeProperty: "weatherWindUnitFontSize"
+            colorProperty: "weatherNowWindUnitColor"; offsetXProperty: "weatherWindUnitX"; offsetYProperty: "weatherWindUnitY"
+            colorFallback: Config.text; fontPlaceholderText: "Шрифт погоды"
+            fontSizeMinimum: 6; fontSizeMaximum: 48; offsetXMinimum: 0; offsetXMaximum: 300; offsetYMinimum: -20; offsetYMaximum: 80
+            searchPrefix: "weather-now-wind-unit"; searchKeywords: "weather единица ветра м/с"
+        }
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Давление"
+            targetObject: Config; settingsObject: weatherSection.settings
+            fontFamilyProperty: "weatherNowPressureFont"; fontSizeProperty: "weatherPressureFontSize"
+            colorProperty: "weatherNowPressureColor"; offsetXProperty: "weatherPressureX"; offsetYProperty: "weatherNowPressureTextY"
+            colorFallback: Config.text; fontPlaceholderText: "Шрифт погоды"
+            fontSizeMinimum: 8; fontSizeMaximum: 48; offsetXMinimum: -100; offsetXMaximum: 300; offsetYMinimum: -100; offsetYMaximum: 100
+            searchPrefix: "weather-now-pressure"; searchKeywords: "weather давление pressure mmhg"
+        }
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Единица давления"
+            targetObject: Config; settingsObject: weatherSection.settings
+            fontFamilyProperty: "weatherNowPressureUnitFont"; fontSizeProperty: "weatherPressureUnitFontSize"
+            colorProperty: "weatherNowPressureUnitColor"; offsetXProperty: "weatherPressureUnitX"; offsetYProperty: "weatherPressureUnitY"
+            colorFallback: Config.text; fontPlaceholderText: "Шрифт погоды"
+            fontSizeMinimum: 6; fontSizeMaximum: 30; offsetXMinimum: 0; offsetXMaximum: 300; offsetYMinimum: -20; offsetYMaximum: 80
+            searchPrefix: "weather-now-pressure-unit"; searchKeywords: "weather единица давления mm pt ct"
+        }
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Описание"
+            targetObject: Config; settingsObject: weatherSection.settings
+            fontFamilyProperty: "weatherNowDescriptionFont"; fontSizeProperty: "weatherDescriptionFontSize"
+            colorProperty: "weatherNowDescriptionColor"; offsetXProperty: "weatherDescriptionX"; offsetYProperty: "weatherDescriptionY"
+            colorFallback: Config.text; fontPlaceholderText: "Шрифт погоды"
+            fontSizeMinimum: 6; fontSizeMaximum: 48; offsetXMinimum: -300; offsetXMaximum: 300; offsetYMinimum: 0; offsetYMaximum: 120
+            searchPrefix: "weather-now-description"; searchKeywords: "weather описание description condition"
+        }
+    }
+
+    SettingsTextGroup {
+        visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
+        settingsSearchSubTabIndex: 1
+        width: parent.width
+        heading: "Текст состояния погоды"
+        changeKeys: ({ keys: [
+            "weatherPlaceholderMessageFont", "weatherPlaceholderMessageFontSize", "weatherPlaceholderMessageColor", "weatherPlaceholderMessageX", "weatherPlaceholderMessageY",
+            "weatherPlaceholderButtonFont", "weatherPlaceholderButtonFontSize", "weatherPlaceholderButtonColor", "weatherPlaceholderButtonX", "weatherPlaceholderButtonY"
+        ] })
+        padding: 8
+        contentSpacing: 3
+        SettingsDescription {
+            width: parent.width
+            text: "Настройки применяются к сообщению о недоступной погоде и подписи кнопки обновления/настройки. Пустой цвет сохраняет текущую семантическую окраску."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(10)
+            wrapMode: Text.WordWrap
+        }
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Сообщение"
+            showColumnHeaders: true
+            targetObject: Config; settingsObject: weatherSection.settings
+            fontFamilyProperty: "weatherPlaceholderMessageFont"; fontSizeProperty: "weatherPlaceholderMessageFontSize"
+            colorProperty: "weatherPlaceholderMessageColor"; offsetXProperty: "weatherPlaceholderMessageX"; offsetYProperty: "weatherPlaceholderMessageY"
+            colorFallback: Config.textMuted; fontPlaceholderText: "Системный шрифт"
+            fontSizeMinimum: 6; fontSizeMaximum: 32; offsetXMinimum: -100; offsetXMaximum: 100; offsetYMinimum: -100; offsetYMaximum: 100
+            searchPrefix: "weather-placeholder-message"; searchKeywords: "weather погода заглушка сообщение недоступна ошибка состояние"
+        }
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Кнопка"
+            targetObject: Config; settingsObject: weatherSection.settings
+            fontFamilyProperty: "weatherPlaceholderButtonFont"; fontSizeProperty: "weatherPlaceholderButtonFontSize"
+            colorProperty: "weatherPlaceholderButtonColor"; offsetXProperty: "weatherPlaceholderButtonX"; offsetYProperty: "weatherPlaceholderButtonY"
+            colorFallback: Config.text; fontPlaceholderText: "Системный шрифт"
+            fontSizeMinimum: 6; fontSizeMaximum: 32; offsetXMinimum: -100; offsetXMaximum: 100; offsetYMinimum: -100; offsetYMaximum: 100
+            searchPrefix: "weather-placeholder-button"; searchKeywords: "weather погода обновить настроить кнопка действие подпись"
         }
     }
 
@@ -443,71 +557,21 @@ settingsSearchSubTabIndex: 1
     }
 
     SettingsGroup {
-                visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
-settingsSearchSubTabIndex: 1
+        visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
+        settingsSearchSubTabIndex: 1
         width: parent.width
         showFrame: true
-        heading: "Описание погоды"
-        changeKeys: ({ keys: ["weatherDescriptionX", "weatherDescriptionY", "weatherDescriptionWidth", "weatherDescriptionFontSize"] })
+        heading: "Ширина описания"
+        changeKeys: ({ keys: ["weatherDescriptionWidth"] })
         padding: 8
         contentSpacing: 6
-
-        Row { visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 1; width: parent.width; height: 24; spacing: 8
-            Item { width: 210; height: 24 }
-            Text { width: 70; text: "X"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-            Text { width: 70; text: "Y"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-        }
         SettingsRow {
             label: "Описание"
             labelWidth: 210
-            controlSpacing: 8
-            visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
             width: parent.width
             height: 30
             spacing: 8
-
-            SettingsNumberField { id: weatherDescriptionXField; width: 70; height: 30; value: Config.weatherDescriptionX; minimum: -300; maximum: 300; step: 1; wheelStep: 1; compact: true; fieldWidth: 70; fieldFontSize: 11; inputMethodHints: Qt.ImhFormattedNumbersOnly; targetObject: Config; targetProperty: "weatherDescriptionX"; settingsObject: settings; saveOnEdit: true }
-            SettingsNumberField { id: weatherDescriptionYField; width: 70; height: 30; value: Config.weatherDescriptionY; minimum: 0; maximum: 120; step: 1; wheelStep: 1; compact: true; fieldWidth: 70; fieldFontSize: 11; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherDescriptionY"; settingsObject: settings; saveOnEdit: true }
-        }
-        SettingsRow {
-            label: "Ширина / размер текста"
-            labelWidth: 210
-            labelElide: Text.ElideRight
-            controlSpacing: 8
-            visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
-            width: parent.width
-            height: 30
-            spacing: 8
-
             SettingsNumberField { id: weatherDescriptionWidthField; width: 70; height: 30; value: Config.weatherDescriptionWidth; minimum: 20; maximum: 400; step: 1; wheelStep: 1; compact: true; fieldWidth: 70; fieldFontSize: 11; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherDescriptionWidth"; settingsObject: settings; saveOnEdit: true }
-            SettingsNumberField { id: weatherDescSizeField; width: 70; height: 30; value: Config.weatherDescriptionFontSize; minimum: 6; maximum: 48; step: 1; wheelStep: 1; compact: true; fieldWidth: 70; fieldFontSize: 11; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherDescriptionFontSize"; settingsObject: settings; saveOnEdit: true }
-        }
-    }
-
-    SettingsGroup {
-                visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
-settingsSearchSubTabIndex: 1
-        width: parent.width
-        showFrame: true
-        heading: "Стрелка ветра"
-        changeKeys: ({ keys: ["weatherArrowSize", "weatherArrowYOffset", "weatherWindArrowGap"] })
-        padding: 8
-        contentSpacing: 6
-
-        Row { visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 1; width: parent.width; height: 24; spacing: 8
-            Item { width: 210; height: 24 }
-            Text { width: 70; text: "X"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-            Text { width: 70; text: "Y"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-            Text { width: 70; text: "Размер"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-        }
-        Row {            visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
-            width: parent.width
-            height: 30
-            spacing: 8
-            Item { width: 210; height: 30 }
-            SettingsNumberField { id: weatherWindGapField; width: 70; height: 30; value: Config.weatherWindArrowGap; minimum: -20; maximum: 40; step: 1; wheelStep: 1; compact: true; fieldWidth: 70; fieldFontSize: 10; inputMethodHints: Qt.ImhFormattedNumbersOnly; targetObject: Config; targetProperty: "weatherWindArrowGap"; settingsObject: settings; saveOnEdit: true }
-            SettingsNumberField { id: weatherArrowYField; width: 70; height: 30; value: Config.weatherArrowYOffset; minimum: -40; maximum: 40; step: 1; wheelStep: 1; compact: true; fieldWidth: 70; fieldFontSize: 10; inputMethodHints: Qt.ImhFormattedNumbersOnly; targetObject: Config; targetProperty: "weatherArrowYOffset"; settingsObject: settings; saveOnEdit: true }
-            SettingsNumberField { id: weatherArrowSizeField; width: 70; height: 30; value: Config.weatherArrowSize; minimum: 8; maximum: 64; step: 1; wheelStep: 1; compact: true; fieldWidth: 70; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherArrowSize"; settingsObject: settings; saveOnEdit: true }
         }
     }
 
@@ -517,7 +581,7 @@ settingsSearchSubTabIndex: 1
         width: parent.width
         showFrame: true
         heading: "Температура комфорта"
-        changeKeys: ({ keys: ["weatherShowComfort", "weatherComfortFontSize", "weatherComfortHeight", "weatherComfortOutlineColor", "weatherComfortOutlineWidth", "weatherComfortY", "weatherComfortOffsetY", "weatherComfortOffsetX"] })
+        changeKeys: ({ keys: ["weatherShowComfort", "weatherComfortHeight", "weatherComfortOutlineColor", "weatherComfortOutlineWidth"] })
         padding: 8
         contentSpacing: 6
 
@@ -566,287 +630,217 @@ settingsSearchSubTabIndex: 1
 
                 SettingsNumberField { id: weatherComfortOutlineWidthField; width: 100; height: 30; value: Config.weatherComfortOutlineWidth; minimum: 0; maximum: 4; step: 1; wheelStep: 1; compact: true; fieldWidth: 100; fieldFontSize: 11; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherComfortOutlineWidth"; settingsObject: settings; saveOnEdit: true }
             }
-            SettingsRow {
-            label: "Положение Y"
-            labelWidth: 210
-            visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
-            width: parent.width
-            height: 30
-            spacing: 8
 
-                SettingsNumberField { id: weatherComfortYField; width: 100; height: 30; value: Config.weatherComfortY + Config.weatherComfortOffsetY; minimum: -120; maximum: 200; step: 1; wheelStep: 1; compact: true; fieldWidth: 100; fieldFontSize: 11; inputMethodHints: Qt.ImhFormattedNumbersOnly; valueWriter: function(n) { var baseY = Math.max(-20, Math.min(100, n)); Config.weatherComfortY = baseY; Config.weatherComfortOffsetY = n - baseY }; settingsObject: settings; saveOnEdit: true }
-            }
-            SettingsRow {
-            label: "Смещение X"
-            labelWidth: 210
-            visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
-            width: parent.width
-            height: 30
-            spacing: 8
 
-                SettingsNumberField { id: weatherComfortOffsetXField; width: 100; height: 30; value: Config.weatherComfortOffsetX; minimum: -100; maximum: 100; step: 1; wheelStep: 1; compact: true; fieldWidth: 100; fieldFontSize: 11; inputMethodHints: Qt.ImhFormattedNumbersOnly; targetObject: Config; targetProperty: "weatherComfortOffsetX"; settingsObject: settings; saveOnEdit: true }
-            }
             }
         }
     }
 
     SettingsGroup {
-                visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
-settingsSearchSubTabIndex: 1
+        visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
+        settingsSearchSubTabIndex: 1
         width: parent.width
         showFrame: true
-        heading: "Положение элементов"
-        changeKeys: ({ keys: ["weatherTempX", "weatherTempOffsetX", "weatherTempOffsetY", "weatherWindColumnX", "weatherWindColumnY", "weatherWindSpeedX", "weatherWindSpeedY", "weatherWindUnitX", "weatherWindUnitY", "weatherPressureX", "weatherPressureY", "weatherPressureUnitX", "weatherPressureUnitY"] })
+        heading: "Базовая геометрия блоков"
+        changeKeys: ({ keys: ["weatherTempX", "weatherComfortY", "weatherWindColumnX", "weatherWindColumnY", "weatherPressureY", "weatherPressureValueWidth"] })
         padding: 8
         contentSpacing: 6
-
-        Row { visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 1; width: parent.width; height: 24; spacing: 6
-            Item { width: 210; height: 24 }
-            Text { width: 62; text: "X"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-            Text { width: 62; text: "Y"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+        SettingsDescription {
+            width: parent.width
+            text: "Эти поля задают базовое положение и размеры блоков. Точные координаты отдельных надписей находятся в таблице текста."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(10)
+            wrapMode: Text.WordWrap
         }
         SettingsRow {
-            label: "Температура"
+            label: "Блок температуры · X"
             labelWidth: 210
-            controlSpacing: 6
-            visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
-            width: parent.width
-            height: 30
-            spacing: 6
-
-            SettingsNumberField { id: weatherTempPositionXField; width: 62; height: 30; value: Config.weatherTempX + Config.weatherTempOffsetX; minimum: -100; maximum: 300; step: 1; wheelStep: 1; compact: true; fieldWidth: 62; fieldFontSize: 10; inputMethodHints: Qt.ImhFormattedNumbersOnly; valueWriter: function(n) { Config.weatherTempX = Math.max(0, Math.min(200, n)); Config.weatherTempOffsetX = n - Config.weatherTempX }; settingsObject: settings; saveOnEdit: true }
-            SettingsNumberField { id: weatherTempPositionYField; width: 62; height: 30; value: Config.weatherTempOffsetY; minimum: -100; maximum: 100; step: 1; wheelStep: 1; compact: true; fieldWidth: 62; fieldFontSize: 10; inputMethodHints: Qt.ImhFormattedNumbersOnly; targetObject: Config; targetProperty: "weatherTempOffsetY"; settingsObject: settings; saveOnEdit: true }
+            width: parent.width; height: 30; spacing: 8
+            SettingsNumberField { width: 100; height: 30; value: Config.weatherTempX; minimum: 0; maximum: 200; step: 1; wheelStep: 1; compact: true; fieldWidth: 100; fieldFontSize: 11; targetObject: Config; targetProperty: "weatherTempX"; settingsObject: settings; saveOnEdit: true }
         }
         SettingsRow {
-            label: "Колонка ветра"
+            label: "Блок комфорта · Y"
             labelWidth: 210
-            controlSpacing: 6
-            visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
-            width: parent.width
-            height: 30
-            spacing: 6
-
-            SettingsNumberField { id: weatherWindColumnXField; width: 62; height: 30; value: Config.weatherWindColumnX; minimum: 0; maximum: 500; step: 1; wheelStep: 1; compact: true; fieldWidth: 62; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherWindColumnX"; settingsObject: settings; saveOnEdit: true }
-            SettingsNumberField { id: weatherWindColumnYField; width: 62; height: 30; value: Config.weatherWindColumnY; minimum: -100; maximum: 100; step: 1; wheelStep: 1; compact: true; fieldWidth: 62; fieldFontSize: 10; inputMethodHints: Qt.ImhFormattedNumbersOnly; targetObject: Config; targetProperty: "weatherWindColumnY"; settingsObject: settings; saveOnEdit: true }
+            width: parent.width; height: 30; spacing: 8
+            SettingsNumberField { width: 100; height: 30; value: Config.weatherComfortY; minimum: -20; maximum: 100; step: 1; wheelStep: 1; compact: true; fieldWidth: 100; fieldFontSize: 11; targetObject: Config; targetProperty: "weatherComfortY"; settingsObject: settings; saveOnEdit: true }
         }
         SettingsRow {
-            label: "Скорость ветра"
+            label: "Колонка ветра · X/Y"
             labelWidth: 210
-            controlSpacing: 6
-            visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
-            width: parent.width
-            height: 30
-            spacing: 6
-
-            SettingsNumberField { id: weatherWindSpeedXField; width: 62; height: 30; value: Config.weatherWindSpeedX; minimum: 0; maximum: 250; step: 1; wheelStep: 1; compact: true; fieldWidth: 62; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherWindSpeedX"; settingsObject: settings; saveOnEdit: true }
-            SettingsNumberField { id: weatherWindSpeedYField; width: 62; height: 30; value: Config.weatherWindSpeedY; minimum: -20; maximum: 80; step: 1; wheelStep: 1; compact: true; fieldWidth: 62; fieldFontSize: 10; inputMethodHints: Qt.ImhFormattedNumbersOnly; targetObject: Config; targetProperty: "weatherWindSpeedY"; settingsObject: settings; saveOnEdit: true }
+            width: parent.width; height: 30; spacing: 8
+            SettingsNumberField { width: 70; height: 30; value: Config.weatherWindColumnX; minimum: 0; maximum: 500; step: 1; wheelStep: 1; compact: true; fieldWidth: 70; fieldFontSize: 11; targetObject: Config; targetProperty: "weatherWindColumnX"; settingsObject: settings; saveOnEdit: true }
+            SettingsNumberField { width: 70; height: 30; value: Config.weatherWindColumnY; minimum: -100; maximum: 100; step: 1; wheelStep: 1; compact: true; fieldWidth: 70; fieldFontSize: 11; targetObject: Config; targetProperty: "weatherWindColumnY"; settingsObject: settings; saveOnEdit: true }
         }
         SettingsRow {
-            label: "Единица ветра"
+            label: "Блок давления · Y / ширина"
             labelWidth: 210
-            controlSpacing: 6
-            visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
-            width: parent.width
-            height: 30
-            spacing: 6
-
-            SettingsNumberField { id: weatherWindUnitXField; width: 62; height: 30; value: Config.weatherWindUnitX; minimum: 0; maximum: 300; step: 1; wheelStep: 1; compact: true; fieldWidth: 62; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherWindUnitX"; settingsObject: settings; saveOnEdit: true }
-            SettingsNumberField { id: weatherWindUnitYField; width: 62; height: 30; value: Config.weatherWindUnitY; minimum: -20; maximum: 80; step: 1; wheelStep: 1; compact: true; fieldWidth: 62; fieldFontSize: 10; inputMethodHints: Qt.ImhFormattedNumbersOnly; targetObject: Config; targetProperty: "weatherWindUnitY"; settingsObject: settings; saveOnEdit: true }
-        }
-        SettingsRow {
-            label: "Давление"
-            labelWidth: 210
-            controlSpacing: 6
-            visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
-            width: parent.width
-            height: 30
-            spacing: 6
-
-            SettingsNumberField { id: weatherPressureXField; width: 62; height: 30; value: Config.weatherPressureX; minimum: -100; maximum: 300; step: 1; wheelStep: 1; compact: true; fieldWidth: 62; fieldFontSize: 10; inputMethodHints: Qt.ImhFormattedNumbersOnly; targetObject: Config; targetProperty: "weatherPressureX"; settingsObject: settings; saveOnEdit: true }
-            SettingsNumberField { id: weatherPressureYField; width: 62; height: 30; value: Config.weatherPressureY; minimum: 0; maximum: 100; step: 1; wheelStep: 1; compact: true; fieldWidth: 62; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherPressureY"; settingsObject: settings; saveOnEdit: true }
-        }
-        SettingsRow {
-            label: "Единица давления"
-            labelWidth: 210
-            controlSpacing: 6
-            visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
-            width: parent.width
-            height: 30
-            spacing: 6
-
-            SettingsNumberField { id: weatherPressureUnitXField; width: 62; height: 30; value: Config.weatherPressureUnitX; minimum: 0; maximum: 300; step: 1; wheelStep: 1; compact: true; fieldWidth: 62; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherPressureUnitX"; settingsObject: settings; saveOnEdit: true }
-            SettingsNumberField { id: weatherPressureUnitYField; width: 62; height: 30; value: Config.weatherPressureUnitY; minimum: -20; maximum: 80; step: 1; wheelStep: 1; compact: true; fieldWidth: 62; fieldFontSize: 10; inputMethodHints: Qt.ImhFormattedNumbersOnly; targetObject: Config; targetProperty: "weatherPressureUnitY"; settingsObject: settings; saveOnEdit: true }
+            width: parent.width; height: 30; spacing: 8
+            SettingsNumberField { width: 70; height: 30; value: Config.weatherPressureY; minimum: 0; maximum: 100; step: 1; wheelStep: 1; compact: true; fieldWidth: 70; fieldFontSize: 11; targetObject: Config; targetProperty: "weatherPressureY"; settingsObject: settings; saveOnEdit: true }
+            SettingsNumberField { width: 70; height: 30; value: Config.weatherPressureValueWidth; minimum: 20; maximum: 180; step: 1; wheelStep: 1; compact: true; fieldWidth: 70; fieldFontSize: 11; targetObject: Config; targetProperty: "weatherPressureValueWidth"; settingsObject: settings; saveOnEdit: true }
         }
     }
 
     SettingsGroup {
-                visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
-settingsSearchSubTabIndex: 1
-        width: parent.width
-        showFrame: true
-        heading: "Оформление давления"
-        changeKeys: ({ keys: ["weatherPressureFontSize", "weatherPressureUnitFontSize", "weatherPressureValueWidth"] })
-        padding: 8
-        contentSpacing: 6
-
-        Row { visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 1; width: parent.width; height: 24; spacing: 8
-            Item { width: 210; height: 24 }
-            Text { width: 70; text: "Ширина"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-            Text { width: 70; text: "Шрифт"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-        }
-        SettingsRow {
-            label: "Значение давления"
-            labelWidth: 210
-            controlSpacing: 8
-            visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
-            width: parent.width
-            height: 30
-            spacing: 8
-
-            SettingsNumberField { id: weatherPressureWidthExtraField; width: 70; height: 30; value: Config.weatherPressureValueWidth; minimum: 20; maximum: 180; step: 1; wheelStep: 1; compact: true; fieldWidth: 70; fieldFontSize: 11; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherPressureValueWidth"; settingsObject: settings; saveOnEdit: true }
-            SettingsNumberField { id: weatherPressureFontExtraField; width: 70; height: 30; value: Config.weatherPressureFontSize; minimum: 8; maximum: 48; step: 1; wheelStep: 1; compact: true; fieldWidth: 70; fieldFontSize: 11; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherPressureFontSize"; settingsObject: settings; saveOnEdit: true }
-        }
-        SettingsRow {
-            label: "Единица давления"
-            labelWidth: 210
-            visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
-            width: parent.width
-            height: 30
-            spacing: 8
-
-            SettingsNumberField { id: weatherPressureUnitFontExtraField; width: 70; height: 30; value: Config.weatherPressureUnitFontSize; minimum: 6; maximum: 30; step: 1; wheelStep: 1; compact: true; fieldWidth: 70; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherPressureUnitFontSize"; settingsObject: settings; saveOnEdit: true }
-        }
-    }
-
-    SettingsGroup {
-                visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 2
-settingsSearchSubTabIndex: 2
+        visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 2
+        settingsSearchSubTabIndex: 2
         width: parent.width
         showFrame: true
         heading: "Почасовой блок"
-        changeKeys: ({ keys: ["weatherHourlyCount", "weatherHourlyDayFontSize", "weatherHourlyDayY", "weatherHourlyIconWidth", "weatherHourlyIconY", "weatherHourlyTempFontSize", "weatherHourlyTempY", "weatherHourlyTopPadding"] })
+        changeKeys: ({ keys: ["weatherHourlyCount", "weatherHourlyTopPadding", "weatherHourlyIconWidth", "weatherHourlyIconY"] })
         padding: 8
         contentSpacing: 6
 
-                        SettingsRow {
+        SettingsRow {
             label: "Количество часов"
             labelWidth: 210
- visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 2; width: parent.width; height: 30; spacing: 8
-
-                            SettingsNumberField { id: whCount; width: 58; height: 30; value: Config.weatherHourlyCount; minimum: 1; maximum: 12; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherHourlyCount"; settingsObject: settings; saveOnEdit: true }
-                        }
-                        SettingsRow {
+            width: parent.width
+            height: 30
+            spacing: 8
+            SettingsNumberField { width: 58; height: 30; value: Config.weatherHourlyCount; minimum: 1; maximum: 12; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherHourlyCount"; settingsObject: settings; saveOnEdit: true }
+        }
+        SettingsRow {
             label: "Верхний отступ"
             labelWidth: 210
- visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 2; width: parent.width; height: 30; spacing: 8
-
-                            SettingsNumberField { id: whPad; width: 58; height: 30; value: Config.weatherHourlyTopPadding; minimum: 0; maximum: 40; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherHourlyTopPadding"; settingsObject: settings; saveOnEdit: true }
-                        }
-                        Row { visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 2; width: parent.width; height: 24; spacing: 8
-                            Item { width: 210; height: 24 }
-                            Text { width: 58; y: 4; text: "Y"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                            Text { width: 58; y: 4; text: "Размер"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                        }
-                        SettingsRow {
-            label: "Время"
+            width: parent.width
+            height: 30
+            spacing: 8
+            SettingsNumberField { width: 58; height: 30; value: Config.weatherHourlyTopPadding; minimum: 0; maximum: 40; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherHourlyTopPadding"; settingsObject: settings; saveOnEdit: true }
+        }
+        SettingsRow {
+            label: "Иконка · Y / размер"
             labelWidth: 210
-            controlSpacing: 8
- visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 2; width: parent.width; height: 30; spacing: 8
-
-                            SettingsNumberField { id: whDayYTable; width: 58; height: 30; value: Config.weatherHourlyDayY; minimum: 0; maximum: 120; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherHourlyDayY"; settingsObject: settings; saveOnEdit: true }
-                            SettingsNumberField { id: whDaySizeTable; width: 58; height: 30; value: Config.weatherHourlyDayFontSize; minimum: 6; maximum: 32; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherHourlyDayFontSize"; settingsObject: settings; saveOnEdit: true }
-                        }
-                        SettingsRow {
-            label: "Иконка"
-            labelWidth: 210
-            controlSpacing: 8
- visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 2; width: parent.width; height: 30; spacing: 8
-
-                            SettingsNumberField { id: whIconYTable; width: 58; height: 30; value: Config.weatherHourlyIconY; minimum: 0; maximum: 120; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherHourlyIconY"; settingsObject: settings; saveOnEdit: true }
-                            SettingsNumberField { id: whIconSizeTable; width: 58; height: 30; value: Config.weatherHourlyIconWidth; minimum: 16; maximum: 90; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherHourlyIconWidth"; settingsObject: settings; saveOnEdit: true }
-                        }
-                        SettingsRow {
-            label: "Температура"
-            labelWidth: 210
-            controlSpacing: 8
- visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 2; width: parent.width; height: 30; spacing: 8
-
-                            SettingsNumberField { id: whTempYTable; width: 58; height: 30; value: Config.weatherHourlyTempY; minimum: 0; maximum: 150; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherHourlyTempY"; settingsObject: settings; saveOnEdit: true }
-                            SettingsNumberField { id: whTempSizeTable; width: 58; height: 30; value: Config.weatherHourlyTempFontSize; minimum: 6; maximum: 32; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherHourlyTempFontSize"; settingsObject: settings; saveOnEdit: true }
-                        }
+            width: parent.width
+            height: 30
+            spacing: 8
+            SettingsNumberField { width: 58; height: 30; value: Config.weatherHourlyIconY; minimum: 0; maximum: 120; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherHourlyIconY"; settingsObject: settings; saveOnEdit: true }
+            SettingsNumberField { width: 58; height: 30; value: Config.weatherHourlyIconWidth; minimum: 16; maximum: 90; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherHourlyIconWidth"; settingsObject: settings; saveOnEdit: true }
+        }
     }
+
+    SettingsTextGroup {
+        visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 2
+        settingsSearchSubTabIndex: 2
+        width: parent.width
+        heading: "Текст почасового прогноза"
+        changeKeys: ({ keys: ["weatherHourlyDayFont", "weatherHourlyDayFontSize", "weatherHourlyDayColor", "weatherHourlyDayX", "weatherHourlyDayY", "weatherHourlyTempFont", "weatherHourlyTempFontSize", "weatherHourlyTempColor", "weatherHourlyTempX", "weatherHourlyTempY"] })
+        padding: 8
+        contentSpacing: 3
+        SettingsDescription {
+            width: parent.width
+            text: "Пустой шрифт использует системный шрифт. Пустой цвет сохраняет исходную окраску текста по умолчанию. Размеры адаптируются к ширине ячейки прогноза."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(10)
+            wrapMode: Text.WordWrap
+        }
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Время"
+            showColumnHeaders: true
+            targetObject: Config; settingsObject: settings
+            fontFamilyProperty: "weatherHourlyDayFont"; fontSizeProperty: "weatherHourlyDayFontSize"
+            colorProperty: "weatherHourlyDayColor"; offsetXProperty: "weatherHourlyDayX"; offsetYProperty: "weatherHourlyDayY"
+            colorFallback: Config.tempZero; fontPlaceholderText: "Системный шрифт"
+            fontSizeMinimum: 6; fontSizeMaximum: 32; offsetXMinimum: -100; offsetXMaximum: 100; offsetYMinimum: 0; offsetYMaximum: 120
+            searchPrefix: "weather-hourly-time"; searchKeywords: "weather hourly forecast time hour время почасовой прогноз"
+        }
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Температура"
+            targetObject: Config; settingsObject: settings
+            fontFamilyProperty: "weatherHourlyTempFont"; fontSizeProperty: "weatherHourlyTempFontSize"
+            colorProperty: "weatherHourlyTempColor"; offsetXProperty: "weatherHourlyTempX"; offsetYProperty: "weatherHourlyTempY"
+            colorFallback: Config.tempZero; fontPlaceholderText: "Системный шрифт"
+            fontSizeMinimum: 6; fontSizeMaximum: 32; offsetXMinimum: -100; offsetXMaximum: 100; offsetYMinimum: 0; offsetYMaximum: 150
+            searchPrefix: "weather-hourly-temperature"; searchKeywords: "weather hourly forecast temperature температура почасовой прогноз"
+        }
+    }
+
     SettingsGroup {
-                visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 3
-settingsSearchSubTabIndex: 3
+        visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 3
+        settingsSearchSubTabIndex: 3
         width: parent.width
         showFrame: true
         heading: "Дневной прогноз"
-        changeKeys: ({ keys: ["weatherDailyCount", "weatherDailyDayFontSize", "weatherDailyDayY", "weatherDailyHighTempFontSize", "weatherDailyHighTempX", "weatherDailyHighTempY", "weatherDailyIconWidth", "weatherDailyIconY", "weatherDailyLowTempFontSize", "weatherDailyLowTempX", "weatherDailyLowTempY", "weatherDailyTopPadding"] })
+        changeKeys: ({ keys: ["weatherDailyCount", "weatherDailyTopPadding", "weatherDailyIconWidth", "weatherDailyIconY"] })
         padding: 8
         contentSpacing: 6
 
-                        SettingsRow {
+        SettingsRow {
             label: "Количество дней"
             labelWidth: 210
- visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 3; width: parent.width; height: 30; spacing: 8
-
-                            SettingsNumberField { id: wdCount; width: 58; height: 30; value: Config.weatherDailyCount; minimum: 1; maximum: 4; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherDailyCount"; settingsObject: settings; saveOnEdit: true }
-                        }
-                        SettingsRow {
+            width: parent.width
+            height: 30
+            spacing: 8
+            SettingsNumberField { width: 58; height: 30; value: Config.weatherDailyCount; minimum: 1; maximum: 4; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherDailyCount"; settingsObject: settings; saveOnEdit: true }
+        }
+        SettingsRow {
             label: "Верхний отступ"
             labelWidth: 210
- visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 3; width: parent.width; height: 30; spacing: 8
-
-                            SettingsNumberField { id: wdPad; width: 58; height: 30; value: Config.weatherDailyTopPadding; minimum: 0; maximum: 40; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherDailyTopPadding"; settingsObject: settings; saveOnEdit: true }
-                        }
-                        Row { visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 3; width: parent.width; height: 24; spacing: 8
-                            Item { width: 210; height: 24 }
-                            Text { width: 58; y: 4; text: "Y"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                            Text { width: 58; y: 4; text: "Размер"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                        }
-                        SettingsRow {
-            label: "День"
+            width: parent.width
+            height: 30
+            spacing: 8
+            SettingsNumberField { width: 58; height: 30; value: Config.weatherDailyTopPadding; minimum: 0; maximum: 40; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherDailyTopPadding"; settingsObject: settings; saveOnEdit: true }
+        }
+        SettingsRow {
+            label: "Иконка · Y / размер"
             labelWidth: 210
-            controlSpacing: 8
- visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 3; width: parent.width; height: 30; spacing: 8
-
-                            SettingsNumberField { id: wdDayYTable; width: 58; height: 30; value: Config.weatherDailyDayY; minimum: 0; maximum: 120; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherDailyDayY"; settingsObject: settings; saveOnEdit: true }
-                            SettingsNumberField { id: wdDaySizeTable; width: 58; height: 30; value: Config.weatherDailyDayFontSize; minimum: 6; maximum: 32; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherDailyDayFontSize"; settingsObject: settings; saveOnEdit: true }
-                        }
-                        SettingsRow {
-            label: "Иконка"
-            labelWidth: 210
-            controlSpacing: 8
- visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 3; width: parent.width; height: 30; spacing: 8
-
-                            SettingsNumberField { id: wdIconYTable; width: 58; height: 30; value: Config.weatherDailyIconY; minimum: 0; maximum: 120; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherDailyIconY"; settingsObject: settings; saveOnEdit: true }
-                            SettingsNumberField { id: wdIconSizeTable; width: 58; height: 30; value: Config.weatherDailyIconWidth; minimum: 16; maximum: 90; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherDailyIconWidth"; settingsObject: settings; saveOnEdit: true }
-                        }
-                        Row { visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 3; width: parent.width; height: 24; spacing: 8
-                            Item { width: 210; height: 24 }
-                            Text { width: 58; y: 4; text: "X"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                            Text { width: 58; y: 4; text: "Y"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                            Text { width: 58; y: 4; text: "Шрифт"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                        }
-                        SettingsRow {
-            label: "Дневная температура"
-            labelWidth: 210
-            controlSpacing: 8
- visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 3; width: parent.width; height: 30; spacing: 8
-
-                            SettingsNumberField { id: wdHX; width: 58; height: 30; value: Config.weatherDailyHighTempX; minimum: -100; maximum: 100; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhFormattedNumbersOnly; targetObject: Config; targetProperty: "weatherDailyHighTempX"; settingsObject: settings; saveOnEdit: true }
-                            SettingsNumberField { id: wdHY; width: 58; height: 30; value: Config.weatherDailyHighTempY; minimum: 0; maximum: 150; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherDailyHighTempY"; settingsObject: settings; saveOnEdit: true }
-                            SettingsNumberField { id: wdHF; width: 58; height: 30; value: Config.weatherDailyHighTempFontSize; minimum: 6; maximum: 32; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherDailyHighTempFontSize"; settingsObject: settings; saveOnEdit: true }
-                        }
-                        SettingsRow {
-            label: "Ночная температура"
-            labelWidth: 210
-            controlSpacing: 8
- visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 3; width: parent.width; height: 30; spacing: 8
-
-                            SettingsNumberField { id: wdLX; width: 58; height: 30; value: Config.weatherDailyLowTempX; minimum: -100; maximum: 100; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhFormattedNumbersOnly; targetObject: Config; targetProperty: "weatherDailyLowTempX"; settingsObject: settings; saveOnEdit: true }
-                            SettingsNumberField { id: wdLY; width: 58; height: 30; value: Config.weatherDailyLowTempY; minimum: 0; maximum: 180; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherDailyLowTempY"; settingsObject: settings; saveOnEdit: true }
-                            SettingsNumberField { id: wdLF; width: 58; height: 30; value: Config.weatherDailyLowTempFontSize; minimum: 6; maximum: 32; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherDailyLowTempFontSize"; settingsObject: settings; saveOnEdit: true }
-                        }
+            width: parent.width
+            height: 30
+            spacing: 8
+            SettingsNumberField { width: 58; height: 30; value: Config.weatherDailyIconY; minimum: 0; maximum: 120; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherDailyIconY"; settingsObject: settings; saveOnEdit: true }
+            SettingsNumberField { width: 58; height: 30; value: Config.weatherDailyIconWidth; minimum: 16; maximum: 90; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherDailyIconWidth"; settingsObject: settings; saveOnEdit: true }
+        }
     }
+
+    SettingsTextGroup {
+        visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 3
+        settingsSearchSubTabIndex: 3
+        width: parent.width
+        heading: "Текст дневного прогноза"
+        changeKeys: ({ keys: ["weatherDailyDayFont", "weatherDailyDayFontSize", "weatherDailyDayColor", "weatherDailyDayX", "weatherDailyDayY", "weatherDailyHighTempFont", "weatherDailyHighTempFontSize", "weatherDailyHighTempColor", "weatherDailyHighTempX", "weatherDailyHighTempY", "weatherDailyLowTempFont", "weatherDailyLowTempFontSize", "weatherDailyLowTempColor", "weatherDailyLowTempX", "weatherDailyLowTempY"] })
+        padding: 8
+        contentSpacing: 3
+        SettingsDescription {
+            width: parent.width
+            text: "Пустой шрифт использует системный шрифт. Пустой цвет сохраняет динамическую температурную окраску; координаты X/Y смещают соответствующую надпись. Размеры адаптируются к ширине ячейки."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(10)
+            wrapMode: Text.WordWrap
+        }
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "День"
+            showColumnHeaders: true
+            targetObject: Config; settingsObject: settings
+            fontFamilyProperty: "weatherDailyDayFont"; fontSizeProperty: "weatherDailyDayFontSize"
+            colorProperty: "weatherDailyDayColor"; offsetXProperty: "weatherDailyDayX"; offsetYProperty: "weatherDailyDayY"
+            colorFallback: Config.tempZero; fontPlaceholderText: "Системный шрифт"
+            fontSizeMinimum: 6; fontSizeMaximum: 32; offsetXMinimum: -100; offsetXMaximum: 100; offsetYMinimum: 0; offsetYMaximum: 120
+            searchPrefix: "weather-daily-day"; searchKeywords: "weather daily forecast date day день дата дневной прогноз"
+        }
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Дневная температура"
+            targetObject: Config; settingsObject: settings
+            fontFamilyProperty: "weatherDailyHighTempFont"; fontSizeProperty: "weatherDailyHighTempFontSize"
+            colorProperty: "weatherDailyHighTempColor"; offsetXProperty: "weatherDailyHighTempX"; offsetYProperty: "weatherDailyHighTempY"
+            colorFallback: Config.tempZero; fontPlaceholderText: "Системный шрифт"
+            fontSizeMinimum: 6; fontSizeMaximum: 32; offsetXMinimum: -100; offsetXMaximum: 100; offsetYMinimum: 0; offsetYMaximum: 150
+            searchPrefix: "weather-daily-high-temperature"; searchKeywords: "weather daily forecast high maximum temperature дневная температура максимум"
+        }
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Ночная температура"
+            targetObject: Config; settingsObject: settings
+            fontFamilyProperty: "weatherDailyLowTempFont"; fontSizeProperty: "weatherDailyLowTempFontSize"
+            colorProperty: "weatherDailyLowTempColor"; offsetXProperty: "weatherDailyLowTempX"; offsetYProperty: "weatherDailyLowTempY"
+            colorFallback: Config.tempZero; fontPlaceholderText: "Системный шрифт"
+            fontSizeMinimum: 6; fontSizeMaximum: 32; offsetXMinimum: -100; offsetXMaximum: 100; offsetYMinimum: 0; offsetYMaximum: 180
+            searchPrefix: "weather-daily-low-temperature"; searchKeywords: "weather daily forecast low minimum temperature ночная температура минимум"
+        }
+    }
+
 }

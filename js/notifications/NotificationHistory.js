@@ -124,20 +124,152 @@ function filterEntries(entries, query, selectedApps) {
     })
 }
 
-// Upsert a snapshot by stable notification ID. Notify(replacesId) can update
-// an existing tracked object in place, so refreshed content must replace the old
-// history snapshot instead of creating a duplicate entry.
-function upsertEntry(history, entry, limit) {
+// Apply stable-ID upserts as one bounded linked-list batch. Repeated IDs keep
+// their last snapshot and move to the last update position, matching sequential
+// upsertEntry() semantics while avoiding a full array filter for every event.
+function upsertEntries(history, entries, limit) {
     var source = Array.isArray(history) ? history : []
-    if (!entry || String(entry.id === undefined || entry.id === null ? "" : entry.id) === "")
-        return source.slice()
-    var id = String(entry.id)
-    var result = source.filter(function(current) {
-        return !current || String(current.id) !== id
-    })
-    result.push(entry)
+    var updates = Array.isArray(entries) ? entries : []
+    if (updates.length === 0) return source.slice()
+
     var maxItems = Math.max(1, Math.min(200, Math.round(Number(limit) || 30)))
-    if (result.length > maxItems) result = result.slice(result.length - maxItems)
+    var head = null
+    var tail = null
+    var length = 0
+    var nodesById = Object.create(null)
+
+    function unlink(node) {
+        if (!node || node.active !== true) return
+        if (node.previous) node.previous.next = node.next
+        else head = node.next
+        if (node.next) node.next.previous = node.previous
+        else tail = node.previous
+        node.active = false
+        length -= 1
+
+        if (node.key !== "") {
+            var matches = nodesById[node.key]
+            if (matches) {
+                var index = matches.indexOf(node)
+                if (index >= 0) matches.splice(index, 1)
+                if (matches.length === 0) delete nodesById[node.key]
+            }
+        }
+    }
+
+    function append(entry, id) {
+        var key = id === "" ? "" : "$" + id
+        var node = {
+            entry: entry,
+            id: id,
+            key: key,
+            active: true,
+            previous: tail,
+            next: null
+        }
+        if (tail) tail.next = node
+        else head = node
+        tail = node
+        length += 1
+        if (key !== "") {
+            if (!nodesById[key]) nodesById[key] = []
+            nodesById[key].push(node)
+        }
+    }
+
+    for (var sourceIndex = 0; sourceIndex < source.length; ++sourceIndex) {
+        var existing = source[sourceIndex]
+        var existingId = existing && existing.id !== undefined && existing.id !== null
+            ? String(existing.id) : ""
+        append(existing, existingId)
+    }
+
+    var hasValidUpdate = false
+    for (var updateIndex = 0; updateIndex < updates.length; ++updateIndex) {
+        var entry = updates[updateIndex]
+        var id = entry && entry.id !== undefined && entry.id !== null ? String(entry.id) : ""
+        if (id === "") continue
+        hasValidUpdate = true
+        var key = "$" + id
+        var previousMatches = nodesById[key] ? nodesById[key].slice() : []
+        for (var matchIndex = 0; matchIndex < previousMatches.length; ++matchIndex)
+            unlink(previousMatches[matchIndex])
+        append(entry, id)
+
+        // The list is deliberately trimmed after each valid update, just like
+        // sequential single-entry upserts. This also bounds intermediate memory
+        // during a burst containing many thousands of events.
+        while (length > maxItems) unlink(head)
+    }
+
+    if (!hasValidUpdate) return source.slice()
+    var result = []
+    var currentNode = head
+    while (currentNode) {
+        result.push(currentNode.entry)
+        currentNode = currentNode.next
+    }
+    return result
+}
+
+// Keep the single-entry API for callers and tests that need one replacement.
+function upsertEntry(history, entry, limit) {
+    return upsertEntries(history, [entry], limit)
+}
+
+// Locate the last accepted version of a stable notification ID. Committed
+// history wins; pending batch entries are the fallback before the first flush.
+function previousReplacementEntry(history, pendingEntries, snapshot) {
+    if (!snapshot || snapshot.id === undefined || snapshot.id === null || String(snapshot.id) === "")
+        return null
+
+    var id = String(snapshot.id)
+    var previous = null
+    var committed = Array.isArray(history) ? history : []
+    for (var i = committed.length - 1; i >= 0; --i) {
+        if (committed[i] && String(committed[i].id) === id) {
+            previous = committed[i]
+            break
+        }
+    }
+
+    if (previous === null) {
+        var pending = Array.isArray(pendingEntries) ? pendingEntries : []
+        for (var j = pending.length - 1; j >= 0; --j) {
+            if (pending[j] && String(pending[j].id) === id) {
+                previous = pending[j]
+                break
+            }
+        }
+    }
+
+    return previous
+}
+
+// Timer progress notifications can leave DND and later be suppressed again
+// while the same D-Bus notification is still tracked. Recover the original
+// receipt time from history so a DND toggle cannot make an old timer look new.
+function preservedReceiptTime(history, pendingEntries, snapshot) {
+    var fallback = Number(snapshot && snapshot.receivedAt)
+    if (!isFinite(fallback) || fallback < 0) fallback = 0
+    var previous = previousReplacementEntry(history, pendingEntries, snapshot)
+    if (previous === null) return fallback
+    var receivedAt = Number(previous.receivedAt)
+    return isFinite(receivedAt) && receivedAt >= 0 ? receivedAt : fallback
+}
+
+// Persistent timer-remaining notifications are updated in place once per timer
+// tick. They are progress refreshes of one event, not new events: preserve the
+// original receipt time and read state while allowing the displayed snapshot
+// (summary/body) to advance. The committed history is authoritative; pending
+// snapshots are the fallback before the first batch has been flushed.
+function preserveReplacementState(history, pendingEntries, snapshot) {
+    var previous = previousReplacementEntry(history, pendingEntries, snapshot)
+    if (previous === null) return snapshot
+
+    var result = Object.assign({}, snapshot)
+    result.unread = previous.unread === true
+    result.receivedAt = preservedReceiptTime(history, pendingEntries, snapshot)
     return result
 }
 

@@ -21,6 +21,7 @@ ShellRoot {
     FileView { id: windowSection; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsWindowSection.qml"); blockLoading: true; printErrors: false }
     FileView { id: modulesSection; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsModulesSection.qml"); blockLoading: true; printErrors: false }
     FileView { id: colorsSection; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsColorsSection.qml"); blockLoading: true; printErrors: false }
+    FileView { id: playerSection; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsPlayerSection.qml"); blockLoading: true; printErrors: false }
 
     Component.onCompleted: {
         Test.begin()
@@ -77,7 +78,8 @@ ShellRoot {
             overrides({ colors: { topAppsCpuBarColor: "#123456" } })
             Test.check(cpuSection.text().indexOf('changeKeys: ({ nested: { colors: ["topAppsCpuBarColor"') >= 0,
                        "Top Apps color frame watches nested color keys")
-            Test.same((launcherSection.text().match(/changeKeys: \(\{ arrayContains: \{ launcherDisabledBuiltinActions:/g) || []).length,
+            var launcherArraySelector = "changeKeys: ({ arrayContains: { launcherDisabledBuiltinActions:"
+            Test.same(launcherSection.text().split(launcherArraySelector).length - 1,
                       2, "Launcher built-in frames use separate array selectors")
         })
 
@@ -101,6 +103,74 @@ ShellRoot {
                        "tab editor keeps one shared dirty marker for the grouped editor")
         })
 
+        Test.runCase("Timer completion settings mark only the Finish subtab", function() {
+            overrides({ timerFinishedNotificationMode: "system" })
+            Test.same(has("keys", spec("timers", 1)), true,
+                      "completion delivery mode marks the Timer Finish subtab")
+            Test.same(has("keys", spec("timers", 0)), false,
+                      "completion delivery mode does not mark Timer General")
+            Test.same(has("keys", spec("timers", 2)), false,
+                      "completion delivery mode does not mark Timer Icons")
+
+            overrides({ timerFinishedTitleFontSize: 18 })
+            Test.same(has("keys", spec("timers", 1)), true,
+                      "finished-popup appearance marks the same Finish subtab")
+            Test.same(has("keys", spec("timers", 0)), false,
+                      "finished-popup appearance does not mark Timer General")
+
+            overrides({ timerRemainingNotificationEnabled: false })
+            Test.same(has("keys", spec("timers", 1)), true,
+                      "remaining-time notification settings retain Finish subtab ownership")
+            Test.same(has("keys", spec("timers", 2)), false,
+                      "remaining-time notification settings do not mark Timer Icons")
+
+            Test.check(timersSection.text().indexOf('heading: "Оповещение об окончании"') >= 0
+                       && timersSection.text().indexOf('changeKeys: ({ keys: ["timerFinishedNotificationMode"] })') >= 0,
+                       "completion delivery control keeps its own precise frame marker")
+        })
+
+        Test.runCase("Timer layout controls mark only the Layout subtab", function() {
+            var layoutKeys = ["timerWheelStep", "timerMinHeight", "timerRowRightMargin", "timerRowSpacing", "timerRowTopMargin"]
+            for (var i = 0; i < layoutKeys.length; ++i) {
+                var override = ({})
+                override[layoutKeys[i]] = i + 1
+                overrides(override)
+                Test.same(has("keys", spec("timers", 3)), true,
+                          layoutKeys[i] + " marks Timer Layout")
+                Test.same(has("keys", spec("timers", 0)), false,
+                          layoutKeys[i] + " does not mark Timer General")
+            }
+            overrides({ timerRandomColorMode: "custom" })
+            Test.same(has("keys", spec("timers", 0)), true,
+                      "random color settings remain owned by Timer General")
+            Test.same(has("keys", spec("timers", 3)), false,
+                      "random color settings do not mark Timer Layout")
+            Test.check(timersSection.text().indexOf('targetProperty: "timerWheelStep"') >= 0,
+                       "mouse-wheel step control remains in the Timer layout section")
+        })
+
+        Test.runCase("Player text roles mark only their owning subtab", function() {
+            overrides({ playerFont: "Inter" })
+            Test.same(has("keys", spec("player", 0)), false,
+                      "silence fallback font does not mark Player General")
+            Test.same(has("keys", spec("player", 1)), true,
+                      "silence fallback font marks the Silence subtab")
+            Test.same(has("keys", spec("player", 2)), false,
+                      "silence fallback font does not mark Playback Time")
+            Test.same(has("keys", spec("player", 3)), false,
+                      "silence fallback font does not mark Metadata")
+            Test.check(playerSection.text().indexOf('changeKeys: ({ keys: ["playerFont", "playerSilenceFontSize"') >= 0,
+                       "Player Silence group owns the shared fallback-font key")
+
+            overrides({ playerBoldArtist: true })
+            Test.same(has("keys", spec("player", 0)), false,
+                      "metadata artist weight does not mark Player General")
+            Test.same(has("keys", spec("player", 1)), false,
+                      "metadata artist weight does not mark Silence")
+            Test.same(has("keys", spec("player", 3)), true,
+                      "metadata artist weight marks Metadata")
+        })
+
         Test.runCase("shared page headings retain compact Save All actions", function() {
             Test.same(pageHeading.text().indexOf('text: "Всё"') < 0, true, "Save All no longer renders its text label")
             Test.check(pageHeading.text().indexOf('iconText: "󰆔"') >= 0, "Save All keeps paired-diskette glyph")
@@ -119,6 +189,6 @@ ShellRoot {
                        "SettingsWidget preserves its subtab dirty-state host API")
         })
 
-        Test.finish("settings-subtab-dirty-indicators", 4)
+        Test.finish("settings-subtab-dirty-indicators", 7)
     }
 }

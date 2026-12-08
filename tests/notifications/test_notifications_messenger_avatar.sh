@@ -10,10 +10,10 @@ for needle in \
  'function notificationHasImagePath(notification)' 'root.notificationHasImagePath(notification)' \
  'root.notificationIsMessenger(notification)' 'imageDataLooksLikeLeadingIcon' \
  'id: notificationVisualFrame' 'visible: card.hasLeadingVisual' \
- $'width: root.notificationLeadingVisualSize\n                        height: root.notificationLeadingVisualSize' \
+ $'width: card.effectiveLeadingVisualSize\n                        height: card.effectiveLeadingVisualSize' \
  'card.hasLeadingImage && root.notificationIsMessenger(card.notification)' \
  '? Image.PreserveAspectCrop : Image.PreserveAspectFit' \
- 'hasLeadingVisual ? root.notificationLeadingVisualSize + root.notificationCardPadding * 3 : root.notificationCardPadding * 2' \
+ 'hasLeadingVisual ? effectiveLeadingVisualSize + effectiveCardPadding * 3 : effectiveCardPadding * 2' \
  'card.textColumnLeftMargin' '&& !hasLeadingImage' 'visible: card.hasNotificationImage && status === Image.Ready' \
  'if (card.hasLeadingImage && status === Image.Error)' 'card.appIconSource' 'property bool hasNotificationImage' \
  'source: card.imageSource' 'onImageHintsSnapshotChanged: resolveNotificationImageSource()'; do

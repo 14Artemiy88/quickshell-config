@@ -14,9 +14,9 @@ for fragment in \
   'property bool boldWhenSelected: false' \
   'property color persistentSelectedBackground: "transparent"' \
   'property color normalBackground: "transparent"' \
-  'color: root.persistentSelectionActive ? root.persistentSelectedBackground' \
+  'root.persistentSelectionBackgroundColor' \
   'color: root.selected ? root.effectiveSelectedTextColor : root.normalTextColor' \
-  'root.persistentSelectionActive ? root.persistentSelectedBackground' \
+  'root.persistentSelectionStyle === "border" || root.persistentSelectionStyle === "border_text"' \
   'property bool persistentSelectionHighlight: false' \
   'readonly property bool persistentSelectionActive: root.persistentSelectionHighlight && root.selected' \
   'color: "transparent"'; do

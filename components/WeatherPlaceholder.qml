@@ -36,24 +36,31 @@ Item {
                 width: Math.min(parent.width - 20, 280)
                 spacing: 8
 
-                Text {
+                Primitives.StyledText {
+                       styleId: "weatherPlaceholderMessageFont"
                     width: parent.width
                     text: root.message
-                    color: Config.textMuted
-                    font.family: Config.font
-                    font.pixelSize: Config.uiFontSize(12)
+                    color: String(Config.weatherPlaceholderMessageColor || "").trim() !== ""
+                        ? Config.weatherPlaceholderMessageColor : Config.textMuted
+                    font.family: Config.resolveFontFamily(Config.weatherPlaceholderMessageFont || Config.font)
+                    font.pixelSize: Config.uiFontSize(Config.weatherPlaceholderMessageFontSize)
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
+                    transform: Translate { x: Config.weatherPlaceholderMessageX; y: Config.weatherPlaceholderMessageY }
                 }
 
                 Primitives.StyledTextButton {
                     id: refreshButton
+                    textStyleId: "weatherPlaceholderButtonFont"
                     anchors.horizontalCenter: parent.horizontalCenter
                     enabled: root.tokenMissing || (root.weatherService !== null && !root.retryLocked)
                     text: root.tokenMissing ? "⚙  Настроить погоду" : (root.retryLocked ? ("↻  Подожди " + (root.weatherService ? root.weatherService.manualCooldownRemaining : 0) + "с") : "↻  Обновить")
-                    textFontFamily: Config.font
-                    textFontPixelSize: Config.uiFontSize(11)
-                    textColor: enabled ? Config.text : Config.textDisabled
+                    textFontFamily: Config.weatherPlaceholderButtonFont || Config.font
+                    textFontPixelSize: Config.weatherPlaceholderButtonFontSize
+                    textColor: String(Config.weatherPlaceholderButtonColor || "").trim() !== ""
+                        ? Config.weatherPlaceholderButtonColor : (enabled ? Config.text : Config.textDisabled)
+                    textOffsetX: Config.weatherPlaceholderButtonX
+                    textOffsetY: Config.weatherPlaceholderButtonY
                     normalBackground: enabled ? Config.background : Config.playerOverlay
                     pressedBackground: Config.baseColor
                     outlineColor: Config.baseColor

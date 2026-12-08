@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import "../../.."
 import "../primitives"
+import "../groups"
 import "../../primitives"
 import "../../../js/dashboard/DashboardCards.js" as DashboardCards
 
@@ -61,6 +62,266 @@ Column {
         if (JSON.stringify(nextSizes) === JSON.stringify(DashboardCards.normalizeCardSizes(Config.dashboardCardSizes))) return
         Config.dashboardCardSizes = nextSizes
         root.settings.save()
+    }
+
+    SettingsTextGroup {
+        id: dashboardTextSettingsGroup
+        objectName: "settings-search-page:dashboard"
+        visible: host && host.currentPageId === "dashboard"
+        width: parent.width
+        heading: "Оформление текста Dashboard"
+        changeKeys: ({ keys: [
+            "dashboardHeaderFont",
+            "dashboardHeaderFontSize",
+            "dashboardHeaderColor",
+            "dashboardHeaderX",
+            "dashboardHeaderY",
+            "dashboardCardTitleFont",
+            "dashboardCardTitleFontSize",
+            "dashboardCardTitleColor",
+            "dashboardCardTitleX",
+            "dashboardCardTitleY",
+            "dashboardTodayTimeFont",
+            "dashboardTodayTimeFontSize",
+            "dashboardTodayTimeColor",
+            "dashboardTodayTimeX",
+            "dashboardTodayTimeY",
+            "dashboardTodayDateFont",
+            "dashboardTodayDateFontSize",
+            "dashboardTodayDateColor",
+            "dashboardTodayDateX",
+            "dashboardTodayDateY",
+            "dashboardCardPrimaryFont",
+            "dashboardCardPrimaryFontSize",
+            "dashboardCardPrimaryColor",
+            "dashboardCardPrimaryX",
+            "dashboardCardPrimaryY",
+            "dashboardCardSecondaryFont",
+            "dashboardCardSecondaryFontSize",
+            "dashboardCardSecondaryColor",
+            "dashboardCardSecondaryX",
+            "dashboardCardSecondaryY",
+            "dashboardCardMicroFont",
+            "dashboardCardMicroFontSize",
+            "dashboardCardMicroColor",
+            "dashboardCardMicroX",
+            "dashboardCardMicroY",
+            "dashboardCardDetailFont",
+            "dashboardCardDetailFontSize",
+            "dashboardCardDetailColor",
+            "dashboardCardDetailX",
+            "dashboardCardDetailY",
+            "dashboardCardMetricFont",
+            "dashboardCardMetricFontSize",
+            "dashboardCardMetricColor",
+            "dashboardCardMetricX",
+            "dashboardCardMetricY",
+        ] })
+
+        SettingsDescription {
+            width: parent.width
+            text: "Настраиваются заголовок панели, заголовки карточек, время и дата в карточке «Сегодня», основной и дополнительный текст, микроподписи, поясняющие детали и крупные значения метрик. Футер сохраняет отдельное оформление. Пустой шрифт и цвет наследуют исходную тему и исходный для элемента шрифт. X/Y перемещают только текст, не меняя геометрию карточек."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(10)
+            wrapMode: Text.WordWrap
+        }
+
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Заголовок панели"
+            showColumnHeaders: true
+            targetObject: Config
+            settingsObject: root.settings
+            fontFamilyProperty: "dashboardHeaderFont"
+            fontSizeProperty: "dashboardHeaderFontSize"
+            colorProperty: "dashboardHeaderColor"
+            colorFallback: Config.text
+            offsetXProperty: "dashboardHeaderX"
+            offsetYProperty: "dashboardHeaderY"
+            fontPlaceholderText: "Системный шрифт"
+            fontSizeMinimum: 6
+            fontSizeMaximum: 48
+            offsetMinimum: -100
+            offsetMaximum: 100
+            fieldFontSize: 11
+            searchPrefix: "dashboardheader-text"
+            searchKeywords: "dashboard карточка текст заголовок панели положение x y шрифт размер цвет"
+        }
+
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Заголовок карточки"
+            
+            targetObject: Config
+            settingsObject: root.settings
+            fontFamilyProperty: "dashboardCardTitleFont"
+            fontSizeProperty: "dashboardCardTitleFontSize"
+            colorProperty: "dashboardCardTitleColor"
+            colorFallback: Config.text
+            offsetXProperty: "dashboardCardTitleX"
+            offsetYProperty: "dashboardCardTitleY"
+            fontPlaceholderText: "Системный шрифт"
+            fontSizeMinimum: 6
+            fontSizeMaximum: 32
+            offsetMinimum: -100
+            offsetMaximum: 100
+            fieldFontSize: 11
+            searchPrefix: "dashboardcardtitle-text"
+            searchKeywords: "dashboard карточка текст заголовок карточки положение x y шрифт размер цвет"
+        }
+
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Время"
+            
+            targetObject: Config
+            settingsObject: root.settings
+            fontFamilyProperty: "dashboardTodayTimeFont"
+            fontSizeProperty: "dashboardTodayTimeFontSize"
+            colorProperty: "dashboardTodayTimeColor"
+            colorFallback: Config.text
+            offsetXProperty: "dashboardTodayTimeX"
+            offsetYProperty: "dashboardTodayTimeY"
+            fontPlaceholderText: "Общий LED-шрифт"
+            fontSizeMinimum: 10
+            fontSizeMaximum: 72
+            offsetMinimum: -100
+            offsetMaximum: 100
+            fieldFontSize: 11
+            searchPrefix: "dashboardtodaytime-text"
+            searchKeywords: "dashboard карточка текст время положение x y шрифт размер цвет"
+        }
+
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Дата"
+            
+            targetObject: Config
+            settingsObject: root.settings
+            fontFamilyProperty: "dashboardTodayDateFont"
+            fontSizeProperty: "dashboardTodayDateFontSize"
+            colorProperty: "dashboardTodayDateColor"
+            colorFallback: Config.textMuted
+            offsetXProperty: "dashboardTodayDateX"
+            offsetYProperty: "dashboardTodayDateY"
+            fontPlaceholderText: "Системный шрифт"
+            fontSizeMinimum: 6
+            fontSizeMaximum: 36
+            offsetMinimum: -100
+            offsetMaximum: 100
+            fieldFontSize: 11
+            searchPrefix: "dashboardtodaydate-text"
+            searchKeywords: "dashboard карточка текст дата положение x y шрифт размер цвет"
+        }
+
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Основной текст карточки"
+            
+            targetObject: Config
+            settingsObject: root.settings
+            fontFamilyProperty: "dashboardCardPrimaryFont"
+            fontSizeProperty: "dashboardCardPrimaryFontSize"
+            colorProperty: "dashboardCardPrimaryColor"
+            colorFallback: Config.text
+            offsetXProperty: "dashboardCardPrimaryX"
+            offsetYProperty: "dashboardCardPrimaryY"
+            fontPlaceholderText: "Системный шрифт"
+            fontSizeMinimum: 6
+            fontSizeMaximum: 48
+            offsetMinimum: -100
+            offsetMaximum: 100
+            fieldFontSize: 11
+            searchPrefix: "dashboardcardprimary-text"
+            searchKeywords: "dashboard карточка текст основной текст положение x y шрифт размер цвет"
+        }
+
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Дополнительный текст карточки"
+            
+            targetObject: Config
+            settingsObject: root.settings
+            fontFamilyProperty: "dashboardCardSecondaryFont"
+            fontSizeProperty: "dashboardCardSecondaryFontSize"
+            colorProperty: "dashboardCardSecondaryColor"
+            colorFallback: Config.textMuted
+            offsetXProperty: "dashboardCardSecondaryX"
+            offsetYProperty: "dashboardCardSecondaryY"
+            fontPlaceholderText: "Системный шрифт"
+            fontSizeMinimum: 6
+            fontSizeMaximum: 36
+            offsetMinimum: -100
+            offsetMaximum: 100
+            fieldFontSize: 11
+            searchPrefix: "dashboardcardsecondary-text"
+            searchKeywords: "dashboard карточка текст дополнительный текст положение x y шрифт размер цвет"
+        }
+
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Микроподписи карточек"
+            targetObject: Config
+            settingsObject: root.settings
+            fontFamilyProperty: "dashboardCardMicroFont"
+            fontSizeProperty: "dashboardCardMicroFontSize"
+            colorProperty: "dashboardCardMicroColor"
+            colorFallback: Config.textMuted
+            offsetXProperty: "dashboardCardMicroX"
+            offsetYProperty: "dashboardCardMicroY"
+            fontPlaceholderText: "Системный шрифт"
+            fontSizeMinimum: 5
+            fontSizeMaximum: 24
+            offsetMinimum: -100
+            offsetMaximum: 100
+            fieldFontSize: 11
+            searchPrefix: "dashboardcardmicro-text"
+            searchKeywords: "dashboard карточка микроподписи метки CPU RAM загрузка отдача положение x y шрифт размер цвет"
+        }
+
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Поясняющий текст карточек"
+            targetObject: Config
+            settingsObject: root.settings
+            fontFamilyProperty: "dashboardCardDetailFont"
+            fontSizeProperty: "dashboardCardDetailFontSize"
+            colorProperty: "dashboardCardDetailColor"
+            colorFallback: Config.textMuted
+            offsetXProperty: "dashboardCardDetailX"
+            offsetYProperty: "dashboardCardDetailY"
+            fontPlaceholderText: "Системный шрифт"
+            fontSizeMinimum: 6
+            fontSizeMaximum: 36
+            offsetMinimum: -100
+            offsetMaximum: 100
+            fieldFontSize: 11
+            searchPrefix: "dashboardcarddetail-text"
+            searchKeywords: "dashboard карточка детали пояснения дополнительная информация загрузка память сеть погода положение x y шрифт размер цвет"
+        }
+
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Крупные значения метрик"
+            targetObject: Config
+            settingsObject: root.settings
+            fontFamilyProperty: "dashboardCardMetricFont"
+            fontSizeProperty: "dashboardCardMetricFontSize"
+            colorProperty: "dashboardCardMetricColor"
+            colorFallback: Config.text
+            offsetXProperty: "dashboardCardMetricX"
+            offsetYProperty: "dashboardCardMetricY"
+            fontPlaceholderText: "Исходный шрифт элемента"
+            fontSizeMinimum: 5
+            fontSizeMaximum: 48
+            offsetMinimum: -100
+            offsetMaximum: 100
+            fieldFontSize: 11
+            searchPrefix: "dashboardcardmetric-text"
+            searchKeywords: "dashboard крупные значения метрики CPU RAM загрузка проценты сеть скорость передачи температура погода положение x y шрифт размер цвет"
+        }
+
     }
 
     SettingsGroup {

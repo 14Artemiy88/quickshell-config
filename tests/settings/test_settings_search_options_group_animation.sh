@@ -25,10 +25,10 @@ qsw_assert_prefix_not_contains "$WINDOW" "$start" 'settingsSearchHighlightColor'
 qsw_assert_prefix_not_contains "$WINDOW" "$start" 'settingsSearchHighlightBorderWidth' 'search border width is not left in the general frame'
 for token in \
     'id: settingsSearchContainer' \
-    'height: Config.settingsSearchVisible ? 30 : 0' \
-    'opacity: Config.settingsSearchVisible ? 1 : 0' \
+    'height: root.searchVisible ? 30 : 0' \
+    'opacity: root.searchVisible ? 1 : 0' \
     'Behavior on height' 'Behavior on opacity' \
-    'spacing: Config.settingsSearchVisible ? 8 : 0'; do
+    'spacing: root.searchVisible ? 8 : 0'; do
     qsw_assert_section_contains "$WIDGET" 'id: root' 'id: mainSettingsTabs' "$token" 'sidebar search container collapses and fades with shared animation settings'
 done
 qsw_assert_contains "$WINDOW" 'host.clearSettingsSearchQuery()' 'hiding search clears stale query'

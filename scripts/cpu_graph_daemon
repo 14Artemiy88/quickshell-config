@@ -17,6 +17,29 @@ prev_busy=0 prev_total=0
 has_prev=0
 hist=""
 delta_total=0 delta_busy=0
+sleep_pid=""
+
+cleanup_daemon_sleep() {
+    if [[ -n "$sleep_pid" ]]; then
+        kill "$sleep_pid" 2>/dev/null || true
+        wait "$sleep_pid" 2>/dev/null || true
+        sleep_pid=""
+    fi
+}
+
+trap 'exit 143' TERM
+trap 'exit 130' INT
+trap 'exit 129' HUP
+trap cleanup_daemon_sleep EXIT
+
+daemon_wait_interval() {
+    sleep "$INTERVAL" &
+    sleep_pid=$!
+    wait "$sleep_pid"
+    local status=$?
+    sleep_pid=""
+    return "$status"
+}
 
 # State v2 stores exactly the shared helper's busy/total counters. When an old
 # four-counter state is encountered, preserve valid history but take a fresh
@@ -85,7 +108,7 @@ while true; do
             for ((i=2; i<=LINES; i++)); do hist="$hist,0"; done
         fi
         printf '[%s]\n' "$hist"
-        sleep "$INTERVAL"
+        daemon_wait_interval || exit $?
         continue
     fi
     has_valid_counters=1
@@ -132,5 +155,5 @@ while true; do
     prev_total=$total
     has_prev=$has_valid_counters
 
-    sleep "$INTERVAL"
+    daemon_wait_interval || exit $?
 done

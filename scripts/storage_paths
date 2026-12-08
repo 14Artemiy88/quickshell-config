@@ -87,11 +87,28 @@ rollback_name() {
 move_path() {
     local id="$1" requested="$2" base current target parent
     local old_backup='' new_backup='' staged='' staged_backup='' registry_tmp=''
-    local old_lock='' data_lock_fd='' rollback='' rollback_backup=''
+    local old_lock='' target_lock='' data_lock_fd='' target_lock_fd='' rollback='' rollback_backup=''
     local old_file_retained='' old_backup_retained=''
-    local created_target=0 created_backup=0
-    local new_settings="$settings_file" new_profiles="$profiles_file" new_notes="$notes_file" new_marks="$marks_file"
+    local registry_fd='' created_target=0 created_backup=0 target_exists=0 adopted_existing=0
+    local new_settings='' new_profiles='' new_notes='' new_marks=''
     local saved_settings saved_notes saved_marks
+
+    # Serialize the complete decision and registry rewrite. Refresh after taking
+    # the lock so concurrent moves cannot overwrite each other's path entries
+    # using stale values inherited when this process first sourced env.
+    if ! exec {registry_fd}>>"$registry_lock"; then
+        fail "Не удалось открыть блокировку реестра путей."
+    fi
+    flock -x "$registry_fd"
+    qs_refresh_storage_file_paths
+    settings_file="$(normalize_file "$QS_SETTINGS_FILE")"
+    profiles_file="$(normalize_file "$QS_PROFILES_FILE")"
+    notes_file="$(normalize_file "$QS_CALENDAR_NOTES_FILE")"
+    marks_file="$(normalize_file "$QS_CALENDAR_MARKS_FILE")"
+    new_settings="$settings_file"
+    new_profiles="$profiles_file"
+    new_notes="$notes_file"
+    new_marks="$marks_file"
 
     case "$id" in
         settings) base="settings.json"; current="$settings_file" ;;
@@ -120,15 +137,30 @@ move_path() {
             fail "Новый путь совпадает с другим активным хранилищем."
         fi
     done
-    [[ ! -e "$target" && ! -L "$target" ]] || fail "В месте назначения уже существует файл. Выбери свободный путь, чтобы случайно не перезаписать данные."
+    # A user may need to reconnect an existing custom JSON file after its path
+    # registry entry was lost. For calendar stores, allow adopting an existing
+    # valid object without overwriting it; the currently active file is retained
+    # as a dated rollback copy below. Settings/profiles still require a new path
+    # to avoid silently switching the application's primary configuration.
+    if [[ -e "$target" || -L "$target" ]]; then
+        case "$id" in
+            calendarNotes|calendarMarks)
+                [[ -f "$target" && ! -L "$target" ]] || fail "Существующее хранилище должно быть обычным JSON-файлом, не каталогом или символической ссылкой."
+                jq -e 'type == "object"' "$target" >/dev/null 2>&1 || fail "Существующий файл содержит некорректный JSON. Он не подключён и не изменён."
+                target_exists=1
+                adopted_existing=1
+                ;;
+            *)
+                fail "В месте назначения уже существует файл. Для settings.json и profiles.json выбери свободный путь, чтобы не переключить конфигурацию случайно."
+                ;;
+        esac
+    fi
 
     mkdir -p -- "$parent" 2>/dev/null || fail "Не удалось создать каталог назначения."
     [[ -d "$parent" && -w "$parent" ]] || fail "Каталог назначения недоступен для записи."
 
-    # Serialize path changes, then lock the active file so no read-modify-write
-    # operation can publish while its data is being copied.
-    exec {registry_fd}>"$registry_lock"
-    flock -x "$registry_fd"
+    # Lock the active file so no read-modify-write operation can publish while
+    # its data is being copied or the registry pointer is being switched.
     case "$id" in
         settings)
             old_lock="${settings_file%/*}/.settings.lock"
@@ -150,22 +182,38 @@ move_path() {
         calendarMarks) old_lock="${marks_file%/*}/.calendar-marks.lock" ;;
     esac
     [[ -n "$old_lock" ]] || old_lock="/.$base.lock"
-    exec {data_lock_fd}>"$old_lock"
+    if ! exec {data_lock_fd}>>"$old_lock"; then
+        fail "Не удалось заблокировать текущее хранилище."
+    fi
     flock -x "$data_lock_fd"
+    if [[ "$target_exists" == 1 ]]; then
+        case "$id" in
+            calendarNotes) target_lock="$parent/.calendar-notes.lock" ;;
+            calendarMarks) target_lock="$parent/.calendar-marks.lock" ;;
+        esac
+        if ! exec {target_lock_fd}>>"$target_lock"; then
+            fail "Не удалось заблокировать существующее хранилище назначения."
+        fi
+        flock -x "$target_lock_fd"
+        [[ -f "$target" && ! -L "$target" ]] || fail "Существующий файл назначения изменился во время операции."
+        jq -e 'type == "object"' "$target" >/dev/null 2>&1 || fail "Существующий файл назначения содержит некорректный JSON."
+    fi
 
     if [[ -e "$current" || -L "$current" ]]; then
         [[ -f "$current" && ! -L "$current" ]] || fail "Исходное хранилище должно быть обычным файлом, не символической ссылкой."
-        jq -e 'type == "object"' "$current" >/dev/null 2>&1 || fail "Исходный файл содержит некорректный JSON. Перенос отменён, исходник не изменён."
-        staged="$(mktemp "$parent/.$base.migrate.XXXXXX")" || fail "Не удалось подготовить временный файл в каталоге назначения."
-        if ! cp -- "$current" "$staged" || ! jq -e 'type == "object"' "$staged" >/dev/null 2>&1; then
-            rm -f -- "$staged"
-            fail "Не удалось безопасно скопировать и проверить JSON. Исходник не изменён."
+        if [[ "$target_exists" != 1 ]]; then
+            jq -e 'type == "object"' "$current" >/dev/null 2>&1 || fail "Исходный файл содержит некорректный JSON. Перенос отменён, исходник не изменён."
+            staged="$(mktemp "$parent/.$base.migrate.XXXXXX")" || fail "Не удалось подготовить временный файл в каталоге назначения."
+            if ! cp -- "$current" "$staged" || ! jq -e 'type == "object"' "$staged" >/dev/null 2>&1; then
+                rm -f -- "$staged"
+                fail "Не удалось безопасно скопировать и проверить JSON. Исходник не изменён."
+            fi
+            chmod 600 "$staged" 2>/dev/null || true
+            mv -n -- "$staged" "$target" || { rm -f -- "$staged"; fail "Не удалось опубликовать файл в новом расположении."; }
+            if [[ -e "$staged" ]]; then rm -f -- "$staged"; fail "Файл назначения появился во время переноса; операция отменена."; fi
+            staged=''
+            created_target=1
         fi
-        chmod 600 "$staged" 2>/dev/null || true
-        mv -n -- "$staged" "$target" || { rm -f -- "$staged"; fail "Не удалось опубликовать файл в новом расположении."; }
-        if [[ -e "$staged" ]]; then rm -f -- "$staged"; fail "Файл назначения появился во время переноса; операция отменена."; fi
-        staged=''
-        created_target=1
     fi
 
     if [[ "$id" == settings || "$id" == profiles ]]; then
@@ -236,7 +284,12 @@ move_path() {
     fi
 
     if [[ -n "$rollback" ]]; then
-        local message="Путь изменён. Старый файл сохранён для отката: $rollback."
+        local message
+        if [[ "$adopted_existing" == 1 ]]; then
+            message="Существующий JSON-файл подключён без перезаписи. Предыдущее активное хранилище сохранено для отката: $rollback."
+        else
+            message="Путь изменён. Старый файл сохранён для отката: $rollback."
+        fi
         [[ -z "$rollback_backup" ]] || message+=" Старая резервная копия: $rollback_backup."
         [[ -z "$old_file_retained" ]] || message+=" Исходный файл также остался здесь: $old_file_retained."
         [[ -z "$old_backup_retained" ]] || message+=" Исходная резервная копия осталась здесь: $old_backup_retained."
@@ -244,6 +297,8 @@ move_path() {
         json_result true "$message" "$target" "$rollback"
     elif [[ -n "$old_file_retained" || -n "$old_backup_retained" ]]; then
         json_result true "Путь изменён, но прежний файл остался в старом расположении ($old_file_retained $old_backup_retained). Проверь данные и перезапусти Quickshell." "$target"
+    elif [[ "$adopted_existing" == 1 ]]; then
+        json_result true "Существующий JSON-файл подключён без перезаписи. Перезапусти Quickshell, чтобы все компоненты перечитали новое расположение." "$target"
     elif [[ -e "$target" ]]; then
         json_result true "Путь изменён. Проверь данные и перезапусти Quickshell." "$target"
     else

@@ -114,8 +114,8 @@ for i in {1..8}; do
 done
 
 # None of the stress tests should leak per-call intermediate files.
-if find "$XDG_RUNTIME_DIR" -maxdepth 1 -type f \( -name 'top-apps-current.*' -o -name 'top-apps-state.*' -o -name 'top-apps-previous.*' \) | grep -q .; then
-    fail 'Top Apps left temporary snapshot files after parallel polls'
+if find "$XDG_RUNTIME_DIR" -maxdepth 1 -type d -name 'top-apps-snapshot.*' | grep -q .; then
+    fail 'Top Apps left a temporary snapshot workspace after parallel polls'
 fi
 
 printf 'System Monitor performance contract: concurrent Top Apps state, Network Stat sample serialization, Networks single-flight cache refresh and Volumes JSON contract: OK\n'

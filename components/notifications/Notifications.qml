@@ -11,8 +11,10 @@ import "../../js/notifications/NotificationAnimation.js" as NotificationAnimatio
 import "../../js/notifications/NotificationMarkup.js" as NotificationMarkup
 import "../../js/notifications/NotificationTimeout.js" as NotificationTimeout
 import "../../js/notifications/NotificationDnd.js" as NotificationDnd
+import "../../js/notifications/NotificationLifecycle.js" as NotificationLifecycle
 import "../../js/notifications/NotificationHistory.js" as NotificationHistory
 import "../../js/notifications/NotificationAppCatalog.js" as NotificationAppCatalog
+import "../primitives" as Primitives
 
 Item {
     id: root
@@ -29,6 +31,14 @@ Item {
     // Keep the notification surface alive while a removed delegate completes its
     // explicit exit animation. ListView.delayRemove keeps the delegate in layout.
     property int activeNotificationExitCount: 0
+    // Only cards that are visible, unhovered and still expiring are registered
+    // with the shared countdown clock. This replaces one repeating Timer per card.
+    property var activeNotificationTimeoutCards: []
+    // Bulk dismissal happens when the module is disabled. Those cards are no
+    // longer meant to be presented, so do not launch hundreds of exit animations.
+    property bool bulkDismissInProgress: false
+    property var bulkDismissNotificationIds: ({})
+    property bool bulkDismissPruneScheduled: false
     property real notificationListLastContentHeight: 0
     // DND keeps received notifications tracked but removes them from the toast model.
     // The DND-specific buffer keeps bounded snapshots for expiry bookkeeping;
@@ -37,6 +47,11 @@ Item {
     property var dndSuppressedRecords: []
     property var dndMemoryHistory: []
     property var notificationHistory: []
+    // Snapshot writes are coalesced into one immutable history-model update per
+    // 16 ms window. Pending IDs are deduplicated and bounded like the history.
+    property var pendingNotificationHistoryEntries: []
+    property bool notificationHistoryFlushScheduled: false
+    property int notificationHistoryFlushGeneration: -1
     readonly property int dndMemoryHistoryLimit: 200
     readonly property var notificationHistoryGrouped: NotificationHistory.groupedEntries(root.notificationHistory)
     readonly property int notificationHistoryUnreadCount: NotificationHistory.unreadCount(root.notificationHistory)
@@ -49,6 +64,9 @@ Item {
     // NotificationServer.notification again. Coalesce its property-change signals
     // so history, sender metadata and DND are refreshed once per update batch.
     property var pendingNotificationRefreshIds: ({})
+    // Invalidate Qt.callLater replacement refreshes across every module toggle.
+    // A fast off/on cycle must not resurrect work queued by the previous state.
+    property int notificationModuleGeneration: 0
     // Notification surfaces normally do not take keyboard focus. Enable it only
     // while a user is interacting with selectable notification text, so Ctrl+C
     // reaches TextEdit without making passive toasts steal focus.
@@ -68,6 +86,18 @@ Item {
     // the PanelWindow alive for its exit motion, but must not keep the blur alive.
     readonly property bool notificationBlurRegionActive: notificationsModuleEnabled && visibleNotificationCount > 0
     readonly property int layoutPreviewHeight: 104
+
+    onNotificationsModuleEnabledChanged: {
+        // Pause every registered countdown immediately when the module is
+        // disabled, even if a D-Bus close signal is delivered asynchronously.
+        var cards = Array.isArray(activeNotificationTimeoutCards)
+            ? activeNotificationTimeoutCards.slice() : []
+        for (var i = 0; i < cards.length; ++i) {
+            var card = cards[i]
+            if (card && typeof card.updateTimeoutClockRegistration === "function")
+                card.updateTimeoutClockRegistration()
+        }
+    }
 
     function notificationTargetScreen() {
         var wanted = String((Settings.moduleMonitors || {}).notifications || Config.monitorName || "").trim().toLowerCase()
@@ -103,6 +133,65 @@ Item {
         activeNotificationExitCount = Math.max(0, activeNotificationExitCount - 1)
         if (activeNotificationExitCount === 0)
             notificationListLastContentHeight = Math.max(0, Number(notificationList.contentHeight) || 0)
+    }
+
+    function registerNotificationTimeoutCard(card) {
+        if (!card) return
+        var current = Array.isArray(activeNotificationTimeoutCards) ? activeNotificationTimeoutCards : []
+        if (current.indexOf(card) >= 0) return
+        var next = current.slice()
+        next.push(card)
+        activeNotificationTimeoutCards = next
+    }
+
+    function unregisterNotificationTimeoutCard(card) {
+        if (!card) return
+        var current = Array.isArray(activeNotificationTimeoutCards) ? activeNotificationTimeoutCards : []
+        var index = current.indexOf(card)
+        if (index < 0) return
+        var next = current.slice()
+        next.splice(index, 1)
+        activeNotificationTimeoutCards = next
+    }
+
+    function advanceNotificationTimeoutCards(now) {
+        // Iterate a snapshot because a card can unregister itself when it expires.
+        var cards = Array.isArray(activeNotificationTimeoutCards)
+            ? activeNotificationTimeoutCards.slice() : []
+        for (var i = 0; i < cards.length; ++i) {
+            var card = cards[i]
+            if (card && card.timeoutClockRegistered && typeof card.advanceVisibleTimeout === "function")
+                card.advanceVisibleTimeout(now)
+        }
+    }
+
+    function isBulkDismissNotification(notification) {
+        if (bulkDismissInProgress) return true
+        var id = NotificationDnd.notificationId(notification)
+        return id !== "" && bulkDismissNotificationIds && bulkDismissNotificationIds[id] === true
+    }
+
+    function pruneBulkDismissNotificationIds() {
+        var pending = bulkDismissNotificationIds || ({})
+        var keys = Object.keys(pending)
+        if (keys.length === 0) return
+        var tracked = NotificationDnd.arrayLikeValues(notificationServer.trackedNotifications.values)
+        var active = ({})
+        for (var i = 0; i < tracked.length; ++i) {
+            var id = NotificationDnd.notificationId(tracked[i])
+            if (id !== "" && pending[id] === true) active[id] = true
+        }
+        if (Object.keys(active).length !== keys.length)
+            bulkDismissNotificationIds = active
+    }
+
+    function scheduleBulkDismissPrune() {
+        if (bulkDismissPruneScheduled) return
+        bulkDismissPruneScheduled = true
+        Qt.callLater(function() {
+            root.bulkDismissPruneScheduled = false
+            root.pruneBulkDismissNotificationIds()
+        })
     }
 
     function screenStorageName(screen) {
@@ -202,6 +291,7 @@ Item {
     Connections {
         target: Settings
         function onNotificationsChanged() {
+            root.notificationModuleGeneration += 1
             if (!Settings.notifications)
                 root.dismissTrackedNotifications()
         }
@@ -212,11 +302,16 @@ Item {
     }
 
     function recordNotificationSender(notification) {
+        var currentSenders = Config.notificationsSeenSenders || []
         var senders = NotificationAppCatalog.upsertSender(
-            Config.notificationsSeenSenders,
+            currentSenders,
             notification,
             function(desktopEntryId) { return DesktopEntries.byId(desktopEntryId) }
         )
+        // Repeated notifications from an unchanged sender are the common path.
+        // Do not invalidate Config bindings or run the more expensive legacy
+        // alias migrations unless its observable catalog snapshot really changed.
+        if (NotificationAppCatalog.sameSenderCatalog(currentSenders, senders)) return
         Config.notificationsSeenSenders = senders
 
         // Upgrade old appName-based rules to the stable desktop ID as soon as
@@ -242,20 +337,68 @@ Item {
         if (rulesChanged) Settings.save()
     }
 
+    function queueNotificationHistorySnapshot(snapshot) {
+        if (!snapshot) return
+        var id = snapshot.id === undefined || snapshot.id === null ? "" : String(snapshot.id)
+        if (id === "") return
+        var pending = Array.isArray(root.pendingNotificationHistoryEntries)
+            ? root.pendingNotificationHistoryEntries.slice() : []
+        // Notify(replacesId) can refresh one object several times inside a batch.
+        // Keep only its latest snapshot and move it to the position of that update.
+        for (var i = pending.length - 1; i >= 0; --i) {
+            if (pending[i] && String(pending[i].id) === id)
+                pending.splice(i, 1)
+        }
+        pending.push(snapshot)
+        if (pending.length > root.notificationHistoryLimit)
+            pending.splice(0, pending.length - root.notificationHistoryLimit)
+        root.pendingNotificationHistoryEntries = pending
+        if (root.notificationHistoryFlushScheduled) return
+
+        var scheduledGeneration = root.notificationModuleGeneration
+        root.notificationHistoryFlushGeneration = scheduledGeneration
+        root.notificationHistoryFlushScheduled = true
+        notificationHistoryFlushTimer.start()
+    }
+
+    function flushNotificationHistoryBatch() {
+        if (!root.notificationHistoryFlushScheduled) return
+        var scheduledGeneration = root.notificationHistoryFlushGeneration
+        root.notificationHistoryFlushScheduled = false
+        root.notificationHistoryFlushGeneration = -1
+        var batch = Array.isArray(root.pendingNotificationHistoryEntries)
+            ? root.pendingNotificationHistoryEntries : []
+        root.pendingNotificationHistoryEntries = []
+        if (!NotificationLifecycle.canProcessDeferredRefresh(
+                    scheduledGeneration, root.notificationModuleGeneration,
+                    root.notificationsModuleEnabled)) return
+        if (batch.length === 0) return
+        root.notificationHistory = NotificationHistory.upsertEntries(
+            root.notificationHistory, batch, root.notificationHistoryLimit
+        )
+    }
+
     function recordNotificationHistory(notification, receivedAt) {
         // This third per-app rule affects history only. It never changes popup
         // visibility or either DND suppression mode; already stored entries are
-        // retained, while new/replaced events are not inserted or updated.
+        // retained, while new/replaced events are queued for a coalesced model write.
         if (NotificationDnd.isHistoryIgnored(
                     notification, Config.notificationsHistoryIgnoredApps, Config.notificationsSeenSenders))
             return false
         var snapshot = NotificationDnd.snapshot(notification, receivedAt || Date.now())
-        if (!snapshot) return
+        if (!snapshot) return false
         snapshot.unread = true
-        root.notificationHistory = NotificationHistory.upsertEntry(
-            root.notificationHistory, snapshot, root.notificationHistoryLimit
-        )
-        root.pruneNotificationHistory()
+        var hints = notification.hints || ({})
+        var timerRemainingNotification = String(hints["x-qsw-timer-remaining"] || "") === "1"
+        if (timerRemainingNotification) {
+            // These persistent notifications are replaced every timer tick.
+            // Refresh their progress text without turning a read item unread or
+            // moving its original receipt time forward on every update.
+            snapshot = NotificationHistory.preserveReplacementState(
+                root.notificationHistory, root.pendingNotificationHistoryEntries, snapshot
+            )
+        }
+        root.queueNotificationHistorySnapshot(snapshot)
         return true
     }
 
@@ -272,24 +415,26 @@ Item {
 
     function scheduleTrackedNotificationRefresh(notification) {
         if (!root.notificationsModuleEnabled || !notification) return
+        var scheduledGeneration = root.notificationModuleGeneration
         var id = NotificationDnd.notificationId(notification)
         if (id === "") return
         var pending = Object.assign({}, root.pendingNotificationRefreshIds || ({}))
-        if (pending[id] === true) return
-        pending[id] = true
+        if (Number(pending[id]) === scheduledGeneration) return
+        pending[id] = scheduledGeneration
         root.pendingNotificationRefreshIds = pending
 
         Qt.callLater(function() {
-            var nextPending = Object.assign({}, root.pendingNotificationRefreshIds || ({}))
-            delete nextPending[id]
-            root.pendingNotificationRefreshIds = nextPending
-            if (!root.notificationsModuleEnabled) return
+            root.pendingNotificationRefreshIds = NotificationLifecycle.clearPendingRefreshForGeneration(
+                root.pendingNotificationRefreshIds, id, scheduledGeneration)
+            if (!NotificationLifecycle.canProcessDeferredRefresh(
+                        scheduledGeneration, root.notificationModuleGeneration,
+                        root.notificationsModuleEnabled)) return
 
             var current = root.findTrackedNotification(id)
             if (!current || current.tracked !== true) return
             root.recordNotificationSender(current)
             root.recordNotificationHistory(current, Date.now())
-            root.reconcileDndNotifications()
+            root.reconcileDndNotifications(id)
         })
     }
 
@@ -313,13 +458,31 @@ Item {
     function dismissTrackedNotifications() {
         var tracked = NotificationDnd.arrayLikeValues(notificationServer.trackedNotifications.values)
         root.pendingNotificationRefreshIds = ({})
+        root.pendingNotificationHistoryEntries = []
+        notificationHistoryFlushTimer.stop()
+        root.notificationHistoryFlushScheduled = false
+        root.notificationHistoryFlushGeneration = -1
         root.dndSuppressedNotificationIds = ({})
         root.dndSuppressedRecords = []
         root.dndMemoryHistory = []
-        for (var i = 0; i < tracked.length; ++i) {
-            var notification = tracked[i]
-            if (notification && notification.tracked)
-                notification.dismiss()
+        var bulkIds = ({})
+        for (var trackedIndex = 0; trackedIndex < tracked.length; ++trackedIndex) {
+            var trackedNotification = tracked[trackedIndex]
+            if (!trackedNotification || !trackedNotification.tracked) continue
+            var trackedId = NotificationDnd.notificationId(trackedNotification)
+            if (trackedId !== "") bulkIds[trackedId] = true
+        }
+        root.bulkDismissNotificationIds = bulkIds
+        root.bulkDismissInProgress = true
+        try {
+            for (var i = 0; i < tracked.length; ++i) {
+                var notification = tracked[i]
+                if (notification && notification.tracked)
+                    notification.dismiss()
+            }
+        } finally {
+            root.bulkDismissInProgress = false
+            root.scheduleBulkDismissPrune()
         }
     }
 
@@ -352,13 +515,24 @@ Item {
 
     function markNotificationHistoryRead() {
         root.notificationHistory = NotificationHistory.markAllRead(root.notificationHistory)
+        // Include snapshots waiting for the next coalesced flush. Otherwise an
+        // already received timer tick could be committed as unread immediately
+        // after the user opened the history view.
+        var pending = Array.isArray(root.pendingNotificationHistoryEntries)
+            ? root.pendingNotificationHistoryEntries : []
+        root.pendingNotificationHistoryEntries = pending.map(function(entry) {
+            if (!entry || entry.unread !== true) return entry
+            var copy = Object.assign({}, entry)
+            copy.unread = false
+            return copy
+        })
     }
 
     function trimNotificationHistory() {
         root.pruneNotificationHistory()
     }
 
-    function suppressNotification(notification) {
+    function suppressNotification(notification, resetDeadline) {
         var id = NotificationDnd.notificationId(notification)
         if (id === "") return
 
@@ -368,13 +542,9 @@ Item {
         root.dndSuppressedNotificationIds = nextIds
 
         var timeout = root.notificationTimeout(notification)
-        var nextRecords = (root.dndSuppressedRecords || []).filter(function(record) { return String(record.id) !== id })
-        nextRecords.push({
-            id: id,
-            notification: notification,
-            receivedAt: now,
-            expiresAt: timeout > 0 ? now + timeout : 0
-        })
+        var nextRecords = NotificationLifecycle.upsertSuppressedRecord(
+            root.dndSuppressedRecords, notification, now, timeout, resetDeadline === true
+        )
 
         var overflowRecords = []
         if (nextRecords.length > root.dndMemoryHistoryLimit) {
@@ -384,11 +554,25 @@ Item {
 
         var snapshot = NotificationDnd.snapshot(notification, now)
         if (snapshot) {
-            var nextHistory = (root.dndMemoryHistory || []).filter(function(entry) { return String(entry.id) !== id })
-            nextHistory.push(snapshot)
-            if (nextHistory.length > root.dndMemoryHistoryLimit)
-                nextHistory = nextHistory.slice(nextHistory.length - root.dndMemoryHistoryLimit)
-            root.dndMemoryHistory = nextHistory
+            var hints = notification.hints || ({})
+            if (String(hints["x-qsw-timer-remaining"] || "") === "1") {
+                // The same persistent timer notification can become visible
+                // when DND is disabled and suppressed again later. Keep its
+                // original event time from History instead of moving it to the
+                // moment DND was re-enabled.
+                snapshot.receivedAt = NotificationHistory.preservedReceiptTime(
+                    root.notificationHistory, root.pendingNotificationHistoryEntries, snapshot
+                )
+                root.dndMemoryHistory = NotificationDnd.upsertTimerRemainingSnapshot(
+                    root.dndMemoryHistory, snapshot, root.dndMemoryHistoryLimit
+                )
+            } else {
+                var nextHistory = (root.dndMemoryHistory || []).filter(function(entry) { return String(entry.id) !== id })
+                nextHistory.push(snapshot)
+                if (nextHistory.length > root.dndMemoryHistoryLimit)
+                    nextHistory = nextHistory.slice(nextHistory.length - root.dndMemoryHistoryLimit)
+                root.dndMemoryHistory = nextHistory
+            }
         }
 
         // A bounded queue prevents never-expiring notifications from accumulating
@@ -404,7 +588,8 @@ Item {
         root.reconcileDndNotifications()
     }
 
-    function reconcileDndNotifications() {
+    function reconcileDndNotifications(resetDeadlineForId) {
+        var resetId = resetDeadlineForId === undefined || resetDeadlineForId === null ? "" : String(resetDeadlineForId)
         var tracked = notificationServer && notificationServer.trackedNotifications
             ? notificationServer.trackedNotifications.values : []
         var visibleIds = ({})
@@ -416,7 +601,7 @@ Item {
                         notification, Config.notificationsDoNotDisturb,
                         Config.notificationsDndAllowedApps, Config.notificationsDndBlockedApps,
                         Config.notificationsSeenSenders)) {
-                root.suppressNotification(notification)
+                root.suppressNotification(notification, resetId !== "" && resetId === id)
             } else {
                 visibleIds[id] = true
             }
@@ -439,6 +624,10 @@ Item {
         root.dndSuppressedNotificationIds = NotificationDnd.pruneSuppressedIds(
             root.dndSuppressedNotificationIds, tracked)
         root.dndSuppressedRecords = NotificationDnd.pruneRecords(root.dndSuppressedRecords, tracked)
+        // A notification may disappear while DND is active (for example, a
+        // timer finishes or is deleted). Its retained DND snapshot must be
+        // removed with its suppression ID and expiry record.
+        root.dndMemoryHistory = NotificationDnd.pruneRecords(root.dndMemoryHistory, tracked)
     }
 
     function expireSuppressedNotifications() {
@@ -483,7 +672,7 @@ Item {
     }
 
     function escapeNotificationAttribute(value) {
-        return escapeNotificationText(value).replace(/\"/g, "&quot;")
+        return escapeNotificationText(value).split(String.fromCharCode(34)).join("&quot;")
     }
 
     function safeNotificationColor(value) {
@@ -733,20 +922,29 @@ Item {
     readonly property int progressBarHeight: Math.max(1, Math.round(5 * root.notificationUiScale))
     readonly property int progressBarGap: Math.round(8 * root.notificationUiScale)
 
-    function notificationCardHeight(summaryHeight, bodyHeight, hasBody, hasProgress, hasImage, hasLeadingVisual) {
+    function notificationCardHeight(summaryHeight, bodyHeight, hasBody, hasProgress, hasImage, hasLeadingVisual, paddingOverride, leadingVisualSizeOverride, appNameFontSizeOverride, progressHeightOverride, progressGapOverride) {
         // Summary/body text and the optional image preview are measured or capped
         // independently from the delegate geometry, avoiding height-binding loops.
         const measuredSummaryHeight = Math.max(0, Number(summaryHeight) || 0)
-        const appNameBottomOffset = root.notificationCardPadding + root.notificationAppNameFontSize + Math.round(2 * root.notificationUiScale)
-        const summaryTopOffset = appNameBottomOffset + Math.round(3 * root.notificationUiScale)
-        const progressSpace = hasProgress ? progressBarGap + progressBarHeight : 0
+        const cardPadding = isFinite(Number(paddingOverride)) ? Math.max(0, Number(paddingOverride)) : root.notificationCardPadding
+        const leadingVisualSize = isFinite(Number(leadingVisualSizeOverride)) ? Math.max(0, Number(leadingVisualSizeOverride)) : root.notificationLeadingVisualSize
+        const appNameFontSize = isFinite(Number(appNameFontSizeOverride)) ? Math.max(8, Number(appNameFontSizeOverride)) : root.notificationAppNameFontSize
+        const effectiveProgressHeight = isFinite(Number(progressHeightOverride)) ? Math.max(1, Number(progressHeightOverride)) : progressBarHeight
+        const effectiveProgressGap = isFinite(Number(progressGapOverride)) ? Math.max(0, Number(progressGapOverride)) : progressBarGap
+        const hasAppName = Config.notificationsShowAppName !== false
+        const appNameBottomOffset = hasAppName
+            ? cardPadding + appNameFontSize + Math.round(2 * root.notificationUiScale)
+            : cardPadding
+        const summaryTopOffset = hasAppName
+            ? appNameBottomOffset + Math.round(3 * root.notificationUiScale)
+            : cardPadding
+        const progressSpace = hasProgress ? effectiveProgressGap + effectiveProgressHeight : 0
         const imageSpace = hasImage ? notificationImageGap + notificationImageHeight : 0
 
         if (!hasBody && !hasImage) {
-            // With app-provided action buttons removed, summary-only cards keep
-            // the same compact minimum and a consistent bottom inset.
-            const summaryBottomSpace = root.notificationCardPadding
-            const leadingVisualMinimum = hasLeadingVisual ? root.notificationLeadingVisualSize + root.notificationCardPadding * 2 : 0
+            // Summary-only cards retain a consistent minimum and bottom inset.
+            const summaryBottomSpace = cardPadding
+            const leadingVisualMinimum = hasLeadingVisual ? leadingVisualSize + cardPadding * 2 : 0
             return Math.max(leadingVisualMinimum, Math.round(52 * root.notificationUiScale), Math.ceil(summaryTopOffset + measuredSummaryHeight + summaryBottomSpace + progressSpace))
         }
 
@@ -757,12 +955,12 @@ Item {
         const contentBottomOffset = hasBody
             ? bodyTopOffset + measuredBodyHeight
             : (measuredSummaryHeight > 0 ? summaryTopOffset + measuredSummaryHeight : appNameBottomOffset)
-        const bottomSpace = root.notificationCardPadding
+        const bottomSpace = cardPadding
         // Reserve image height only when an image hint is present and successfully
         // loadable. Long bodies still grow according to their independent Text measure.
         const minimumCardHeight = hasLeadingVisual
-            ? root.notificationLeadingVisualSize + root.notificationCardPadding * 2
-            : (measuredSummaryHeight > 0 ? summaryTopOffset + measuredSummaryHeight + root.notificationCardPadding : appNameBottomOffset + root.notificationCardPadding)
+            ? leadingVisualSize + cardPadding * 2
+            : (measuredSummaryHeight > 0 ? summaryTopOffset + measuredSummaryHeight + cardPadding : appNameBottomOffset + cardPadding)
         return Math.max(minimumCardHeight, Math.ceil(contentBottomOffset + imageSpace + bottomSpace + progressSpace))
     }
 
@@ -825,6 +1023,7 @@ Item {
         target: notificationServer
         function onTrackedNotificationsChanged() {
             root.pruneSuppressedNotifications()
+            root.scheduleBulkDismissPrune()
         }
     }
 
@@ -842,6 +1041,25 @@ Item {
         repeat: true
         running: root.dndSuppressedRecords.some(function(record) { return Number(record.expiresAt) > 0 })
         onTriggered: root.expireSuppressedNotifications()
+    }
+
+    // One shared clock replaces a repeating expiry Timer in every delegate.
+    // Cards pause by unregistering while hovered, off-screen, removed or persistent.
+    Timer {
+        id: notificationTimeoutScheduler
+        interval: Config.notificationsShowTimeoutIndicator ? 16 : 100
+        repeat: true
+        running: root.notificationsModuleEnabled && root.activeNotificationTimeoutCards.length > 0
+        onTriggered: root.advanceNotificationTimeoutCards(Date.now())
+    }
+
+    Timer {
+        id: notificationHistoryFlushTimer
+        // A single frame-sized window coalesces notification bursts without
+        // making the Dashboard history visibly lag behind incoming events.
+        interval: 16
+        repeat: false
+        onTriggered: root.flushNotificationHistoryBatch()
     }
 
     Timer {
@@ -1145,6 +1363,59 @@ Item {
                         && root.notificationImageHeight > 0 && imageSource.length > 0
                         && !imageLoadFailed && !hasLeadingImage
 
+                    function updateTimeoutClockRegistration() {
+                        const shouldRun = NotificationTimeout.shouldTrackVisibleTimeout(
+                            notification !== null,
+                            root.notificationsModuleEnabled,
+                            removalPending,
+                            timeoutExpirationRequested,
+                            inViewport,
+                            pointerHovered,
+                            effectiveTimeout
+                        )
+                        if (shouldRun === timeoutClockRegistered) return
+                        timeoutClockRegistered = shouldRun
+                        if (shouldRun) {
+                            visibleTimeoutLastTick = Date.now()
+                            root.registerNotificationTimeoutCard(card)
+                        } else {
+                            visibleTimeoutLastTick = 0
+                            root.unregisterNotificationTimeoutCard(card)
+                        }
+                    }
+
+                    function advanceVisibleTimeout(now) {
+                        if (!timeoutClockRegistered || notification === null) {
+                            updateTimeoutClockRegistration()
+                            return
+                        }
+                        const timeout = Number(effectiveTimeout)
+                        const tickNow = Number(now)
+                        if (!isFinite(timeout) || timeout <= 0 || !isFinite(tickNow) || tickNow <= 0) {
+                            updateTimeoutClockRegistration()
+                            return
+                        }
+                        const tickElapsed = NotificationTimeout.elapsedDelta(visibleTimeoutLastTick, tickNow)
+                        visibleTimeoutLastTick = tickNow
+                        if (tickElapsed <= 0) return
+
+                        const previousElapsed = Math.max(0, Number(visibleTimeoutElapsed) || 0)
+                        const nextElapsed = Math.min(timeout, previousElapsed + tickElapsed)
+                        if (nextElapsed <= previousElapsed) return
+                        visibleTimeoutElapsed = nextElapsed
+
+                        const nextFraction = NotificationTimeout.remainingFraction(nextElapsed, timeout)
+                        if (NotificationTimeout.shouldUpdateIndicator(
+                                    remainingTimeoutFraction, nextFraction, 0.001, nextElapsed >= timeout))
+                            timeoutIndicatorElapsed = nextElapsed
+
+                        if (nextElapsed >= timeout && !timeoutExpirationRequested) {
+                            timeoutExpirationRequested = true
+                            updateTimeoutClockRegistration()
+                            if (notification) notification.expire()
+                        }
+                    }
+
                     function startNotificationEntry() {
                         if (entryAnimationStarted || removalPending || notification === null || root.isNotificationSuppressed(notification))
                             return
@@ -1170,16 +1441,14 @@ Item {
                             return
                         }
                         removalPending = true
-                        if (root.isNotificationSuppressed(notification)) {
-                            expirationTimer.stop()
-                            entryAnimation.stop()
-                            exitAnimation.stop()
-                            exitKeepsWindowAlive = false
-                            return
-                        }
-                        expirationTimer.stop()
                         entryAnimation.stop()
                         exitAnimation.stop()
+                        if (root.isBulkDismissNotification(notification) || root.isNotificationSuppressed(notification)) {
+                            transitionProgress = 1
+                            exitKeepsWindowAlive = false
+                            ListView.delayRemove = false
+                            return
+                        }
 
                         activeTransitionStyle = root.notificationCardAnimationStyle
                         activeTransitionProfile = Config.normalizeAnimationProfile(Config.animationNotificationsVisibilityProfile) || "ease-out"
@@ -1268,6 +1537,47 @@ Item {
                     }
 
                     property int progressValue: root.notificationProgressValue(notification)
+                    // Timer remaining-time notifications carry private hints so
+                    // their long-duration progress is independent from the card's
+                    // auto-dismiss countdown indicator and generic progress toggle.
+                    readonly property bool timerRemainingNotification: notification !== null
+                        && String((notification.hints || ({}))["x-qsw-timer-remaining"] || "") === "1"
+                    readonly property string timerRemainingStyle: timerRemainingNotification
+                        ? String((notification.hints || ({}))["x-qsw-timer-style"] || "bar") : "bar"
+                    readonly property string timerRemainingDirection: timerRemainingNotification
+                        ? String((notification.hints || ({}))["x-qsw-timer-direction"] || "clockwise") : "clockwise"
+                    readonly property string timerRemainingBackgroundMode: timerRemainingNotification
+                        ? String((notification.hints || ({}))["x-qsw-timer-background-mode"] || "shrink") : "shrink"
+                    readonly property string timerRemainingBackgroundDirection: timerRemainingNotification
+                        ? String((notification.hints || ({}))["x-qsw-timer-background-direction"] || "left-to-right") : "left-to-right"
+                    readonly property bool timerRemainingCompact: timerRemainingNotification
+                        && (Config.timerRemainingNotificationCompact === true
+                            || String((notification.hints || ({}))["x-qsw-timer-compact"] || "0") === "1")
+                    readonly property int effectiveCardPadding: timerRemainingCompact
+                        ? Math.max(0, Math.round(root.notificationCardPadding * 0.65)) : root.notificationCardPadding
+                    readonly property int effectiveLeadingVisualSize: timerRemainingCompact
+                        ? Math.max(16, Math.round(root.notificationLeadingVisualSize * 0.7)) : root.notificationLeadingVisualSize
+                    readonly property int effectiveLeadingVisualRadius: Math.min(effectiveLeadingVisualSize / 2,
+                        Math.round(root.notificationLeadingVisualRadius * (timerRemainingCompact ? 0.75 : 1)))
+                    readonly property int effectiveAppNameFontSize: timerRemainingCompact
+                        ? Math.max(8, Math.round(root.notificationAppNameFontSize * 0.9)) : root.notificationAppNameFontSize
+                    readonly property int effectiveSummaryFontSize: timerRemainingCompact
+                        ? Math.max(8, Math.round(root.notificationSummaryFontSize * 0.9)) : root.notificationSummaryFontSize
+                    readonly property int effectiveBodyFontSize: timerRemainingCompact
+                        ? Math.max(8, Math.round(root.notificationBodyFontSize * 0.9)) : root.notificationBodyFontSize
+                    readonly property int effectiveProgressBarHeight: timerRemainingCompact
+                        ? Math.max(1, Math.round(root.progressBarHeight * 0.8)) : root.progressBarHeight
+                    readonly property int effectiveProgressBarGap: timerRemainingCompact
+                        ? Math.max(0, Math.round(root.progressBarGap * 0.7)) : root.progressBarGap
+                    readonly property color timerRemainingColor: {
+                        var rawColor = timerRemainingNotification
+                            ? String((notification.hints || ({}))["x-qsw-timer-color"] || "").trim() : ""
+                        return /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(rawColor) ? rawColor : Config.accent
+                    }
+                    readonly property real timerRemainingFraction: progressValue >= 0
+                        ? Math.max(0, Math.min(1, progressValue / 100)) : 0
+                    readonly property bool showsProgressTrack: timerRemainingNotification
+                        ? timerRemainingStyle === "bar" : Config.notificationsShowProgress && progressValue >= 0
                     visible: notification !== null
                     opacity: animatedOpacity
                     // Start a timeout only while the notification is actually in the
@@ -1287,18 +1597,22 @@ Item {
                         return viewportPosition.y + card.height > 0 && viewportPosition.y < notificationList.height
                     }
                     property real visibleTimeoutElapsed: 0
+                    // The display accumulator is quantized independently from exact
+                    // expiry time, avoiding unnecessary progress/Canvas updates.
+                    property real timeoutIndicatorElapsed: 0
                     property real visibleTimeoutLastTick: 0
+                    property bool timeoutClockRegistered: false
                     property bool removalPending: false
                     property bool timeoutExpirationRequested: false
                     property real effectiveTimeout: root.notificationTimeout(notification)
-                    readonly property real remainingTimeoutFraction: NotificationTimeout.remainingFraction(visibleTimeoutElapsed, effectiveTimeout)
+                    readonly property real remainingTimeoutFraction: NotificationTimeout.remainingFraction(timeoutIndicatorElapsed, effectiveTimeout)
                     readonly property bool pointerHovered: cardHoverHandler.hovered
                     property real measuredSummaryHeight: root.notificationHasSummary(notification) ? summaryMeasure.implicitHeight : 0
                     readonly property int textColumnLeftMargin: hasLeadingVisual
-                        ? root.notificationLeadingVisualSize + root.notificationCardPadding * 2
-                        : root.notificationCardPadding
+                        ? effectiveLeadingVisualSize + effectiveCardPadding * 2
+                        : effectiveCardPadding
                     readonly property int textColumnWidth: Math.max(0, root.notificationCardWidth
-                        - (hasLeadingVisual ? root.notificationLeadingVisualSize + root.notificationCardPadding * 3 : root.notificationCardPadding * 2))
+                        - (hasLeadingVisual ? effectiveLeadingVisualSize + effectiveCardPadding * 3 : effectiveCardPadding * 2))
                     onNotificationChanged: {
                         if (root.notificationTextFocusCard === card)
                             root.notificationTextFocusCard = null
@@ -1309,10 +1623,17 @@ Item {
                         summaryTextHovered = false
                         bodyTextHovered = false
                         visibleTimeoutElapsed = 0
+                        timeoutIndicatorElapsed = 0
                         visibleTimeoutLastTick = 0
                         removalPending = false
                         timeoutExpirationRequested = false
+                        updateTimeoutClockRegistration()
                     }
+                    onEffectiveTimeoutChanged: updateTimeoutClockRegistration()
+                    onInViewportChanged: updateTimeoutClockRegistration()
+                    onPointerHoveredChanged: updateTimeoutClockRegistration()
+                    onRemovalPendingChanged: updateTimeoutClockRegistration()
+                    onTimeoutExpirationRequestedChanged: updateTimeoutClockRegistration()
                     ListView.onAdd: card.startNotificationEntry()
                     // Quickshell emits Notification.closed(reason) before removing
                     // the object from NotificationServer.trackedNotifications.
@@ -1328,6 +1649,8 @@ Item {
                     ListView.onRemove: card.startNotificationExit("listview-remove")
                     onImageHintsSnapshotChanged: resolveNotificationImageSource()
                     Component.onDestruction: {
+                        root.unregisterNotificationTimeoutCard(card)
+                        timeoutClockRegistered = false
                         if (root.notificationTextFocusCard === card)
                             root.notificationTextFocusCard = null
                         if (root.notificationTextFocusDeniedCard === card)
@@ -1337,6 +1660,7 @@ Item {
                         // Existing tracked notifications can be created by the
                         // ListView populate path instead of its add signal.
                         card.startNotificationEntry()
+                        card.updateTimeoutClockRegistration()
                         // Initial bound values can be set either side of completion;
                         // avoid restarting an existing check if the snapshot handler
                         // already began resolving this notification.
@@ -1348,11 +1672,107 @@ Item {
                     // Measure body text in a separate, unconstrained Text item. Measuring
                     // bodyText itself while the card height is derived from that measurement
                     // can form a QML height-binding cycle with RichText layout.
-                    height: notification !== null ? root.notificationCardHeight(card.measuredSummaryHeight, bodyMeasure.implicitHeight, root.notificationHasBody(notification), Config.notificationsShowProgress && card.progressValue >= 0, card.hasNotificationImage, card.hasLeadingVisual) : 0
+                    height: notification !== null ? root.notificationCardHeight(card.measuredSummaryHeight, bodyMeasure.implicitHeight, root.notificationHasBody(notification), card.showsProgressTrack, card.hasNotificationImage, card.hasLeadingVisual, card.effectiveCardPadding, card.effectiveLeadingVisualSize, card.effectiveAppNameFontSize, card.effectiveProgressBarHeight, card.effectiveProgressBarGap) : 0
                     radius: root.notificationFrameRadius
                     color: Settings.moduleBackgrounds.notifications !== false ? Config.notificationsBackgroundColor : Config.transparent
                     border.width: root.notificationFrameBorderWidth
                     border.color: card.notification && card.notification.urgency === NotificationUrgency.Critical ? "#e05b64" : Config.baseColor
+                    // Full-card Background indicator supports both shrinking fill
+                    // and the soft Fade style, matching the timer and OSD controls.
+                    Item {
+                        id: timeoutIndicatorBackground
+                        anchors.fill: parent
+                        anchors.margins: parent.border.width
+                        z: 0
+                        clip: true
+                        visible: Config.notificationsShowTimeoutIndicator
+                            && String(Config.notificationsTimeoutIndicatorStyle || "bar") === "background"
+                            && card.notification !== null && !card.removalPending && card.effectiveTimeout > 0
+
+                        Rectangle {
+                            readonly property var geometry: NotificationTimeout.backgroundIndicatorGeometry(
+                                parent.width, parent.height, card.remainingTimeoutFraction,
+                                Config.notificationsTimeoutBackgroundMode, Config.notificationsTimeoutBackgroundDirection)
+                            x: geometry.x
+                            y: geometry.y
+                            width: geometry.width
+                            height: geometry.height
+                            radius: Math.max(0, card.radius - card.border.width)
+                            color: root.timeoutIndicatorResolvedColor
+                            opacity: geometry.opacity
+                        }
+                    }
+                    Item {
+                        id: timerRemainingBackgroundIndicator
+                        anchors.fill: parent
+                        anchors.margins: parent.border.width
+                        z: 0
+                        clip: true
+                        visible: card.timerRemainingNotification && card.timerRemainingStyle === "background"
+                            && card.notification !== null && !card.removalPending
+
+                        Rectangle {
+                            id: timerRemainingBackgroundFill
+                            readonly property bool fadeMode: card.timerRemainingBackgroundMode === "fade"
+                            readonly property bool horizontalDirection: card.timerRemainingBackgroundDirection === "left-to-right"
+                                || card.timerRemainingBackgroundDirection === "right-to-left"
+                            x: !fadeMode && horizontalDirection && card.timerRemainingBackgroundDirection === "right-to-left"
+                                ? parent.width - width : 0
+                            y: !fadeMode && !horizontalDirection && card.timerRemainingBackgroundDirection === "bottom-to-top"
+                                ? parent.height - height : 0
+                            width: fadeMode || !horizontalDirection ? parent.width : parent.width * card.timerRemainingFraction
+                            height: fadeMode || horizontalDirection ? parent.height : parent.height * card.timerRemainingFraction
+                            radius: Math.max(0, card.radius - card.border.width)
+                            color: card.timerRemainingColor
+                            opacity: fadeMode ? 0.46 * card.timerRemainingFraction : 1
+                        }
+                    }
+                    Canvas {
+                        id: timerRemainingFrameIndicator
+                        anchors.fill: parent
+                        z: 101
+                        visible: card.timerRemainingNotification && card.timerRemainingStyle === "border"
+                            && card.notification !== null && !card.removalPending
+                        property real countdownProgress: card.timerRemainingFraction
+                        property string progressDirection: card.timerRemainingDirection
+                        property color progressColor: card.timerRemainingColor
+                        property color trackColor: Config.baseColor
+                        onCountdownProgressChanged: requestPaint()
+                        onProgressDirectionChanged: requestPaint()
+                        onProgressColorChanged: requestPaint()
+                        onTrackColorChanged: requestPaint()
+                        onVisibleChanged: requestPaint()
+                        onWidthChanged: requestPaint()
+                        onHeightChanged: requestPaint()
+                        onPaint: {
+                            var ctx = getContext("2d")
+                            ctx.clearRect(0, 0, width, height)
+                            ctx.lineWidth = Math.max(1, 2 * root.notificationUiScale)
+                            ctx.lineCap = "round"
+                            ctx.lineJoin = "round"
+                            var radius = Math.max(0, Number(card.radius) - 1)
+                            var trackPoints = NotificationTimeout.roundedPerimeterPoints(width, height, radius, 1, 1, progressDirection)
+                            if (trackPoints.length > 1) {
+                                ctx.beginPath()
+                                ctx.moveTo(trackPoints[0].x, trackPoints[0].y)
+                                for (var i = 1; i < trackPoints.length; ++i)
+                                    ctx.lineTo(trackPoints[i].x, trackPoints[i].y)
+                                ctx.strokeStyle = String(trackColor)
+                                ctx.globalAlpha = 0.24
+                                ctx.stroke()
+                            }
+                            var activePoints = NotificationTimeout.roundedPerimeterPoints(width, height, radius, countdownProgress, 1, progressDirection)
+                            if (activePoints.length > 1) {
+                                ctx.beginPath()
+                                ctx.moveTo(activePoints[0].x, activePoints[0].y)
+                                for (var j = 1; j < activePoints.length; ++j)
+                                    ctx.lineTo(activePoints[j].x, activePoints[j].y)
+                                ctx.strokeStyle = String(progressColor)
+                                ctx.globalAlpha = 1
+                                ctx.stroke()
+                            }
+                        }
+                    }
                     transform: Translate {
                         x: card.motionOffsetX
                         y: card.motionOffsetY
@@ -1415,36 +1835,8 @@ Item {
                         }
                     }
 
-                    Timer {
-                        id: expirationTimer
-                        // Count only time spent inside the visible viewport. When the
-                        // optional indicator is enabled, tick at display cadence for a
-                        // smooth strip; otherwise keep the lightweight 100 ms expiry tick.
-                        // Accumulate measured elapsed time rather than `interval`, because
-                        // Qt Quick timers may be delayed by event-loop/rendering workload.
-                        interval: Config.notificationsShowTimeoutIndicator ? 16 : 100
-                        running: card.notification !== null && !card.removalPending && !card.timeoutExpirationRequested && card.inViewport && !card.pointerHovered && card.effectiveTimeout > 0
-                        repeat: true
-                        onRunningChanged: {
-                            // Reset the tick origin on pause/resume so hover and viewport
-                            // transitions never count time spent outside the active state.
-                            card.visibleTimeoutLastTick = running ? Date.now() : 0
-                        }
-                        onTriggered: {
-                            if (!card.notification) return
-                            const timeout = card.effectiveTimeout
-                            if (timeout <= 0) return
-                            const tickNow = Date.now()
-                            const tickElapsed = NotificationTimeout.elapsedDelta(card.visibleTimeoutLastTick, tickNow)
-                            card.visibleTimeoutLastTick = tickNow
-                            if (tickElapsed <= 0) return
-                            card.visibleTimeoutElapsed += tickElapsed
-                            if (card.visibleTimeoutElapsed >= timeout && !card.timeoutExpirationRequested) {
-                                card.timeoutExpirationRequested = true
-                                card.notification.expire()
-                            }
-                        }
-                    }
+                    // Expiry is advanced by the single Notifications-level scheduler.
+                    // This delegate has no repeating Timer of its own.
 
                     // Optional countdown strip. It follows the same visible-time
                     // accumulator as expiration, so it pauses exactly when the card
@@ -1452,14 +1844,14 @@ Item {
                     Item {
                         id: timeoutIndicatorTrack
                         anchors.left: parent.left
-                        anchors.leftMargin: root.notificationCardPadding
+                        anchors.leftMargin: card.effectiveCardPadding
                         anchors.right: parent.right
-                        anchors.rightMargin: root.notificationCardPadding
+                        anchors.rightMargin: card.effectiveCardPadding
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: root.notificationTimeoutIndicatorHeight
                         height: root.notificationTimeoutIndicatorHeight
                         visible: Config.notificationsShowTimeoutIndicator
-                            && String(Config.notificationsTimeoutIndicatorStyle || "bar") !== "border"
+                            && String(Config.notificationsTimeoutIndicatorStyle || "bar") === "bar"
                             && card.notification !== null && !card.removalPending && card.effectiveTimeout > 0
 
                         Rectangle {
@@ -1529,12 +1921,12 @@ Item {
                     Rectangle {
                         id: notificationVisualFrame
                         anchors.left: parent.left
-                        anchors.leftMargin: root.notificationCardPadding
+                        anchors.leftMargin: card.effectiveCardPadding
                         anchors.top: parent.top
-                        anchors.topMargin: root.notificationCardPadding
-                        width: root.notificationLeadingVisualSize
-                        height: root.notificationLeadingVisualSize
-                        radius: root.notificationLeadingVisualRadius
+                        anchors.topMargin: card.effectiveCardPadding
+                        width: card.effectiveLeadingVisualSize
+                        height: card.effectiveLeadingVisualSize
+                        radius: card.effectiveLeadingVisualRadius
                         color: card.hasAppIcon && !Config.notificationsShowAppIconBackground
                             ? "transparent" : Config.baseColor
                         clip: true
@@ -1569,44 +1961,57 @@ Item {
                         }
                     }
 
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "notificationsAppNameFont"
                         id: appLabel
                         anchors.left: parent.left
                         anchors.leftMargin: card.textColumnLeftMargin
                         anchors.top: parent.top
-                        anchors.topMargin: root.notificationCardPadding
+                        anchors.topMargin: card.effectiveCardPadding
                         anchors.right: closeButton.left
                         text: card.notification ? String(card.notification.appName || "Уведомление") : ""
+                        visible: Config.notificationsShowAppName !== false
                         color: Config.notificationsAppNameColor || Config.text
                         font.family: Config.resolveFontFamily(Config.notificationsAppNameFont)
-                        font.pixelSize: Config.uiFontSize(root.notificationAppNameFontSize)
+                        font.pixelSize: Config.uiFontSize(card.effectiveAppNameFontSize)
                         font.bold: Config.notificationsAppNameBold
+                        transform: Translate { x: Config.notificationsAppNameX; y: Config.notificationsAppNameY }
                         elide: Text.ElideRight
                     }
 
-                    Text {
+                    Item {
                         id: closeButton
                         anchors.right: parent.right
-                        anchors.rightMargin: root.notificationCardPadding
+                        anchors.rightMargin: card.effectiveCardPadding
                         anchors.top: parent.top
-                        anchors.topMargin: Math.max(0, root.notificationCardPadding - Math.round(7 * root.notificationUiScale))
-                        width: Math.round(24 * root.notificationUiScale)
+                        anchors.topMargin: Math.max(0, card.effectiveCardPadding - Math.round(7 * root.notificationUiScale))
+                        width: Config.notificationsCloseIconEnabled ? Math.round(24 * root.notificationUiScale) : 0
                         height: Math.round(24 * root.notificationUiScale)
-                        text: "×"
-                        color: Config.text
-                        font.pixelSize: Config.uiFontSize(20)
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
+
+                        Text {
+                            anchors.fill: parent
+                            visible: Config.notificationsCloseIconEnabled
+                            text: Config.notificationsCloseIcon
+                            color: Config.notificationsCloseIconColor || Config.text
+                            font.pixelSize: Config.uiFontSize(Config.notificationsCloseIconSize)
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            transform: Translate {
+                                x: Config.notificationsCloseIconX
+                                y: Config.notificationsCloseIconY
+                            }
+                        }
                         MouseArea {
                             anchors.fill: parent
-                            enabled: !card.removalPending
+                            enabled: Config.notificationsCloseIconEnabled && !card.removalPending
                             onClicked: {
                                 if (card.notification && !card.removalPending) card.notification.dismiss()
                             }
                         }
                     }
 
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "notificationsSummaryFont"
                         id: summaryMeasure
                         visible: false
                         // Use the same width, font and plain-text semantics as the
@@ -1614,10 +2019,30 @@ Item {
                         width: card.textColumnWidth
                         text: card.notification ? String(card.notification.summary || "") : ""
                         font.family: Config.resolveFontFamily(Config.notificationsSummaryFont)
-                        font.pixelSize: Config.uiFontSize(root.notificationSummaryFontSize)
+                        font.pixelSize: Config.uiFontSize(card.effectiveSummaryFontSize)
                         font.bold: true
                         wrapMode: Text.Wrap
                         textFormat: Text.PlainText
+                    }
+
+                    Primitives.StyledText {
+                        id: summaryTextOutline
+                        styleId: "notificationsSummaryFont"
+                        anchors.left: summaryText.left
+                        anchors.right: summaryText.right
+                        anchors.top: summaryText.top
+                        height: summaryText.contentHeight
+                        z: 0
+                        visible: !!((Config.textStyleOutlineSettings || ({})).notificationsSummaryFont
+                            && (Config.textStyleOutlineSettings || ({})).notificationsSummaryFont.enabled === true)
+                        text: summaryText.text
+                        font: summaryText.font
+                        color: Config.notificationsSummaryColor || Config.text
+                        horizontalAlignment: Text.AlignLeft
+                        verticalAlignment: Text.AlignTop
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        outlineOnly: true
                     }
 
                     TextEdit {
@@ -1625,14 +2050,16 @@ Item {
                         anchors.left: parent.left
                         anchors.leftMargin: card.textColumnLeftMargin
                         anchors.right: parent.right
-                        anchors.rightMargin: root.notificationCardPadding
-                        anchors.top: appLabel.bottom
-                        anchors.topMargin: Math.round(3 * root.notificationUiScale)
+                        anchors.rightMargin: card.effectiveCardPadding
+                        anchors.top: Config.notificationsShowAppName !== false ? appLabel.bottom : parent.top
+                        anchors.topMargin: Config.notificationsShowAppName !== false
+                            ? Math.round(3 * root.notificationUiScale) : card.effectiveCardPadding
                         text: card.notification ? String(card.notification.summary || "") : ""
                         visible: root.notificationHasSummary(card.notification)
+                        z: 1
                         color: Config.notificationsSummaryColor || Config.text
                         font.family: Config.resolveFontFamily(Config.notificationsSummaryFont)
-                        font.pixelSize: Config.uiFontSize(root.notificationSummaryFontSize)
+                        font.pixelSize: Config.uiFontSize(card.effectiveSummaryFontSize)
                         font.bold: true
                         wrapMode: TextEdit.Wrap
                         textFormat: TextEdit.PlainText
@@ -1642,6 +2069,7 @@ Item {
                         persistentSelection: true
                         activeFocusOnPress: true
                         padding: 0
+                        transform: Translate { x: Config.notificationsSummaryX; y: Config.notificationsSummaryY }
                         onActiveFocusChanged: card.handleNotificationTextKeyboardFocusChanged()
                         Keys.priority: Keys.BeforeItem
                         Keys.onPressed: function(event) {
@@ -1660,7 +2088,8 @@ Item {
                         }
                     }
 
-                    Text {
+                    Primitives.StyledText {
+                       styleId: "notificationsBodyFont"
                         id: bodyMeasure
                         visible: false
                         // Match the card's text column without referencing delegate
@@ -1669,9 +2098,29 @@ Item {
                         text: card.formattedBody
                         color: Config.notificationsBodyColor || Config.text
                         font.family: Config.resolveFontFamily(Config.notificationsBodyFont)
-                        font.pixelSize: Config.uiFontSize(root.notificationBodyFontSize)
+                        font.pixelSize: Config.uiFontSize(card.effectiveBodyFontSize)
                         wrapMode: Text.Wrap
                         textFormat: Text.RichText
+                    }
+
+                    Primitives.StyledText {
+                        id: bodyTextOutline
+                        styleId: "notificationsBodyFont"
+                        anchors.left: bodyText.left
+                        anchors.right: bodyText.right
+                        anchors.top: bodyText.top
+                        height: bodyText.contentHeight
+                        z: 0
+                        visible: !!((Config.textStyleOutlineSettings || ({})).notificationsBodyFont
+                            && (Config.textStyleOutlineSettings || ({})).notificationsBodyFont.enabled === true)
+                        text: bodyText.text
+                        font: bodyText.font
+                        color: Config.notificationsBodyColor || Config.text
+                        horizontalAlignment: Text.AlignLeft
+                        verticalAlignment: Text.AlignTop
+                        wrapMode: Text.Wrap
+                        textFormat: Text.RichText
+                        outlineOnly: true
                     }
 
                     TextEdit {
@@ -1679,14 +2128,20 @@ Item {
                         anchors.left: parent.left
                         anchors.leftMargin: card.textColumnLeftMargin
                         anchors.right: parent.right
-                        anchors.rightMargin: root.notificationCardPadding
-                        anchors.top: root.notificationHasSummary(card.notification) ? summaryText.bottom : appLabel.bottom
-                        anchors.topMargin: Math.round(3 * root.notificationUiScale)
+                        anchors.rightMargin: card.effectiveCardPadding
+                        anchors.top: root.notificationHasSummary(card.notification)
+                            ? summaryText.bottom
+                            : (Config.notificationsShowAppName !== false ? appLabel.bottom : parent.top)
+                        anchors.topMargin: root.notificationHasSummary(card.notification)
+                            || Config.notificationsShowAppName !== false
+                            ? Math.round(3 * root.notificationUiScale) : card.effectiveCardPadding
                         text: card.formattedBody
                         visible: root.notificationHasBody(card.notification)
+                        z: 1
                         color: Config.notificationsBodyColor || Config.text
                         font.family: Config.resolveFontFamily(Config.notificationsBodyFont)
-                        font.pixelSize: Config.uiFontSize(root.notificationBodyFontSize)
+                        font.pixelSize: Config.uiFontSize(card.effectiveBodyFontSize)
+                        transform: Translate { x: Config.notificationsBodyX; y: Config.notificationsBodyY }
                         wrapMode: TextEdit.Wrap
                         // Read-only TextEdit keeps rich links interactive while allowing
                         // normal mouse/keyboard selection and Ctrl+C without editing.
@@ -1723,18 +2178,20 @@ Item {
                     Image {
                         id: bodyImage
                         anchors.left: parent.left
-                        anchors.leftMargin: root.notificationCardPadding
+                        anchors.leftMargin: card.effectiveCardPadding
                         anchors.right: parent.right
-                        anchors.rightMargin: root.notificationCardPadding
+                        anchors.rightMargin: card.effectiveCardPadding
                         anchors.top: root.notificationHasBody(card.notification)
                             ? bodyText.bottom
-                            : (root.notificationHasSummary(card.notification) ? summaryText.bottom : appLabel.bottom)
+                            : (root.notificationHasSummary(card.notification)
+                                ? summaryText.bottom
+                                : (Config.notificationsShowAppName !== false ? appLabel.bottom : parent.top))
                         anchors.topMargin: root.notificationHasBody(card.notification) || root.notificationHasSummary(card.notification)
-                            ? root.notificationImageGap : root.notificationCardPadding
+                            ? root.notificationImageGap : card.effectiveCardPadding
                         height: root.notificationImageHeight
                         source: card.imageSource
                         sourceSize: Qt.size(
-                            Math.max(1, root.notificationCardWidth - root.notificationCardPadding * 2),
+                            Math.max(1, root.notificationCardWidth - card.effectiveCardPadding * 2),
                             root.notificationImageHeight)
                         fillMode: Image.PreserveAspectFit
                         smooth: true
@@ -1749,28 +2206,32 @@ Item {
                     Rectangle {
                         id: progressTrack
                         anchors.left: parent.left
-                        anchors.leftMargin: root.notificationCardPadding
+                        anchors.leftMargin: card.effectiveCardPadding
                         anchors.right: parent.right
-                        anchors.rightMargin: root.notificationCardPadding
+                        anchors.rightMargin: card.effectiveCardPadding
                         anchors.top: card.hasNotificationImage
                             ? bodyImage.bottom
                             : (root.notificationHasBody(card.notification)
                                 ? bodyText.bottom
-                                : (root.notificationHasSummary(card.notification) ? summaryText.bottom : appLabel.bottom))
-                        anchors.topMargin: root.progressBarGap
-                        height: root.progressBarHeight
+                                : (root.notificationHasSummary(card.notification)
+                                    ? summaryText.bottom
+                                    : (Config.notificationsShowAppName !== false ? appLabel.bottom : parent.top)))
+                        anchors.topMargin: card.effectiveProgressBarGap
+                        height: card.effectiveProgressBarHeight
                         radius: height / 2
                         color: Config.baseColor
-                        visible: Config.notificationsShowProgress && card.progressValue >= 0
+                        visible: card.showsProgressTrack
                         clip: true
 
                         Rectangle {
                             anchors.left: parent.left
                             anchors.top: parent.top
                             anchors.bottom: parent.bottom
-                            width: parent.width * card.progressValue / 100
+                            width: parent.width * (card.timerRemainingNotification
+                                ? card.timerRemainingFraction
+                                : Math.max(0, Math.min(1, card.progressValue / 100)))
                             radius: parent.radius
-                            color: Config.accent
+                            color: card.timerRemainingNotification ? card.timerRemainingColor : Config.accent
                         }
                     }
 

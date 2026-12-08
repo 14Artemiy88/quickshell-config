@@ -1,0 +1,385 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+mode="${1:-}"
+runtime_dir="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}"
+state_dir="$runtime_dir/quickshell-widgets"
+state_prefix="$state_dir/timer-remaining-notification."
+legacy_state_file="$state_dir/timer-remaining-notification.id"
+lock_file="$state_dir/.timer-remaining-notification.lock"
+sequence_state_file="$state_dir/timer-remaining-notification.sequence"
+notification_owner_file="$state_dir/timer-remaining-notification.owner"
+has_snapshot_sequence=0
+snapshot_sequence=""
+snapshot_session="legacy"
+if [[ "$mode" == "update" && $# -ge 9 ]]; then
+    has_snapshot_sequence=1
+    snapshot_sequence="$9"
+    [[ $# -ge 10 ]] && snapshot_session="${10}"
+elif [[ "$mode" == "close" && $# -ge 2 ]]; then
+    has_snapshot_sequence=1
+    snapshot_sequence="$2"
+    [[ $# -ge 3 ]] && snapshot_session="$3"
+fi
+
+if [[ "$mode" != "update" && "$mode" != "close" ]]; then
+    exit 0
+fi
+
+if [[ "$mode" == "update" ]]; then
+    mkdir -p -- "$state_dir" 2>/dev/null || exit 0
+elif [[ ! -d "$state_dir" ]]; then
+    exit 0
+fi
+
+umask 077
+exec {lock_fd}>>"$lock_file" || exit 0
+flock -x "$lock_fd" || exit 0
+
+read_notification_id() {
+    local state_file="$1" value="0"
+    if [[ -r "$state_file" ]]; then
+        IFS= read -r value < "$state_file" || true
+    fi
+    [[ "$value" =~ ^[0-9]+$ ]] || value=0
+    printf '%s' "$value"
+}
+
+normalize_snapshot_sequence() {
+    local value="${1-}"
+    [[ "$value" =~ ^[0-9]{1,16}$ ]] || return 1
+    while [[ "${#value}" -gt 1 && "${value:0:1}" == "0" ]]; do
+        value="${value:1}"
+    done
+    printf '%s' "$value"
+}
+
+snapshot_sequence_is_newer() {
+    local candidate="$1" previous="$2"
+    if (( ${#candidate} > ${#previous} )); then return 0; fi
+    if (( ${#candidate} < ${#previous} )); then return 1; fi
+    local LC_ALL=C
+    [[ "$candidate" > "$previous" ]]
+}
+
+accept_snapshot_sequence() {
+    local candidate previous="" previous_session="" temporary_file retired session_line
+    local -a state_lines=() retired_sessions=()
+    candidate="$(normalize_snapshot_sequence "$snapshot_sequence")" || return 1
+    [[ "$snapshot_session" =~ ^[a-zA-Z0-9._-]{1,96}$ ]] || return 1
+    if [[ -r "$sequence_state_file" ]]; then
+        mapfile -t state_lines < "$sequence_state_file"
+        previous_session="${state_lines[0]-}"
+        previous="$(normalize_snapshot_sequence "${state_lines[1]-}" 2>/dev/null)" || previous=""
+        for ((session_line = 2; session_line < ${#state_lines[@]}; ++session_line)); do
+            retired="${state_lines[$session_line]}"
+            [[ "$retired" =~ ^[a-zA-Z0-9._-]{1,96}$ ]] && retired_sessions+=("$retired")
+        done
+    fi
+
+    if [[ "$previous_session" == "$snapshot_session" && -n "$previous" ]]; then
+        snapshot_sequence_is_newer "$candidate" "$previous" || return 1
+    else
+        # A new widget lifetime may restart its local sequence. Retire the
+        # previous token so delayed callbacks from that lifetime stay invalid.
+        for retired in "${retired_sessions[@]}"; do
+            [[ "$retired" != "$snapshot_session" ]] || return 1
+        done
+        if [[ "$previous_session" =~ ^[a-zA-Z0-9._-]{1,96}$ ]]; then
+            retired_sessions+=("$previous_session")
+        fi
+    fi
+
+    # Keep every retired token for the lifetime of this XDG_RUNTIME_DIR.
+    # Quickshell may restart repeatedly while detached notifier processes are
+    # still waiting for the lock; truncating this history could make a very old
+    # callback authoritative again after enough widget lifetimes.
+
+    temporary_file="$sequence_state_file.$$"
+    if ! {
+        printf '%s\n%s\n' "$snapshot_session" "$candidate"
+        for retired in "${retired_sessions[@]}"; do printf '%s\n' "$retired"; done
+    } > "$temporary_file"; then
+        rm -f -- "$temporary_file"
+        return 1
+    fi
+    if ! mv -f -- "$temporary_file" "$sequence_state_file"; then
+        rm -f -- "$temporary_file"
+        return 1
+    fi
+}
+
+close_notification_id() {
+    local notification_id="$1"
+    (( notification_id > 0 )) || return 0
+    if command -v busctl >/dev/null 2>&1; then
+        busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications \
+            org.freedesktop.Notifications CloseNotification u "$notification_id" >/dev/null 2>&1 || true
+    elif command -v gdbus >/dev/null 2>&1; then
+        gdbus call --session --dest org.freedesktop.Notifications \
+            --object-path /org/freedesktop/Notifications \
+            --method org.freedesktop.Notifications.CloseNotification "$notification_id" >/dev/null 2>&1 || true
+    elif command -v qdbus6 >/dev/null 2>&1; then
+        qdbus6 org.freedesktop.Notifications /org/freedesktop/Notifications \
+            org.freedesktop.Notifications.CloseNotification "$notification_id" >/dev/null 2>&1 || true
+    elif command -v qdbus >/dev/null 2>&1; then
+        qdbus org.freedesktop.Notifications /org/freedesktop/Notifications \
+            org.freedesktop.Notifications.CloseNotification "$notification_id" >/dev/null 2>&1 || true
+    fi
+}
+
+close_state_file() {
+    local state_file="$1" notification_id
+    notification_id="$(read_notification_id "$state_file")"
+    close_notification_id "$notification_id"
+    rm -f -- "$state_file"
+}
+
+close_all_notifications() {
+    local state_file
+    shopt -s nullglob
+    for state_file in "$state_prefix"*.id; do
+        close_state_file "$state_file"
+    done
+    shopt -u nullglob
+    # Clean up the single-notification state left by v1907.
+    if [[ -e "$legacy_state_file" ]]; then
+        close_state_file "$legacy_state_file"
+    fi
+}
+
+get_notification_server_owner() {
+    local result="" owner=""
+    if command -v busctl >/dev/null 2>&1; then
+        result="$(busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
+            org.freedesktop.DBus GetNameOwner s org.freedesktop.Notifications 2>/dev/null)" || result=""
+        owner="$(sed -n 's/^s "\(.*\)"$/\1/p' <<< "$result")"
+    fi
+    if [[ -z "$owner" ]] && command -v gdbus >/dev/null 2>&1; then
+        result="$(gdbus call --session --dest org.freedesktop.DBus \
+            --object-path /org/freedesktop/DBus \
+            --method org.freedesktop.DBus.GetNameOwner org.freedesktop.Notifications 2>/dev/null)" || result=""
+        owner="$(sed -n "s/^('\([^']*\)',)$/\1/p" <<< "$result")"
+    fi
+    if [[ -z "$owner" ]] && command -v qdbus6 >/dev/null 2>&1; then
+        owner="$(qdbus6 org.freedesktop.DBus /org/freedesktop/DBus \
+            org.freedesktop.DBus.GetNameOwner org.freedesktop.Notifications 2>/dev/null)" || owner=""
+    fi
+    if [[ -z "$owner" ]] && command -v qdbus >/dev/null 2>&1; then
+        owner="$(qdbus org.freedesktop.DBus /org/freedesktop/DBus \
+            org.freedesktop.DBus.GetNameOwner org.freedesktop.Notifications 2>/dev/null)" || owner=""
+    fi
+    [[ "$owner" =~ ^:[0-9]+\.[0-9]+$ ]] || return 1
+    printf '%s' "$owner"
+}
+
+discard_notification_ids() {
+    local state_file
+    shopt -s nullglob
+    for state_file in "$state_prefix"*.id; do
+        rm -f -- "$state_file"
+    done
+    shopt -u nullglob
+    rm -f -- "$legacy_state_file"
+}
+
+has_notification_owner_query() {
+    command -v busctl >/dev/null 2>&1 || command -v gdbus >/dev/null 2>&1 \
+        || command -v qdbus6 >/dev/null 2>&1 || command -v qdbus >/dev/null 2>&1
+}
+
+reconcile_notification_server_owner() {
+    local current_owner previous_owner="" temporary_file owner_state_exists=0
+    if ! current_owner="$(get_notification_server_owner)"; then
+        # The well-known name currently has no resolvable owner. If an owner
+        # query tool exists, stored IDs cannot safely be sent to a service that
+        # may be activated moments later; discard them without D-Bus closes.
+        # If no query tool exists at all, retain the legacy replacement path.
+        if has_notification_owner_query; then
+            discard_notification_ids
+            rm -f -- "$notification_owner_file"
+        fi
+        return 0
+    fi
+    if [[ -e "$notification_owner_file" ]]; then
+        owner_state_exists=1
+        if [[ -r "$notification_owner_file" ]]; then
+            IFS= read -r previous_owner < "$notification_owner_file" || true
+        fi
+    fi
+
+    if (( owner_state_exists )) && [[ "$previous_owner" != "$current_owner" ]]; then
+        # Notification IDs belong to one server process only. Once its unique
+        # D-Bus owner changes, those IDs are invalid and may collide with
+        # unrelated notifications in the replacement server. Drop local IDs
+        # without sending CloseNotification to the new owner.
+        discard_notification_ids
+    fi
+
+    [[ "$previous_owner" == "$current_owner" ]] && return 0
+    temporary_file="$notification_owner_file.$$"
+    if ! printf '%s\n' "$current_owner" > "$temporary_file"; then
+        rm -f -- "$temporary_file"
+        return 0
+    fi
+    if ! mv -f -- "$temporary_file" "$notification_owner_file"; then
+        rm -f -- "$temporary_file"
+    fi
+}
+
+# Freedesktop notification IDs are scoped to the unique owner of
+# org.freedesktop.Notifications. A restarted server can reuse numeric IDs;
+# never send an old server's ID to a different owner.
+reconcile_notification_server_owner
+
+if [[ "$mode" == "close" ]]; then
+    # A close request from the current TimerWidget supersedes every older
+    # detached update. Legacy callers without a sequence still close safely;
+    # they leave the last sequence in place so already-running older updates
+    # cannot become authoritative afterward.
+    if (( has_snapshot_sequence )); then
+        accept_snapshot_sequence || exit 0
+    fi
+    close_all_notifications
+    exit 0
+fi
+
+if ! command -v notify-send >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
+    close_all_notifications
+    exit 0
+fi
+
+items_json="${2-}"
+style="${3:-bar}"
+color_override="${4:-}"
+direction="${5:-clockwise}"
+background_mode="${6:-shrink}"
+background_direction="${7:-left-to-right}"
+compact="${8:-0}"
+
+# A malformed or partial daemon snapshot is not proof that every timer ended.
+# Preserve the last confirmed notifications until a complete array arrives.
+if ! jq -e '
+    def finite_number: (tonumber? // null) as $n | $n != null and ($n | isfinite);
+    type == "array" and all(.[];
+        type == "object"
+        and ((.file // .id) as $identity |
+            $identity != null
+            and ((($identity | type) == "string") or (($identity | type) == "number"))
+            and (($identity | tostring | length) > 0))
+        and ((.duration_minutes | finite_number) and ((.duration_minutes | tonumber) > 0))
+        and ((.remaining_seconds | finite_number) and ((.remaining_seconds | tonumber) >= 0))
+        and ((.ding | tonumber?) as $ding | $ding != null and ($ding == 0 or $ding == 1))
+        and ((.paused | tonumber?) as $paused | $paused != null and ($paused == 0 or $paused == 1))
+    )
+' <<< "$items_json" >/dev/null 2>&1; then
+    exit 0
+fi
+
+# Quickshell starts one detached notifier per daemon snapshot. flock serializes
+# their D-Bus calls, but lock acquisition is not FIFO; discard any snapshot
+# that was launched before the most recently accepted one.
+if (( has_snapshot_sequence )); then
+    accept_snapshot_sequence || exit 0
+fi
+
+[[ "$style" == "bar" || "$style" == "border" || "$style" == "background" ]] || style="bar"
+[[ "$direction" == "counterclockwise" ]] || direction="clockwise"
+[[ "$background_mode" == "fade" ]] || background_mode="shrink"
+case "$background_direction" in
+    left-to-right|right-to-left|top-to-bottom|bottom-to-top) ;;
+    *) background_direction="left-to-right" ;;
+esac
+[[ "$compact" == "1" ]] || compact="0"
+
+active_json="$(jq -c '[.[]? | select((.ding | tonumber? // 0) == 0 and (.duration_minutes | tonumber? // 0) > 0)]' <<< "$items_json" 2>/dev/null)" || active_json='[]'
+active_count="$(jq 'length' <<< "$active_json" 2>/dev/null)" || active_count=0
+if [[ ! "$active_count" =~ ^[0-9]+$ ]] || (( active_count == 0 )); then
+    close_all_notifications
+    exit 0
+fi
+
+# Keep one persistent freedesktop notification per timer file. The file path
+# is the timer daemon's stable identity; hashing it makes safe state filenames.
+declare -A active_keys=()
+while IFS= read -r timer_json; do
+    [[ -n "$timer_json" ]] || continue
+
+    timer_key="$(jq -r '(.file // .id // "") | tostring' <<< "$timer_json" 2>/dev/null)" || timer_key=""
+    [[ -n "$timer_key" ]] || continue
+    key_hash="$(printf '%s' "$timer_key" | sha256sum | cut -d' ' -f1)"
+    [[ "$key_hash" =~ ^[0-9a-f]{64}$ ]] || continue
+    active_keys["$key_hash"]=1
+    state_file="${state_prefix}${key_hash}.id"
+    previous_id="$(read_notification_id "$state_file")"
+
+    duration_minutes="$(jq -r '(.duration_minutes | tonumber? // 0)' <<< "$timer_json" 2>/dev/null)" || duration_minutes=0
+    remaining_seconds="$(jq -r '(.remaining_seconds | tonumber? // 0)' <<< "$timer_json" 2>/dev/null)" || remaining_seconds=0
+    [[ "$duration_minutes" =~ ^[0-9]+([.][0-9]+)?$ ]] || duration_minutes=0
+    [[ "$remaining_seconds" =~ ^-?[0-9]+([.][0-9]+)?$ ]] || remaining_seconds=0
+    progress="$(jq -r '
+        (((.remaining_seconds | tonumber? // 0) / ((.duration_minutes | tonumber? // 1) * 60)) * 100)
+        | if isfinite then floor else 0 end
+        | if . < 0 then 0 elif . > 100 then 100 else . end
+    ' <<< "$timer_json" 2>/dev/null)" || progress=0
+    [[ "$progress" =~ ^[0-9]+$ ]] || progress=0
+
+    timer_comment="$(jq -r '(.comment // "") | tostring' <<< "$timer_json" 2>/dev/null)" || timer_comment=""
+    timer_display="$(jq -r 'if ((.paused | tonumber? // 0) == 1) then "Пауза" else (.timer // "") | tostring end' <<< "$timer_json" 2>/dev/null)" || timer_display=""
+    timer_color="$(jq -r '(.color // "") | tostring' <<< "$timer_json" 2>/dev/null)" || timer_color=""
+    if [[ -n "${color_override//[[:space:]]/}" ]]; then
+        timer_color="$color_override"
+    fi
+    [[ "$timer_color" =~ ^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$ ]] || timer_color=""
+
+    if [[ -n "$timer_comment" ]]; then
+        summary="Осталось времени · $timer_comment"
+    else
+        summary="Оставшееся время таймера"
+    fi
+    body="$timer_display"
+    [[ -n "$body" ]] || body="Осталось $remaining_seconds сек."
+
+    args=(
+        "--app-name=Quickshell Widgets"
+        "--urgency=normal"
+        "--expire-time=0"
+        "--print-id"
+        "--hint=int:value:$progress"
+        "--hint=string:x-qsw-timer-remaining:1"
+        "--hint=string:x-qsw-timer-style:$style"
+        "--hint=string:x-qsw-timer-direction:$direction"
+        "--hint=string:x-qsw-timer-background-mode:$background_mode"
+        "--hint=string:x-qsw-timer-background-direction:$background_direction"
+        "--hint=string:x-qsw-timer-compact:$compact"
+    )
+    [[ -n "$timer_color" ]] && args+=("--hint=string:x-qsw-timer-color:$timer_color")
+    (( previous_id > 0 )) && args+=("--replace-id=$previous_id")
+
+    new_id="$(notify-send "${args[@]}" "$summary" "$body" 2>/dev/null)" || continue
+    new_id="$(tr -cd '0-9' <<< "$new_id")"
+    if [[ "$new_id" =~ ^[0-9]+$ ]] && (( new_id > 0 )); then
+        temporary_file="$state_file.$$"
+        if printf '%s\n' "$new_id" > "$temporary_file"; then
+            mv -f -- "$temporary_file" "$state_file"
+        else
+            rm -f -- "$temporary_file"
+        fi
+    fi
+done <<< "$(jq -c '.[]' <<< "$active_json" 2>/dev/null)"
+
+# Any timer missing from the latest daemon snapshot has ended or been deleted.
+shopt -s nullglob
+for state_file in "$state_prefix"*.id; do
+    key_hash="${state_file#"$state_prefix"}"
+    key_hash="${key_hash%.id}"
+    if [[ -z "${active_keys[$key_hash]+present}" ]]; then
+        close_state_file "$state_file"
+    fi
+done
+shopt -u nullglob
+
+# Remove the old v1907 single-notification state if it still exists.
+if [[ -e "$legacy_state_file" ]]; then
+    close_state_file "$legacy_state_file"
+fi

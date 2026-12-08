@@ -14,6 +14,10 @@ Item {
     property string direction: Config.cpuBarDirection
     property int rowHeight: Config.cpuRowHeight
     property int labelFontSize: 12
+    property color labelColor: Config.text
+    property int labelOffsetX: 0
+    property int labelOffsetY: 0
+    property bool labelEnabled: true
     property int barOffset: Config.cpuBarLeftOffset
     property int barWidth: Config.cpuBarWidth
     property int labelPadding: Config.cpuLabelLeftPadding
@@ -23,11 +27,12 @@ Item {
     width: verticalGauge ? (parent ? parent.width : 32) : (fillAvailableWidth && parent ? parent.width : 303)
 
     Text {
-        visible: !root.verticalGauge
-        x: root.labelPadding
+        visible: !root.verticalGauge && root.labelEnabled
+        x: root.labelPadding + root.labelOffsetX
         anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: root.labelOffsetY
         text: root.label
-        color: Config.text
+        color: root.labelColor
         font.family: Config.font
         font.pixelSize: Config.uiFontSize(root.labelFontSize)
     }
@@ -68,16 +73,17 @@ Item {
     }
 
     Text {
-        visible: root.verticalGauge
+        visible: root.verticalGauge && root.labelEnabled
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 2
+        anchors.bottomMargin: 2 - root.labelOffsetY
         anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenterOffset: root.labelOffsetX
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
         text: root.label
-        color: Config.text
+        color: root.labelColor
         font.family: Config.font
-        font.pixelSize: Config.uiFontSize(12)
+        font.pixelSize: Config.uiFontSize(root.labelFontSize)
         elide: Text.ElideNone
     }
 }
