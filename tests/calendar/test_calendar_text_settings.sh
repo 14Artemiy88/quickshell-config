@@ -12,7 +12,7 @@ RESETS="$ROOT/js/settings/SettingsResets.js"
 SCOPES="$ROOT/js/settings/SettingsSubTabScopes.js"
 
 for key in calendarTitleColor calendarWeekdayColor calendarDayColor; do
-    qsw_assert_contains "$CONFIG" "property string $key: \"\"" "$key defaults to theme-following color"
+    qsw_assert_contains "$CONFIG" "property string $key: SettingsDefaults.value(\"$key\")" "$key reads theme-following centralized default"
     qsw_assert_contains "$DEFAULTS" "$key: \"\"" "$key is part of the default profile schema"
     qsw_assert_contains "$PERSISTENCE" "$key: config.$key" "$key is persisted in profiles"
     qsw_assert_contains "$APPLY" "\"$key\"" "$key is accepted by profile import"
@@ -20,7 +20,7 @@ for key in calendarTitleColor calendarWeekdayColor calendarDayColor; do
     qsw_assert_contains "$SCOPES" "$key" "$key belongs to the calendar settings scope"
 done
 for key in calendarTitleX calendarWeekdayX calendarDayX; do
-    qsw_assert_contains "$CONFIG" "property int $key: 0" "$key defaults to neutral offset"
+    qsw_assert_contains "$CONFIG" "property int $key: SettingsDefaults.value(\"$key\")" "$key reads its neutral centralized default"
     qsw_assert_contains "$DEFAULTS" "$key: 0" "$key is part of the default profile schema"
     qsw_assert_contains "$PERSISTENCE" "$key: config.$key" "$key is persisted in profiles"
     qsw_assert_contains "$APPLY" "[\"$key\", -20, 20]" "$key is range-validated on profile import"

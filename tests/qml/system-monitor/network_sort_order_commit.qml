@@ -1,5 +1,6 @@
 import Quickshell
 import Quickshell.Io
+import QtQuick
 import QtQml
 import "../../../components/settings/primitives" as SettingsPrimitives
 import "../../../js/utils/DragReorder.js" as DragReorder

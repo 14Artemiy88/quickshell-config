@@ -71,7 +71,7 @@ ShellRoot {
                     subtabCount++
                 }
             }
-            Test.same(subtabCount, 72, "all 72 subtabs expose targeted synonyms")
+            Test.same(subtabCount, 73, "all 73 subtabs expose targeted synonyms")
             Test.check(keywordPageCount >= 90, "page synonym catalogue has broad coverage")
         })
 

@@ -16,8 +16,8 @@ roles=(weatherHourlyDay weatherHourlyTemp weatherDailyDay weatherDailyHighTemp w
 for role in "${roles[@]}"; do
     font="${role}Font"
     color="${role}Color"
-    qsw_assert_contains "$CONFIG" "property string $font: \"\"" "$font defaults to inherited system font"
-    qsw_assert_contains "$CONFIG" "property string $color: \"\"" "$color keeps the semantic default color"
+    qsw_assert_contains "$CONFIG" "property string $font: SettingsDefaults.value(\"$font\")" "$font reads inherited system-font default"
+    qsw_assert_contains "$CONFIG" "property string $color: SettingsDefaults.value(\"$color\")" "$color reads semantic default color"
     qsw_assert_contains "$DEFAULTS" "$font: \"\"" "$font is in new profile defaults"
     qsw_assert_contains "$DEFAULTS" "$color: \"\"" "$color is in new profile defaults"
     qsw_assert_contains "$PERSIST" "$font: config.$font" "$font is captured in profile snapshots"
@@ -31,7 +31,7 @@ for role in "${roles[@]}"; do
 done
 
 for coordinate in weatherHourlyDayX weatherHourlyTempX weatherDailyDayX; do
-    qsw_assert_contains "$CONFIG" "property int $coordinate: 0" "$coordinate is an independent missing X coordinate"
+    qsw_assert_contains "$CONFIG" "property int $coordinate: SettingsDefaults.value(\"$coordinate\")" "$coordinate reads its independent neutral default"
     qsw_assert_contains "$DEFAULTS" "$coordinate: 0" "$coordinate has a neutral profile default"
     qsw_assert_contains "$PERSIST" "$coordinate: config.$coordinate" "$coordinate is captured in profile snapshots"
     qsw_assert_contains "$APPLY" "[\"$coordinate\", -100, 100]" "$coordinate is clamped on profile load"

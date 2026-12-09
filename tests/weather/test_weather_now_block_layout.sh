@@ -17,7 +17,7 @@ for pair in \
   'weatherLeftBlockAlignment|"center"' 'weatherMiddleBlockAlignment|"center"' \
   'weatherRightBlockAlignment|"right"' 'weatherIconPlacement|"center"'; do
     IFS='|' read -r key value <<< "$pair"
-    grep -Eq "property (int|string) $key:[[:space:]]*$value([[:space:]]|$)" "$CONFIG" || { echo "Config missing $key" >&2; exit 1; }
+    grep -Eq "property (int|string) $key: SettingsDefaults.value\(\"$key\"\)" "$CONFIG" || { echo "Config missing centralized default for $key" >&2; exit 1; }
     grep -Eq "^[[:space:]]*$key:[[:space:]]*$value([,[:space:]]|$)" "$DEFAULTS" || { echo "Defaults missing $key" >&2; exit 1; }
     qsw_assert_contains "$PERSIST" "$key: config.$key" "Snapshot field $key"
     qsw_assert_contains "$RESETS" "\"$key\"" "Reset field $key"

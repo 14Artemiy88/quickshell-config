@@ -145,8 +145,10 @@ ShellRoot {
                       "random color settings remain owned by Timer General")
             Test.same(has("keys", spec("timers", 3)), false,
                       "random color settings do not mark Timer Layout")
-            Test.check(timersSection.text().indexOf('targetProperty: "timerWheelStep"') >= 0,
-                       "mouse-wheel step control remains in the Timer layout section")
+            Test.check(timersSection.text().indexOf('changeKeys: ({ keys: ["timerCommentAlignFurthest"') >= 0
+                && timersSection.text().indexOf("value: Config.timerWheelStep") >= 0
+                && timersSection.text().indexOf("Config.timerWheelStep = value") >= 0,
+                       "mouse-wheel step control remains wired inside the Timer layout section")
         })
 
         Test.runCase("Player text roles mark only their owning subtab", function() {

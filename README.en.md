@@ -14,7 +14,11 @@ Widgets, a dashboard, a launcher, and notifications come together in one shell. 
 |---|---|
 | **Widgets** | Clock and date, CPU and RAM, running apps, network traffic and connections, volume and audio streams, CAVA, weather, calendar notes, timers and alarms, Player, and Mopidy. |
 | **Dashboard** | Today, System, Network, Weather, and Media cards. Change their visibility, order, and size; the grid adapts to the available space. DND controls and notification history are built in. |
+
+Dashboard cards are informational: clicking a card surface does not open another view. Use the shared settings button in the top-right corner to configure the Dashboard. The panel can also be toggled over IPC: `qs -c <config-path> ipc call dashboard toggle`.
 | **Launcher** | Launch apps and commands, switch windows, browse the clipboard, control power and network, explore packages and projects, use Pass, or calculate. Includes custom actions, favorites, search, a command palette, and emoji/Unicode pickers. |
+
+Custom Launcher actions are stored in the user-action catalog: the bare `:` lists all complete records, while the palette stays dedicated to built-in navigation. Optional Vim navigation (`Ctrl+J/N` and `Ctrl+K/P`) is disabled by default and can be enabled in Settings. Navigation hints are shown by default and can be changed with the “Show navigation hints” setting.
 | **Notifications** | Popup cards, session-only recent notification history, per-app Do Not Disturb rules, and on-screen indicators for volume, media, and DND. |
 | **Settings** | Searchable settings, keyboard shortcuts, named profiles, and color themes. Configure typography, colors, sizes, positions, scaling, and animations — including per-module options. |
 | **Interaction** | Drag and drop to reorder items in Settings, Launcher, Dashboard, Player, Timer, and Mopidy queues. |
@@ -68,6 +72,16 @@ Some distributions provide the executable as `qs`; use `qs` with the same `-c` a
 ## User data
 
 Settings, profiles, and secrets are stored separately from the installed shell files — by default in `~/.config/quickshell-widgets/`. Calendar notes and marks are stored in `~/.local/share/quickshell-widgets/` (respecting `XDG_DATA_HOME`). Updating the project files should therefore leave user settings intact. The weather token is kept in a separate local secrets file.
+
+## Notification notes
+
+The DND application catalog is built from Quickshell notification events and remains the **only source for new DND entries**. KDE's historical `knownApplications` catalog was reviewed but intentionally not merged, keeping the shell independent of Plasma's internal storage. Do not call `forgetKnownApplication()` to clean up an entry for this shell; that can remove saved Plasma notification settings.
+
+### NotificationServer and D-Bus lifecycle
+
+`NotificationServer` owns `org.freedesktop.Notifications` for the lifetime of the Quickshell process. At startup, the shell checks the user session bus and retries once per second until it is available. The `scripts/notification-server-watchdog` monitors the server and, after a lost connection, restarts that exact process: an already-owned D-Bus name cannot be handed to another daemon at runtime.
+
+A QML reload keeps tracked notifications in memory. A full process restart destroys the D-Bus notification objects; they are not restored from disk. Notification history is also limited to the current session. `replacesId` updates an existing notification instead of creating a duplicate. DND preferences — the main switch and per-app rules — are saved in the profile, while the observed sender catalog remains temporary.
 
 ## Developer checks
 

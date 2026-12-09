@@ -35,7 +35,7 @@ ShellRoot {
         Test.runCase("TimerWidget sends remaining-time data to one system notification", function() {
             var widget = timerWidgetSource.text()
             Test.includesText(widget, 'function syncRemainingTimeNotification(items)', "TimerWidget has a dedicated system-notification synchronizer")
-            Test.includesText(widget, 'JSON.stringify(activeTimers)', "the complete active timer snapshot is sent to the notifier")
+            Test.includesText(widget, 'JSON.stringify(request.items)', "the validated complete active timer snapshot is sent to the notifier")
             Test.includesText(widget, '"update",', "the notifier is refreshed from each daemon snapshot")
             Test.same(widget.indexOf("Primitives.ProgressTrack"), -1, "timer rows no longer render the remaining-time strip")
             Test.same(widget.indexOf("timerShowRemainingProgress"), -1, "the obsolete row-strip setting is gone")
@@ -125,7 +125,7 @@ ShellRoot {
         Test.runCase("per-timer notification IDs are recreated safely after NotificationServer restart", function() {
             var widget = timerWidgetSource.text()
             var notifier = timerNotificationScriptSource.text()
-            Test.includesText(widget, 'JSON.stringify(activeTimers)', "TimerWidget sends the complete active timer collection")
+            Test.includesText(widget, 'JSON.stringify(request.items)', "TimerWidget sends the complete validated active timer collection")
             Test.includesText(notifier, 'GetNameOwner s org.freedesktop.Notifications', "the notifier detects a replacement server owner")
             Test.includesText(notifier, 'discard_notification_ids', "IDs from the previous NotificationServer are discarded locally")
             Test.includesText(notifier, 'state_file="${state_prefix}${key_hash}.id"', "each timer retains a separate notification ID")

@@ -35,7 +35,7 @@ ShellRoot {
             var all = []
             for (var key in malformed.pagesByGroup) all = all.concat(malformed.pagesByGroup[key])
             Test.same(all.length, 28, "normalization retains all 28 canonical pages")
-            Test.same(new Set(all).size, 27, "every canonical page occurs exactly once")
+            Test.same(new Set(all).size, 28, "every canonical page occurs exactly once")
         })
 
         Test.runCase("direct drop on a standalone row resolves to that row's final order index", function() {

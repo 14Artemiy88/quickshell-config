@@ -72,14 +72,16 @@ ShellRoot {
         })
 
         Test.runCase("ordinary dirty-state refresh does not fan out to text editors", function() {
-            var before = styleProbe.values.fontFamily
+            var beforeRevision = styleProbe.externalValueRevision
             styleTarget.fontFamily = "Edited by its own field"
             settingsState.resetOverridesRevision++
-            Test.same(styleProbe.values.fontFamily, before,
+            Test.same(styleProbe.externalValueRevision, beforeRevision,
                       "dirty-state updates do not invalidate unrelated text editors")
-            settingsState.textStyleResetRevision++
             Test.same(styleProbe.values.fontFamily, "Edited by its own field",
-                      "explicit global Reset invalidation refreshes dynamic Config reads")
+                      "the editor continues to display its own current field value")
+            settingsState.textStyleResetRevision++
+            Test.check(styleProbe.externalValueRevision !== beforeRevision,
+                       "explicit global Reset invalidation refreshes dynamic Config reads")
         })
 
         Test.finish("settings-text-style-global-refresh", 3)

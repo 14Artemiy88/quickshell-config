@@ -81,10 +81,13 @@ ShellRoot {
         })
 
         Test.runCase("palette subscopes use the canonical path matcher", function() {
-            var owner = makeOwner({ colors: { topAppsCpuBarColor: "#123456", clockTimeColor: "#abcdef" } },
-                [["colors", "topAppsCpuBarColor"], ["colors", "clockTimeColor"]])
+            var owner = makeOwner({ colors: { topAppsCpuBarColor: "#123456" } },
+                [["colors", "topAppsCpuBarColor"]])
             verifyParity(owner, "cpu", null, true, "CPU page owns Top Apps bar color")
+            owner = makeOwner({ clockTimeColor: "#abcdef" }, [["clockTimeColor"]])
             verifyParity(owner, "clock", null, true, "Clock page owns clock color")
+            owner = makeOwner({ colors: { topAppsCpuBarColor: "#123456" } },
+                [["colors", "topAppsCpuBarColor"]])
             verifyParity(owner, "colors", ["topAppsCpuBarColor"], true, "CPU color group owns selected color")
             verifyParity(owner, "colors", ["settingsBackground"], false, "unrelated color group does not light up")
         })

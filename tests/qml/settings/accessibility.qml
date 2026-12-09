@@ -107,7 +107,10 @@ ShellRoot {
             ]
             for (var i = 0; i < labels.length; ++i)
                 Test.includesText(source, labels[i], "text style field exposes " + labels[i])
-            Test.same(Test.countLiteral(source, "settingsSearchLabel:"), 5, "exactly five column labels are forwarded")
+            Test.same(Test.countLiteral(source, "settingsSearchLabel:"), 8, "five base columns and three outline controls expose search labels")
+            Test.includesText(source, "settingsSearchLabel: root.outlineEnabledLabel", "outline toggle exposes a search label")
+            Test.includesText(source, "settingsSearchLabel: root.outlineColorLabel", "outline color exposes a search label")
+            Test.includesText(source, "settingsSearchLabel: root.outlineWidthLabel", "outline width exposes a search label")
         })
 
         Test.runCase("Settings buttons and tabs expose keyboard and assistive-technology actions", function() {

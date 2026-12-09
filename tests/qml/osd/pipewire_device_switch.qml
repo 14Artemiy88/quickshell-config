@@ -960,7 +960,7 @@ ShellRoot {
         Test.runCase("PwObjectTracker only binds the current default node after service readiness", function() {
             var qml = osdSource.text()
             Test.includesText(qml, "objects: Pipewire.ready && root.sink ? [root.sink] : []", "tracker is gated by the service-wide ready barrier")
-            Test.includesText(qml, "root.sink && !root.sink.ready", "sync rejects an unbound node before reading audio state")
+            Test.includesText(qml, "if (!root.sink || root.sink.ready !== true || root.sink.isSink === false || !root.sink.audio)", "sync rejects an unbound node before reading audio state")
             Test.includesText(qml, "deviceIdentity: root.trackedSinkIdentity", "the stable device identity survives snapshot invalidation")
         })
 

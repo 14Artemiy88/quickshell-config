@@ -205,11 +205,13 @@ else
     [[ "$status" -eq 143 ]] || fail "stubborn System Monitor parent exited with $status instead of 143"
 fi
 stubborn_parent_pid=""
-if [[ -r "/proc/$stubborn_child_pid/stat" ]]; then
-    stat_line="$(<"/proc/$stubborn_child_pid/stat")"
+stat_line=""
+if IFS= read -r stat_line < "/proc/$stubborn_child_pid/stat" 2>/dev/null; then
     stat_rest="${stat_line##*) }"
     read -r state _ <<< "$stat_rest"
     [[ "$state" == Z ]] || fail "TERM-ignoring network helper $stubborn_child_pid survived shutdown"
+elif kill -0 "$stubborn_child_pid" 2>/dev/null; then
+    fail "TERM-ignoring network helper $stubborn_child_pid is alive but its proc state cannot be read"
 fi
 stubborn_child_pid=""
 [[ $((SECONDS - shutdown_started)) -lt 3 ]] || fail 'shutdown escalation exceeded the bounded grace period'

@@ -347,7 +347,7 @@ var defaultConfig = ({
     volumeStreamsAnimationDuration: 250,
     animationCalendarSlideDuration: 350,
     animationCalendarFadeDuration: 250,
-    systemMonitorInterval: 1000,
+    systemMonitorInterval: 2000,
     cpuUpdateInterval: 1000,
     playerUpdateInterval: 1000,
     weatherNowIntervalMinutes: 20,

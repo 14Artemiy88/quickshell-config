@@ -23,10 +23,10 @@ for readme_file in "$README" "$README_EN"; do
         exit 1
     fi
 done
-for section in '### Возможности' '### Требования' '### Установка и запуск' '### Разработка и тесты'; do
+for section in '## Возможности' '## Требования' '## Установка и запуск' '## Проверки для разработчиков'; do
     grep -Fq "$section" "$README" || { echo "Russian README missing section: $section" >&2; exit 1; }
 done
-for section in '### Features' '### Requirements' '### Install and update' '### Development and tests'; do
+for section in '## Features' '## Requirements' '## Install and launch' '## Developer checks'; do
     grep -Fq "$section" "$README_EN" || { echo "English README missing section: $section" >&2; exit 1; }
 done
 grep -Fq '[English](README.en.md)' "$README" || { echo 'Russian README must link to the English version' >&2; exit 1; }

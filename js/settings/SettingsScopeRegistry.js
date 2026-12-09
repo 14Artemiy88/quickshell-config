@@ -50,6 +50,7 @@ function modulePathMatches(path, moduleName) {
 
     var prefixes = {
         calendar: ["calendar", "animationCalendar"],
+        dashboard: ["dashboard", "animationDashboard"],
         time: ["clock"],
         cpu: ["cpu", "animationCpu"],
         cpuGraph: ["cpuGraph"],
@@ -71,8 +72,35 @@ function profileSavePathMatches(owner, scope, argument, path) {
     var root = String(path[0])
     var child = path.length > 1 ? String(path[1]) : ""
 
-    if (root === "textStyleOutlineSettings")
+    if (root === "textStyleOutlineSettings") {
+        if (scope === "keys") {
+            var outlineSpec = argument || ({})
+            var outlineKeys = Array.isArray(outlineSpec.keys) ? outlineSpec.keys : []
+            var outlinePrefixes = Array.isArray(outlineSpec.prefixes) ? outlineSpec.prefixes : []
+            var outlineExcludes = Array.isArray(outlineSpec.exclude) ? outlineSpec.exclude : []
+            return outlineExcludes.indexOf(child) < 0
+                && (outlineKeys.indexOf(child) >= 0 || startsWithAny(child, outlinePrefixes))
+        }
         return path.length > 1 && textStyleRoleMatchesScope(owner, scope, argument, child)
+    }
+    if (scope === "keys") {
+        // Save must mirror hasKeySpecChanges so groups with changeKeys specs
+        // have identical Save and Reset visibility/persistence ownership.
+        var spec = argument || ({})
+        var keyList = Array.isArray(spec.keys) ? spec.keys : []
+        var prefixList = Array.isArray(spec.prefixes) ? spec.prefixes : []
+        var excludedKeys = Array.isArray(spec.exclude) ? spec.exclude : []
+        if (excludedKeys.indexOf(root) >= 0) return false
+        if (keyList.indexOf(root) >= 0 || startsWithAny(root, prefixList)) return true
+        var arrayContains = spec.arrayContains || ({})
+        if (Object.prototype.hasOwnProperty.call(arrayContains, root)) return true
+        var nestedSpec = spec.nested || ({})
+        if (Object.prototype.hasOwnProperty.call(nestedSpec, root)) {
+            var nestedKeys = Array.isArray(nestedSpec[root]) ? nestedSpec[root] : []
+            return path.length > 1 && nestedKeys.indexOf(child) >= 0
+        }
+        return false
+    }
     if (scope === "all") return true
     if (scope === "themes") return root === "activeTheme" || root === "colors"
     if (scope === "colors") {

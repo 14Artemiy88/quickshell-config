@@ -14,11 +14,11 @@ for readme in "$RU" "$EN"; do
   fi
 done
 
-for section in '### Возможности' '### Требования' '### Установка и запуск' '### Разработка и тесты' '### Лицензия'; do
-  grep -Fq "$section" "$RU" || fail "Russian README missing product section: $section"
+for section in 'Возможности' 'Требования' 'Установка и запуск' 'Проверки для разработчиков' 'Лицензия'; do
+  grep -Eq "^##{1,2} ${section}$" "$RU" || fail "Russian README missing product section: $section"
 done
-for section in '### Features' '### Requirements' '### Install and update' '### Development and tests' '### License'; do
-  grep -Fq "$section" "$EN" || fail "English README missing product section: $section"
+for section in 'Features' 'Requirements' 'Install and launch' 'Developer checks' 'License'; do
+  grep -Eq "^##{1,2} ${section}$" "$EN" || fail "English README missing product section: $section"
 done
 grep -Fq '[English](README.en.md)' "$RU" || fail "Russian README must link to English"
 grep -Fq '[Русский](README.md)' "$EN" || fail "English README must link to Russian"

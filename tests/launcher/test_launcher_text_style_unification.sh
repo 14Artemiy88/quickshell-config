@@ -70,20 +70,15 @@ qsw_assert_contains "$launcher" 'font.family: Config.resolveFontFamily(Config.la
 qsw_assert_contains "$launcher" 'Config.launcherNavigationHintsColor : theme.textVeryDim' 'hint color falls back to theme'
 qsw_assert_count "$launcher" 'transform: Translate { x: Config.launcherNavigationHintsTextX; y: Config.launcherNavigationHintsTextY }' '7' 'all footer hint labels share X/Y offsets'
 
-# Existing profiles must reset newly-added fields to neutral/theme-inherited defaults.
-for token in \
-    'if (profile.launcherTitleX === undefined) config.launcherTitleX = 0' \
-    'if (profile.launcherTitleY === undefined) config.launcherTitleY = 0' \
-    'if (profile.launcherTitleColor === undefined) config.launcherTitleColor = "#ffffff"' \
-    'if (profile.launcherSearchTextColor === undefined) config.launcherSearchTextColor = ""' \
-    'if (profile.launcherSearchTextX === undefined) config.launcherSearchTextX = 0' \
-    'if (profile.launcherSearchTextY === undefined) config.launcherSearchTextY = 0' \
-    'if (profile.launcherNavigationHintsFont === undefined) config.launcherNavigationHintsFont = ""' \
-    'if (profile.launcherNavigationHintsColor === undefined) config.launcherNavigationHintsColor = ""' \
-    'if (profile.launcherNavigationHintsTextX === undefined) config.launcherNavigationHintsTextX = 0' \
-    'profile.launcherNavigationHintsTextY === undefined'; do
-    qsw_assert_contains "$resets" "$token" "legacy-profile fallback: $token"
+# Existing profiles use one shared list-driven migration for newly-added Launcher text defaults.
+for key in \
+    launcherTitleX launcherTitleY launcherTitleColor \
+    launcherSearchTextColor launcherSearchTextX launcherSearchTextY \
+    launcherNavigationHintsFont launcherNavigationHintsColor launcherNavigationHintsTextX; do
+    qsw_assert_contains "$resets" "\"$key\"" "legacy profile defaults include $key"
 done
+qsw_assert_contains "$resets" 'if (profile[legacyKey] === undefined && defaults[legacyKey] !== undefined)' 'shared legacy-default migration applies missing fields'
+qsw_assert_contains "$resets" 'profile.launcherNavigationHintsTextY === undefined' 'navigation hint Y retains explicit bounded migration'
 
 # Layout geometry is still available, but it is not misrepresented as text position.
 for token in 'targetProperty: "launcherSearchHeight"' 'targetProperty: "launcherSearchRadius"' 'targetProperty: "launcherNavigationHintsHeight"'; do

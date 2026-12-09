@@ -4,6 +4,7 @@ import QtQml
 import "../../../js/settings/SettingsResetVisibility.js" as ResetVisibility
 import "../../../js/settings/SettingsPersistence.js" as Persistence
 import "../../../js/settings/SettingsProfiles.js" as Profiles
+import "../../../js/settings/SettingsMetadata.js" as Metadata
 import "../lib/TestAssertions.js" as Test
 
 ShellRoot {
@@ -41,6 +42,8 @@ ShellRoot {
             activeProfile: "Work",
             profiles: { Work: {} },
             resetOverrides: {},
+            moduleNames: Metadata.moduleNames,
+            moduleOverviewNames: Metadata.moduleOverviewNames,
             colorNames: ["accent", "settingsBackground", "settingsBorder"]
         }
         function has(scope, argument) {
@@ -248,7 +251,7 @@ ShellRoot {
                 ["calendar", { calendarDayFontSize: 12 }], ["mopidy", { mopidyHideTopPanel: true }],
                 ["launcher", { launcherTitleText: "Run" }],
                 ["settingsWindow", { settingsNavigationOrder: { groupOrder: ["general"], pagesByGroup: { general: ["general"] } } }],
-                ["notifications", { notificationsCardWidth: 420 }], ["modules", { modules: { time: false } }]
+                ["notifications", { notificationsHistoryLimit: 30 }], ["modules", { modules: { time: false } }]
             ]
             for (var i = 0; i < scopeSamples.length; ++i) {
                 withOverrides(scopeSamples[i][1])

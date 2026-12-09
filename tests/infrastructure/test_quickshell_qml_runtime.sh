@@ -19,7 +19,7 @@ grep -Fq 'import "../../../js/settings/SettingsSearch.js" as Search' "$SYNONYMS"
   fail 'synonym test does not import the production SettingsSearch resource'
 grep -Fq 'weather settings rank above module geometry' "$INDEX" ||
   fail 'index test lost page-context ranking coverage'
-grep -Fq 'all 72 subtabs expose targeted synonyms' "$SYNONYMS" ||
+grep -Fq 'all 73 subtabs expose targeted synonyms' "$SYNONYMS" ||
   fail 'synonym test lost full subtab-catalog coverage'
 grep -Fq 'Test.finish("settings-search-index", 3)' "$INDEX" ||
   fail 'index QML suite has no structured finish marker'

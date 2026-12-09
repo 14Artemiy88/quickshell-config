@@ -18,7 +18,10 @@ expect() {
 shortcut_count=$(grep -Ec '^[[:space:]]*Shortcut[[:space:]]*\{' "$MANAGER")
 [[ "$shortcut_count" -eq 24 ]] || fail "expected 24 ShellRoot-scoped Shortcut declarations after moving Power close into its window, found $shortcut_count"
 shell_shortcut_count=$(grep -Ec '^[[:space:]]*Shortcut[[:space:]]*\{' "$SHELL_QML")
-[[ "$shell_shortcut_count" -eq 1 ]] || fail "expected one Settings-window-scoped close Shortcut in shell.qml, found $shell_shortcut_count"
+[[ "$shell_shortcut_count" -eq 2 ]] || fail "expected Settings close and Ctrl+F search Shortcut declarations in shell.qml, found $shell_shortcut_count"
+close_shortcut_count=$(grep -F -c 'sequence: hotkeyManager.sequenceFor("settings.close")' "$SHELL_QML")
+search_shortcut_count=$(grep -F -c 'sequence: "Ctrl+F"' "$SHELL_QML")
+[[ "$close_shortcut_count" -eq 1 && "$search_shortcut_count" -eq 1 ]] || fail "expected exactly one close and one Ctrl+F Shortcut, found close=$close_shortcut_count search=$search_shortcut_count"
 expect "$SHELL_QML" 'context: Qt.WindowShortcut' "Settings close shortcut is not scoped to its own window"
 expect "$SHELL_QML" 'hotkeyManager.sequenceFor("settings.close")' "Settings close binding is missing from its window"
 expect "$SHELL_QML" 'HotkeyManager {' "shell does not instantiate the shared hotkey manager"

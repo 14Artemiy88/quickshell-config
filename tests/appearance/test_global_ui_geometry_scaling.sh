@@ -5,7 +5,7 @@ source "$ROOT/tests/lib/assertions.sh"
 CONFIG="$ROOT/Config.qml"; DEFAULTS="$ROOT/js/settings/SettingsDefaults.js"; PERSISTENCE="$ROOT/js/settings/SettingsPersistence.js"; RESETS="$ROOT/js/settings/SettingsResets.js"
 HOST="$ROOT/components/WidgetWindow.qml"; DASHBOARD="$ROOT/components/Dashboard.qml"; LAUNCHER="$ROOT/components/launcher/Launcher.qml"; OSD="$ROOT/components/osd/SystemOsd.qml"; NOTIFICATIONS="$ROOT/components/notifications/Notifications.qml"; TIMER_OPTIONS="$ROOT/components/TimerOptions.qml"; SHELL_SCRIPT="$ROOT/shell.qml"; GENERAL="$ROOT/components/settings/sections/SettingsInterfaceSection.qml"; SETTINGS_WINDOW="$ROOT/components/settings/sections/SettingsWindowSection.qml"; SETTINGS_COMBO="$ROOT/components/settings/primitives/SettingsComboBox.qml"; MODULE_EDITOR="$ROOT/components/ModuleLayoutEditorWindow.qml"; PROXY="$ROOT/components/LayoutEditorProxyWindow.qml"; LAYOUT_EDITOR="$ROOT/components/LayoutEditorWindow.qml"
 for key in uiScale settingsUiScale; do
-    qsw_assert_contains "$CONFIG" "property int $key: 100" "$key defaults to 100%"
+    qsw_assert_contains "$CONFIG" "property int $key: SettingsDefaults.value(\"$key\")" "$key reads centralized 100% default"
     qsw_assert_contains "$DEFAULTS" "$key: 100" "$key profile default"
     qsw_assert_contains "$PERSISTENCE" "$key: config.$key" "$key persistence"
     qsw_assert_contains "$RESETS" "\"$key\"" "$key reset scope"

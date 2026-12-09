@@ -865,6 +865,7 @@ run_test "$ROOT/tests/system-monitor/test_system_monitor_network_cache_cadence.s
 run_test "$ROOT/tests/system-monitor/test_system_monitor_network_cache_ttl_boundary.sh"
 run_test "$ROOT/tests/system-monitor/test_system_monitor_network_cache_clock_rollback.sh"
 run_test "$ROOT/tests/system-monitor/test_system_monitor_performance_contract.sh"
+run_test "$ROOT/tests/system-monitor/test_system_monitor_default_cadence.sh"
 
 # QML functional suites run through the shared Quickshell test harness.
 run_test "$ROOT/tests/infrastructure/test_quickshell_qml_runtime.sh"

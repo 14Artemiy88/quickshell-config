@@ -14,7 +14,7 @@ settings_registry="$ROOT/js/settings/SettingsPageRegistry.js"
 settings_section="$ROOT/components/settings/sections/SettingsCpuRamSection.qml"
 
 for key in topAppsShowHeaders topAppsShowBars; do
-    grep -Fq "property bool $key: true" "$config" || fail "$key Config default is missing"
+    grep -Fq "property bool $key: SettingsDefaults.value(\"$key\")" "$config" || fail "$key Config does not read centralized defaults"
     grep -Fq "$key: true" "$defaults" || fail "$key defaultConfig value is missing"
     grep -Fq "if (o.$key !== undefined) Config.$key = !!o.$key" "$apply" || fail "$key is not restored from settings"
     grep -Fq "$key: config.$key" "$persist" || fail "$key is not persisted"

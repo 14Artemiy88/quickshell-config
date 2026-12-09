@@ -9,7 +9,7 @@ resets="$ROOT/js/settings/SettingsResets.js"; navigation="$ROOT/components/setti
 subtabs="$ROOT/js/settings/SettingsSubTabScopes.js"
 settings="$ROOT/components/settings/sections/SettingsLauncherSection.qml"; launcher="$ROOT/components/launcher/Launcher.qml"
 readme="$ROOT/README.md"
-qsw_assert_contains "$config" "property bool $key: true"
+qsw_assert_contains "$config" "property bool $key: SettingsDefaults.value(\"$key\")"
 qsw_assert_contains "$defaults" "$key: true"
 qsw_assert_contains "$apply" "if (o.$key !== undefined)"
 qsw_assert_contains "$apply" "Config.$key = !!o.$key"
@@ -17,7 +17,8 @@ qsw_assert_contains "$apply" "$legacy"
 qsw_assert_contains "$apply" "Config.$key = true"
 qsw_assert_contains "$persist" "$key: config.$key"
 qsw_assert_contains "$resets" "\"$key\""
-qsw_assert_contains "$resets" "if (profile.$key === undefined) config.$key = true"
+qsw_assert_contains "$resets" 'var launcherDefaultKeys = ["launcherCrossSearchCalculator", "launcherVimKeybinds", "launcherShowNavigationHints"]'
+qsw_assert_contains "$resets" 'if (profile[launcherDefaultKey] === undefined && defaults[launcherDefaultKey] !== undefined)' 
 qsw_assert_contains "$subtabs" '"launcher": [' 'Launcher dirty-state subtab registry'
 qsw_assert_contains "$subtabs" '{ keys: ["launcherVimKeybinds", "launcherShowNavigationHints", "launcherNavigationHintsHeight", "launcherNavigationHintsFont", "launcherNavigationHintsFontSize", "launcherNavigationHintsColor", "launcherNavigationHintsTextX", "launcherNavigationHintsTextY"] }' 'Launcher navigation dirty-state key set'
 qsw_assert_contains "$navigation" 'return SettingsSubTabScopes.changeSpec(pageId, sub)' 'controller delegates to shared subtab selectors' 

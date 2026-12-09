@@ -17,6 +17,7 @@ ShellRoot {
     FileView { id: config; path: Qt.resolvedUrl("../../../Config.qml"); blockLoading: true; printErrors: false }
     FileView { id: fontField; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsFontField.qml"); blockLoading: true; printErrors: false }
     FileView { id: mopidyIcons; path: Qt.resolvedUrl("../../../components/settings/sections/mopidy/SettingsMopidyIconsSection.qml"); blockLoading: true; printErrors: false }
+    FileView { id: iconStyleEditor; path: Qt.resolvedUrl("../../../components/settings/groups/SettingsIconStyleEditor.qml"); blockLoading: true; printErrors: false }
     FileView { id: tabBase; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsTabBase.qml"); blockLoading: true; printErrors: false }
     FileView { id: windowSection; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsWindowSection.qml"); blockLoading: true; printErrors: false }
     FileView { id: defaults; path: Qt.resolvedUrl("../../../js/settings/SettingsDefaults.js"); blockLoading: true; printErrors: false }
@@ -106,12 +107,16 @@ ShellRoot {
             Test.check(fontField.text().indexOf("accessibleLabel") >= 0, "font controls remain accessible while search is integrated")
             Test.check(widget.text().indexOf("settingsSearchController") >= 0, "widget retains the shared search controller")
             var iconSource = mopidyIcons.text()
+            var iconEditorSource = iconStyleEditor.text()
             Test.check(iconSource.indexOf("property int settingsSearchSubTabIndex: 2") >= 0, "Mopidy icon panel retains subtab routing")
-            Test.check(iconSource.indexOf('settingsSearchLabel: "Иконка:') >= 0, "Mopidy icon controls expose searchable labels")
-            Test.same(Test.countLiteral(iconSource, 'settingsSearchLabel: "Иконка:'), 11, "all eleven Mopidy icon controls are searchable")
-            var iconIds = ["stopIconField", "refreshIconField", "openAddIconField", "addIconField", "shuffleIconField", "repeatIconField", "switchPlaylistIconField", "playlistDeleteIconField", "volumeIconField", "mutedIconField", "clearIconField"]
-            for (var i = 0; i < iconIds.length; ++i)
-                Test.check(iconSource.indexOf("id: " + iconIds[i] + ";") >= 0, "Mopidy icon field is present: " + iconIds[i])
+            Test.check(iconSource.indexOf("SettingsIconStyleEditor {") >= 0, "Mopidy icon controls use the shared icon editor")
+            Test.same(Test.countLiteral(iconSource, 'searchPrefix: "mopidy-icon-'), 11, "all eleven Mopidy icon editors have stable searchable prefixes")
+            Test.check(iconEditorSource.indexOf('settingsSearchLabel: "Иконка: " + root.sectionLabel') >= 0, "shared icon editor exposes a searchable Glyph label")
+            Test.check(iconEditorSource.indexOf('settingsSearchId: root.iconSearchId || root.searchId("glyph")') >= 0, "shared icon editor assigns a stable search id to Glyph fields")
+            Test.check(iconEditorSource.indexOf('settingsSearchKeywords: root.searchKeywords + " icon glyph symbol значок иконка символ"') >= 0, "shared icon editor adds icon search synonyms")
+            var iconPrefixes = ["mopidystop", "mopidyrefresh", "mopidyopenadd", "mopidyadd", "mopidyshuffle", "mopidyrepeat", "mopidyswitchplaylist", "mopidyplaylistdelete", "mopidyvolume", "mopidymuted", "mopidyclear"]
+            for (var i = 0; i < iconPrefixes.length; ++i)
+                Test.check(iconSource.indexOf('searchPrefix: "mopidy-icon-' + iconPrefixes[i] + '"') >= 0, "Mopidy icon editor has a searchable prefix: " + iconPrefixes[i])
         })
 
         Test.runCase("Ctrl+F reveals temporary search, preserves the query, and ends with the window session", function() {

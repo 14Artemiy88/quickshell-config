@@ -8,6 +8,7 @@ import "../../../js/settings/SettingsProfiles.js" as SettingsProfiles
 import "../../../js/settings/SettingsPersistence.js" as Persistence
 import "../../../js/settings/SettingsSubTabScopes.js" as SettingsSubTabScopes
 import "../../../js/settings/SettingsResets.js" as SettingsResets
+import "../../../js/settings/SettingsDefaults.js" as SettingsDefaults
 import "../../../js/settings/SettingsApplyBehaviour.js" as SettingsApplyBehaviour
 import "../../../js/AnimationCurves.js" as AnimationCurves
 import "../lib/TestAssertions.js" as Test
@@ -288,7 +289,7 @@ ShellRoot {
             Test.same(owner.saveCount, 1, "OSD reset refreshes persistence once")
 
             var fallbackConfig = {}
-            var fallbackOwner = { activeProfile: "Daily", profiles: { Daily: {} }, defaultConfig: {}, save: function() {}, resetUnavailable: function() {} }
+            var fallbackOwner = { activeProfile: "Daily", profiles: { Daily: {} }, defaultConfig: SettingsDefaults.defaultConfig, save: function() {}, resetUnavailable: function() {} }
             SettingsResets.resetOsdSettings(fallbackOwner, fallbackConfig)
             Test.same(fallbackConfig.volumeOsdShowTimeoutIndicator, false, "missing old profile Volume value uses safe default")
             Test.same(fallbackConfig.playerOsdTimeoutIndicatorStyle, "bar", "missing old profile Player style uses safe default")

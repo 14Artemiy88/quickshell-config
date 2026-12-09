@@ -56,6 +56,15 @@ Column {
                 saveOnEdit: true
             }
         }
+
+        Text {
+            text: "Увеличение интервала снижает фоновую нагрузку. 2000 мс — рекомендуемое значение для обычного использования."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
+            width: parent.width
+            wrapMode: Text.WordWrap
+        }
     }
 
     SettingsGroup {

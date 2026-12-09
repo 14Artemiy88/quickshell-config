@@ -35,8 +35,8 @@ grep -Fq 'return tabs[i].label' "$LAUNCHER"
 grep -Fq 'var labels = Config.launcherTabLabels instanceof Array' "$LAUNCHER"
 grep -Fq 'var icons = Config.launcherTabIcons instanceof Array' "$LAUNCHER"
 for key in launcherTabOrder launcherTabVisible launcherTabLabels launcherTabIcons; do grep -Fq "\"$key\"" "$RESETS"; done
-grep -Fq 'if (profile.launcherTabLabels === undefined) config.launcherTabLabels' "$RESETS"
-grep -Fq 'if (profile.launcherTabIcons === undefined) config.launcherTabIcons' "$RESETS"
+grep -Fq '"launcherTabLabels", "launcherTabIcons"' "$RESETS"
+grep -Fq 'if (profile[legacyKey] === undefined && defaults[legacyKey] !== undefined)' "$RESETS"
 
 # Launcher is a standalone interface, not a built-in module. Its tab icons stay
 # on the established lightweight glyph customization and must not adopt the
@@ -55,23 +55,23 @@ grep -Fq '{ id: "player", saveScope: "player", subTabs: ["Общее", "Тиши
 ! grep -Fq 'playerSettingsTabLabel' "$WIDGET"
 
 source "$ROOT/tests/lib/assertions.sh"
-for file in "$CONFIG" "$DEFAULTS"; do
-  for key in launcherTabLabels launcherTabIcons; do
-    count="$(awk -v key="$key" '''
-      index($0, key ":") {
-        open = index($0, "[")
-        closing = index($0, "]")
-        if (!open || !closing || closing < open) { print 0; found = 1; exit }
-        text = substr($0, open + 1, closing - open - 1)
-        quote_count = gsub(/"/, "", text)
-        print int(quote_count / 2)
-        found = 1
-        exit
-      }
-      END { if (!found) print 0 }
-    ''' "$file")"
-    [[ "$count" == 10 ]] || { printf '%s: %s should have ten entries, got %s\n' "$file" "$key" "$count" >&2; exit 1; }
-  done
+for key in launcherTabLabels launcherTabIcons; do
+  grep -Fq "property var $key: SettingsDefaults.value(\"$key\")" "$CONFIG"
+  count="$(awk -v key="$key" '
+    index($0, key ":") {
+      open = index($0, "[")
+      closing = index($0, "]")
+      if (!open || !closing || closing < open) { print 0; found = 1; exit }
+      text = substr($0, open + 1, closing - open - 1)
+      quote_count = gsub(/"/, "", text)
+      print int(quote_count / 2)
+      found = 1
+      exit
+    }
+    END { if (!found) print 0 }
+  ' "$DEFAULTS")"
+  [[ "$count" == 10 ]] || { printf '%s: %s should have ten entries, got %s\n' "$DEFAULTS" "$key" "$count" >&2; exit 1; }
 done
+
 printf 'Launcher tab label/icon defaults and persistence wiring: OK\n'
 printf 'launcher tab label/icon customization and Player rollback: OK\n'

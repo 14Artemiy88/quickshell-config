@@ -41,7 +41,7 @@ qsw_assert_not_contains "$launcher" 'Layout.maximumHeight: Config.launcherNaviga
 qsw_assert_contains "$launcher" 'transform: Translate { x: Config.launcherNavigationHintsTextX; y: Config.launcherNavigationHintsTextY }'
 for pair in 'launcherNavigationHintsHeight:24' 'launcherNavigationHintsTextX:0' 'launcherNavigationHintsTextY:0'; do
     key="${pair%%:*}"; value="${pair#*:}"
-    qsw_assert_contains "$config" "property int $key: $value"
+    qsw_assert_contains "$config" "property int $key: SettingsDefaults.value(\"$key\")" 'Config reads Launcher hint settings from shared defaults'
     qsw_assert_contains "$defaults" "$key: $value"
     qsw_assert_contains "$persist" "$key: config.$key"
     qsw_assert_contains "$apply_visual" "\"$key\""

@@ -12,6 +12,7 @@ ShellRoot {
     FileView { id: modulesSection; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsModulesSection.qml"); blockLoading: true; printErrors: false }
     FileView { id: settingsSource; path: Qt.resolvedUrl("../../../Settings.qml"); blockLoading: true; printErrors: false }
     FileView { id: resetVisibilitySource; path: Qt.resolvedUrl("../../../js/settings/SettingsResetVisibility.js"); blockLoading: true; printErrors: false }
+    FileView { id: scopeRegistrySource; path: Qt.resolvedUrl("../../../js/settings/SettingsScopeRegistry.js"); blockLoading: true; printErrors: false }
     FileView { id: resetFunctionsSource; path: Qt.resolvedUrl("../../../js/settings/SettingsResets.js"); blockLoading: true; printErrors: false }
 
     function makeOwner(profile) {
@@ -728,7 +729,7 @@ ShellRoot {
             Test.includesText(source, 'settings.resetModuleRow("launcher")', "Launcher invokes the row-reset adapter")
             Test.includesText(settingsSource.text(), 'function resetModuleRow(moduleName)', "Settings exposes the row-reset adapter")
             Test.includesText(resetFunctionsSource.text(), 'function resetModuleRow(owner, config, moduleName)', "row reset is implemented in the production reset module")
-            Test.includesText(resetVisibilitySource.text(), 'if (scope === "moduleRow")', "row dirty-state logic is a production scope")
+            Test.includesText(scopeRegistrySource.text(), 'if (scope === "moduleRow")', "row dirty-state logic is a production scope")
         })
 
         Test.finish("settings-modules-reset-scope", 19)

@@ -92,7 +92,7 @@ ShellRoot {
             var queue = []
             queue = OsdPresentationQueue.enqueue(queue, "volume", { level: 50 })
             queue = OsdPresentationQueue.enqueue(queue, "dnd", false)
-            var cancelled = OsdPresentationQueue.cancelMode(queue, "media", "volume", false, true)
+            var cancelled = OsdPresentationQueue.cancelMode(queue, "volume", "volume", false, true)
             Test.same(cancelled.queue.length, 1, "the disabled Volume item is removed")
             Test.same(cancelled.queue[0].mode, "dnd", "DND remains queued")
             Test.same(cancelled.activeModeCancelled, true, "the closing Volume card is identified")
@@ -505,7 +505,7 @@ ShellRoot {
 
         Test.runCase("SystemOsd serializes events and advances the queue after the hide transition", function() {
             var runtime = osdRuntime.text()
-            Test.includesText(runtime, 'import "../../js/osd/OsdPresentationQueue.js" as OsdPresentationQueue', "SystemOsd uses the tested queue helper")
+            Test.includesText(runtime, "OsdPresentationQueue.requestAction(", "SystemOsd routes presentations through the tested queue helper")
             Test.includesText(runtime, 'property var presentationGenerations: ({ volume: 0, media: 0, dnd: 0 })', "each OSD mode has an independent generation")
             Test.includesText(runtime, 'OsdPresentationQueue.advanceGeneration(root.presentationGenerations, mode)', "mode cancellation invalidates the previous enabled period")
             Test.includesText(runtime, 'OsdPresentationQueue.retainCurrent(', "queue advancement reconciles generations and current settings")
@@ -525,7 +525,7 @@ ShellRoot {
             Test.includesText(runtime, 'root.cancelPresentation("dnd")', "disabling DND cancels only DND")
             Test.includesText(runtime, "!root.osdVisible)", "repeated cancellation during hide animation does not restart its unload deadline")
             Test.includesText(runtime, "if (root.pendingPresentations.length > 0)\n                    root.showNextPresentation()", "the next OSD starts after the active hide animation")
-            Test.includesText(runtime, 'return root.requestPresentation("volume", null)', "Volume uses the shared coordinator")
+            Test.includesText(runtime, 'return root.requestPresentation("volume", {', "Volume uses the shared coordinator with output-device metadata")
             Test.includesText(runtime, 'return root.requestPresentation("dnd", enabled === true)', "DND uses the shared coordinator")
             Test.includesText(runtime, 'return root.requestPresentation("media", payload)', "Media uses the shared coordinator")
         })

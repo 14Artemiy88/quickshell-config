@@ -43,7 +43,17 @@ function load(relativePath, extra = {}) {
   const source = fs.readFileSync(path.join(root, relativePath), 'utf8')
     .replace(/^\.pragma library\s*/m, '')
     .replace(/^\.import .*$/gm, '');
-  const sandbox = { ...extra };
+  const sandbox = {
+    SettingsDefaults: { value: key => ({
+      animationPowerWindowVisibilityStyle: "auto",
+      animationPowerWindowVisibilityProfile: "ease-in-out",
+      animationPowerWindowVisibilityDuration: 180,
+      cavaBarOutlineColor: "#ffffff",
+      cavaBarOutlineWidth: 0,
+      accent: "#ffffff"
+    }[key]) },
+    ...extra
+  };
   vm.runInNewContext(source, sandbox, { filename: relativePath });
   return sandbox;
 }

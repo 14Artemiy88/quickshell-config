@@ -66,7 +66,7 @@ for token in \
     'cavaBarColor: ""' \
     'cavaBarOutlineColor: "#ffffff"' \
     'cavaBarOutlineWidth: 0' \
-    'systemMonitorInterval: 1000' \
+    'systemMonitorInterval: 2000' \
     'timerCommentGap: 18' \
     'volumeMainRowHeight: 32' \
     'timerFinishedNotificationMode: "popup"' \

@@ -4,7 +4,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$ROOT/tests/lib/assertions.sh"
 CONFIG="$ROOT/Config.qml"; DEFAULTS="$ROOT/js/settings/SettingsDefaults.js"; PERSISTENCE="$ROOT/js/settings/SettingsPersistence.js"; RESETS="$ROOT/js/settings/SettingsResets.js"; GENERAL="$ROOT/components/settings/sections/SettingsInterfaceSection.qml"; SETTINGS_WINDOW="$ROOT/components/settings/sections/SettingsWindowSection.qml"; TOP_APPS="$ROOT/components/TopApps.qml"
 for key in fontScale settingsFontScale; do
-    qsw_assert_contains "$CONFIG" "property int $key: 100" "$key defaults to 100%"
+    qsw_assert_contains "$CONFIG" "property int $key: SettingsDefaults.value(\"$key\")" "$key reads centralized 100% default"
     qsw_assert_contains "$DEFAULTS" "$key: 100" "$key is included in profile defaults"
     qsw_assert_contains "$PERSISTENCE" "$key: config.$key" "$key is persisted in profiles"
 done
@@ -52,7 +52,7 @@ for file in "${qml_files[@]}"; do
           sub(/[;}].*$/, "", expr)
           expr=trim(expr)
           if (index(expr, "Config.uiFontSize(") || index(expr, "Config.settingsUiSize(")) next
-          media choice/media choice is a valid multiline expression;
+          # Media choice is a valid multiline expression;
           # each branch delegates to a separately scaled helper asserted below.
           if (rel == "components/osd/SystemOsd.qml" && expr == "root.presentationMode === \"volume\"") next
           if (index(expr, "root.volumeOsdIconPixelSize") || index(expr, "root.playerOsdFallbackIconPixelSize")) next
