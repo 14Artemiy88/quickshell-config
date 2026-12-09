@@ -5,7 +5,16 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # Popup creates a detached overlay surface, so a new declaration must receive
 # an explicit geometry/typography scale review instead of inheriting only the
 # transformed content-host scale.
-mapfile -t popup_files < <(rg -l '\bPopup\s*\{' "$ROOT/components" "$ROOT/shell.qml" | sed "s#^$ROOT/##" | sort)
+mapfile -t popup_files < <(
+    {
+        find "$ROOT/components" -type f -name '*.qml' -print0
+        printf '%s\0' "$ROOT/shell.qml"
+    } | while IFS= read -r -d '' file; do
+        if grep -Eq '(^|[^[:alnum:]_])Popup[[:space:]]*\{' "$file"; then
+            printf '%s\n' "${file#"$ROOT"/}"
+        fi
+    done | LC_ALL=C sort
+)
 expected=(
     "components/Dashboard.qml"
     "components/settings/primitives/SettingsComboBox.qml"

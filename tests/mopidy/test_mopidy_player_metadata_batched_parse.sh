@@ -10,12 +10,18 @@ unset BASH_ENV
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
-mkdir -p "$TMP_DIR/bin" "$TMP_DIR/runtime" "$TMP_DIR/config" "$TMP_DIR/data" "$TMP_DIR/state" "$TMP_DIR/cache" "$TMP_DIR/home"
+mkdir -p "$TMP_DIR/bin" "$TMP_DIR/runtime" "$TMP_DIR/config/quickshell-widgets" "$TMP_DIR/data" "$TMP_DIR/state" "$TMP_DIR/cache" "$TMP_DIR/home"
+# This test measures repeated metadata parsing, not the one-time legacy
+# settings/calendar migration performed by scripts/env on first startup.
+: > "$TMP_DIR/config/quickshell-widgets/.migration-settings-v1"
+: > "$TMP_DIR/data/.migration-calendar-notes-v1"
 REAL_JQ="$(command -v jq)"
 export REAL_JQ JQ_CALL_LOG="$TMP_DIR/jq-calls"
 export HOME="$TMP_DIR/home" XDG_RUNTIME_DIR="$TMP_DIR/runtime" XDG_CONFIG_HOME="$TMP_DIR/config"
 export XDG_DATA_HOME="$TMP_DIR/data" XDG_STATE_HOME="$TMP_DIR/state" XDG_CACHE_HOME="$TMP_DIR/cache"
-export QS_PROJECT_DIR="$ROOT" MOPIDY_RPC_URL='http://mopidy.test/mopidy/rpc'
+export QS_PROJECT_DIR="$ROOT" QS_CONFIG_DIR="$TMP_DIR/config/quickshell-widgets"
+export QS_DATA_DIR="$TMP_DIR/data" QS_STATE_DIR="$TMP_DIR/state" QS_CACHE_DIR="$TMP_DIR/cache"
+export MOPIDY_RPC_URL='http://mopidy.test/mopidy/rpc'
 export PATH="$TMP_DIR/bin:$PATH"
 fail() { echo "Mopidy player metadata batched parse: FAIL: $*" >&2; exit 1; }
 
