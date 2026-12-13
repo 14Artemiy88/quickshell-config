@@ -34,7 +34,7 @@ NET_SYSFS="$TMP/net-sys-class"
 mkdir -p "$NET_SYSFS/eth0/device"
 printf '2\n' > "$NET_SYSFS/eth0/ifindex"
 printf '2\n' > "$NET_SYSFS/eth0/iflink"
-printf '2500 1500 9900 device:4:eth0;\n' > "$STATE"
+printf '2500 1500 9900 device:4:eth0@2;\n' > "$STATE"
 printf '100.00 100.00\n' > "$NET_UPTIME"
 cat > "$DEV" <<'NET_DEV'
 Inter-|   Receive                                                |  Transmit
@@ -51,14 +51,18 @@ for f in "$TMP/net-1.json" "$TMP/net-2.json"; do
     if jq -e '.speed_down != "0 B/s" or .speed_up != "0 B/s"' "$f" >/dev/null; then nonzero=$((nonzero+1)); fi
 done
 [[ "$nonzero" == 1 ]] || fail "overlapping network polls should consume one baseline delta, got $nonzero non-zero samples"
-[[ "$(cat "$STATE")" == '4500 3500 10000 device:4:eth0;' ]] || fail "network baseline/time/interface signature was not committed atomically: $(cat "$STATE")"
+[[ "$(cat "$STATE")" == '4500 3500 10000 device:4:eth0@2;' ]] || fail "network baseline/time/interface signature was not committed under the shared lock: $(cat "$STATE")"
 
-# 2) Parallel process snapshots must not run their stateful ps sample in parallel.
+# 2) Parallel CPU snapshots must serialize the inventory and state lock.
+# Use the explicit legacy PS inventory here so the test can deliberately hold
+# the inventory command open; the default procfs inventory is covered by the
+# dedicated CPU scanner tests and does not launch an inventory subprocess.
 source "$ROOT/scripts/system_monitor.d/top_apps.sh"
-mkdir -p "$TMP/runtime" "$TMP/ps-bin"
+mkdir -p "$TMP/runtime" "$TMP/top-bin"
 export XDG_RUNTIME_DIR="$TMP/runtime"
-export PS_CONCURRENCY_STATE="$TMP/ps-concurrency"
-cat > "$TMP/ps-bin/ps" <<'MOCK_PS'
+export TOP_APPS_CPU_INVENTORY=ps
+export PS_CONCURRENCY_STATE="$TMP/proc-scan-concurrency"
+cat > "$TMP/top-bin/ps" <<'MOCK_PS'
 #!/usr/bin/env bash
 set -euo pipefail
 state="$PS_CONCURRENCY_STATE"
@@ -76,20 +80,21 @@ flock -x 8
 read -r active maximum < "$state"
 active=$((active-1))
 printf '%s %s\n' "$active" "$maximum" > "$state"
+# Empty inventory is intentional: this test isolates the state lock contract.
 MOCK_PS
-chmod +x "$TMP/ps-bin/ps"
-PATH="$TMP/ps-bin:$PATH"; export PATH
-get_process_snapshot >/dev/null & p1=$!
-get_process_snapshot >/dev/null & p2=$!
-get_process_snapshot >/dev/null & p3=$!
-get_process_snapshot >/dev/null & p4=$!
+chmod +x "$TMP/top-bin/ps"
+PATH="$TMP/top-bin:$PATH"; export PATH
+get_process_snapshot 1 >/dev/null & p1=$!
+get_process_snapshot 1 >/dev/null & p2=$!
+get_process_snapshot 1 >/dev/null & p3=$!
+get_process_snapshot 1 >/dev/null & p4=$!
 wait "$p1"; wait "$p2"; wait "$p3"; wait "$p4"
 read -r active maximum < "$PS_CONCURRENCY_STATE"
-[[ "$active" == 0 && "$maximum" == 1 ]] || fail "Top Apps samples overlapped (active=$active max=$maximum)"
+[[ "$active" == 0 && "$maximum" == 1 ]] || fail "Top Apps inventory/state scans overlapped (active=$active max=$maximum)"
 top_lock="$TMP/runtime/quickshell-top-apps-cpu-$(id -u).tsv.lock"
 [[ -f "$top_lock" ]] || fail 'Top Apps state lock file was not created'
 [[ "$(stat -c %a "$top_lock")" == 600 ]] || fail "Top Apps lock must be mode 600, got $(stat -c %a "$top_lock")"
-[[ "$(stat -c %a "$STATE.lock")" == 600 ]] || fail "network-stat lock must be mode 600, got $(stat -c %a "$STATE.lock")"
+[[ "$(stat -c %a "$STATE.totals.lock")" == 600 ]] || fail "network-stat cumulative lock must be mode 600, got $(stat -c %a "$STATE.totals.lock")"
 
 # 3) Concurrent network-connection reads should execute nmcli only once under cache lock.
 source "$ROOT/scripts/system_monitor.d/network_connections.sh"
@@ -112,7 +117,8 @@ done
 wait
 [[ "$(wc -l < "$NMCLI_CALLS")" == 1 ]] || fail "nmcli ran more than once for concurrent cold cache"
 for i in 1 2 3 4; do jq -e 'type == "array" and length == 1 and .[0].name == "Home"' "$TMP/connections-$i.json" >/dev/null || fail "bad network cache result from concurrent reader $i"; done
-jq -e 'type == "array" and length == 1' "$TMP/connections.json" >/dev/null || fail 'network cache is not complete valid JSON'
+_network_connections_read_cache "$TMP/connections.json" "$TMP/connections.time" || fail 'network cache envelope could not be read'
+jq -e 'type == "array" and length == 1' <<< "$NETWORK_CONNECTIONS_CACHED_PAYLOAD" >/dev/null || fail 'network cache is not complete valid JSON'
 [[ "$(stat -c %a "$TMP/connections.json.lock")" == 600 ]] || fail "network cache lock must be mode 600, got $(stat -c %a "$TMP/connections.json.lock")"
 
 # The synchronization should degrade gracefully on Linux environments without flock,

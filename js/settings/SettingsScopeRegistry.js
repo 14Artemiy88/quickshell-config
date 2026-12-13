@@ -127,6 +127,7 @@ function profileSavePathMatches(owner, scope, argument, path) {
         return false
     }
     if (scope === "modules") {
+        if (root === "moduleBottomOrder") return true
         var overviewNames = Array.isArray(owner && owner.moduleOverviewNames)
             ? owner.moduleOverviewNames : (Array.isArray(owner && owner.moduleNames) ? owner.moduleNames.concat(["launcher"]) : ["launcher"])
         if (["modules", "moduleFrames", "moduleBackgrounds", "moduleBlurEnabled", "moduleMonitors", "geometry"].indexOf(root) >= 0) {
@@ -160,7 +161,7 @@ function profileSavePathMatches(owner, scope, argument, path) {
     if (scope === "settingsWindow") {
         if (root === "colors") return path.length < 2 || ["settingsBackground", "settingsBorder"].indexOf(child) >= 0
         if (root === "moduleBlurEnabled") return path.length < 2 || child === "settings"
-        return startsWithAny(root, ["settingsGeometry", "settingsMonitorName", "settingsFont", "settingsFontSize", "settingsFontScale", "settingsUiScale", "settingsShowDescriptions", "settingsSidebarActiveTabStyle", "settingsSubTabActiveTabStyle", "settingsActiveTabColor", "settingsPadding", "settingsSpacing", "settingsSearchHighlightColor", "settingsSearchHighlightBorderWidth", "settingsSearchMatchCountFontSize", "settingsSearchVisible", "settingsNavigationOrder", "settingsTabLabels", "animationSettings"])
+        return startsWithAny(root, ["settingsGeometry", "settingsMonitorName", "settingsFont", "settingsFontSize", "settingsFontScale", "settingsUiScale", "settingsShowDescriptions", "settingsDescriptionIcon", "settingsDescriptionIconSize", "settingsDescriptionIconColor", "settingsDescriptionIconX", "settingsDescriptionIconY", "settingsSidebarActiveTabStyle", "settingsSubTabActiveTabStyle", "settingsActiveTabColor", "settingsPadding", "settingsSpacing", "settingsSearchHighlightColor", "settingsSearchHighlightBorderWidth", "settingsSearchMatchCountFontSize", "settingsSearchVisible", "settingsNavigationOrder", "settingsTabLabels", "animationSettings"])
     }
     if (scope === "general")
         return ["font", "fontSize", "fontScale", "uiScale", "ledFont", "frameBorderWidth", "frameRadius", "cornerRadiusScale", "buttonBordersEnabled", "inputBordersEnabled", "popupBordersEnabled", "cardBordersEnabled", "backgroundBlurRadius"].indexOf(root) >= 0

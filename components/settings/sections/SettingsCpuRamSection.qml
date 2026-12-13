@@ -333,7 +333,7 @@ settingsSearchSubTabIndex: 0
 settingsSearchSubTabIndex: 1
         width: parent.width
         showFrame: true
-        changeKeys: ({ keys: ["cpuGraphBarWidth", "cpuGraphMode", "cpuGraphSegmentSlotWidth", "cpuShowRam"] })
+        changeKeys: ({ keys: ["cpuGraphAnimationFps", "cpuGraphBarWidth", "cpuGraphMode", "cpuGraphSegmentSlotWidth", "cpuShowRam"] })
         padding: 8
         contentSpacing: 6
 
@@ -352,6 +352,31 @@ settingsSearchSubTabIndex: 1
                         Config.cpuGraphMode = ["both", "top", "bottom"][index]
                         settings.save()
                     }
+                }
+            }
+
+            SettingsRow {
+                label: "Частота анимации графика (FPS)"
+                labelWidth: 210
+                visible: host.currentPageId === "cpuRam" && host.currentPageSubTabIndex === 1
+                width: parent.width; height: 30; spacing: 8
+
+                SettingsNumberField {
+                    id: cpuGraphAnimationFpsField
+                    width: 100
+                    height: 30
+                    value: Config.cpuGraphAnimationFps
+                    step: 1
+                    wheelStep: 1
+                    decimals: 0
+                    compact: true
+                    fieldWidth: 100
+                    fieldFontSize: 11
+                    inputMethodHints: Qt.ImhDigitsOnly
+                    targetObject: Config
+                    targetProperty: "cpuGraphAnimationFps"
+                    settingsObject: root.settings
+                    saveOnEdit: true
                 }
             }
 
@@ -1050,7 +1075,6 @@ settingsSearchSubTabIndex: 2
         }
 
         SettingsGroup {
-            visible: Config.settingsShowDescriptions
             width: parent.width
             showFrame: true
             heading: "Что управляется"

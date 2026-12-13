@@ -314,6 +314,9 @@ function apply(Config, o) {
             }
         }
         if (o.cpuBarDirection !== undefined) { var cbd = String(o.cpuBarDirection); Config.cpuBarDirection = ["leftToRight", "rightToLeft", "topToBottom", "bottomToTop"].indexOf(cbd) >= 0 ? cbd : "leftToRight" }
+        // Profiles created before this setting existed use the original 30 FPS default.
+        Config.cpuGraphAnimationFps = o.cpuGraphAnimationFps === undefined
+            ? 30 : Number(o.cpuGraphAnimationFps)
         if (o.cpuGraphMode !== undefined) { var cgm = String(o.cpuGraphMode); Config.cpuGraphMode = ["both", "top", "bottom"].indexOf(cgm) >= 0 ? cgm : "both" }
         if (o.cpuShowRam !== undefined) Config.cpuShowRam = !!o.cpuShowRam
         var cpuIconStringFields = ["cpuCoreIcon", "cpuRamIcon"]
@@ -515,6 +518,7 @@ function apply(Config, o) {
         if (o.networkUploadIconEnabled !== undefined) Config.networkUploadIconEnabled = !!o.networkUploadIconEnabled
         if (o.networkDownloadIconEnabled !== undefined) Config.networkDownloadIconEnabled = !!o.networkDownloadIconEnabled
         if (o.networksAlwaysVisible !== undefined) Config.networksAlwaysVisible = !!o.networksAlwaysVisible
+        if (o.networkPersistTotalsAcrossReboots !== undefined) Config.networkPersistTotalsAcrossReboots = o.networkPersistTotalsAcrossReboots === true
 
         // Volume tuning
         var volumeNumberFields = [

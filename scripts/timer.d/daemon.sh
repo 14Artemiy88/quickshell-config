@@ -109,7 +109,7 @@ timer_process_batch_locked() {
 }
 
 run_daemon() {
-    local now tick_payload tick_expirations i
+    local now tick_payload tick_expirations i last_schedule_tick=0 timer_candidate has_timer_files
     timer_ensure_dirs || return 1
 
     while true; do
@@ -123,15 +123,45 @@ run_daemon() {
 
         tick_payload=''
         tick_expirations=0
-        # One lock covers the full snapshot, including expiry-state updates.
-        # UI actions can therefore never be overwritten by a stale scan, while
-        # the daemon launches flock once per tick rather than once per timer.
-        if ! timer_with_lock timer_process_batch_locked tick_payload tick_expirations "$now"; then
+        # Timer records have visible (non-hidden) names; lock files, elapsed
+        # metadata, transaction journals and atomic-write temps are all hidden.
+        # When no record exists there is nothing to read or mutate, so avoid
+        # starting `flock` on every idle one-second tick. A record atomically
+        # published after this check is picked up on the next tick, matching
+        # the daemon's existing one-second polling cadence.
+        has_timer_files=0
+        for timer_candidate in "$TIMER_DIR"/*; do
+            [[ -f "$timer_candidate" ]] || continue
+            has_timer_files=1
+            break
+        done
+
+        if (( has_timer_files )); then
+            # One lock covers the full snapshot, including expiry-state
+            # updates. UI actions can therefore never be overwritten by a
+            # stale scan, while flock runs once per non-empty snapshot.
+            if ! timer_with_lock timer_process_batch_locked tick_payload tick_expirations "$now"; then
+                tick_payload='[]'
+                tick_expirations=0
+            fi
+        else
+            # Scheduled starts are processed below, after this snapshot, and
+            # therefore become visible on the following one-second tick.
             tick_payload='[]'
-            tick_expirations=0
         fi
         [[ -n "$tick_payload" ]] || tick_payload='[]'
         printf '%s\n' "$tick_payload"
+
+        # Scheduled starts use local wall-clock time, while running countdowns
+        # above continue to use monotonic boot time. Poll the durable schedule
+        # every five boot-time seconds; firing itself is idempotent by event ID
+        # and occurrence timestamp.
+        if (( now - last_schedule_tick >= 5 )); then
+            if declare -F timer_schedule_tick >/dev/null 2>&1; then
+                timer_schedule_tick || printf 'timer scheduler: schedule scan failed\n' >&2
+            fi
+            last_schedule_tick=$now
+        fi
 
         # Never run the speech command while holding the shared timer lock.
         for ((i = 0; i < tick_expirations; i++)); do

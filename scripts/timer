@@ -7,6 +7,7 @@ TIMER_SCRIPT_DIR="${TIMER_SCRIPT_PATH%/*}"
 source "$TIMER_SCRIPT_DIR/env"
 source "$TIMER_SCRIPT_DIR/timer.d/common.sh"
 source "$TIMER_SCRIPT_DIR/timer.d/actions.sh"
+source "$TIMER_SCRIPT_DIR/timer.d/schedule.sh"
 source "$TIMER_SCRIPT_DIR/timer.d/daemon.sh"
 unset TIMER_SCRIPT_PATH TIMER_SCRIPT_DIR
 

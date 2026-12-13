@@ -45,7 +45,7 @@ done
 qsw_assert_delimiter_balance "$WINDOW" 'SettingsWindowSection QML delimiters'
 qsw_assert_delimiter_balance "$HANDLE" 'DragReorderHandle QML delimiters'
 
-expected_cases=(6 8 8 4 3)
+expected_cases=(6 8 8 4 4)
 suites=("$REGISTRY" "$NORMALIZATION" "$MODELS" "$COMPATIBILITY" "$HELPERS")
 for index in "${!suites[@]}"; do
     suite="${suites[$index]}"
@@ -60,7 +60,7 @@ grep -Fq 'Test.finish("settings-navigation-registry", 6)' "$REGISTRY"
 grep -Fq 'Test.finish("settings-navigation-normalization", 8)' "$NORMALIZATION"
 grep -Fq 'Test.finish("settings-navigation-models", 8)' "$MODELS"
 grep -Fq 'Test.finish("settings-navigation-order-compatibility", 4)' "$COMPATIBILITY"
-grep -Fq 'Test.finish("settings-reorder-navigation-helpers", 3)' "$HELPERS"
+grep -Fq 'Test.finish("settings-reorder-navigation-helpers", 4)' "$HELPERS"
 
 registered="$(grep -Fxc 'run_test "$ROOT/tests/infrastructure/test_settings_navigation_order_qml_suites.sh"' "$CHECK" || true)"
 [[ "$registered" -eq 1 ]] || { echo 'Settings navigation order QML suite guard must be registered exactly once in CHECK.sh' >&2; exit 1; }
@@ -76,4 +76,4 @@ else
     [[ "$status" -eq 77 ]] || { printf 'Unexpected QML runtime resolution failure (%s): %s\n' "$status" "$binary" >&2; exit 1; }
     printf 'SKIP: Settings navigation QML suites not executed: %s\n' "$binary"
 fi
-printf 'Settings navigation order QML suites: 29 cases, standalone drag-handle enablement, mixed folder/tab persistence and active-tab appearance scopes guarded: OK\n'
+printf 'Settings navigation order QML suites: 30 cases, standalone drag-handle enablement, mixed folder/tab persistence and active-tab appearance and Modules Order subtab routing guarded: OK\n'

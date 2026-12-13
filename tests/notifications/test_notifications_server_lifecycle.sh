@@ -34,7 +34,7 @@ qsw_assert_contains "$SETTINGS" 'завершить Quickshell' 'settings explai
 qsw_assert_contains "$README" '### Жизненный цикл NotificationServer и D-Bus' 'README documents server lifecycle'
 qsw_assert_contains "$README" 'replacesId' 'README documents Notify replacement'
 qsw_assert_contains "$README" 'проверяет пользовательскую session bus' 'README documents the startup bus-readiness check'
-qsw_assert_contains "$README" 'повторяет проверку раз в секунду' 'README documents retry while the session bus starts'
+qsw_assert_contains "$README" 'экспоненциальной задержкой 1, 2, 4, 8, 16 секунд' 'README documents exponential retry while the session bus starts'
 qsw_assert_contains "$README" 'перезапускает именно этот процесс' 'README documents the process-level reconnect recovery'
 qsw_assert_contains "$ROOT/README.en.md" 'notification-server-watchdog' 'English README documents process-level D-Bus recovery'
 echo 'NotificationServer process lifetime, module gating, reload adoption and replacesId lifecycle: OK'

@@ -29,8 +29,10 @@ uses isolated temporary state/cache files and removes them on exit.
 Optional environment variables:
   NETWORK_COLLECTOR_PROFILE_RUNS       measured runs (default: 20; range 1..200)
   NETWORK_COLLECTOR_PROFILE_WARMUPS    warm-up runs (default: 3; range 0..100)
-  NETWORK_COLLECTOR_PROFILE_FORCE_DATE=1  exercise GNU date fallback for testing
-  NETWORK_CONNECTIONS_NMCLI_TIMEOUT      nmcli refresh deadline (default: 2s)
+  NETWORK_COLLECTOR_PROFILE_FORCE_UPTIME=1  force /proc/uptime timing (10 ms resolution)
+  NETWORK_COLLECTOR_PROFILE_FORCE_DATE=1    force GNU date whole-call fallback for testing
+  NETWORK_CONNECTIONS_NMCLI_TIMEOUT          nmcli refresh deadline (default: 2s)
+  NETWORK_STAT_TOTALS_TEMP_MODE=mktemp        use legacy random mktemp writer (default: locked reuse)
 USAGE
 }
 
@@ -55,13 +57,20 @@ for required in "$COMMON_SCRIPT" "$NETWORK_STAT_SCRIPT" "$NETWORK_CONNECTIONS_SC
 done
 command -v jq >/dev/null 2>&1 || { printf 'jq is required by the existing Networks collector\n' >&2; exit 1; }
 
-if [[ "${NETWORK_COLLECTOR_PROFILE_FORCE_DATE:-0}" != 1 && "${EPOCHREALTIME:-}" =~ ^[0-9]+\.[0-9]+$ ]]; then
-    CLOCK_SOURCE='Bash EPOCHREALTIME (builtin)'
+if [[ "${NETWORK_COLLECTOR_PROFILE_FORCE_DATE:-0}" != 1 \
+        && "${NETWORK_COLLECTOR_PROFILE_FORCE_UPTIME:-0}" != 1 \
+        && "${EPOCHREALTIME:-}" =~ ^[0-9]+\.[0-9]+$ ]]; then
+    CLOCK_SOURCE='Bash EPOCHREALTIME (builtin, microsecond resolution)'
+    DETAIL_TIMINGS=1
+elif [[ "${NETWORK_COLLECTOR_PROFILE_FORCE_DATE:-0}" != 1 ]] \
+        && IFS=' ' read -r UPTIME_CLOCK_PROBE _ < /proc/uptime 2>/dev/null \
+        && [[ "$UPTIME_CLOCK_PROBE" =~ ^[0-9]+\.[0-9]+$ ]]; then
+    CLOCK_SOURCE='/proc/uptime (monotonic, 10 ms resolution)'
     DETAIL_TIMINGS=1
 else
     DATE_CLOCK_PROBE="$(date +%s%N 2>/dev/null || true)"
     [[ "$DATE_CLOCK_PROBE" =~ ^[0-9]{19}$ ]] || {
-        printf 'A high-resolution clock is required: use Bash 5+ or GNU date with %%N support\n' >&2
+        printf 'A monotonic clock is required: Bash EPOCHREALTIME, /proc/uptime or GNU date with %%N support\n' >&2
         exit 1
     }
     CLOCK_SOURCE='GNU date +%s%N fallback (whole-call timings only)'
@@ -87,7 +96,16 @@ DIAGNOSTIC_CLOCK_LAUNCHES=0
 
 clock_now_ns() {
     local value="${EPOCHREALTIME:-}" seconds fraction stamp
-    if [[ "${NETWORK_COLLECTOR_PROFILE_FORCE_DATE:-0}" != 1 && "$value" =~ ^([0-9]+)\.([0-9]+)$ ]]; then
+    if [[ "${NETWORK_COLLECTOR_PROFILE_FORCE_DATE:-0}" != 1 \
+            && "${NETWORK_COLLECTOR_PROFILE_FORCE_UPTIME:-0}" != 1 \
+            && "$value" =~ ^([0-9]+)\.([0-9]+)$ ]]; then
+        seconds="${BASH_REMATCH[1]}"
+        fraction="${BASH_REMATCH[2]}000000000"
+        fraction="${fraction:0:9}"
+        CLOCK_NOW_NS=$((10#$seconds * 1000000000 + 10#$fraction))
+    elif [[ "${NETWORK_COLLECTOR_PROFILE_FORCE_DATE:-0}" != 1 ]] \
+            && IFS=' ' read -r value _ < /proc/uptime 2>/dev/null \
+            && [[ "$value" =~ ^([0-9]+)\.([0-9]+)$ ]]; then
         seconds="${BASH_REMATCH[1]}"
         fraction="${BASH_REMATCH[2]}000000000"
         fraction="${fraction:0:9}"
@@ -104,7 +122,11 @@ prepare_hit_cache() {
     printf '[]\n' > "$CACHE_FILE"
     local now="${EPOCHSECONDS:-}"
     [[ "$now" =~ ^[0-9]+$ ]] || now="$(date +%s)"
-    printf '%s\n' "$((now + 3600))" > "$CACHE_TIME_FILE"
+    # The cache accepts timestamps in the past whose age is below the TTL.
+    # A future timestamp is deliberately rejected by the collector's
+    # `now >= cached_at` guard and would turn this supposed hit benchmark into
+    # a refresh benchmark on every iteration.
+    printf '%s\n' "$now" > "$CACHE_TIME_FILE"
 }
 
 run_call() {
@@ -147,10 +169,12 @@ NMCLI_TIMEOUT="${NETWORK_CONNECTIONS_NMCLI_TIMEOUT:-2s}"
 
 printf 'Network collectors profile (wall time, milliseconds)\n'
 printf 'Clock: %s\n' "$CLOCK_SOURCE"
-if (( ! DETAIL_TIMINGS )); then
-    printf 'Timing note: Bash EPOCHREALTIME is unavailable or fallback was forced; internal stage timings are omitted to avoid launching date inside collector hot paths.\n'
+if (( DETAIL_TIMINGS )) && [[ "$CLOCK_SOURCE" == /proc/uptime* ]]; then
+    printf 'Timing note: internal stages use the monotonic /proc/uptime clock (10 ms resolution); no clock subprocesses run inside collector hot paths.\n'
+elif (( ! DETAIL_TIMINGS )); then
+    printf 'Timing note: high-resolution Bash/procfs clocks are unavailable or date fallback was forced; internal stage timings are omitted to avoid launching date inside collector hot paths.\n'
 fi
-if [[ "${NETWORK_COLLECTOR_PROFILE_FORCE_DATE:-0}" != 1 && "${EPOCHREALTIME:-}" =~ ^[0-9]+\.[0-9]+$ ]]; then DETAIL='enabled'; else DETAIL='whole-call only'; fi
+if (( DETAIL_TIMINGS )); then DETAIL='enabled'; else DETAIL='whole-call only'; fi
 if [[ "${XDG_SESSION_TYPE:-}" == wayland || -n "${WAYLAND_DISPLAY:-}" ]]; then WAYLAND_STATUS=yes; else WAYLAND_STATUS=no; fi
 if [[ "${KDE_FULL_SESSION:-}" == true || -n "${KDE_SESSION_VERSION:-}" || "${XDG_CURRENT_DESKTOP:-${XDG_SESSION_DESKTOP:-}}" =~ [Kk][Dd][Ee] ]]; then KDE_STATUS=detected; else KDE_STATUS=not-detected; fi
 printf 'Desktop: %s | KDE/Plasma: %s | session: %s | Wayland: %s | nmcli: %s | timeout: %s\n' \
@@ -159,6 +183,12 @@ printf 'Desktop: %s | KDE/Plasma: %s | session: %s | Wayland: %s | nmcli: %s | t
     "$([[ $NMCLI_AVAILABLE == 1 ]] && printf available || printf unavailable)" \
     "$([[ $TIMEOUT_AVAILABLE == 1 ]] && printf available || printf unavailable)"
 printf 'Warm-ups: %s | measured runs: %s | nmcli refresh deadline: %s\n' "$WARMUPS" "$RUNS" "$NMCLI_TIMEOUT"
+printf 'Networks AWK input: %s\n' "${NETWORK_CONNECTIONS_AWK_INPUT:-stream (direct; default)}"
+if [[ "${NETWORK_STAT_TOTALS_TEMP_MODE:-reuse}" == reuse ]]; then
+    printf 'Network Stat totals temp writer: locked reusable temp (default)\n'
+else
+    printf 'Network Stat totals temp writer: %s\n' "$NETWORK_STAT_TOTALS_TEMP_MODE"
+fi
 
 printf 'Warming Network Stat and Networks cache-hit paths...\n' >&2
 unset NETWORK_COLLECTOR_PROFILE_FILE NETWORK_COLLECTOR_PROFILE_RUN_ID NETWORK_COLLECTOR_PROFILE_KIND
@@ -190,7 +220,7 @@ function sort_values(a, n,    i, j, t) {
 {
     run = $1; kind = $2; metric = $3; value = $4 + 0
     if (metric ~ /^exec_/) { execs[kind, metric] += value; next }
-    if (metric ~ /^connections_cache_(fast_hit|fast_miss|recheck_hit|fast_path_unavailable|refresh)$/ || metric ~ /^connections_nmcli_(failed|timeout)$/ || metric ~ /^connections_(stale_fallback|empty_fallback|timeout_unavailable)$/ || metric ~ /^network_stat_refresh$/ || metric ~ /^network_stat_(device_interfaces|netdev_lines|valid_interfaces)$/ || metric ~ /^connections_parsed_entries$/) {
+    if (metric ~ /^connections_cache_(fast_hit|fast_miss|recheck_hit|fast_path_unavailable|refresh)$/ || metric ~ /^connections_nmcli_(failed|timeout)$/ || metric ~ /^connections_(stale_fallback|empty_fallback|timeout_unavailable)$/ || metric ~ /^network_stat_refresh$/ || metric ~ /^network_stat_(device_interfaces|netdev_lines|valid_interfaces|baseline_direct_publish)$/ || metric ~ /^connections_parsed_entries$/) {
         counters[kind, metric] += value
         next
     }
@@ -215,7 +245,7 @@ END {
     }
     if (detail) {
         print "\nInternal stage timings (median / p95, ms):"
-        split("network_stat_state_read_us network_stat_sysfs_scan_us network_stat_proc_net_dev_scan_us network_stat_calculate_format_us network_stat_state_publish_us network_stat_refresh_total_us connections_nmcli_command_us connections_nmcli_parse_us connections_json_encode_us connections_cache_publish_us connections_locked_cache_check_us connections_refresh_total_us connections_cache_hit_total_us network_connections_total_us", stages, " ")
+        split("network_stat_state_read_us network_stat_sysfs_scan_us network_stat_proc_net_dev_scan_us network_stat_signature_us network_stat_totals_read_us network_stat_totals_apply_us network_stat_totals_publish_us network_stat_rate_calculation_us network_stat_byte_format_us network_stat_calculate_format_us network_stat_json_output_us network_stat_baseline_publish_us network_stat_state_publish_us network_stat_refresh_total_us connections_nmcli_command_us connections_nmcli_stream_parse_us connections_nmcli_parse_us connections_json_encode_us connections_cache_publish_us connections_locked_cache_check_us connections_refresh_total_us connections_cache_hit_total_us network_connections_total_us", stages, " ")
         for (k = 1; k <= length(kinds); k++) {
             kind = kinds[k]; printed = 0
             for (i = 1; i <= length(stages); i++) {
@@ -233,7 +263,7 @@ END {
     }
     print "\nCollector events and process launches (average per measured poll):"
     split("network_stat connections_cache_hit connections_cache_miss", event_kinds, " ")
-    split("exec_flock exec_timeout exec_nmcli exec_awk exec_jq exec_mktemp exec_mv exec_rm exec_date", event_metrics, " ")
+    split("exec_flock exec_timeout exec_nmcli exec_awk exec_jq exec_mktemp exec_mv exec_rm exec_mktemp_totals exec_mv_totals exec_rm_totals exec_date", event_metrics, " ")
     for (k = 1; k <= length(event_kinds); k++) {
         kind = event_kinds[k]; printf "  %s:\n", kind
         if (kind == "connections_cache_miss" && !nmcli) { print "    refresh unavailable: nmcli not installed"; continue }
@@ -243,7 +273,7 @@ END {
         }
     }
     print "\nCache and scan counters (average per measured poll):"
-    split("connections_cache_fast_hit connections_cache_fast_miss connections_cache_recheck_hit connections_cache_fast_path_unavailable connections_cache_refresh connections_nmcli_failed connections_nmcli_timeout connections_stale_fallback connections_empty_fallback connections_timeout_unavailable connections_parsed_entries network_stat_device_interfaces network_stat_netdev_lines network_stat_valid_interfaces", metrics, " ")
+    split("connections_cache_fast_hit connections_cache_fast_miss connections_cache_recheck_hit connections_cache_fast_path_unavailable connections_cache_refresh connections_nmcli_failed connections_nmcli_timeout connections_stale_fallback connections_empty_fallback connections_timeout_unavailable connections_parsed_entries network_stat_device_interfaces network_stat_netdev_lines network_stat_valid_interfaces network_stat_baseline_direct_publish network_stat_totals_reuse_temp", metrics, " ")
     for (i = 1; i <= length(event_kinds); i++) {
         kind = event_kinds[i]; printf "  %s:\n", kind
         for (j = 1; j <= length(metrics); j++) {

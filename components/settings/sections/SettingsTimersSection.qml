@@ -1430,4 +1430,12 @@ settingsSearchSubTabIndex: 5
         }
     }
 
+
+    SettingsTimerScheduleSection {
+        width: parent.width
+        host: root.host
+        settings: root.settings
+        visible: root.host && root.host.currentPageId === "timers" && root.host.currentPageSubTabIndex === 6
+    }
+
 }

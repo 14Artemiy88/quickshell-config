@@ -12,7 +12,7 @@ Widgets, a dashboard, a launcher, and notifications come together in one shell. 
 
 | Area | What's included |
 |---|---|
-| **Widgets** | Clock and date, CPU and RAM, running apps, network traffic and connections, volume and audio streams, CAVA, weather, calendar notes, timers and alarms, Player, and Mopidy. |
+| **Widgets** | Clock and date, CPU and RAM, running apps, network traffic and connections, volume and audio streams, CAVA, weather, calendar notes, timers and alarms, Player, and Mopidy. Timers support one-time and weekly schedules with calendar date selection and editable saved events; each schedule starts a regular countdown with the configured duration and an optional comment, and follows the system time zone. If the scheduler wakes after the event start, the countdown begins with only the remaining time and still ends at the original deadline (scheduled start + duration); events already past that deadline are skipped. The duration field supports mouse-wheel adjustment by one minute (ten with Shift) and middle-click reset to 30 minutes. |
 | **Dashboard** | Today, System, Network, Weather, and Media cards. Change their visibility, order, and size; the grid adapts to the available space. DND controls and notification history are built in. |
 
 Dashboard cards are informational: clicking a card surface does not open another view. Use the shared settings button in the top-right corner to configure the Dashboard. The panel can also be toggled over IPC: `qs -c <config-path> ipc call dashboard toggle`.
@@ -79,7 +79,7 @@ The DND application catalog is built from Quickshell notification events and rem
 
 ### NotificationServer and D-Bus lifecycle
 
-`NotificationServer` owns `org.freedesktop.Notifications` for the lifetime of the Quickshell process. At startup, the shell checks the user session bus and retries once per second until it is available. The `scripts/notification-server-watchdog` monitors the server and, after a lost connection, restarts that exact process: an already-owned D-Bus name cannot be handed to another daemon at runtime.
+`NotificationServer` owns `org.freedesktop.Notifications` for the lifetime of the Quickshell process. At startup, the shell checks the user session bus immediately. If the bus is unavailable, retries use exponential backoff at 1, 2, 4, 8, 16 seconds and then at most once every 30 seconds; the timer stops after success. The `scripts/notification-server-watchdog` monitors the server and, after a lost connection, restarts that exact process: an already-owned D-Bus name cannot be handed to another daemon at runtime.
 
 A QML reload keeps tracked notifications in memory. A full process restart destroys the D-Bus notification objects; they are not restored from disk. Notification history is also limited to the current session. `replacesId` updates an existing notification instead of creating a duplicate. DND preferences — the main switch and per-app rules — are saved in the profile, while the observed sender catalog remains temporary.
 
@@ -92,6 +92,14 @@ bash CHECK.sh
 ```
 
 Some QML checks require Quickshell. When the runtime is unavailable, the relevant check is reported as `SKIP`; it is not counted as executed.
+
+To profile a running shell in an active KDE/Wayland session:
+
+```sh
+scripts/diagnostics/profile-quickshell-runtime --duration 60
+```
+
+The script only reads `/proc`: it reports Quickshell process CPU usage, combined RSS and process/thread counts for still-attached descendants, the largest processes in the peak-count snapshot, and the busiest Quickshell threads. Main-process CPU is calculated from counter deltas between consecutive samples; collecting per-thread statistics cannot alter that calculation. It uses the kernel monotonic clock so profiler work does not accumulate sampling drift. Summed RSS may count shared memory pages more than once. It does not change settings or signal the shell. When several instances are running, pass `--pid PID`.
 
 ## License
 

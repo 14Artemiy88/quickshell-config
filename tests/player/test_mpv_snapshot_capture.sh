@@ -79,8 +79,11 @@ again="$(SNAPSHOT_SCAN_TRACE=1 SNAPSHOT_SCAN_LOG="$SNAPSHOT_SCAN_LOG" get_mpv_sn
     echo "snapshot sidecar did not avoid follow-up discovery scans" >&2; exit 1;
 }
 
-# An expired image triggers the periodic one-minute refresh.
-touch -d '2 minutes ago' "$first"
+# An expired image triggers the periodic one-minute refresh. The latest
+# sidecar carries the snapshot's publication epoch in v2099+, so age the
+# recorded timestamp rather than mutating the image mtime behind the cache.
+printf -v expired_now '%(%s)T' -1
+mpv_store_latest_snapshot_for_key "$key" "${first##*/}" "$((expired_now - 120))"
 export CAPTURE_MARKER=periodic
 third="$(get_mpv_snapshot "$source_path" '15' false 60)"
 [[ -s "$third" && "$third" != "$first" ]] || { echo "expired snapshot was not refreshed" >&2; exit 1; }

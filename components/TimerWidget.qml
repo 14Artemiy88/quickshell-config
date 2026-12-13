@@ -242,8 +242,9 @@ Primitives.ModuleFrame {
                 root.syncAlarmTargetClock()
                 root.syncRemainingTimeNotification(root.timers)
             } else {
+                // Timer visibility is independent from the runtime service:
+                // keep scheduled starts and existing countdowns progressing.
                 alarmTargetSyncTimer.stop()
-                root.resetTimerDaemonRecovery()
                 root.syncRemainingTimeNotification([])
             }
         }
@@ -447,7 +448,7 @@ Primitives.ModuleFrame {
         interval: 1000
         repeat: false
         onTriggered: {
-            if (!TimerDaemonLifecycle.shouldKeepDaemonRunning(Settings.loaded, Settings.timer)) {
+            if (!TimerDaemonLifecycle.shouldKeepDaemonRunning(Settings.loaded)) {
                 root.resetTimerDaemonRecovery()
                 return
             }
@@ -460,13 +461,13 @@ Primitives.ModuleFrame {
     Process {
         id: daemon
         command: [Quickshell.shellDir + "/scripts/timer"]
-        running: Settings.loaded && Settings.timer && !root.timerDaemonRestartScheduled
+        running: Settings.loaded && !root.timerDaemonRestartScheduled
         onRunningChanged: {
             if (running) {
                 timerDaemonRestartTimer.stop()
                 return
             }
-            if (!TimerDaemonLifecycle.shouldKeepDaemonRunning(Settings.loaded, Settings.timer)) {
+            if (!TimerDaemonLifecycle.shouldKeepDaemonRunning(Settings.loaded)) {
                 root.resetTimerDaemonRecovery()
                 return
             }
@@ -486,7 +487,11 @@ Primitives.ModuleFrame {
                 root.timerDaemonRestartAttempt = 0
                 root.timers = items
                 root.syncTimerModel(items)
-                root.syncRemainingTimeNotification(items)
+                // Countdown processing and completion delivery stay active when
+                // the visual Timer module is hidden; only its remaining-time
+                // indicator is gated by the module visibility setting.
+                if (Settings.timer)
+                    root.syncRemainingTimeNotification(items)
             } catch (e) {}
         } }
     }

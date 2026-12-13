@@ -1,0 +1,456 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Read-only Quickshell process-tree profiler for real desktop sessions. It does
+# not attach to, signal, or change the running shell; it samples /proc only.
+PROC_ROOT="${QUICKSHELL_PROFILE_PROC_ROOT:-/proc}"
+CLK_TCK="${QUICKSHELL_PROFILE_CLK_TCK:-}"
+PID=""
+DURATION=30
+INTERVAL=1
+
+usage() {
+    cat <<'USAGE'
+Usage: scripts/diagnostics/profile-quickshell-runtime [options]
+
+Samples the Quickshell process and its currently attached descendants. Reports
+Quickshell CPU usage, sampled descendant CPU contribution, estimated total
+process-tree CPU, process-tree RSS, process count, total threads, the largest
+processes at the peak process-count sample, the busiest Quickshell threads,
+and the busiest sampled descendant processes.
+
+Options:
+  --pid PID          Select a Quickshell PID when more than one is running.
+  --duration SEC     Total sampling duration, 1..600 (default: 30).
+  --interval SEC     Sampling interval, 1..10 (default: 1).
+  -h, --help         Show this help.
+
+The profiler is read-only and uses /proc. Sampling follows absolute monotonic
+clock deadlines so work done while reading /proc does not accumulate into the
+sampling interval. Short-lived child processes between samples can be missed.
+CPU percent describes the Quickshell process itself. Descendant CPU is an
+estimate accumulated from processes visible in consecutive samples; children
+that start and exit between samples, or exit before their final counters can be
+read, may be missed. The process-tree CPU total is therefore a sampled lower
+bound, not an exact accounting of every short-lived child. Thread CPU details
+cover threads still visible at the end of the profile. RSS/process/thread values
+include descendants attached at each sample. Summed RSS can count shared pages
+more than once. 100% CPU equals one fully occupied logical CPU.
+
+For example:
+  scripts/diagnostics/profile-quickshell-runtime --duration 60
+  scripts/diagnostics/profile-quickshell-runtime --pid 12345 --duration 120
+
+Optional test/diagnostic overrides:
+  QUICKSHELL_PROFILE_PROC_ROOT    alternate procfs root (default: /proc)
+  QUICKSHELL_PROFILE_CLK_TCK      clock ticks per second (normally auto-detected)
+USAGE
+}
+
+fail() { printf 'profile-quickshell-runtime: %s\n' "$*" >&2; exit 2; }
+validate_uint() {
+    local name="$1" value="$2" min="$3" max="$4"
+    [[ "$value" =~ ^[0-9]+$ ]] || fail "$name must be an integer"
+    while [[ ${#value} -gt 1 && "$value" == 0* ]]; do value="${value#0}"; done
+    (( 10#$value >= min && 10#$value <= max )) || fail "$name must be in $min..$max"
+    printf '%s' "$((10#$value))"
+}
+
+while (($#)); do
+    case "$1" in
+        --pid)
+            (($# >= 2)) || fail '--pid requires a value'
+            PID="$(validate_uint PID "$2" 1 4194304)"
+            shift 2
+            ;;
+        --duration)
+            (($# >= 2)) || fail '--duration requires a value'
+            DURATION="$(validate_uint duration "$2" 1 600)"
+            shift 2
+            ;;
+        --interval)
+            (($# >= 2)) || fail '--interval requires a value'
+            INTERVAL="$(validate_uint interval "$2" 1 10)"
+            shift 2
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *) fail "unknown argument: $1" ;;
+    esac
+done
+(( DURATION >= INTERVAL )) || fail 'duration must be at least one sampling interval'
+[[ -d "$PROC_ROOT" ]] || fail "procfs root is unavailable: $PROC_ROOT"
+
+if [[ -z "$CLK_TCK" ]]; then
+    CLK_TCK="$(getconf CLK_TCK 2>/dev/null || true)"
+fi
+[[ "$CLK_TCK" =~ ^[0-9]+$ ]] || fail 'cannot determine CLK_TCK (set QUICKSHELL_PROFILE_CLK_TCK to override)'
+(( 10#$CLK_TCK > 0 && 10#$CLK_TCK <= 1000000 )) || fail 'invalid CLK_TCK'
+CLK_TCK=$((10#$CLK_TCK))
+
+if [[ -z "$PID" ]]; then
+    declare -a candidates=()
+    for comm_file in "$PROC_ROOT"/[0-9]*/comm; do
+        [[ -r "$comm_file" ]] || continue
+        IFS= read -r comm 2>/dev/null < "$comm_file" || true
+        [[ "${comm:-}" == quickshell ]] || continue
+        candidates+=("${comm_file#"$PROC_ROOT"/}")
+    done
+    for i in "${!candidates[@]}"; do candidates[$i]="${candidates[$i]%/comm}"; done
+    if ((${#candidates[@]} == 0)); then
+        fail 'no process named quickshell found; specify --pid if its comm name differs'
+    elif ((${#candidates[@]} > 1)); then
+        printf 'Multiple Quickshell processes found; specify --pid:\n' >&2
+        printf '  %s\n' "${candidates[@]}" >&2
+        exit 2
+    fi
+    PID="${candidates[0]}"
+fi
+
+read_proc_stat() {
+    local target="$1" raw suffix
+    local -a fields=()
+    IFS= read -r raw 2>/dev/null < "$PROC_ROOT/$target/stat" || return 1
+    # The comm field can contain spaces and ')' characters; strip through the
+    # final ') ' delimiter before parsing the fixed numeric fields.
+    suffix="${raw##*) }"
+    read -r -a fields <<< "$suffix"
+    ((${#fields[@]} >= 22)) || return 1
+    [[ "${fields[11]}" =~ ^[0-9]+$ && "${fields[12]}" =~ ^[0-9]+$ \
+        && "${fields[19]}" =~ ^[0-9]+$ ]] || return 1
+    PROC_CPU_TICKS=$((10#${fields[11]} + 10#${fields[12]}))
+    PROC_START_TICKS=$((10#${fields[19]}))
+    return 0
+}
+
+# Prefer the kernel monotonic uptime clock. Synthetic procfs fixtures used by
+# tests may omit uptime, so use Bash's high-resolution clock only in that case.
+read_clock_us() {
+    local clock_value whole fraction
+    if [[ -r "$PROC_ROOT/uptime" ]]; then
+        IFS=' ' read -r clock_value _ 2>/dev/null < "$PROC_ROOT/uptime" || return 1
+    else
+        clock_value="${EPOCHREALTIME:-}"
+    fi
+    [[ "$clock_value" =~ ^([0-9]+)(\.([0-9]+))?$ ]] || return 1
+    whole="${BASH_REMATCH[1]}"
+    fraction="${BASH_REMATCH[3]:-}000000"
+    fraction="${fraction:0:6}"
+    CLOCK_US=$((10#$whole * 1000000 + 10#$fraction))
+}
+
+[[ -d "$PROC_ROOT/$PID" ]] || fail "PID $PID does not exist in $PROC_ROOT"
+read_proc_stat "$PID" || fail "cannot read a valid /proc/$PID/stat"
+ROOT_START_TICKS="$PROC_START_TICKS"
+ROOT_COMM=''
+if [[ -r "$PROC_ROOT/$PID/comm" ]]; then
+    IFS= read -r ROOT_COMM 2>/dev/null < "$PROC_ROOT/$PID/comm" || true
+fi
+
+# Snapshot aggregate memory/thread/process counts for the current process tree.
+# Vanishing child processes are normal: procfs entries can disappear between
+# the readability check and open, so those races are deliberately silent.
+declare -ga PROFILE_TREE_ROWS=() PROFILE_TREE_CPU_ROWS=()
+collect_tree_snapshot() {
+    PROFILE_TREE_RSS_KIB=0
+    PROFILE_TREE_THREADS=0
+    PROFILE_TREE_PROCESSES=0
+    PROFILE_TREE_ROWS=()
+    PROFILE_TREE_CPU_ROWS=()
+    declare -A visited=()
+    collect_tree_pid "$PID" visited
+}
+
+# Descendant CPU is sampled per PID lifetime. New children contribute their
+# accumulated counters on first observation (they were created after the
+# previous tree snapshot); existing children contribute only the counter
+# delta. The root is excluded here because its CPU is measured independently
+# from every root sample, including the final summary sample.
+declare -A TREE_PROCESS_PREVIOUS_TICKS=() TREE_PROCESS_TOTAL_TICKS=() TREE_PROCESS_NAMES=()
+TREE_DESCENDANT_CPU_TICKS=0
+initialize_tree_cpu_baseline() {
+    local row process_pid process_start process_ticks process_comm key
+    for row in "${PROFILE_TREE_CPU_ROWS[@]}"; do
+        IFS=$'\t' read -r process_pid process_start process_ticks process_comm <<< "$row"
+        [[ "$process_pid" =~ ^[0-9]+$ && "$process_start" =~ ^[0-9]+$ && "$process_ticks" =~ ^[0-9]+$ ]] || continue
+        [[ "$process_pid" == "$PID" ]] && continue
+        key="${process_pid}:${process_start}"
+        TREE_PROCESS_PREVIOUS_TICKS[$key]=$process_ticks
+        TREE_PROCESS_NAMES[$key]="$process_comm"
+        TREE_PROCESS_TOTAL_TICKS[$key]=0
+    done
+}
+update_tree_descendant_cpu() {
+    local row process_pid process_start process_ticks process_comm key previous delta
+    for row in "${PROFILE_TREE_CPU_ROWS[@]}"; do
+        IFS=$'\t' read -r process_pid process_start process_ticks process_comm <<< "$row"
+        [[ "$process_pid" =~ ^[0-9]+$ && "$process_start" =~ ^[0-9]+$ && "$process_ticks" =~ ^[0-9]+$ ]] || continue
+        [[ "$process_pid" == "$PID" ]] && continue
+        key="${process_pid}:${process_start}"
+        if [[ -n "${TREE_PROCESS_PREVIOUS_TICKS[$key]+seen}" ]]; then
+            previous=${TREE_PROCESS_PREVIOUS_TICKS[$key]}
+            delta=$((process_ticks - previous))
+            (( delta >= 0 )) || delta=0
+        else
+            delta=$process_ticks
+        fi
+        TREE_PROCESS_PREVIOUS_TICKS[$key]=$process_ticks
+        TREE_PROCESS_TOTAL_TICKS[$key]=$(( ${TREE_PROCESS_TOTAL_TICKS[$key]:-0} + delta ))
+        TREE_PROCESS_NAMES[$key]="$process_comm"
+        TREE_DESCENDANT_CPU_TICKS=$((TREE_DESCENDANT_CPU_TICKS + delta))
+    done
+}
+collect_tree_pid() {
+    local target="$1" seen_name="$2" status_file children_file key value child children=''
+    local process_rss=0 process_threads=0 process_comm='?' process_cpu_ticks process_start_ticks
+    # Bash nameref keeps the visited set shared through recursion without
+    # serializing process IDs or spawning helper commands.
+    local -n seen_ref="$seen_name"
+    [[ -z "${seen_ref[$target]+seen}" ]] || return 0
+    seen_ref["$target"]=1
+    read_proc_stat "$target" || return 0
+    process_cpu_ticks=$PROC_CPU_TICKS
+    process_start_ticks=$PROC_START_TICKS
+    PROFILE_TREE_PROCESSES=$((PROFILE_TREE_PROCESSES + 1))
+
+    status_file="$PROC_ROOT/$target/status"
+    if [[ -r "$status_file" ]]; then
+        while IFS=$' \t' read -r key value _; do
+            case "$key" in
+                VmRSS:) [[ "${value:-}" =~ ^[0-9]+$ ]] && process_rss=$((10#$value)) ;;
+                Threads:) [[ "${value:-}" =~ ^[0-9]+$ ]] && process_threads=$((10#$value)) ;;
+            esac
+        done 2>/dev/null < "$status_file" || true
+    fi
+    if [[ -r "$PROC_ROOT/$target/comm" ]]; then
+        IFS= read -r process_comm 2>/dev/null < "$PROC_ROOT/$target/comm" || process_comm='?'
+    fi
+    PROFILE_TREE_RSS_KIB=$((PROFILE_TREE_RSS_KIB + process_rss))
+    PROFILE_TREE_THREADS=$((PROFILE_TREE_THREADS + process_threads))
+    PROFILE_TREE_ROWS+=("$process_rss"$'\t'"$target"$'\t'"$process_threads"$'\t'"$process_comm")
+    PROFILE_TREE_CPU_ROWS+=("$target"$'\t'"$process_start_ticks"$'\t'"$process_cpu_ticks"$'\t'"$process_comm")
+
+    children_file="$PROC_ROOT/$target/task/$target/children"
+    if [[ -r "$children_file" ]]; then
+        IFS= read -r children 2>/dev/null < "$children_file" || true
+        for child in $children; do
+            [[ "$child" =~ ^[0-9]+$ ]] && collect_tree_pid "$child" "$seen_name"
+        done
+    fi
+}
+
+# Track per-thread CPU counters with built-in Bash arrays. The report is a
+# sample-time diagnostic, not a profiler attach; threads that exit before the
+# final sample retain their last observed counter.
+declare -A THREAD_START_TICKS=() THREAD_LAST_TICKS=() THREAD_START_US=() THREAD_LAST_US=() THREAD_NAMES=()
+collect_root_threads() {
+    local now_us="$1" task_dir tid target comm current_ticks
+    for task_dir in "$PROC_ROOT/$PID"/task/[0-9]*; do
+        [[ -d "$task_dir" ]] || continue
+        tid="${task_dir##*/}"
+        [[ "$tid" =~ ^[0-9]+$ ]] || continue
+        target="$PID/task/$tid"
+        read_proc_stat "$target" || continue
+        current_ticks=$PROC_CPU_TICKS
+        if [[ -z "${THREAD_START_TICKS[$tid]+seen}" ]]; then
+            THREAD_START_TICKS[$tid]=$current_ticks
+            THREAD_START_US[$tid]=$now_us
+        fi
+        THREAD_LAST_TICKS[$tid]=$current_ticks
+        THREAD_LAST_US[$tid]=$now_us
+        comm='?'
+        if [[ -r "$task_dir/comm" ]]; then
+            IFS= read -r comm 2>/dev/null < "$task_dir/comm" || comm='?'
+        fi
+        THREAD_NAMES[$tid]="$comm"
+    done
+}
+
+read_proc_stat "$PID" || fail "Quickshell PID $PID exited before sampling started"
+(( PROC_START_TICKS == ROOT_START_TICKS )) || fail "PID $PID was reused before sampling started"
+START_CPU_TICKS=$PROC_CPU_TICKS
+if ! read_clock_us; then fail 'cannot read a monotonic clock'; fi
+START_CLOCK_US=$CLOCK_US
+PREVIOUS_CPU_TICKS=$START_CPU_TICKS
+PREVIOUS_CLOCK_US=$START_CLOCK_US
+END_CLOCK_US=$((START_CLOCK_US + DURATION * 1000000))
+NEXT_SAMPLE_US=$((START_CLOCK_US + INTERVAL * 1000000))
+
+FIRST_RSS=0
+MAX_RSS=0
+LAST_RSS=0
+MAX_PROCESSES=0
+MAX_THREADS=0
+MAX_CPU_HUNDREDTHS=0
+SAMPLE_COUNT=0
+PEAK_TREE_ROWS=()
+PEAK_TREE_RSS=0
+
+printf 'Quickshell runtime profile\n'
+printf 'PID: %s%s\n' "$PID" "${ROOT_COMM:+ ($ROOT_COMM)}"
+printf 'Duration: %ss | Interval: %ss | CLK_TCK: %s\n' "$DURATION" "$INTERVAL" "$CLK_TCK"
+printf 'Scope: Quickshell CPU; RSS/process/thread totals include attached descendants\n'
+printf 'Clock: %s\n' "$([[ -r "$PROC_ROOT/uptime" ]] && printf 'kernel monotonic' || printf 'Bash high-resolution fallback')"
+printf '\n%-10s %-12s %-12s %-10s %-10s\n' 'ELAPSED' 'CPU%' 'TREE_RSS_MiB' 'PROCESSES' 'THREADS'
+
+print_mib() {
+    local kib="$1" whole fraction
+    whole=$((kib / 1024))
+    fraction=$(((kib % 1024) * 100 / 1024))
+    printf '%d.%02d' "$whole" "$fraction"
+}
+print_cpu() {
+    local value="$1" whole fraction
+    whole=$((value / 100))
+    fraction=$((value % 100))
+    printf '%d.%02d' "$whole" "$fraction"
+}
+print_elapsed() {
+    local value="$1" whole fraction
+    whole=$((value / 1000000))
+    fraction=$(((value % 1000000) / 10000))
+    printf '%d.%02ds' "$whole" "$fraction"
+}
+
+# Initial memory/process baseline; CPU is measured only over real intervals.
+collect_tree_snapshot
+initialize_tree_cpu_baseline
+FIRST_RSS=$PROFILE_TREE_RSS_KIB
+LAST_RSS=$FIRST_RSS
+MAX_RSS=$FIRST_RSS
+MAX_PROCESSES=$PROFILE_TREE_PROCESSES
+MAX_THREADS=$PROFILE_TREE_THREADS
+PEAK_TREE_RSS=$PROFILE_TREE_RSS_KIB
+PEAK_TREE_ROWS=("${PROFILE_TREE_ROWS[@]}")
+collect_root_threads "$START_CLOCK_US"
+printf '%-10s %-12s %-12s %-10s %-10s\n' '0.00s' '--' \
+    "$(print_mib "$PROFILE_TREE_RSS_KIB")" "$PROFILE_TREE_PROCESSES" "$PROFILE_TREE_THREADS"
+
+while (( NEXT_SAMPLE_US <= END_CLOCK_US )); do
+    if ! read_clock_us; then fail 'cannot read the monotonic clock during sampling'; fi
+    now_us=$CLOCK_US
+    if (( now_us < NEXT_SAMPLE_US )); then
+        sleep_us=$((NEXT_SAMPLE_US - now_us))
+        printf -v sleep_seconds '%d.%06d' "$((sleep_us / 1000000))" "$((sleep_us % 1000000))"
+        sleep "$sleep_seconds"
+        read_clock_us || fail 'cannot read the monotonic clock after sleep'
+        now_us=$CLOCK_US
+    fi
+
+    read_proc_stat "$PID" || fail "Quickshell PID $PID exited during the profile"
+    (( PROC_START_TICKS == ROOT_START_TICKS )) || fail "Quickshell PID $PID changed during the profile"
+    # read_proc_stat() also runs while collecting individual thread counters.
+    # Preserve the root-process sample before those calls overwrite its globals.
+    ROOT_SAMPLE_CPU_TICKS=$PROC_CPU_TICKS
+    DELTA_US=$((now_us - PREVIOUS_CLOCK_US))
+    (( DELTA_US > 0 )) || DELTA_US=1
+    DELTA_TICKS=$((ROOT_SAMPLE_CPU_TICKS - PREVIOUS_CPU_TICKS))
+    (( DELTA_TICKS >= 0 )) || DELTA_TICKS=0
+    CPU_HUNDREDTHS=$((DELTA_TICKS * 10000000000 / (CLK_TCK * DELTA_US)))
+    (( CPU_HUNDREDTHS > MAX_CPU_HUNDREDTHS )) && MAX_CPU_HUNDREDTHS=$CPU_HUNDREDTHS
+
+    collect_tree_snapshot
+    update_tree_descendant_cpu
+    collect_root_threads "$now_us"
+    LAST_RSS=$PROFILE_TREE_RSS_KIB
+    (( LAST_RSS > MAX_RSS )) && MAX_RSS=$LAST_RSS
+    (( PROFILE_TREE_THREADS > MAX_THREADS )) && MAX_THREADS=$PROFILE_TREE_THREADS
+    if (( PROFILE_TREE_PROCESSES > MAX_PROCESSES || \
+          (PROFILE_TREE_PROCESSES == MAX_PROCESSES && PROFILE_TREE_RSS_KIB > PEAK_TREE_RSS) )); then
+        MAX_PROCESSES=$PROFILE_TREE_PROCESSES
+        PEAK_TREE_RSS=$PROFILE_TREE_RSS_KIB
+        PEAK_TREE_ROWS=("${PROFILE_TREE_ROWS[@]}")
+    fi
+
+    printf '%-10s %-12s %-12s %-10s %-10s\n' "$(print_elapsed "$((now_us - START_CLOCK_US))")" \
+        "$(print_cpu "$CPU_HUNDREDTHS")" "$(print_mib "$PROFILE_TREE_RSS_KIB")" \
+        "$PROFILE_TREE_PROCESSES" "$PROFILE_TREE_THREADS"
+
+    PREVIOUS_CPU_TICKS=$ROOT_SAMPLE_CPU_TICKS
+    PREVIOUS_CLOCK_US=$now_us
+    SAMPLE_COUNT=$((SAMPLE_COUNT + 1))
+
+    # Maintain an absolute schedule. If a snapshot ran long, skip elapsed
+    # sampling slots instead of creating a rapid catch-up burst.
+    NEXT_SAMPLE_US=$((NEXT_SAMPLE_US + INTERVAL * 1000000))
+    while (( NEXT_SAMPLE_US <= now_us )); do
+        NEXT_SAMPLE_US=$((NEXT_SAMPLE_US + INTERVAL * 1000000))
+    done
+done
+
+read_clock_us || fail 'cannot read the monotonic clock before summary'
+TOTAL_ELAPSED_US=$((CLOCK_US - START_CLOCK_US))
+(( TOTAL_ELAPSED_US > 0 )) || TOTAL_ELAPSED_US=1
+# Take one final descendant snapshot so long-lived children are accounted up
+# to the end of the profile rather than stopping at the last printed row.
+collect_tree_snapshot
+update_tree_descendant_cpu
+read_proc_stat "$PID" || fail "Quickshell PID $PID exited before summary"
+(( PROC_START_TICKS == ROOT_START_TICKS )) || fail "Quickshell PID $PID changed before summary"
+ROOT_FINAL_CPU_TICKS=$PROC_CPU_TICKS
+TOTAL_CPU_TICKS=$((ROOT_FINAL_CPU_TICKS - START_CPU_TICKS))
+(( TOTAL_CPU_TICKS >= 0 )) || TOTAL_CPU_TICKS=0
+AVERAGE_CPU_HUNDREDTHS=$((TOTAL_CPU_TICKS * 10000000000 / (CLK_TCK * TOTAL_ELAPSED_US)))
+DESCENDANT_CPU_HUNDREDTHS=$((TREE_DESCENDANT_CPU_TICKS * 10000000000 / (CLK_TCK * TOTAL_ELAPSED_US)))
+TREE_CPU_HUNDREDTHS=$((AVERAGE_CPU_HUNDREDTHS + DESCENDANT_CPU_HUNDREDTHS))
+collect_root_threads "$CLOCK_US"
+
+printf '\nSummary\n'
+printf 'Samples: %s | elapsed: %s\n' "$SAMPLE_COUNT" "$(print_elapsed "$TOTAL_ELAPSED_US")"
+printf 'Quickshell CPU average: %s%% | peak interval: %s%%\n' \
+    "$(print_cpu "$AVERAGE_CPU_HUNDREDTHS")" "$(print_cpu "$MAX_CPU_HUNDREDTHS")"
+printf 'Attached descendants CPU average (sampled): %s%%\n' "$(print_cpu "$DESCENDANT_CPU_HUNDREDTHS")"
+printf 'Estimated process-tree CPU average (sampled): %s%%\n' "$(print_cpu "$TREE_CPU_HUNDREDTHS")"
+printf 'Tree RSS: start %s MiB | end %s MiB | peak %s MiB\n' \
+    "$(print_mib "$FIRST_RSS")" "$(print_mib "$LAST_RSS")" "$(print_mib "$MAX_RSS")"
+printf 'Peak attached processes: %s | peak threads: %s\n' "$MAX_PROCESSES" "$MAX_THREADS"
+printf 'Largest processes at peak process-count sample (summed RSS; shared pages may be counted more than once):\n'
+if ((${#PEAK_TREE_ROWS[@]})); then
+    printf '%s\n' "${PEAK_TREE_ROWS[@]}" | sort -t $'\t' -k1,1nr | head -n 10 | \
+        while IFS=$'\t' read -r rss_kib process_pid threads process_comm; do
+            printf '  PID %-8s RSS %8s MiB  threads %-4s %s\n' \
+                "$process_pid" "$(print_mib "$rss_kib")" "$threads" "$process_comm"
+        done
+fi
+
+printf 'Top Quickshell threads by average CPU over their observed lifetime:\n'
+thread_rows=()
+for tid in "${!THREAD_LAST_TICKS[@]}"; do
+    start_ticks=${THREAD_START_TICKS[$tid]}
+    last_ticks=${THREAD_LAST_TICKS[$tid]}
+    thread_elapsed_us=$((THREAD_LAST_US[$tid] - THREAD_START_US[$tid]))
+    (( thread_elapsed_us > 0 )) || continue
+    thread_delta=$((last_ticks - start_ticks))
+    (( thread_delta >= 0 )) || thread_delta=0
+    thread_cpu=$((thread_delta * 10000000000 / (CLK_TCK * thread_elapsed_us)))
+    thread_rows+=("$thread_cpu"$'\t'"$tid"$'\t'"${THREAD_NAMES[$tid]}")
+done
+if ((${#thread_rows[@]})); then
+    printf '%s\n' "${thread_rows[@]}" | sort -t $'\t' -k1,1nr | head -n 8 | \
+        while IFS=$'\t' read -r cpu_hundredths tid thread_comm; do
+            printf '  TID %-8s CPU %8s%%  %s\n' \
+                "$tid" "$(print_cpu "$cpu_hundredths")" "$thread_comm"
+        done
+else
+    printf '  (no thread counters available)\n'
+fi
+printf 'Top attached processes by sampled CPU contribution over the full profile:\n'
+process_cpu_rows=()
+for key in "${!TREE_PROCESS_TOTAL_TICKS[@]}"; do
+    process_ticks=${TREE_PROCESS_TOTAL_TICKS[$key]}
+    process_cpu=$((process_ticks * 10000000000 / (CLK_TCK * TOTAL_ELAPSED_US)))
+    process_pid=${key%%:*}
+    process_cpu_rows+=("$process_cpu"$'\t'"$process_pid"$'\t'"${TREE_PROCESS_NAMES[$key]}")
+done
+if ((${#process_cpu_rows[@]})); then
+    printf '%s\n' "${process_cpu_rows[@]}" | sort -t $'\t' -k1,1nr | head -n 8 | \
+        while IFS=$'\t' read -r cpu_hundredths process_pid process_comm; do
+            printf '  PID %-8s CPU %8s%%  %s\n' \
+                "$process_pid" "$(print_cpu "$cpu_hundredths")" "$process_comm"
+        done
+else
+    printf '  (no descendant process counters available)\n'
+fi
+printf 'CPU percent is for the Quickshell process only; 100%% equals one fully occupied logical CPU. Descendant/process-tree CPU is sampled and may miss short-lived children.\n'

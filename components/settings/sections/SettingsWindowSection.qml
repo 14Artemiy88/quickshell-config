@@ -3,6 +3,7 @@ import QtQuick.Controls
 import "../../.."
 import "../primitives"
 import "../../primitives"
+import "../groups"
 
 Column {
     id: settingsWindowColumn
@@ -117,7 +118,7 @@ Column {
 settingsSearchSubTabIndex: 0
         width: parent.width
         showFrame: true
-        changeKeys: ({ keys: ["settingsFont", "settingsFontSize", "settingsFontScale", "settingsUiScale", "settingsShowDescriptions", "settingsSidebarActiveTabStyle", "settingsSubTabActiveTabStyle", "settingsActiveTabColor", "settingsPadding", "settingsSpacing"] })
+        changeKeys: ({ keys: ["settingsFont", "settingsFontSize", "settingsFontScale", "settingsUiScale", "settingsSidebarActiveTabStyle", "settingsSubTabActiveTabStyle", "settingsActiveTabColor", "settingsPadding", "settingsSpacing"] })
         padding: 8
         contentSpacing: 6
 
@@ -228,29 +229,6 @@ settingsSearchSubTabIndex: 0
                                 height: 34
                                 labelWidth: 210
                                 labelFontSize: 11
-                                label: "Пояснения к настройкам"
-                                spacing: 8
-
-                                SettingsCheckBox {
-                                    width: parent.width
-                                    height: 30
-                                    text: "Показывать поясняющие описания"
-                                    checked: Config.settingsShowDescriptions
-                                    onToggled: {
-                                        Config.settingsShowDescriptions = checked
-                                        settingsWindowColumn.settings.save()
-                                    }
-                                    settingsSearchLabel: "Показывать пояснения к настройкам"
-                                    settingsSearchKeywords: "описания пояснения помощь подсказки дополнительные тексты справка скрыть показать интерфейс настроек"
-                                }
-                            }
-
-                            SettingsRow {
-                                visible: host.currentPageId === "settingsWindow" && host.currentPageSubTabIndex === 0
-                                width: parent.width
-                                height: 34
-                                labelWidth: 210
-                                labelFontSize: 11
                                 label: "Активная вкладка слева"
                                 spacing: 8
 
@@ -350,9 +328,8 @@ settingsSearchSubTabIndex: 0
                             }
 
                             SettingsDescription {
-                                visible: host.currentPageId === "settingsWindow" && host.currentPageSubTabIndex === 0
+                                descriptionConditionVisible: host.currentPageId === "settingsWindow" && host.currentPageSubTabIndex === 0
                                 width: parent.width
-                                height: 24
                                 text: "Формат #AARRGGBB: AA задаёт прозрачность фона. Для рамки и текста используется RGB. Пустое значение — цвет темы."
                                 color: Config.textMuted
                                 font.family: Config.settingsFontFamily
@@ -420,6 +397,52 @@ settingsSearchSubTabIndex: 0
         }
                             }
 
+    }
+    SettingsGroup {
+        visible: host && host.currentPageId === "settingsWindow" && host.currentPageSubTabIndex === 0
+        settingsSearchSubTabIndex: 0
+        width: parent.width
+        showFrame: true
+        heading: "Отображение комментариев"
+        settings: settingsWindowColumn.settings
+        changeKeys: ({ keys: ["settingsShowDescriptions", "settingsDescriptionIcon", "settingsDescriptionIconSize", "settingsDescriptionIconColor", "settingsDescriptionIconX", "settingsDescriptionIconY"] })
+        padding: 8
+        contentSpacing: 6
+
+        SettingsCheckBox {
+            width: parent.width
+            height: 30
+            text: "Показывать все пояснения сразу"
+            checked: Config.settingsShowDescriptions
+            onToggled: {
+                Config.settingsShowDescriptions = checked
+                settingsWindowColumn.settings.save()
+            }
+            settingsSearchId: "settings-show-descriptions"
+            settingsSearchLabel: "Показывать все пояснения сразу"
+            settingsSearchKeywords: "описания пояснения комментарии помощь подсказки информация info маркер значок справка скрыть показать интерфейс настроек"
+        }
+
+        SettingsIconStyleEditor {
+            width: parent.width
+            sectionLabel: "Индикатор пояснения"
+            targetObject: Config
+            settingsObject: settingsWindowColumn.settings
+            iconProperty: "settingsDescriptionIcon"
+            sizeProperty: "settingsDescriptionIconSize"
+            colorProperty: "settingsDescriptionIconColor"
+            offsetXProperty: "settingsDescriptionIconX"
+            offsetYProperty: "settingsDescriptionIconY"
+            iconFallback: ""
+            colorFallback: Config.textMuted
+            sizeMinimum: 6
+            sizeMaximum: 16
+            offsetMinimum: -20
+            offsetMaximum: 20
+            colorAllowTransparent: false
+            searchPrefix: "settings-description-icon"
+            searchKeywords: "пояснение комментарий справка info information индикатор значок иконка marker help"
+        }
     }
     SettingsGroup {
         visible: host && host.currentPageId === "settingsWindow" && host.currentPageSubTabIndex === 0
@@ -646,7 +669,7 @@ settingsSearchSubTabIndex: 1
                             Row {
                                 visible: host.currentPageId === "settingsWindow" && host.currentPageSubTabIndex === 1
                                 width: parent.width
-                                height: 46
+                                height: Math.max(46, settingsMoveHelp.implicitHeight)
                                 spacing: 10
 
                                 SettingsButton {
@@ -664,8 +687,8 @@ settingsSearchSubTabIndex: 1
                                 }
 
                                 SettingsDescription {
+                                    id: settingsMoveHelp
                                     width: parent.width - 280
-                                    height: 46
                                     text: "Скрывает окно настроек и позволяет перемещать его мышью.\nEsc — завершить перемещение и вернуться сюда."
                                     color: Config.textMuted
                                     font.family: Config.settingsFontFamily

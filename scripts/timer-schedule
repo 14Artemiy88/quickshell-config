@@ -1,0 +1,46 @@
+#!/bin/bash
+SCRIPT_PATH="${BASH_SOURCE[0]}"
+SCRIPT_DIR="${SCRIPT_PATH%/*}"
+[[ "$SCRIPT_DIR" != "$SCRIPT_PATH" ]] || SCRIPT_DIR=.
+source "$SCRIPT_DIR/env"
+source "$SCRIPT_DIR/timer.d/common.sh"
+source "$SCRIPT_DIR/timer.d/actions.sh"
+source "$SCRIPT_DIR/timer.d/schedule.sh"
+
+case "${1:-}" in
+    list)
+        timer_schedule_list
+        ;;
+    add-once)
+        [[ $# -ge 5 && $# -le 8 ]] || { echo 'usage: timer-schedule add-once YYYY-MM-DD HH:MM MINUTES MESSAGE [COLOR_MODE COLOR_MIN COLOR_MAX]' >&2; exit 2; }
+        timer_schedule_add_once "$2" "$3" "$4" "$5" "${6:-full}" "${7:-#000000}" "${8:-#ffffff}"
+        ;;
+    add-weekly)
+        [[ $# -ge 5 && $# -le 8 ]] || { echo 'usage: timer-schedule add-weekly DAYS HH:MM MINUTES MESSAGE [COLOR_MODE COLOR_MIN COLOR_MAX]' >&2; exit 2; }
+        timer_schedule_add_weekly "$2" "$3" "$4" "$5" "${6:-full}" "${7:-#000000}" "${8:-#ffffff}"
+        ;;
+    edit-once)
+        [[ $# -ge 6 && $# -le 9 ]] || { echo 'usage: timer-schedule edit-once ID YYYY-MM-DD HH:MM MINUTES MESSAGE [COLOR_MODE COLOR_MIN COLOR_MAX]' >&2; exit 2; }
+        timer_schedule_edit_once "$2" "$3" "$4" "$5" "$6" "${7:-full}" "${8:-#000000}" "${9:-#ffffff}"
+        ;;
+    edit-weekly)
+        [[ $# -ge 6 && $# -le 9 ]] || { echo 'usage: timer-schedule edit-weekly ID DAYS HH:MM MINUTES MESSAGE [COLOR_MODE COLOR_MIN COLOR_MAX]' >&2; exit 2; }
+        timer_schedule_edit_weekly "$2" "$3" "$4" "$5" "$6" "${7:-full}" "${8:-#000000}" "${9:-#ffffff}"
+        ;;
+    delete)
+        [[ $# -eq 2 ]] || { echo 'usage: timer-schedule delete ID' >&2; exit 2; }
+        timer_schedule_delete "$2"
+        ;;
+    toggle)
+        [[ $# -eq 3 ]] || { echo 'usage: timer-schedule toggle ID 0|1' >&2; exit 2; }
+        timer_schedule_toggle "$2" "$3"
+        ;;
+    tick)
+        [[ $# -le 2 ]] || { echo 'usage: timer-schedule tick [EPOCH]' >&2; exit 2; }
+        timer_schedule_tick "${2:-}"
+        ;;
+    *)
+        echo 'usage: timer-schedule {list|add-once|add-weekly|edit-once|edit-weekly|delete|toggle|tick}' >&2
+        exit 2
+        ;;
+esac

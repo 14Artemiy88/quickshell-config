@@ -14,6 +14,7 @@ Item {
     property real slotWidth: 0
     property real barWidth: 2
     property real barWidthRatio: 0
+    // "both" draws one centered bar whose upper and lower halves mirror each other.
     property string direction: "up"
     property color barColor: "white"
     property color barBorderColor: barColor
@@ -24,6 +25,9 @@ Item {
     property real lastSampleAt: 0
     property real smoothedSampleInterval: 1000
     property int pendingFlowDuration: 992
+    property int frameRate: 30
+    readonly property int flowFrameInterval: Math.round(1000 / root.frameRate)
+    property real flowStartedAt: 0
 
     property var displayedValues: []
     property var flowFrame: []
@@ -112,9 +116,10 @@ Item {
         else
             root.syncFlowModel(frame)
         root.flowDuration = duration
+        root.flowStartedAt = Date.now()
         root.isFlowing = true
         strip.x = 0
-        flowAnimation.restart()
+        flowTimer.restart()
     }
 
     function acceptValues(incoming) {
@@ -184,6 +189,8 @@ Item {
     Row {
         id: strip
         height: root.height
+        // The strip's children change only when a new sample arrives, while
+        // its x position advances at the capped visual frame interval.
         spacing: root.spacing
         // Keep one extra slot permanently beyond the clipping edge.
         width: root.resolvedSlotWidth * (root.barCount + 1) + root.spacing * root.barCount
@@ -200,9 +207,13 @@ Item {
                     width: root.barWidthRatio > 0
                         ? Math.max(1, Math.round(parent.width * root.barWidthRatio))
                         : root.barWidth
-                    height: Math.max(1, Math.min(parent.height, Number(value) * parent.height / 100))
+                    height: root.direction === "both"
+                        ? Math.max(2, Math.min(parent.height, Number(value) * parent.height / 100))
+                        : Math.max(1, Math.min(parent.height, Number(value) * parent.height / 100))
                     x: (parent.width - width) / 2
-                    y: root.direction === "up" ? parent.height - height : 0
+                    y: root.direction === "up" ? parent.height - height
+                        : root.direction === "both" ? (parent.height - height) / 2
+                        : 0
                     color: root.barColor
                     border.color: root.barBorderColor
                     border.width: root.barBorderWidth
@@ -211,14 +222,29 @@ Item {
         }
     }
 
-    NumberAnimation {
-        id: flowAnimation
-        target: strip
-        property: "x"
-        from: 0
-        to: -root.slotPitch
-        duration: Math.max(1, root.flowDuration)
-        easing.type: Easing.Linear
-        onFinished: root.finishFlow()
+    // Cap only the visual scroll to the configured frame rate. CPU samples still
+    // arrive at the daemon cadence; the strip position is updated at most once
+    // per timer tick instead of scheduling a scene-graph animation every frame.
+    Timer {
+        id: flowTimer
+        interval: root.flowFrameInterval
+        repeat: true
+        onTriggered: {
+            var elapsed = Math.max(0, Date.now() - root.flowStartedAt)
+            var duration = Math.max(1, root.flowDuration)
+            var remaining = duration - elapsed
+
+            // Finish on the nearest 30 FPS tick. This keeps the effective
+            // duration within half a frame of the measured sample cadence.
+            if (remaining <= root.flowFrameInterval / 2) {
+                strip.x = -root.slotPitch
+                flowTimer.stop()
+                root.finishFlow()
+                return
+            }
+
+            var progress = Math.max(0, Math.min(1, elapsed / duration))
+            strip.x = -root.slotPitch * progress
+        }
     }
 }

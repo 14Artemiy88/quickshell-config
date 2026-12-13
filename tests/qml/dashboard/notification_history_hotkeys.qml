@@ -7,6 +7,8 @@ import "../lib/TestAssertions.js" as Test
 
 ShellRoot {
     FileView { id: managerSource; path: Qt.resolvedUrl("../../../components/hotkeys/HotkeyManager.qml"); blockLoading: true; printErrors: false }
+    FileView { id: dashboardSource; path: Qt.resolvedUrl("../../../components/Dashboard.qml"); blockLoading: true; printErrors: false }
+    FileView { id: shellSource; path: Qt.resolvedUrl("../../../shell.qml"); blockLoading: true; printErrors: false }
     FileView { id: hotkeySettingsSource; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsHotkeysSection.qml"); blockLoading: true; printErrors: false }
     FileView { id: navigationSource; path: Qt.resolvedUrl("../../../components/settings/SettingsNavigationController.qml"); blockLoading: true; printErrors: false }
 
@@ -70,6 +72,16 @@ ShellRoot {
                        "Escape returns from notification history to Dashboard")
             Test.check(backRoute.indexOf("shellHost.dashboardVisible = false") >= 0,
                        "Escape closes Dashboard after leaving notification history")
+            var dashboardQml = dashboardSource.text()
+            Test.check(dashboardQml.indexOf('context: Qt.WindowShortcut') >= 0
+                       && dashboardQml.indexOf('sequence: root.backOrCloseSequence') >= 0,
+                       "Escape shortcut belongs to the Dashboard window so focused child controls cannot starve it")
+            Test.check(dashboardQml.indexOf('onActivated: root.backOrCloseRequested()') >= 0,
+                       "Dashboard window forwards Escape to the central back/close route")
+            Test.check(shellSource.text().indexOf('backOrCloseShortcutEnabled: hotkeyManager.inDashboardContext()') >= 0,
+                       "Dashboard window shortcut respects the registered Dashboard context")
+            Test.check(shellSource.text().indexOf('onBackOrCloseRequested: hotkeyManager.activate("dashboard.backOrClose")') >= 0,
+                       "Dashboard Escape still uses the central hotkey dispatcher")
             Test.check(hotkeySettingsSource.text().indexOf("dashboard.openNotificationHistory") >= 0,
                        "Settings expose the history shortcut")
             Test.check(hotkeySettingsSource.text().indexOf("dashboard.toggleCardEditMode") >= 0,

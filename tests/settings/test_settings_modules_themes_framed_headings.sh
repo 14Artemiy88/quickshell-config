@@ -16,4 +16,9 @@ for file in "$modules" "$themes"; do
     qsw_assert_not_contains "$file" 'heading: "Модули и их расположение"' 'stale Modules/Themes frame legend'
     qsw_assert_not_contains "$file" 'heading: "Темы"' 'stale Themes frame legend'
 done
-qsw_assert_not_contains "$modules" 'showFrame: true' 'Modules must remain frameless'
+qsw_assert_section_not_contains "$modules" \
+    'visible: host && host.currentPageId === "modules" && host.currentPageSubTabIndex === 0' \
+    'id: bottomModuleOrderGroup' 'showFrame: true' 'Main Modules control table stays frameless'
+qsw_assert_section_contains "$modules" 'id: bottomModuleOrderGroup' 'SettingsSortOrder {' \
+    'showFrame: true' 'Bottom z-order editor keeps its intentional frame'
+qsw_assert_count "$modules" 'showFrame: true' 1 'only the Bottom z-order editor is framed on the Modules page'

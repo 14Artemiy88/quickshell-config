@@ -122,16 +122,22 @@
   },
   "settingsPersistenceFormat": "profile-overrides-v1",
   "profileOverrides": {
-    "cavaBarOutlineWidth": 1
+    "settingsGeometry": [
+      523.2578125,
+      50.7578125,
+      750,
+      950
+    ],
+    "settingsMonitorName": "HDMI-A-3"
   },
   "settingsSchemaVersion": 5,
   "settingsNavigationCollapsedGroups": {
-    "appearance": true,
-    "modules": false,
+    "appearance": false,
+    "modules": true,
     "dashboard": false,
     "launcher": true,
     "notifications": true,
     "general": true
   },
-  "settingsLastActivePageId": "cava"
+  "settingsLastActivePageId": "settingsWindow"
 }

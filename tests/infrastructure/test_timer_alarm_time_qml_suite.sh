@@ -6,17 +6,18 @@ RUNNER="$ROOT/tests/lib/run_quickshell_qml_test.sh"
 SUITE="$ROOT/tests/qml/timer/alarm_time_controls.qml"
 HELPER="$ROOT/js/timer/AlarmTime.js"
 WIDGET="$ROOT/components/TimerWidget.qml"
+SECTION="$ROOT/components/settings/sections/SettingsTimerScheduleSection.qml"
 CHECK="$ROOT/CHECK.sh"
 
-[[ -x "$RUNNER" && -s "$SUITE" && -s "$HELPER" && -s "$WIDGET" ]] || {
+[[ -x "$RUNNER" && -s "$SUITE" && -s "$HELPER" && -s "$WIDGET" && -s "$SECTION" ]] || {
   echo 'Timer alarm-time QML suite or production sources are missing' >&2
   exit 1
 }
-[[ "$(grep -c 'Test\.runCase(' "$SUITE" || true)" -eq 4 ]] || {
-  echo 'Timer alarm-time QML suite must contain four cases' >&2
+[[ "$(grep -c 'Test\.runCase(' "$SUITE" || true)" -eq 9 ]] || {
+  echo 'Timer alarm-time QML suite must contain nine cases' >&2
   exit 1
 }
-grep -Fq 'Test.finish("timer-alarm-time-controls", 4)' "$SUITE" || {
+grep -Fq 'Test.finish("timer-alarm-time-controls", 9)' "$SUITE" || {
   echo 'Timer alarm-time QML suite result marker is incorrect' >&2
   exit 1
 }
@@ -40,4 +41,4 @@ else
   }
   printf 'SKIP: Timer alarm-time QML suite not executed: %s\n' "$binary"
 fi
-printf 'Timer alarm-time QML suite: four cases registered and guarded: OK\n'
+printf 'Timer alarm-time QML suite: nine cases registered and guarded: OK\n'

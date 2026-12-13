@@ -46,7 +46,9 @@ Item {
     property var dndSuppressedNotificationIds: ({})
     property var dndSuppressedRecords: []
     property var dndMemoryHistory: []
+    onDndSuppressedRecordsChanged: root.scheduleSuppressedExpiration()
     property var notificationHistory: []
+    onNotificationHistoryChanged: root.scheduleNotificationHistoryPrune()
     // Snapshot writes are coalesced into one immutable history-model update per
     // 16 ms window. Pending IDs are deduplicated and bounded like the history.
     property var pendingNotificationHistoryEntries: []
@@ -504,6 +506,22 @@ Item {
             root.notificationHistory = nextHistory
     }
 
+    function scheduleNotificationHistoryPrune() {
+        var nextExpiry = NotificationHistory.nextExpiryAt(
+            root.notificationHistory, root.notificationHistoryRetentionDays
+        )
+        if (!(nextExpiry > 0)) {
+            notificationHistoryPruneTimer.stop()
+            return
+        }
+
+        // QTimer intervals are bounded to signed 32-bit milliseconds. For
+        // longer retention windows, wake at the safe maximum and recompute.
+        var remaining = Math.max(1, Math.ceil(nextExpiry - Date.now()))
+        notificationHistoryPruneTimer.interval = Math.min(2147483647, remaining)
+        notificationHistoryPruneTimer.restart()
+    }
+
     function pruneNotificationHistory() {
         var current = root.notificationHistory || []
         var retained = NotificationHistory.pruneEntries(
@@ -511,6 +529,7 @@ Item {
         )
         if (retained.length !== current.length)
             root.notificationHistory = retained
+        root.scheduleNotificationHistoryPrune()
     }
 
     function markNotificationHistoryRead() {
@@ -628,6 +647,26 @@ Item {
         // timer finishes or is deleted). Its retained DND snapshot must be
         // removed with its suppression ID and expiry record.
         root.dndMemoryHistory = NotificationDnd.pruneRecords(root.dndMemoryHistory, tracked)
+    }
+
+    function nextSuppressedExpirationAt() {
+        var records = Array.isArray(root.dndSuppressedRecords) ? root.dndSuppressedRecords : []
+        var next = 0
+        for (var i = 0; i < records.length; ++i) {
+            var expiresAt = Number(records[i] && records[i].expiresAt || 0)
+            if (expiresAt > 0 && (next === 0 || expiresAt < next)) next = expiresAt
+        }
+        return next
+    }
+
+    function scheduleSuppressedExpiration() {
+        var next = root.nextSuppressedExpirationAt()
+        if (next <= 0) {
+            dndSuppressedExpirationTimer.stop()
+            return
+        }
+        dndSuppressedExpirationTimer.interval = Math.max(1, Math.ceil(next - Date.now()))
+        dndSuppressedExpirationTimer.restart()
     }
 
     function expireSuppressedNotifications() {
@@ -1035,11 +1074,12 @@ Item {
             root.dndSuppressedNotificationIds)
     }
 
+    // Wake once at the nearest DND retention deadline rather than polling
+    // every 250 ms while suppressed notifications are waiting to expire.
     Timer {
         id: dndSuppressedExpirationTimer
-        interval: 250
-        repeat: true
-        running: root.dndSuppressedRecords.some(function(record) { return Number(record.expiresAt) > 0 })
+        interval: 1
+        repeat: false
         onTriggered: root.expireSuppressedNotifications()
     }
 
@@ -1062,10 +1102,12 @@ Item {
         onTriggered: root.flushNotificationHistoryBatch()
     }
 
+    // History age pruning sleeps until the oldest retained entry expires.
+    // With age retention disabled or an empty history, this timer stays stopped.
     Timer {
-        interval: 60000
-        repeat: true
-        running: true
+        id: notificationHistoryPruneTimer
+        interval: 1
+        repeat: false
         onTriggered: root.pruneNotificationHistory()
     }
 

@@ -34,7 +34,8 @@ result="$(get_network_connections "$CACHE" "$CACHE_TIME")"
 [[ "$result" == '[{"name":"Recovered 1","type":"󰖩","kind":"wifi","status":"on","device":"wlan0"}]' ]] \
     || fail "fast path accepted a future timestamp instead of refreshing: $result"
 [[ "$(wc -l < "$CALLS")" -eq 1 ]] || fail 'fast path did not trigger exactly one refresh'
-[[ "$(<"$CACHE_TIME")" == 1000 ]] || fail 'fast path refresh did not replace the future timestamp'
+_network_connections_read_cache "$CACHE" "$CACHE_TIME" || fail 'fast path refresh did not publish a readable cache'
+[[ "$NETWORK_CONNECTIONS_CACHED_AT" == 1000 ]] || fail 'fast path refresh did not replace the future timestamp'
 
 # Exercise the locked recheck separately: the cache timestamp is absent when
 # the fast path is evaluated, then appears in the future while flock is being
@@ -54,6 +55,7 @@ result="$(get_network_connections "$LOCK_CACHE" "$LOCK_TIME")"
 [[ "$result" == '[{"name":"Recovered 2","type":"󰖩","kind":"wifi","status":"on","device":"wlan0"}]' ]] \
     || fail "locked recheck accepted a future timestamp instead of refreshing: $result"
 [[ "$(wc -l < "$CALLS")" -eq 2 ]] || fail 'locked recheck did not trigger exactly one additional refresh'
-[[ "$(<"$LOCK_TIME")" == 1000 ]] || fail 'locked refresh did not replace the future timestamp'
+_network_connections_read_cache "$LOCK_CACHE" "$LOCK_TIME" || fail 'locked refresh did not publish a readable cache'
+[[ "$NETWORK_CONNECTIONS_CACHED_AT" == 1000 ]] || fail 'locked refresh did not replace the future timestamp'
 
 printf 'Network connections clock rollback: fast cache and locked recheck both expire future timestamps: OK\n'

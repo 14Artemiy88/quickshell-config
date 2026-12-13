@@ -327,7 +327,6 @@ settingsSearchSubTabIndex: 1
         }
 
         SettingsGroup {
-            visible: Config.settingsShowDescriptions
             width: parent.width
             showFrame: true
             heading: "Что управляется"

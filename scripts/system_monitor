@@ -11,20 +11,78 @@ source "$SCRIPT_DIR/system_monitor.d/top_apps.sh"
 source "$SCRIPT_DIR/system_monitor.d/volumes.sh"
 source "$SCRIPT_DIR/system_monitor.d/network_connections.sh"
 
+# Match the connection-list cache to the active System Monitor poll cadence.
+# Older callers without the tenth argument retain the 2s default cadence.
+if declare -F network_connections_set_cache_ttl_for_interval >/dev/null 2>&1; then
+    network_connections_set_cache_ttl_for_interval "${10:-2000}"
+fi
+
 STATE_NET="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/desktop-shell-net"
+SESSION_TOTALS_NET="${STATE_NET}.totals-session-v1"
+PERSISTENT_TOTALS_NET="${QS_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/quickshell-widgets}/network-stat-totals-persistent-v1"
+TOTALS_NET="$SESSION_TOTALS_NET"
 CACHE_NET="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/desktop-shell-net_cache"
 CACHE_NET_TIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/desktop-shell-net_cache_time"
-TMPD=$(mktemp -d 2>/dev/null) || TMPD=""
-if [[ -z "$TMPD" || ! -d "$TMPD" ]]; then
-    # This is an emergency fallback; a private temp directory is preferred.
-    TMPD="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/quickshell-system-monitor-$$"
-    (umask 077 && mkdir "$TMPD") 2>/dev/null || {
+# System Monitor runs on every configured poll. Its four collector outputs have
+# fixed names, so a private directory is unnecessary: reserve four unique
+# hidden files directly in a temporary root with O_EXCL-style noclobber opens.
+# This removes the per-poll mktemp process while keeping every collector output
+# private (0600) and independent. The collector processes intentionally use >|
+# below to truncate only the paths reserved by this invocation.
+umask 077
+SYSTEM_MONITOR_TEMP_FILES=()
+SYSTEM_MONITOR_TOP_FILE=''
+SYSTEM_MONITOR_NET_FILE=''
+SYSTEM_MONITOR_VOLUME_FILE=''
+SYSTEM_MONITOR_NETWORK_FILE=''
+
+system_monitor_create_temp_files() {
+    local root="${1:-}" attempt prefix suffix candidate had_noclobber=0
+    local -a created=()
+    [[ -n "$root" && -d "$root" && -w "$root" ]] || return 1
+    [[ "$-" == *C* ]] && had_noclobber=1
+    set -o noclobber
+    for ((attempt = 0; attempt < 16; ++attempt)); do
+        prefix="${root%/}/.qsw-system-monitor-${BASHPID:-$$}-${RANDOM}${RANDOM}"
+        created=()
+        for suffix in top net vol netw; do
+            candidate="${prefix}.${suffix}"
+            if : 2>/dev/null > "$candidate"; then
+                created+=("$candidate")
+            else
+                break
+            fi
+        done
+        if ((${#created[@]} == 4)); then
+            SYSTEM_MONITOR_TOP_FILE="${prefix}.top"
+            SYSTEM_MONITOR_NET_FILE="${prefix}.net"
+            SYSTEM_MONITOR_VOLUME_FILE="${prefix}.vol"
+            SYSTEM_MONITOR_NETWORK_FILE="${prefix}.netw"
+            SYSTEM_MONITOR_TEMP_FILES=("${created[@]}")
+            (( had_noclobber )) || set +o noclobber
+            return 0
+        fi
+        if ((${#created[@]} > 0)); then
+            rm -f -- "${created[@]}" 2>/dev/null || true
+        fi
+    done
+    (( had_noclobber )) || set +o noclobber
+    return 1
+}
+
+TEMP_ROOT="${TMPDIR:-/tmp}"
+if ! system_monitor_create_temp_files "$TEMP_ROOT"; then
+    # Match the previous mktemp fallback: if TMPDIR is unavailable, try the
+    # caller's runtime directory before returning the existing empty payload.
+    FALLBACK_TEMP_ROOT="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}"
+    if [[ "$FALLBACK_TEMP_ROOT" == "$TEMP_ROOT" ]] \
+        || ! system_monitor_create_temp_files "$FALLBACK_TEMP_ROOT"; then
         printf '{"top_apps":{"cpu":[],"mem":[]},"net_stat":{"down":"0 B","up":"0 B","speed_down":"0 B/s","speed_up":"0 B/s","sample_ready":false,"speed_ready":false},"volumes":[],"network":[]}\n'
         exit 0
-    }
+    fi
 fi
 # The collectors run in parallel. Keep their PIDs so a settings toggle or
-# shell shutdown can stop them before removing the shared temporary directory.
+# shell shutdown can stop them before removing the shared temporary files.
 declare -a collector_pids=()
 
 cleanup_system_monitor() {
@@ -41,7 +99,7 @@ cleanup_system_monitor() {
     # Do not wait indefinitely for a collector descendant that ignores TERM
     # (or is stuck in a helper which does not react to it). Give the complete
     # process groups a short grace period, then kill any remaining members
-    # before waiting for the collector leaders and removing the shared TMPD.
+    # before waiting for the collector leaders and removing their temporary files.
     # The leaders are not reaped until after escalation, so their PGIDs cannot
     # be recycled between the TERM and KILL passes.
     if ((${#collector_pids[@]} > 0)); then
@@ -53,7 +111,7 @@ cleanup_system_monitor() {
     for pid in "${collector_pids[@]}"; do
         wait "$pid" 2>/dev/null || true
     done
-    [[ -z "$TMPD" ]] || rm -rf -- "$TMPD"
+    ((${#SYSTEM_MONITOR_TEMP_FILES[@]} == 0)) || rm -f -- "${SYSTEM_MONITOR_TEMP_FILES[@]}"
     exit "$exit_status"
 }
 
@@ -72,6 +130,11 @@ WANT_TOP_APPS_CPU="${5:-1}"
 WANT_TOP_APPS_RAM="${6:-1}"
 WANT_TOP_APPS_SYSTEM_REMAINDER="${7:-1}"
 TOP_APPS_SYSTEM_REMAINDER_LABEL="${8:-Система/прочее}"
+NETWORK_PERSIST_TOTALS="${9:-0}"
+if [[ "$WANT_NET_STAT" == "1" ]]; then
+    network_stat_select_totals_file "$SESSION_TOTALS_NET" "$PERSISTENT_TOTALS_NET" "${STATE_NET}.totals-mode" "$NETWORK_PERSIST_TOTALS"
+    TOTALS_NET="$NETWORK_STAT_TOTALS_PATH"
+fi
 
 # Bash normally leaves asynchronous jobs in the caller's process group.
 # Enable monitor mode only around collector creation so each background
@@ -79,31 +142,31 @@ TOP_APPS_SYSTEM_REMAINDER_LABEL="${8:-Система/прочее}"
 set -m
 
 if [[ "$WANT_NET_STAT" == "1" ]]; then
-    get_network_stat "$STATE_NET" > "$TMPD/net" &
+    get_network_stat "$STATE_NET" "/proc/net/dev" "/proc/uptime" "/sys/class/net" "$TOTALS_NET" "/proc/sys/kernel/random/boot_id" "$NETWORK_PERSIST_TOTALS" >| "$SYSTEM_MONITOR_NET_FILE" &
     collector_pids+=("$!")
 else
-    printf '{"down":"0 B","up":"0 B","speed_down":"0 B/s","speed_up":"0 B/s","sample_ready":false,"speed_ready":false}' > "$TMPD/net"
+    printf '{"down":"0 B","up":"0 B","speed_down":"0 B/s","speed_up":"0 B/s","sample_ready":false,"speed_ready":false}' >| "$SYSTEM_MONITOR_NET_FILE"
 fi
 
 if [[ "$WANT_TOP_APPS" == "1" ]]; then
-    get_top_apps "$WANT_TOP_APPS_CPU" "$WANT_TOP_APPS_RAM" "$WANT_TOP_APPS_SYSTEM_REMAINDER" "$TOP_APPS_SYSTEM_REMAINDER_LABEL" > "$TMPD/top" &
+    get_top_apps "$WANT_TOP_APPS_CPU" "$WANT_TOP_APPS_RAM" "$WANT_TOP_APPS_SYSTEM_REMAINDER" "$TOP_APPS_SYSTEM_REMAINDER_LABEL" >| "$SYSTEM_MONITOR_TOP_FILE" &
     collector_pids+=("$!")
 else
-    printf '{"cpu":[],"mem":[]}' > "$TMPD/top"
+    printf '{"cpu":[],"mem":[]}' >| "$SYSTEM_MONITOR_TOP_FILE"
 fi
 
 if [[ "$WANT_VOLUMES" == "1" ]]; then
-    get_volumes > "$TMPD/vol" &
+    get_volumes >| "$SYSTEM_MONITOR_VOLUME_FILE" &
     collector_pids+=("$!")
 else
-    printf '[]' > "$TMPD/vol"
+    printf '[]' >| "$SYSTEM_MONITOR_VOLUME_FILE"
 fi
 
 if [[ "$WANT_NETWORK" == "1" ]]; then
-    get_network_connections "$CACHE_NET" "$CACHE_NET_TIME" > "$TMPD/netw" &
+    get_network_connections "$CACHE_NET" "$CACHE_NET_TIME" >| "$SYSTEM_MONITOR_NETWORK_FILE" &
     collector_pids+=("$!")
 else
-    printf '[]' > "$TMPD/netw"
+    printf '[]' >| "$SYSTEM_MONITOR_NETWORK_FILE"
 fi
 set +m
 wait || true
@@ -111,4 +174,4 @@ collector_pids=()
 
 # Parse and validate every collector independently in a single jq process.
 # Invalid/missing sections fall back locally; healthy sections are preserved.
-system_monitor_assemble_payload "$TMPD/top" "$TMPD/net" "$TMPD/vol" "$TMPD/netw"
+system_monitor_assemble_payload "$SYSTEM_MONITOR_TOP_FILE" "$SYSTEM_MONITOR_NET_FILE" "$SYSTEM_MONITOR_VOLUME_FILE" "$SYSTEM_MONITOR_NETWORK_FILE"

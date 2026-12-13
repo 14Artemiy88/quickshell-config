@@ -42,15 +42,15 @@ assert_json() {
 printf '10.00 10.00\n' > "$UPTIME"
 write_dev 900000 800000 1500 2500
 actual="$(get_network_stat "$STATE" "$DEV" "$UPTIME" "$SYSFS")"
-assert_json "$actual" '.down == "1.46 KB" and .up == "2.44 KB" and .speed_down == "0 B/s" and .speed_up == "0 B/s"' 'first sample should establish a zero-rate baseline'
-[[ "$(cat "$STATE")" == '2500 1500 1000 device:4:eth0;' ]] || fail "unexpected initial counters/timestamp/interface signature: $(cat "$STATE")"
+assert_json "$actual" '.down == "1.50 KB" and .up == "2.50 KB" and .speed_down == "0 B/s" and .speed_up == "0 B/s"' 'first sample should establish a zero-rate baseline'
+[[ "$(cat "$STATE")" == '2500 1500 1000 device:4:eth0@2;' ]] || fail "unexpected initial counters/timestamp/interface signature: $(cat "$STATE")"
 
 # The second invocation reports a rate normalized by elapsed seconds, not raw
-# bytes per poll. 2000 bytes over 2 seconds becomes 1000 B/s.
+# bytes per poll. 2000 bytes over 2 seconds becomes 1.00 KB/s.
 printf '12.00 12.00\n' > "$UPTIME"
 write_dev 900100 800100 3500 4500 10100000 10200000
 actual="$(get_network_stat "$STATE" "$DEV" "$UPTIME" "$SYSFS")"
-assert_json "$actual" '.down == "3.41 KB" and .up == "4.39 KB" and .speed_down == "1000 B/s" and .speed_up == "1000 B/s"' 'second sample should report bytes per second'
+assert_json "$actual" '.down == "3.50 KB" and .up == "4.50 KB" and .speed_down == "1.00 KB/s" and .speed_up == "1.00 KB/s"' 'second sample should report bytes per second'
 
 # Different poll intervals must use elapsed time, not raw bytes per sample.
 # Rate arithmetic is built into Bash now; a valid poll should start only the
@@ -68,7 +68,7 @@ chmod +x "$TMP/awk-bin/awk"
 printf '12.50 12.50\n' > "$UPTIME"
 write_dev 900150 800150 4000 5000
 actual="$(PATH="$TMP/awk-bin:$PATH" get_network_stat "$STATE" "$DEV" "$UPTIME" "$SYSFS")"
-assert_json "$actual" '.speed_down == "1000 B/s" and .speed_up == "1000 B/s"' 'same 500 bytes over half a second should preserve the rate'
+assert_json "$actual" '.speed_down == "1.00 KB/s" and .speed_up == "1.00 KB/s"' 'same 500 bytes over half a second should preserve the rate'
 [[ ! -s "$AWK_LOG" ]] || fail "a valid rate poll should not launch AWK, got $(wc -l < "$AWK_LOG") calls"
 
 # Interface/counter reset should not create negative or huge speed values.
@@ -125,7 +125,7 @@ assert_json "$actual" '.speed_down == "0 B/s" and .speed_up == "0 B/s"' 'two int
 printf '41.00 41.00\n' > "$UPTIME"
 write_order_dev eth-first 1500 2500 2500 3500
 actual="$(get_network_stat "$ORDER_STATE" "$ORDER_DEV" "$UPTIME" "$SYSFS")"
-assert_json "$actual" '.speed_down == "1000 B/s" and .speed_up == "1000 B/s"' 'interface line reorder must preserve the rate baseline'
+assert_json "$actual" '.speed_down == "1.00 KB/s" and .speed_up == "1.00 KB/s"' 'interface line reorder must preserve the rate baseline'
 
 # Unavailable source should return valid JSON and not overwrite the last state.
 cp "$STATE" "$TMP/state-before-missing"
@@ -151,16 +151,52 @@ printf '30.00 30.00\n' > "$UPTIME"
 write_switch_dev eth0 1000 2000
 actual="$(get_network_stat "$SWITCH_STATE" "$SWITCH_DEV" "$UPTIME" "$SYSFS")"
 assert_json "$actual" '.speed_down == "0 B/s" and .speed_up == "0 B/s"' 'initial NIC should establish a zero-rate baseline'
-[[ "$(cat "$SWITCH_STATE")" == '2000 1000 3000 device:4:eth0;' ]] || fail "unexpected Ethernet interface signature: $(cat "$SWITCH_STATE")"
+[[ "$(cat "$SWITCH_STATE")" == '2000 1000 3000 device:4:eth0@2;' ]] || fail "unexpected Ethernet interface signature: $(cat "$SWITCH_STATE")"
 printf '32.00 32.00\n' > "$UPTIME"
 write_switch_dev wlan0 900000000 800000000
 actual="$(get_network_stat "$SWITCH_STATE" "$SWITCH_DEV" "$UPTIME" "$SYSFS")"
 assert_json "$actual" '.speed_down == "0 B/s" and .speed_up == "0 B/s"' 'changing active NIC should reset speed baseline instead of reporting a false spike'
-[[ "$(cat "$SWITCH_STATE")" == '800000000 900000000 3200 device:5:wlan0;' ]] || fail "Wi-Fi interface did not become the new baseline: $(cat "$SWITCH_STATE")"
+[[ "$(cat "$SWITCH_STATE")" == '800000000 900000000 3200 device:5:wlan0@3;' ]] || fail "Wi-Fi interface did not become the new baseline: $(cat "$SWITCH_STATE")"
 printf '33.00 33.00\n' > "$UPTIME"
 write_switch_dev wlan0 900001000 800001000
 actual="$(get_network_stat "$SWITCH_STATE" "$SWITCH_DEV" "$UPTIME" "$SYSFS")"
-assert_json "$actual" '.speed_down == "1000 B/s" and .speed_up == "1000 B/s"' 'rate should resume normally after the new NIC baseline is established'
+assert_json "$actual" '.speed_down == "1.00 KB/s" and .speed_up == "1.00 KB/s"' 'rate should resume normally after the new NIC baseline is established'
+
+# Reusing the same interface name for a different device identity must not
+# subtract its counters from the removed device's rate baseline. A different
+# ifindex is a distinct interface even when the kernel name is reused.
+REPLACED_STATE="$TMP/state-replaced-device"
+REPLACED_DEV="$TMP/net-dev-replaced-device"
+printf '50.00 50.00\n' > "$UPTIME"
+printf '2\n' > "$SYSFS/eth0/ifindex"
+printf '2\n' > "$SYSFS/eth0/iflink"
+cat > "$REPLACED_DEV" <<'EOF_REPLACED_OLD'
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+ eth0: 1000 1 0 0 0 0 0 0 2000 1 0 0 0 0 0 0
+EOF_REPLACED_OLD
+actual="$(get_network_stat "$REPLACED_STATE" "$REPLACED_DEV" "$UPTIME" "$SYSFS")"
+assert_json "$actual" '.speed_down == "0 B/s" and .speed_up == "0 B/s"' 'initial device identity should establish baseline'
+printf '52.00 52.00\n' > "$UPTIME"
+printf '22\n' > "$SYSFS/eth0/ifindex"
+printf '22\n' > "$SYSFS/eth0/iflink"
+cat > "$REPLACED_DEV" <<'EOF_REPLACED_NEW'
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+ eth0: 9000000 1 0 0 0 0 0 0 8000000 1 0 0 0 0 0 0
+EOF_REPLACED_NEW
+actual="$(get_network_stat "$REPLACED_STATE" "$REPLACED_DEV" "$UPTIME" "$SYSFS")"
+assert_json "$actual" '.speed_down == "0 B/s" and .speed_up == "0 B/s"' 'same interface name with a new ifindex must reset speed baseline'
+[[ "$(cat "$REPLACED_STATE")" == '8000000 9000000 5200 device:4:eth0@22;' ]] \
+    || fail "reused interface name did not publish the new device identity: $(cat "$REPLACED_STATE")"
+printf '53.00 53.00\n' > "$UPTIME"
+cat > "$REPLACED_DEV" <<'EOF_REPLACED_NEXT'
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+ eth0: 9001000 1 0 0 0 0 0 0 8001000 1 0 0 0 0 0 0
+EOF_REPLACED_NEXT
+actual="$(get_network_stat "$REPLACED_STATE" "$REPLACED_DEV" "$UPTIME" "$SYSFS")"
+assert_json "$actual" '.speed_down == "1.00 KB/s" and .speed_up == "1.00 KB/s"' 'speed should resume from the new device baseline'
 
 # Virtual-interface counters must not duplicate traffic when a device-backed
 # physical interface is available. The increasing tun0/veth0 counters above
@@ -172,6 +208,6 @@ mkdir -p "$EMPTY_SYSFS/eth0" "$EMPTY_SYSFS/tun0"
 printf '1.00 1.00\n' > "$UPTIME"
 write_dev 0 0 1000 2000 3000 4000
 fallback_actual="$(get_network_stat "$TMP/fallback-state" "$DEV" "$UPTIME" "$EMPTY_SYSFS")"
-assert_json "$fallback_actual" '.down == "7.63 MB" and .up == "8.58 MB"' 'no-device sysfs fallback should retain non-loopback totals'
+assert_json "$fallback_actual" '.down == "8.00 MB" and .up == "9.00 MB"' 'no-device sysfs fallback should retain non-loopback totals'
 
 echo 'System monitor network stat baseline: OK'

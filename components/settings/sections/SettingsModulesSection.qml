@@ -229,14 +229,44 @@ Item {
                 onResetRequested: modulesSection.settings.resetModules()
             }
 
+            Row {
+                visible: host && host.currentPageSubTabs.length > 0
+                width: parent.width
+                height: 34
+                spacing: 5
+
+                Repeater {
+                    model: host ? host.currentPageSubTabs : []
+
+                    delegate: SettingsSubTab {
+                        width: host && host.currentPageSubTabs.length > 0
+                            ? (parent.width - (host.currentPageSubTabs.length - 1) * 5) / host.currentPageSubTabs.length
+                            : parent.width
+                        selected: host && host.currentPageSubTabIndex === index
+                        persistentSelectionHighlight: true
+                        modified: host && host.settingsSubTabHasChanges("modules", index)
+                        settingsSearchMatched: host && host.settingsSearchSubTabHasMatches("modules", index)
+                        settingsSearchMatchHint: host ? host.settingsSearchSubTabMatchHint("modules", index) : ""
+                        settingsSearchMatchCount: host ? host.settingsSearchSubTabMatchCount("modules", index) : 0
+                        text: modelData
+                        onClicked: {
+                            if (!host) return
+                            host.currentPageSubTabIndex = index
+                            modulesSection.resetScroll()
+                        }
+                    }
+                }
+            }
+
     SettingsGroup {
-        visible: host && host.currentPageId === "modules"
+        visible: host && host.currentPageId === "modules" && host.currentPageSubTabIndex === 0
         width: parent.width
         // The Modules page is a compact control table, not a framed settings card.
         // Keep the same content inset while removing the outer outline.
         showFrame: false
         padding: 8
         contentSpacing: 6
+        settingsSearchSubTabIndex: 0
 
                     
                     Row {
@@ -577,15 +607,50 @@ Item {
     }
 
     SettingsGroup {
-        visible: host && host.currentPageId === "modules"
+        id: bottomModuleOrderGroup
+        visible: host && host.currentPageId === "modules" && host.currentPageSubTabIndex === 1
+        width: parent.width
+        showFrame: true
+        heading: "Порядок наложения Bottom-модулей"
+        padding: 8
+        contentSpacing: 6
+        settingsSearchSubTabIndex: 1
+        changeKeys: ({ keys: ["moduleBottomOrder"] })
+
+        SettingsDescription {
+            width: parent.width
+            text: "Порядок сверху вниз: первый модуль отображается поверх остальных. Перетащи модуль выше, чтобы поднять его над соседними. Все эти модули остаются ниже окон приложений. Mopidy, окно настроек, Dashboard, Launcher и уведомления используют отдельные поверхности и здесь не участвуют."
+        }
+
+        SettingsSortOrder {
+            width: parent.width
+            dropIndicatorHost: bottomModuleOrderGroup
+            items: settings.defaultModuleBottomOrder.map(function(moduleId) {
+                return { id: moduleId, label: settings.moduleLabels[moduleId] || moduleId }
+            })
+            orderIds: settings.moduleBottomOrder
+            settingsSearchId: "bottom-module-z-order"
+            settingsSearchSubTabIndex: 1
+            settingsSearchLabel: "Порядок наложения Bottom-модулей"
+            settingsSearchKeywords: "слои z порядок наложения поверх под низом модуль виджет перетаскивание bottom bottom layer"
+            onReordered: function(nextOrderIds) {
+                settings.moduleBottomOrder = nextOrderIds.slice(0)
+                settings.save()
+            }
+        }
+    }
+
+    SettingsGroup {
+        visible: host && host.currentPageId === "modules" && host.currentPageSubTabIndex === 0
         width: parent.width
         showFrame: false
         padding: 8
         contentSpacing: 6
+        settingsSearchSubTabIndex: 0
 
                     Row {
                         width: parent.width
-                        height: 46
+                        height: Math.max(46, layoutEditHelp.implicitHeight)
                         spacing: 10
 
                         SettingsButton {
@@ -609,8 +674,8 @@ Item {
                             onClicked: host.layoutEditRequested()
                         }
                         SettingsDescription {
+                            id: layoutEditHelp
                             width: parent.width - 280
-                            height: 46
                             text: "Скрывает окно настроек и позволяет перетаскивать видимые модули, включая Dashboard, мышью.\nEsc — завершить редактирование и вернуться сюда."
                             color: Config.textMuted
                             font.family: Config.settingsFontFamily

@@ -11,7 +11,14 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf -- "$TMP_DIR"' EXIT
 REAL_JQ="$(command -v jq)"
-mkdir -p "$TMP_DIR/bin"
+mkdir -p "$TMP_DIR/bin" "$TMP_DIR/home" "$TMP_DIR/config" "$TMP_DIR/data" "$TMP_DIR/state" "$TMP_DIR/cache" "$TMP_DIR/runtime"
+export HOME="$TMP_DIR/home" XDG_CONFIG_HOME="$TMP_DIR/config" XDG_DATA_HOME="$TMP_DIR/data"
+export XDG_STATE_HOME="$TMP_DIR/state" XDG_CACHE_HOME="$TMP_DIR/cache" XDG_RUNTIME_DIR="$TMP_DIR/runtime"
+export QS_PROJECT_DIR="$ROOT" QS_CONFIG_DIR="$TMP_DIR/config" QS_DATA_DIR="$TMP_DIR/data"
+export QS_STATE_DIR="$TMP_DIR/state" QS_CACHE_DIR="$TMP_DIR/cache"
+# Isolate JSON serialization from one-time legacy settings migration.
+: > "$TMP_DIR/config/.migration-settings-v1"
+: > "$TMP_DIR/data/.migration-calendar-notes-v1"
 export REAL_JQ JQ_CALL_LOG="$TMP_DIR/jq-calls"
 export PATH="$TMP_DIR/bin:$PATH"
 

@@ -179,6 +179,28 @@ function apply(owner, Config, o) {
         }
         if (o.settingsFont !== undefined) Config.settingsFont = String(o.settingsFont)
         if (o.settingsShowDescriptions !== undefined) Config.settingsShowDescriptions = o.settingsShowDescriptions !== false
+        if (o.settingsDescriptionIcon !== undefined) {
+            var settingsDescriptionIcon = String(o.settingsDescriptionIcon).replace(/[\r\n\t]/g, " ").slice(0, 32)
+            Config.settingsDescriptionIcon = settingsDescriptionIcon.trim() || ""
+        }
+        if (o.settingsDescriptionIconSize !== undefined) {
+            var settingsDescriptionIconSize = Number(o.settingsDescriptionIconSize)
+            if (isFinite(settingsDescriptionIconSize))
+                Config.settingsDescriptionIconSize = Math.max(6, Math.min(16, Math.round(settingsDescriptionIconSize)))
+        }
+        if (o.settingsDescriptionIconColor !== undefined) {
+            var settingsDescriptionIconColor = String(o.settingsDescriptionIconColor || "").trim()
+            Config.settingsDescriptionIconColor = settingsDescriptionIconColor === ""
+                || /^#[0-9a-fA-F]{6}$/.test(settingsDescriptionIconColor)
+                || /^#[0-9a-fA-F]{8}$/.test(settingsDescriptionIconColor)
+                ? settingsDescriptionIconColor : ""
+        }
+        ;["settingsDescriptionIconX", "settingsDescriptionIconY"].forEach(function(key) {
+            if (o[key] !== undefined) {
+                var offset = Number(o[key])
+                if (isFinite(offset)) Config[key] = Math.max(-20, Math.min(20, Math.round(offset)))
+            }
+        })
         var activeTabStyles = ["border_text", "border", "background", "text", "underline"]
         if (o.settingsSidebarActiveTabStyle !== undefined) {
             var sidebarActiveTabStyle = String(o.settingsSidebarActiveTabStyle || "border_text")

@@ -7,6 +7,7 @@ trap 'rm -rf -- "$TMP"' EXIT
 REAL_JQ="$(command -v jq)"
 export REAL_JQ HOME="$TMP/home" XDG_STATE_HOME="$TMP/state-home" QS_STATE_DIR="$TMP/state"
 export MOPIDY_RPC_URL='http://mock.invalid/rpc' PULSE_STATE="$TMP/pulse-state" PACTL_LOG="$TMP/pactl.log" CURL_LOG="$TMP/curl.log" MOCK_MIXER_VOLUME=73
+export MOPIDY_PROC_ROOT="$TMP/proc" PS_LOG="$TMP/ps.log"
 mkdir -p "$TMP/bin" "$HOME" "$QS_STATE_DIR"
 export PATH="$TMP/bin:$PATH"
 printf 'no\n' > "$PULSE_STATE"
@@ -32,14 +33,16 @@ if [[ "${1:-}" == "list" && "${2:-}" == "sink-inputs" ]]; then
         application.process.id = "4242"
         media.role = "music"
 EOF_PACTL
-  elif [[ "${MOCK_GENERIC_STREAM:-0}" == 1 ]]; then
+  elif [[ "${MOCK_GENERIC_STREAM:-0}" == 1 || "${MOCK_UNREADABLE_PROC_STREAM:-0}" == 1 ]]; then
     # Real GStreamer/Python streams can omit application.name and binary.
     # Keep the PID while earlier properties are empty to test exact columns.
+    stream_pid=4242
+    [[ "${MOCK_UNREADABLE_PROC_STREAM:-0}" == 1 ]] && stream_pid=7777
     cat <<EOF_PACTL
 Sink Input #42
     Mute: $state
     Properties:
-        application.process.id = "4242"
+        application.process.id = "$stream_pid"
         media.name = "GStreamer audio stream"
         media.role = "music"
 EOF_PACTL
@@ -96,12 +99,16 @@ STUB
 cat > "$TMP/bin/ps" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ "${1:-}" == "-p" && "${2:-}" == "4242" ]]; then
+printf '%s\n' "$*" >> "$PS_LOG"
+if [[ "${1:-}" == "-p" && "${2:-}" == "7777" ]]; then
   printf '%s\n' '/nix/store/mock-mopidy/bin/python -m mopidy'
   exit 0
 fi
-exec /usr/bin/ps "$@"
+exit 99
 STUB
+mkdir -p "$MOPIDY_PROC_ROOT/4242" "$MOPIDY_PROC_ROOT/9999"
+printf '%s\0' '/nix/store/mock-mopidy/bin/python' '-m' 'mopidy' > "$MOPIDY_PROC_ROOT/4242/cmdline"
+printf '%s\0' '/usr/bin/firefox' > "$MOPIDY_PROC_ROOT/9999/cmdline"
 chmod +x "$TMP/bin/pactl" "$TMP/bin/curl" "$TMP/bin/ps"
 
 # Mute must be routed through pactl immediately and must not wait for the
@@ -164,7 +171,19 @@ out="$(bash "$ROOT/scripts/mopidy/mixer.sh" mute true 73)"
 grep -Fqx 'set-sink-input-mute 42 1' "$PACTL_LOG" || fail 'generic GStreamer stream was not matched through its Mopidy PID'
 [[ ! -s "$CURL_LOG" ]] || fail 'generic GStreamer stream fell back to the delayed Mopidy RPC'
 [[ "$(cat "$PULSE_STATE")" == yes ]] || fail 'generic stream mute did not change state'
+ps_calls="$(cat "$PS_LOG" 2>/dev/null || true)"
+[[ ! -s "$PS_LOG" ]] || fail "readable /proc/PID/cmdline path unnecessarily launched ps: $ps_calls"
 unset MOCK_GENERIC_STREAM
+printf 'no\n' > "$PULSE_STATE"
+
+# Keep the compatibility fallback for environments where the owning process
+# command line is not readable through procfs.
+: > "$PS_LOG"
+MOCK_UNREADABLE_PROC_STREAM=1; export MOCK_UNREADABLE_PROC_STREAM
+fallback_diagnostic="$(bash "$ROOT/scripts/mopidy/mixer.sh" diagnose-pulse)"
+grep -Fqx 'mopidy_matches=42' <<< "$fallback_diagnostic" || fail "unreadable procfs fallback did not identify Mopidy: $fallback_diagnostic"
+grep -Fqx -- '-p 7777 -o args=' "$PS_LOG" || fail 'ps compatibility fallback was not used for unreadable procfs'
+unset MOCK_UNREADABLE_PROC_STREAM
 printf 'no\n' > "$PULSE_STATE"
 
 # If Mopidy does not expose a Pulse sink-input, preserve the old volume-based

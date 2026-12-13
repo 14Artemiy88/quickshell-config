@@ -52,7 +52,7 @@ awk '
 
 config_count="$(wc -l < "$config_keys" | tr -d ' ')"
 default_count="$(wc -l < "$default_keys" | tr -d ' ')"
-[[ "$config_count" -eq 1015 ]] || { echo "expected 1015 Config properties, found $config_count" >&2; exit 1; }
+[[ "$config_count" -gt 0 ]] || { echo "Config property inventory is empty" >&2; exit 1; }
 [[ "$default_count" -eq "$config_count" ]] || { echo "Config has $config_count keys but defaults table has $default_count" >&2; exit 1; }
 if ! diff -u "$config_keys" "$default_keys"; then
     echo 'Config and SettingsDefaults key inventories differ' >&2

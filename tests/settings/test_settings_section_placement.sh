@@ -32,7 +32,7 @@ grep -Fq 'visible: host.currentPageId === "calendar" && host.currentPageSubTabIn
 grep -Fq 'visible: host.currentPageId === "calendar" && host.currentPageSubTabIndex === 3' "$ROOT/components/settings/sections/SettingsCalendarSection.qml"
 
 # Subtabs must match the controls that are actually grouped under them.
-grep -Fq '{ id: "timers", saveScope: "timer", subTabs: ["Основные", "Окно окончания", "Иконки", "Разметка", "Анимации", "Опции таймера"] }' "$REGISTRY"
+grep -Fq '{ id: "timers", saveScope: "timer", subTabs: ["Основные", "Окно окончания", "Иконки", "Разметка", "Анимации", "Опции таймера", "Расписание"] }' "$REGISTRY"
 grep -Fq '{ id: "volume", saveScope: "volume", subTabs: ["Иконки", "Общие", "Полосы", "Потоки", "Адаптивность", "Анимация"] }' "$REGISTRY"
 
 # Timer layout rows use host state; timer options popup animation controls live in dedicated subtab 5.
@@ -42,6 +42,8 @@ grep -Fq 'visible: root.host.currentPageId === "timers" && root.host.currentPage
 grep -Fq 'targetProperty: "timerButtonFadeDuration"' "$TIMERS"
 grep -Fq 'visible: root.host.currentPageId === "timers" && root.host.currentPageSubTabIndex === 5' "$TIMERS"
 grep -Fq 'targetProperty: "animationTimerOptionsDuration"' "$TIMERS"
+grep -Fq 'visible: root.host && root.host.currentPageId === "timers" && root.host.currentPageSubTabIndex === 6' "$TIMERS"
+grep -Fq 'SettingsTimerScheduleSection {' "$TIMERS"
 ! grep -Fq 'visible: root.host.currentPageId === "timers" && root.host.currentPageSubTabIndex === 0' "$TIMERS"
 ! grep -Fq 'text: "Окно окончания таймера"' "$TIMERS"
 ! grep -Fq 'text: "Иконки таймера"' "$TIMERS"

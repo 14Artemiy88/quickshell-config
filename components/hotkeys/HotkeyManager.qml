@@ -1041,12 +1041,6 @@ Item {
         onActivated: root.activate("dashboard.openNotificationHistory")
     }
     Shortcut {
-        sequence: root.sequenceFor("dashboard.backOrClose")
-        context: Qt.ApplicationShortcut
-        enabled: root.sequenceFor("dashboard.backOrClose").length > 0 && root.inDashboardContext()
-        onActivated: root.activate("dashboard.backOrClose")
-    }
-    Shortcut {
         sequence: root.sequenceFor("dashboard.toggleCardEditMode")
         context: Qt.ApplicationShortcut
         enabled: root.sequenceFor("dashboard.toggleCardEditMode").length > 0

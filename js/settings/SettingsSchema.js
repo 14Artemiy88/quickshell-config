@@ -343,6 +343,47 @@ function normalizeProfile(profile, isSparse) {
     normalizeProfileBorderToggle(p, "inputBordersEnabled", !!isSparse)
     normalizeProfileBorderToggle(p, "popupBordersEnabled", !!isSparse)
     normalizeProfileBorderToggle(p, "cardBordersEnabled", !!isSparse)
+    if (p.networkPersistTotalsAcrossReboots !== undefined) {
+        if (typeof p.networkPersistTotalsAcrossReboots !== "boolean") {
+            if (isSparse) delete p.networkPersistTotalsAcrossReboots
+            else p.networkPersistTotalsAcrossReboots = false
+        }
+    } else if (!isSparse) {
+        p.networkPersistTotalsAcrossReboots = false
+    }
+    if (p.settingsDescriptionIcon !== undefined) {
+        var descriptionIcon = String(p.settingsDescriptionIcon).replace(/[\r\n\t]/g, " ").slice(0, 32).trim()
+        if (descriptionIcon.length > 0) p.settingsDescriptionIcon = descriptionIcon
+        else if (isSparse) delete p.settingsDescriptionIcon
+        else p.settingsDescriptionIcon = ""
+    } else if (!isSparse) {
+        p.settingsDescriptionIcon = ""
+    }
+    if (p.settingsDescriptionIconSize !== undefined) {
+        var descriptionIconSize = Number(p.settingsDescriptionIconSize)
+        if (isFinite(descriptionIconSize)) p.settingsDescriptionIconSize = Math.max(6, Math.min(16, Math.round(descriptionIconSize)))
+        else if (isSparse) delete p.settingsDescriptionIconSize
+        else p.settingsDescriptionIconSize = 10
+    } else if (!isSparse) {
+        p.settingsDescriptionIconSize = 10
+    }
+    if (p.settingsDescriptionIconColor !== undefined) {
+        var descriptionIconColor = String(p.settingsDescriptionIconColor || "").trim()
+        p.settingsDescriptionIconColor = descriptionIconColor === "" || /^#[0-9a-fA-F]{6}$/.test(descriptionIconColor)
+            || /^#[0-9a-fA-F]{8}$/.test(descriptionIconColor) ? descriptionIconColor : ""
+    } else if (!isSparse) {
+        p.settingsDescriptionIconColor = ""
+    }
+    ["settingsDescriptionIconX", "settingsDescriptionIconY"].forEach(function(key) {
+        if (p[key] !== undefined) {
+            var offset = Number(p[key])
+            if (isFinite(offset)) p[key] = Math.max(-20, Math.min(20, Math.round(offset)))
+            else if (isSparse) delete p[key]
+            else p[key] = 0
+        } else if (!isSparse) {
+            p[key] = 0
+        }
+    })
     var activeTabStyles = ["border_text", "border", "background", "text", "underline"]
     var legacyActiveTabStyle = p.settingsActiveTabStyle === undefined ? "" : String(p.settingsActiveTabStyle)
     if (p.settingsSidebarActiveTabStyle === undefined && legacyActiveTabStyle !== "") {

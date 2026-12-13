@@ -61,7 +61,8 @@ grep -q $'^timeout-stale\tconnections_cache_miss\texec_timeout\t1$' "$PROFILE" |
 grep -q $'^timeout-stale\tconnections_cache_miss\texec_nmcli\t1$' "$PROFILE" || fail 'nmcli launch was not profiled'
 grep -q $'^timeout-stale\tconnections_cache_miss\tconnections_nmcli_timeout\t1$' "$PROFILE" || fail 'nmcli timeout event was not profiled'
 grep -q $'^timeout-stale\tconnections_cache_miss\tconnections_stale_fallback\t1$' "$PROFILE" || fail 'stale-cache fallback was not profiled'
-refreshed_at="$(<"$CACHE_TIME")"
+_network_connections_read_cache "$CACHE" "$CACHE_TIME" || fail 'timeout fallback did not publish a readable cache'
+refreshed_at="$NETWORK_CONNECTIONS_CACHED_AT"
 [[ "$refreshed_at" =~ ^[0-9]+$ ]] && (( refreshed_at >= now - 1 )) || fail 'timeout fallback did not establish a short retry cooldown'
 # The preserved payload and its refreshed cooldown must produce a fast hit,
 # with no second NetworkManager request.
@@ -76,7 +77,8 @@ EMPTY_TIME="$TMP/empty-cache-time"
 : > "$PROCESS_LOG"
 result="$(timeout 3s bash -c 'source "$1"; get_network_connections "$2" "$3"' _ "$CONNECTIONS_SCRIPT" "$EMPTY_CACHE" "$EMPTY_TIME")" || fail 'first-run timeout exceeded the outer guard'
 [[ "$result" == '[]' ]] || fail "first-run timeout should return []: $result"
-[[ -s "$EMPTY_TIME" ]] || fail 'first-run timeout did not write retry cooldown'
+_network_connections_read_cache "$EMPTY_CACHE" "$EMPTY_TIME" || fail 'first-run timeout did not write a readable retry cooldown'
+[[ "$NETWORK_CONNECTIONS_CACHED_AT" =~ ^[0-9]+$ ]] || fail 'first-run timeout cache timestamp is invalid'
 
 # A failed (non-timeout) nmcli refresh also preserves valid stale data.
 FAIL_CACHE="$TMP/fail-cache.json"
@@ -118,7 +120,7 @@ expected='[{"name":"Office WiFi","type":"󰖩","kind":"wifi","status":"on","devi
 STAT_SOURCE="$ROOT/scripts/system_monitor.d/network_stat.sh"
 MONITOR_QML="$ROOT/services/SystemMonitor.qml"
 grep -Fq 'flock -x 9' "$STAT_SOURCE" || fail 'Network Stat lock missing'
-grep -Fq 'exec 9>>"${state_file}.lock"' "$STAT_SOURCE" || fail 'Network Stat lock file missing'
+grep -Fq 'exec 9>>"${total_state_file}.lock"' "$STAT_SOURCE" || fail 'Network Stat lock file missing'
 grep -Fq 'onTriggered: root.startProcess()' "$MONITOR_QML" || fail 'SystemMonitor timer bypasses the single-flight process starter'
 grep -Fq '!root.enabled || proc.running || root.stopPending' "$MONITOR_QML" || fail 'SystemMonitor starter can overlap or restart before prior stdout closes'
 grep -Fq 'root.startProcess()' "$MONITOR_QML" || fail 'SystemMonitor setting sync does not use the single-flight process starter'

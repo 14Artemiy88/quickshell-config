@@ -11,18 +11,21 @@ export XDG_RUNTIME_DIR="$RUNTIME" TMPDIR="$TMP/tmp"
 REAL_FLOCK="$(command -v flock)"
 export REAL_FLOCK
 export FLOCK_PID_LOG="$TMP/flock.pid"
-export PS_STARTED="$TMP/ps.started"
+export AWK_STARTED="$TMP/awk.started"
+REAL_AWK="$(command -v awk)"
+export REAL_AWK
 cat > "$BIN/flock" <<'MOCK_FLOCK'
 #!/usr/bin/env bash
 printf '%s\n' "$BASHPID" > "$FLOCK_PID_LOG"
 exec "$REAL_FLOCK" "$@"
 MOCK_FLOCK
-cat > "$BIN/ps" <<'MOCK_PS'
+cat > "$BIN/awk" <<'MOCK_AWK'
 #!/usr/bin/env bash
-printf '%s\n' "$BASHPID" > "$PS_STARTED"
+printf '%s\n' "$BASHPID" > "$AWK_STARTED"
 sleep 30
-MOCK_PS
-chmod +x "$BIN/flock" "$BIN/ps"
+exec "$REAL_AWK" "$@"
+MOCK_AWK
+chmod +x "$BIN/flock" "$BIN/awk"
 export PATH="$BIN:$PATH"
 
 state_file="$RUNTIME/quickshell-top-apps-cpu-$(id -u).tsv"
@@ -57,14 +60,16 @@ wait_for_file() {
     fail "timed out waiting for $label"
 }
 
-assert_workspace_clean() {
+assert_snapshot_temps_clean() {
     for ((attempt = 0; attempt < 100; attempt++)); do
-        if ! find "$RUNTIME" -mindepth 1 -maxdepth 1 -type d -name 'top-apps-snapshot.*' -print -quit | grep -q .; then
+        if ! find "$RUNTIME" -mindepth 1 -maxdepth 1 -type f \
+            \( -name 'top-apps-snapshot.*.previous' -o -name 'top-apps-snapshot.*.state' \) \
+            -print -quit | grep -q .; then
             return 0
         fi
         sleep 0.02
     done
-    fail 'cancelled Top Apps poll left its private temporary workspace behind'
+    fail 'cancelled Top Apps poll left a temporary snapshot file behind'
 }
 
 start_shutdown_watchdog() {
@@ -89,7 +94,7 @@ stop_monitor() {
     kill -TERM "$watchdog_pid" 2>/dev/null || true
     wait "$watchdog_pid" 2>/dev/null || true
     watchdog_pid=''
-    assert_workspace_clean
+    assert_snapshot_temps_clean
 }
 
 wait_for_file "$holder_ready" 'the external Top Apps lock holder'
@@ -100,13 +105,13 @@ wait_for_file "$holder_ready" 'the external Top Apps lock holder'
 "$ROOT/scripts/system_monitor" 1 0 0 0 0 1 0 > "$TMP/lock-output" 2> "$TMP/lock-error" &
 monitor_pid=$!
 wait_for_file "$FLOCK_PID_LOG" 'the Top Apps flock waiter'
-workspace=''
-for ((attempt = 0; attempt < 200; attempt++)); do
-    workspace="$(find "$RUNTIME" -mindepth 1 -maxdepth 1 -type d -name 'top-apps-snapshot.*' -print -quit)"
-    [[ -n "$workspace" ]] && break
-    sleep 0.01
-done
-[[ -n "$workspace" ]] || fail 'timed out waiting for the lock-wait snapshot workspace'
+# The per-poll path prefix is only a shell variable while waiting for flock;
+# no temporary file should be allocated before the single-writer lock is held.
+if find "$RUNTIME" -mindepth 1 -maxdepth 1 -type f \
+    \( -name 'top-apps-snapshot.*.previous' -o -name 'top-apps-snapshot.*.state' \) \
+    -print -quit | grep -q .; then
+    fail 'Top Apps allocated snapshot files before acquiring the state lock'
+fi
 flock_waiter_pid="$(<"$FLOCK_PID_LOG")"
 [[ "$flock_waiter_pid" =~ ^[0-9]+$ ]] || fail 'Top Apps flock PID was invalid'
 start_shutdown_watchdog "$monitor_pid"
@@ -124,15 +129,15 @@ fi
 kill -TERM "$holder_pid" 2>/dev/null || true
 wait "$holder_pid" 2>/dev/null || true
 holder_pid=''
-rm -f "$FLOCK_PID_LOG" "$PS_STARTED"
+rm -f "$FLOCK_PID_LOG" "$AWK_STARTED"
 "$ROOT/scripts/system_monitor" 1 0 0 0 1 0 0 > "$TMP/active-output" 2> "$TMP/active-error" &
 monitor_pid=$!
-wait_for_file "$PS_STARTED" 'the active Top Apps process-table scan'
-workspace="$(find "$RUNTIME" -mindepth 1 -maxdepth 1 -type d -name 'top-apps-snapshot.*' -print -quit)"
-[[ -n "$workspace" ]] || fail 'active Top Apps poll did not create a private workspace'
-for expected in top-apps-previous top-apps-current top-apps-state; do
-    [[ -e "$workspace/$expected" ]] || fail "active snapshot did not create $expected before ps"
-done
+wait_for_file "$AWK_STARTED" 'the active Top Apps procfs scan'
+state_temp="$(find "$RUNTIME" -mindepth 1 -maxdepth 1 -type f -name 'top-apps-snapshot.*.state' -print -quit)"
+previous_temp="$(find "$RUNTIME" -mindepth 1 -maxdepth 1 -type f -name 'top-apps-snapshot.*.previous' -print -quit)"
+[[ -n "$state_temp" && -n "$previous_temp" ]] || fail 'active Top Apps poll did not create both private snapshot files'
+[[ "$(stat -c '%a' "$state_temp")" == 600 ]] || fail 'snapshot state temp file is not mode 0600'
+[[ "$(stat -c '%a' "$previous_temp")" == 600 ]] || fail 'snapshot previous temp file is not mode 0600'
 start_shutdown_watchdog "$monitor_pid"
 stop_monitor "$monitor_pid"
 

@@ -25,10 +25,11 @@ get_cpu_capacity_percent() { printf -v "$1" '%s' '800.0000'; }
 get_system_cpu_load_percent() { printf -v "$1" '%s' '40.0000'; }
 get_total_memory_kib() { printf -v "$1" '%s' '16384'; }
 
-# Both CPU and RAM enabled must encode the final object with one jq invocation.
+# Combined CPU/RAM defaults to the direct AWK JSON encoder and must not spawn jq.
+unset TOP_APPS_DIRECT_JSON || true
 : > "$TOP_APPS_JQ_LOG"
-out="$(get_top_apps 1 1 0)" || fail 'combined CPU/RAM poll failed'
-[[ "$(wc -l < "$TOP_APPS_JQ_LOG")" -eq 1 ]] || fail "combined poll used $(wc -l < "$TOP_APPS_JQ_LOG") jq calls, expected one"
+out="$(get_top_apps 1 1 0)" || fail 'default direct JSON CPU/RAM poll failed'
+[[ ! -s "$TOP_APPS_JQ_LOG" ]] || fail 'default combined poll unexpectedly launched jq'
 "$REAL_JQ" -e '
   (.cpu | length) == 2 and (.mem | length) == 2 and
   .cpu[0].name == "app-beta" and .cpu[1].name == "app \"alpha\"" and
@@ -36,7 +37,15 @@ out="$(get_top_apps 1 1 0)" || fail 'combined CPU/RAM poll failed'
   (.cpu[0].processCount | type) == "number" and (.mem[0].ratio | type) == "number"
 ' <<< "$out" >/dev/null || fail "output schema/value mismatch: $out"
 
-# A disabled section remains [] while still sharing the same single encoder.
+# Explicit legacy mode remains byte-identical and uses the jq wrapper.
+: > "$TOP_APPS_JQ_LOG"
+TOP_APPS_DIRECT_JSON=0 legacy_out="$(get_top_apps 1 1 0)" || fail 'legacy combined CPU/RAM poll failed'
+[[ "$legacy_out" == "$out" ]] || fail 'legacy combined JSON differs from the direct default'
+[[ "$(wc -l < "$TOP_APPS_JQ_LOG")" -eq 1 ]] || fail 'explicit legacy combined poll should use one jq call'
+
+# Direct JSON applies only to the combined CPU/RAM branch. CPU-only and RAM-only
+# calls continue to use their existing jq wrapper regardless of this setting.
+TOP_APPS_DIRECT_JSON=1
 : > "$TOP_APPS_JQ_LOG"
 out="$(get_top_apps 1 0 0)" || fail 'CPU-only poll failed'
 [[ "$(wc -l < "$TOP_APPS_JQ_LOG")" -eq 1 ]] || fail 'CPU-only poll should use one jq call'
@@ -55,7 +64,7 @@ out="$(get_top_apps 0 0 0)" || fail 'empty poll failed'
 # The high-frequency combined poll should call the batched encoder, not the
 # two per-section JSON wrappers followed by a third JSON-assembly jq.
 get_body="$(sed -n '/^get_top_apps() {/,/^}/p' "$ROOT/scripts/system_monitor.d/top_apps.sh")"
-[[ "$get_body" == *'format_top_apps_rows_tsv'* && "$get_body" == *'format_top_apps_payload_json'* ]] || fail 'get_top_apps is not using TSV + combined JSON path'
+[[ "$get_body" == *'aggregate_process_payload_rows'* && "$get_body" == *'aggregate_process_rows cpu'* && "$get_body" == *'aggregate_process_rows mem'* && "$get_body" == *'format_top_apps_payload_json'* ]] || fail 'get_top_apps is not using the shared CPU/RAM AWK path plus single JSON encoder'
 [[ "$get_body" != *'format_top_apps_rows_json'* ]] || fail 'per-section JSON wrapper reintroduced in hot path'
 
-echo 'Top Apps combined JSON encoder: one jq per combined/CPU-only/RAM-only/empty poll, schema parity OK'
+echo 'Top Apps combined JSON encoder: direct default, jq rollback and selective legacy modes, schema parity OK'

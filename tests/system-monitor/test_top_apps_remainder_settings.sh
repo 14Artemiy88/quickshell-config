@@ -33,7 +33,7 @@ grep -Fq 'Config.topAppsShowSystemRemainder ? "1" : "0"' "$service" || fail 'ser
 grep -Fq 'Config.topAppsSystemRemainderLabel' "$service" || fail 'service does not forward custom label'
 grep -Fq 'target: Config' "$service" || fail 'display settings changes are not observed by System Monitor'
 grep -Fq 'get_top_apps "$WANT_TOP_APPS_CPU" "$WANT_TOP_APPS_RAM" "$WANT_TOP_APPS_SYSTEM_REMAINDER" "$TOP_APPS_SYSTEM_REMAINDER_LABEL"' "$monitor" || fail 'system_monitor does not forward remainder options'
-grep -Fq 'aggregate_process_rows cpu 5' "$collector" || fail 'disabled remainder does not use the top five groups'
+grep -Fq 'cpu_row_limit=5' "$collector" || fail 'disabled remainder does not use the top five groups'
 grep -Fq 'local show_remainder="${3:-1}" remainder_label="${4:-Система/прочее}"' "$collector" || fail 'legacy calls should preserve remainder default'
 
 echo 'Top Apps remainder settings: OK'

@@ -63,17 +63,29 @@ process_state="${process_identity%% *}"
 process_start_time="${process_identity##* }"
 [[ "$process_state" != Z && "$process_state" != X && -n "$process_start_time" ]] || exit 0
 
-process_is_original() {
-    local current_exe current_identity current_state current_start_time
+# The PID start time is enough to detect process exit and PID reuse in the
+# one-second monitoring loop. Resolving /proc/PID/exe with readlink on every
+# tick is redundant; verify the executable once after initial ownership is
+# confirmed and again immediately before any restart.
+process_identity_is_original() {
+    local current_identity current_state current_start_time
     kill -0 "$qs_pid" 2>/dev/null || return 1
-    current_exe="$(readlink -f -- "$proc_root/$qs_pid/exe" 2>/dev/null || true)"
     current_identity="$(read_process_identity 2>/dev/null || true)"
     [[ -n "$current_identity" ]] || return 1
     current_state="${current_identity%% *}"
     current_start_time="${current_identity##* }"
     [[ "$current_state" != Z && "$current_state" != X \
-        && -n "$current_exe" && "$current_exe" == "$process_exe" \
         && -n "$current_start_time" && "$current_start_time" == "$process_start_time" ]]
+}
+
+process_executable_is_original() {
+    local current_exe
+    current_exe="$(readlink -f -- "$proc_root/$qs_pid/exe" 2>/dev/null || true)"
+    [[ -n "$current_exe" && "$current_exe" == "$process_exe" ]]
+}
+
+process_is_original() {
+    process_identity_is_original && process_executable_is_original
 }
 
 bus_is_reachable() {
@@ -103,8 +115,14 @@ notification_server_pid() {
     if command -v busctl >/dev/null 2>&1; then
         if owner_reply="$(busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
             org.freedesktop.DBus GetNameOwner s org.freedesktop.Notifications 2>/dev/null)"; then
-            owner="$(sed -n 's/^s "\(:[0-9][0-9]*\.[0-9][0-9]*\)"$/\1/p' <<< "$owner_reply")"
-            if [[ -n "$owner" ]] && pid_reply="$(busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
+            # busctl returns `s ":1.42"`; strip the framing with Bash instead
+            # of starting sed on every successful watchdog poll.
+            if [[ "${owner_reply:0:3}" == 's "' && "${owner_reply: -1}" == '"' ]]; then
+                owner="${owner_reply:3:${#owner_reply}-4}"
+            else
+                owner=''
+            fi
+            if [[ "$owner" =~ ^:[0-9]+\.[0-9]+$ ]] && pid_reply="$(busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
                 org.freedesktop.DBus GetConnectionUnixProcessID s "$owner" 2>/dev/null)"; then
                 server_pid="${pid_reply#u }"
                 [[ "$server_pid" =~ ^[1-9][0-9]*$ ]] && { printf '%s' "$server_pid"; return 0; }
@@ -115,11 +133,21 @@ notification_server_pid() {
         if owner_reply="$(gdbus call --session --dest org.freedesktop.DBus \
             --object-path /org/freedesktop/DBus \
             --method org.freedesktop.DBus.GetNameOwner org.freedesktop.Notifications 2>/dev/null)"; then
-            owner="$(sed -n "s/^('\(:[0-9][0-9]*\\.[0-9][0-9]*\)',)$/\1/p" <<< "$owner_reply")"
-            if [[ -n "$owner" ]] && pid_reply="$(gdbus call --session --dest org.freedesktop.DBus \
+            # gdbus formats the unique name as `(':1.42',)`.
+            if [[ "${owner_reply:0:2}" == "('" && "${owner_reply: -3}" == "',)" ]]; then
+                owner="${owner_reply:2:${#owner_reply}-5}"
+            else
+                owner=''
+            fi
+            if [[ "$owner" =~ ^:[0-9]+\.[0-9]+$ ]] && pid_reply="$(gdbus call --session --dest org.freedesktop.DBus \
                 --object-path /org/freedesktop/DBus \
                 --method org.freedesktop.DBus.GetConnectionUnixProcessID "$owner" 2>/dev/null)"; then
-                server_pid="$(sed -n 's/^(uint32 \([0-9][0-9]*\),)$/\1/p' <<< "$pid_reply")"
+                # The standard gdbus reply is `(uint32 1234,)`.
+                if [[ "${pid_reply:0:8}" == '(uint32 ' && "${pid_reply: -2}" == ',)' ]]; then
+                    server_pid="${pid_reply:8:${#pid_reply}-10}"
+                else
+                    server_pid=''
+                fi
                 [[ "$server_pid" =~ ^[1-9][0-9]*$ ]] && { printf '%s' "$server_pid"; return 0; }
             fi
         fi
@@ -144,13 +172,18 @@ notification_server_pid() {
 # external notification daemon when the initial registration never succeeded.
 initial_owner_confirmed=0
 for ((attempt = 0; attempt < startup_attempts; ++attempt)); do
-    process_is_original || exit 0
-    if bus_is_reachable; then
-        if current_server_pid="$(notification_server_pid 2>/dev/null)" \
-            && [[ "$current_server_pid" == "$qs_pid" ]]; then
+    process_identity_is_original || exit 0
+    if current_server_pid="$(notification_server_pid 2>/dev/null)"; then
+        if [[ "$current_server_pid" == "$qs_pid" ]]; then
+            process_executable_is_original || exit 0
             initial_owner_confirmed=1
             break
         fi
+    elif ! bus_is_reachable; then
+        # A failed owner lookup can mean either a missing name or a dead bus.
+        # Only the latter should be retried without counting an ownership loss.
+        sleep "$interval"
+        continue
     fi
     sleep "$interval"
 done
@@ -162,19 +195,23 @@ fi
 
 log "monitoring D-Bus ownership for Quickshell PID $qs_pid"
 mismatch_count=0
-while process_is_original; do
-    if ! bus_is_reachable; then
+while process_identity_is_original; do
+    if current_server_pid="$(notification_server_pid 2>/dev/null)"; then
+        # A successful owner/PID lookup also proves the session bus is alive,
+        # so the normal path needs no separate GetId call.
+        if [[ "$current_server_pid" == "$qs_pid" ]]; then
+            mismatch_count=0
+        else
+            ((mismatch_count += 1))
+        fi
+    elif ! bus_is_reachable; then
         # A dead session bus is a transient state. Wait for it to return before
         # deciding whether the process-wide NotificationServer has recovered.
         mismatch_count=0
         sleep "$interval"
         continue
-    fi
-
-    if current_server_pid="$(notification_server_pid 2>/dev/null)" \
-        && [[ "$current_server_pid" == "$qs_pid" ]]; then
-        mismatch_count=0
     else
+        # The bus is healthy but the notification name/owner lookup failed.
         ((mismatch_count += 1))
     fi
 

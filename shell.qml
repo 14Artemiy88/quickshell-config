@@ -31,6 +31,11 @@ ShellRoot {
     // uninitialized for the rest of this process.
     property bool notificationSessionBusReady: false
     property bool notificationBusProbeToolWarningShown: false
+    // Keep the first readiness probe immediate, then back off only while the
+    // user session bus is unavailable. Healthy desktop startup still performs
+    // one probe; a missing bus/tool cannot spawn a helper every second forever.
+    property int notificationSessionBusRetryDelay: 1000
+    readonly property int notificationSessionBusMaxRetryDelay: 30000
 
     Process {
         id: notificationSessionBusProbe
@@ -41,6 +46,8 @@ ShellRoot {
         onExited: function(exitCode) {
             if (exitCode === 0) {
                 shell.notificationSessionBusReady = true
+                shell.notificationSessionBusRetryDelay = 1000
+                notificationSessionBusRetryTimer.stop()
                 console.info("NotificationServer: session D-Bus is ready")
                 return
             }
@@ -48,13 +55,20 @@ ShellRoot {
                 shell.notificationBusProbeToolWarningShown = true
                 console.warn("NotificationServer: waiting for dbus-send or busctl to probe the session bus")
             }
+            if (Settings.loaded && !shell.notificationSessionBusReady) {
+                notificationSessionBusRetryTimer.interval = shell.notificationSessionBusRetryDelay
+                shell.notificationSessionBusRetryDelay = Math.min(
+                    shell.notificationSessionBusMaxRetryDelay,
+                    Math.max(1000, shell.notificationSessionBusRetryDelay * 2))
+                notificationSessionBusRetryTimer.restart()
+            }
         }
     }
 
     Timer {
         id: notificationSessionBusRetryTimer
         interval: 1000
-        repeat: true
+        repeat: false
         running: Settings.loaded && !shell.notificationSessionBusReady
         triggeredOnStart: true
         onTriggered: {
@@ -362,6 +376,9 @@ ShellRoot {
         notificationHistoryUnreadCount: notificationsModuleLoader.item ? notificationsModuleLoader.item.notificationHistoryUnreadCount : 0
         notificationHistoryLimit: Config.notificationsHistoryLimit
         notificationHistoryRetentionDays: Config.notificationsHistoryRetentionDays
+        backOrCloseSequence: hotkeyManager.sequenceFor("dashboard.backOrClose")
+        backOrCloseShortcutEnabled: hotkeyManager.inDashboardContext()
+        onBackOrCloseRequested: hotkeyManager.activate("dashboard.backOrClose")
         onCloseRequested: shell.dashboardVisible = false
         onSettingsRequested: shell.showSettings()
         onHistoryRequested: {
@@ -451,12 +468,91 @@ ShellRoot {
     property string focusedOutputName: ""
     property var focusedOutputScreen: Quickshell.screens[0]
 
-    WidgetWindow { visible: Settings.time; moduleName: "time"; layoutEditMode: shell.layoutEditMode; layoutEditor: moduleLayoutEditorWindow; offsetX: Settings.geometryForLayout("time")[0]; offsetY: Settings.geometryForLayout("time")[1]; contentWidth: Settings.geometry.time[2]; contentHeight: Settings.geometry.time[3]
+    // One Bottom layer-shell surface per monitor hosts all ordinary modules.
+    // Their child Items share a single stacking context, so `z` is now a real
+    // and deterministic module-to-module order rather than compositor policy.
+    Variants {
+        id: bottomLayerSurfaces
+        model: Quickshell.screens
+
+        PanelWindow {
+            id: bottomLayerSurface
+            required property var modelData
+            property alias contentRoot: bottomSurfaceContentRoot
+            property var surfaceScreen: modelData
+            screen: modelData
+            visible: true
+            color: Config.transparent
+            focusable: calendarWindow && calendarWindow.keyboardEnabled && calendarWindow.screen === modelData
+            exclusionMode: ExclusionMode.Ignore
+            anchors.top: true
+            anchors.bottom: true
+            anchors.left: true
+            anchors.right: true
+            WlrLayershell.layer: shell.layoutEditMode ? WlrLayer.Top : WlrLayer.Bottom
+
+            mask: Region {
+                Region { item: timeWindow.screen === modelData ? timeWindow.surfaceInputItem : null }
+                Region { item: cpuWindow.screen === modelData ? cpuWindow.surfaceInputItem : null }
+                Region { item: cpuGraphWindow.screen === modelData ? cpuGraphWindow.surfaceInputItem : null }
+                Region { item: topAppsCpuWindow.screen === modelData ? topAppsCpuWindow.surfaceInputItem : null }
+                Region { item: topAppsRamWindow.screen === modelData ? topAppsRamWindow.surfaceInputItem : null }
+                Region { item: networkStatWindow.screen === modelData ? networkStatWindow.surfaceInputItem : null }
+                Region { item: weatherNowWindow.screen === modelData ? weatherNowWindow.surfaceInputItem : null }
+                Region { item: weatherHourlyWindow.screen === modelData ? weatherHourlyWindow.surfaceInputItem : null }
+                Region { item: weatherDailyWindow.screen === modelData ? weatherDailyWindow.surfaceInputItem : null }
+                Region { item: timerWindow.screen === modelData ? timerWindow.surfaceInputItem : null }
+                Region { item: calendarWindow.screen === modelData ? calendarWindow.surfaceInputItem : null }
+                Region { item: volumesWindow.screen === modelData ? volumesWindow.surfaceInputItem : null }
+                Region { item: playerWindow.screen === modelData ? playerWindow.surfaceInputItem : null }
+                Region { item: cavaWindow.screen === modelData ? cavaWindow.surfaceInputItem : null }
+                Region { item: networksWindow.screen === modelData ? networksWindow.surfaceInputItem : null }
+            }
+
+            BackgroundEffect.blurRegion: Region {
+                Region { item: timeWindow.screen === modelData ? timeWindow.surfaceBlurItem : null; radius: Math.max(0, timeWindow.backgroundBlurRadius) }
+                Region { item: cpuWindow.screen === modelData ? cpuWindow.surfaceBlurItem : null; radius: Math.max(0, cpuWindow.backgroundBlurRadius) }
+                Region { item: cpuGraphWindow.screen === modelData ? cpuGraphWindow.surfaceBlurItem : null; radius: Math.max(0, cpuGraphWindow.backgroundBlurRadius) }
+                Region { item: topAppsCpuWindow.screen === modelData ? topAppsCpuWindow.surfaceBlurItem : null; radius: Math.max(0, topAppsCpuWindow.backgroundBlurRadius) }
+                Region { item: topAppsRamWindow.screen === modelData ? topAppsRamWindow.surfaceBlurItem : null; radius: Math.max(0, topAppsRamWindow.backgroundBlurRadius) }
+                Region { item: networkStatWindow.screen === modelData ? networkStatWindow.surfaceBlurItem : null; radius: Math.max(0, networkStatWindow.backgroundBlurRadius) }
+                Region { item: weatherNowWindow.screen === modelData ? weatherNowWindow.surfaceBlurItem : null; radius: Math.max(0, weatherNowWindow.backgroundBlurRadius) }
+                Region { item: weatherHourlyWindow.screen === modelData ? weatherHourlyWindow.surfaceBlurItem : null; radius: Math.max(0, weatherHourlyWindow.backgroundBlurRadius) }
+                Region { item: weatherDailyWindow.screen === modelData ? weatherDailyWindow.surfaceBlurItem : null; radius: Math.max(0, weatherDailyWindow.backgroundBlurRadius) }
+                Region { item: timerWindow.screen === modelData ? timerWindow.surfaceBlurItem : null; radius: Math.max(0, timerWindow.backgroundBlurRadius) }
+                Region { item: calendarWindow.screen === modelData ? calendarWindow.surfaceBlurItem : null; radius: Math.max(0, calendarWindow.backgroundBlurRadius) }
+                Region { item: volumesWindow.screen === modelData ? volumesWindow.surfaceBlurItem : null; radius: Math.max(0, volumesWindow.backgroundBlurRadius) }
+                Region { item: playerWindow.screen === modelData ? playerWindow.surfaceBlurItem : null; radius: Math.max(0, playerWindow.backgroundBlurRadius) }
+                Region { item: cavaWindow.screen === modelData ? cavaWindow.surfaceBlurItem : null; radius: Math.max(0, cavaWindow.backgroundBlurRadius) }
+                Region { item: networksWindow.screen === modelData ? networksWindow.surfaceBlurItem : null; radius: Math.max(0, networksWindow.backgroundBlurRadius) }
+            }
+
+            Item {
+                id: bottomSurfaceContentRoot
+                anchors.fill: parent
+            }
+        }
+    }
+
+    function bottomSurfaceContentForScreen(targetScreen) {
+        if (!targetScreen) return null
+        var instances = bottomLayerSurfaces.instances
+        for (var i = 0; i < instances.length; ++i) {
+            var surface = instances[i]
+            if (surface && surface.surfaceScreen === targetScreen)
+                return surface.contentRoot
+        }
+        return null
+    }
+
+    BottomWidget { id: timeWindow; surfaceHost: shell.bottomSurfaceContentForScreen(timeWindow.screen); visible: Settings.time; moduleName: "time"; layoutEditMode: shell.layoutEditMode; layoutEditor: moduleLayoutEditorWindow; offsetX: Settings.geometryForLayout("time")[0]; offsetY: Settings.geometryForLayout("time")[1]; contentWidth: Settings.geometry.time[2]; contentHeight: Settings.geometry.time[3]
         TimeWidget { anchors.fill: parent; clock: clock; onCalendarRequested: shell.calendarVisible = !shell.calendarVisible; onSettingsToggleRequested: shell.toggleSettings() }
 }
-    WidgetWindow {
+    BottomWidget {
+        id: cpuWindow
         layoutEditor: moduleLayoutEditorWindow
         moduleName: "cpu"
+        surfaceHost: shell.bottomSurfaceContentForScreen(cpuWindow.screen)
         layoutEditMode: shell.layoutEditMode
         visible: Settings.cpu
         offsetX: Settings.geometryForLayout("cpu")[0]
@@ -465,9 +561,11 @@ ShellRoot {
         contentHeight: Settings.geometry.cpu[3]
         CpuWidget { id: cpuWidget; anchors.fill: parent }
 }
-    WidgetWindow {
+    BottomWidget {
+        id: cpuGraphWindow
         layoutEditor: moduleLayoutEditorWindow
         moduleName: "cpuGraph"
+        surfaceHost: shell.bottomSurfaceContentForScreen(cpuGraphWindow.screen)
         layoutEditMode: shell.layoutEditMode
         visible: Settings.cpuGraph
         offsetX: Settings.geometryForLayout("cpuGraph")[0]
@@ -476,9 +574,11 @@ ShellRoot {
         contentHeight: Settings.geometry.cpuGraph[3]
         CpuGraph { anchors.fill: parent }
 }
-    WidgetWindow {
+    BottomWidget {
+        id: topAppsCpuWindow
         layoutEditor: moduleLayoutEditorWindow
         moduleName: "topAppsCpu"
+        surfaceHost: shell.bottomSurfaceContentForScreen(topAppsCpuWindow.screen)
         layoutEditMode: shell.layoutEditMode
         visible: Settings.topAppsCpu
         offsetX: Settings.geometryForLayout("topAppsCpu")[0]
@@ -487,9 +587,11 @@ ShellRoot {
         contentHeight: Settings.geometry.topAppsCpu[3]
         TopApps { id: topAppsCpuView; anchors.fill: parent; monitor: monitor; sectionType: "cpu" }
     }
-    WidgetWindow {
+    BottomWidget {
+        id: topAppsRamWindow
         layoutEditor: moduleLayoutEditorWindow
         moduleName: "topAppsRam"
+        surfaceHost: shell.bottomSurfaceContentForScreen(topAppsRamWindow.screen)
         layoutEditMode: shell.layoutEditMode
         visible: Settings.topAppsRam
         offsetX: Settings.geometryForLayout("topAppsRam")[0]
@@ -498,9 +600,11 @@ ShellRoot {
         contentHeight: Settings.geometry.topAppsRam[3]
         TopApps { id: topAppsRamView; anchors.fill: parent; monitor: monitor; sectionType: "ram" }
     }
-    WidgetWindow {
+    BottomWidget {
+        id: networkStatWindow
         layoutEditor: moduleLayoutEditorWindow
         moduleName: "networkStat"
+        surfaceHost: shell.bottomSurfaceContentForScreen(networkStatWindow.screen)
         layoutEditMode: shell.layoutEditMode
         visible: Settings.networkStat
         offsetX: Settings.geometryForLayout("networkStat")[0]
@@ -516,13 +620,14 @@ ShellRoot {
             }
         }
 }
-    WidgetWindow {
+    BottomWidget {
+        id: weatherNowWindow
         layoutEditor: moduleLayoutEditorWindow
         moduleName: "weatherNow"
+        surfaceHost: shell.bottomSurfaceContentForScreen(weatherNowWindow.screen)
         layoutEditMode: shell.layoutEditMode
         visible: Settings.weatherNow
         // Weather surfaces stay below normal application windows; layout editing raises them temporarily.
-        bottomLayer: true
         offsetX: Settings.geometryForLayout("weatherNow")[0]
         offsetY: Settings.geometryForLayout("weatherNow")[1]
         contentWidth: Settings.geometry.weatherNow[2]
@@ -537,13 +642,14 @@ ShellRoot {
             }
         }
 }
-    WidgetWindow {
+    BottomWidget {
+        id: weatherHourlyWindow
         layoutEditor: moduleLayoutEditorWindow
         moduleName: "weatherHourly"
+        surfaceHost: shell.bottomSurfaceContentForScreen(weatherHourlyWindow.screen)
         layoutEditMode: shell.layoutEditMode
         visible: Settings.weatherHourly
         // Weather surfaces stay below normal application windows; layout editing raises them temporarily.
-        bottomLayer: true
         offsetX: Settings.geometryForLayout("weatherHourly")[0]
         offsetY: Settings.geometryForLayout("weatherHourly")[1]
         contentWidth: Settings.geometry.weatherHourly[2]
@@ -555,13 +661,14 @@ ShellRoot {
             weatherService: weatherLoader.item
         }
 }
-    WidgetWindow {
+    BottomWidget {
+        id: weatherDailyWindow
         layoutEditor: moduleLayoutEditorWindow
         moduleName: "weatherDaily"
+        surfaceHost: shell.bottomSurfaceContentForScreen(weatherDailyWindow.screen)
         layoutEditMode: shell.layoutEditMode
         visible: Settings.weatherDaily
         // Weather surfaces stay below normal application windows; layout editing raises them temporarily.
-        bottomLayer: true
         offsetX: Settings.geometryForLayout("weatherDaily")[0]
         offsetY: Settings.geometryForLayout("weatherDaily")[1]
         contentWidth: Settings.geometry.weatherDaily[2]
@@ -573,10 +680,11 @@ ShellRoot {
             weatherService: weatherLoader.item
         }
 }
-    WidgetWindow {
+    BottomWidget {
         layoutEditor: moduleLayoutEditorWindow
         id: timerWindow
         moduleName: "timer"
+        surfaceHost: shell.bottomSurfaceContentForScreen(timerWindow.screen)
         layoutEditMode: shell.layoutEditMode
         visible: Settings.timer
         offsetX: Settings.geometryForLayout("timer")[0]
@@ -869,10 +977,11 @@ ShellRoot {
             }
         }
     }
-    WidgetWindow {
+    BottomWidget {
         id: calendarWindow
         layoutEditor: moduleLayoutEditorWindow
         moduleName: "calendar"
+        surfaceHost: shell.bottomSurfaceContentForScreen(calendarWindow.screen)
         visibilityAnimationStyle: Config.animationCalendarVisibilityStyle
         visibilityAnimationProfile: Config.animationCalendarVisibilityProfile
         layoutEditMode: shell.layoutEditMode
@@ -889,8 +998,7 @@ ShellRoot {
         contentWidth: Settings.geometry.calendar[2]
         contentHeight: Settings.geometry.calendar[3]
         // Keep the calendar below normal application windows; layout editing
-        // temporarily promotes it through WidgetWindow.editWlrLayer.
-        bottomLayer: true
+        // promotes the shared per-monitor Bottom surface to Top while editing.
         // The calendar becomes keyboard-focusable while editing a date note.
         // Layer-shell windows default to non-focusable, so TextArea.forceActiveFocus()
         // alone cannot receive key events until this is enabled.
@@ -906,9 +1014,11 @@ ShellRoot {
         }
     }
 
-    WidgetWindow {
+    BottomWidget {
+        id: volumesWindow
         layoutEditor: moduleLayoutEditorWindow
         moduleName: "volumes"
+        surfaceHost: shell.bottomSurfaceContentForScreen(volumesWindow.screen)
         layoutEditMode: shell.layoutEditMode
         visible: Settings.volumes
         offsetX: Settings.geometryForLayout("volumes")[0]
@@ -917,9 +1027,11 @@ ShellRoot {
         contentHeight: Math.min(Config.volumeMaxHeight, volumesWidget.animatedAdaptiveHeight)
         Volumes { id: volumesWidget; anchors.fill: parent; monitor: monitor }
 }
-    WidgetWindow {
+    BottomWidget {
+        id: playerWindow
         layoutEditor: moduleLayoutEditorWindow
         moduleName: "player"
+        surfaceHost: shell.bottomSurfaceContentForScreen(playerWindow.screen)
         layoutEditMode: shell.layoutEditMode
         visible: Settings.player
         offsetX: Settings.geometryForLayout("player")[0]
@@ -1004,9 +1116,11 @@ ShellRoot {
         }
     }
 
-    WidgetWindow {
+    BottomWidget {
+        id: cavaWindow
         layoutEditor: moduleLayoutEditorWindow
         moduleName: "cava"
+        surfaceHost: shell.bottomSurfaceContentForScreen(cavaWindow.screen)
         layoutEditMode: shell.layoutEditMode
         visible: Settings.cava
         offsetX: Settings.geometryForLayout("cava")[0]
@@ -1031,9 +1145,11 @@ ShellRoot {
             }
         }
 }
-    WidgetWindow {
+    BottomWidget {
+        id: networksWindow
         layoutEditor: moduleLayoutEditorWindow
         moduleName: "networks"
+        surfaceHost: shell.bottomSurfaceContentForScreen(networksWindow.screen)
         visibilityAnimationStyle: Config.animationNetworkVisibilityStyle
         visibilityAnimationProfile: Config.animationNetworkVisibilityProfile
         layoutEditMode: shell.layoutEditMode
@@ -1048,7 +1164,6 @@ ShellRoot {
         contentHeight: networksContent.implicitHeight
         // Keep the selector below normal application windows like other widgets.
         // Layout editing still promotes it to the top layer temporarily.
-        bottomLayer: true
         Primitives.AnimatedVisibility {
             id: networksVisibility
             anchors.fill: parent

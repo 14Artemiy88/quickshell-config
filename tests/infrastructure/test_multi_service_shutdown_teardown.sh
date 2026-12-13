@@ -126,8 +126,20 @@ monitor_child_pid="$(<"$MULTI_MONITOR_CHILD_PID_FILE")"
     || fail 'CAVA private directory was not created in shared TMPDIR'
 [[ -n "$(find "$TMP/shared" -mindepth 1 -maxdepth 1 -type d -name 'qsw-weather.*' -print -quit)" ]] \
     || fail 'Weather private directory was not created in shared TMPDIR'
-[[ -n "$(find "$TMP/shared" -mindepth 1 -maxdepth 1 -type d -name 'tmp.*' -print -quit)" ]] \
-    || fail 'System Monitor private directory was not created in shared TMPDIR'
+shopt -s nullglob
+monitor_temp_files=(
+    "$TMP/shared"/.qsw-system-monitor-*.top
+    "$TMP/shared"/.qsw-system-monitor-*.net
+    "$TMP/shared"/.qsw-system-monitor-*.vol
+    "$TMP/shared"/.qsw-system-monitor-*.netw
+)
+[[ "${#monitor_temp_files[@]}" -eq 4 ]] \
+    || fail "System Monitor must reserve four private temp files in shared TMPDIR (found ${#monitor_temp_files[@]})"
+monitor_temp_prefix="${monitor_temp_files[0]%.*}"
+for monitor_temp_file in "${monitor_temp_files[@]}"; do
+    [[ "${monitor_temp_file%.*}" == "$monitor_temp_prefix" ]] \
+        || fail 'System Monitor temp files do not share one unique invocation prefix'
+done
 
 # Keep an unrelated process alive while all three service owners shut down.
 sleep 30 &
@@ -170,6 +182,10 @@ done
 if find "$TMP/shared" -mindepth 1 -maxdepth 1 -type d -print -quit | grep -q .; then
     find "$TMP/shared" -mindepth 1 -maxdepth 1 -type d -print >&2
     fail 'one or more services left private temporary directories behind'
+fi
+if find "$TMP/shared" -mindepth 1 -maxdepth 1 -type f -name '.qsw-system-monitor-*' -print -quit | grep -q .; then
+    find "$TMP/shared" -mindepth 1 -maxdepth 1 -type f -name '.qsw-system-monitor-*' -print >&2
+    fail 'System Monitor left private temporary files behind'
 fi
 kill -0 "$unrelated_pid" 2>/dev/null || fail 'service shutdown killed an unrelated process'
 kill "$unrelated_pid" 2>/dev/null || true

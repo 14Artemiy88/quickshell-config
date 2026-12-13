@@ -2,6 +2,7 @@
 
 .import "SettingsSchema.js" as Schema
 .import "SettingsProfiles.js" as Profiles
+.import "SettingsBottomOrder.js" as BottomOrder
 .import "SettingsThemes.js" as Themes
 
 function migrateLegacyTopAppsMap(source) {
@@ -127,6 +128,14 @@ function apply(owner, Config, o, moduleNames, defaultModuleFrames, defaultModule
         if (savedMonitors.launcher !== undefined && String(savedMonitors.launcher).trim() !== "")
             monitors.launcher = String(savedMonitors.launcher)
         owner.moduleMonitors = monitors
+
+        // Normalize the shared Bottom stack as a strict permutation of the
+        // supported modules. Missing or invalid entries from older snapshots
+        // inherit the stable release defaults, and unknown IDs are discarded.
+        var bottomOrderDefaults = Array.isArray(owner.defaultModuleBottomOrder)
+            ? owner.defaultModuleBottomOrder : []
+        owner.moduleBottomOrder = BottomOrder.normalize(o.moduleBottomOrder, bottomOrderDefaults)
+
         if (o.geometry) {
             var g = Object.assign({}, owner.geometry)
             for (var k in o.geometry) if (o.geometry[k] && o.geometry[k].length === 4) g[k] = o.geometry[k].map(Number)

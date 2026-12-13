@@ -32,7 +32,16 @@ json_body="$(sed -n '/^format_top_apps_rows_json() {/,/^}/p' "$ROOT/scripts/syst
 [[ "$tsv_body" != *'jq '* ]] || fail 'TSV-only formatting helper unexpectedly invokes jq'
 [[ "$(grep -c 'jq -Rn' <<< "$json_body")" -eq 1 ]] || fail 'compatibility JSON helper should use one jq invocation'
 
-# Ensure this optimization stays on the established KDE Neon-compatible path; it must not restore v666 glob parsing.
-! grep -Fq '"$proc_root"/[0-9]*/stat' "$ROOT/scripts/system_monitor.d/top_apps.sh" || fail 'v666 direct /proc glob was reintroduced'
+# The CPU fast path fuses remainder calculation and formatting into one AWK
+# process. Its output must stay byte-for-byte equivalent to the old composition.
+ranked_cpu=$'app-alpha\t12.3456\t2\t101\napp-beta\t34.5000\t1\t202'
+legacy_rows="$(add_system_cpu_remainder_row "$ranked_cpu" 40 800 'Other CPU')"
+legacy_formatted="$(format_top_apps_rows_tsv "$legacy_rows" cpu 800)"
+fused_formatted="$(format_top_apps_cpu_rows_with_remainder_tsv "$ranked_cpu" 40 800 'Other CPU')"
+[[ "$fused_formatted" == "$legacy_formatted" ]] || fail "fused CPU formatting changed legacy output: $fused_formatted != $legacy_formatted"
+
+# CPU mode now consumes stat paths directly; RAM-only must stay on its lean ps inventory.
+grep -Fq 'proc_stat_paths=( "$proc_root"/[0-9]*/stat )' "$ROOT/scripts/system_monitor.d/top_apps.sh" || fail 'CPU procfs inventory does not enumerate stat paths'
+grep -Fq 'calculate_process_cpu_snapshot_from_procfs' "$ROOT/scripts/system_monitor.d/top_apps.sh" || fail 'CPU procfs inventory scanner is missing'
 
 echo 'Top Apps batched formatting: OK'

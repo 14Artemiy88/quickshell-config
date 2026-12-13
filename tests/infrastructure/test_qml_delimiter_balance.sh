@@ -25,6 +25,7 @@ files=(
   components/settings/sections/SettingsCpuRamSection.qml
   components/settings/sections/SettingsNetworkSection.qml
   components/settings/sections/SettingsTimersSection.qml
+  components/settings/sections/SettingsTimerScheduleSection.qml
   components/settings/sections/mopidy/SettingsMopidyIconsSection.qml
   components/settings/sections/SettingsTimeSection.qml
   tests/qml/settings/shared_text_outline_rendering.qml

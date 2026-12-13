@@ -243,6 +243,29 @@ ShellRoot {
             Test.same(dndHistory[0].body, "00:30", "DND snapshot update does not mutate the source")
         })
 
-        Test.finish("notifications-history-filters", 11)
+        // test_notifications_history_batching.sh
+        Test.runCase("history age pruning exposes only the nearest one-shot expiry", function() {
+            var oneDay = 86400000
+            var history = [
+                { id: "new", receivedAt: 5000 },
+                { id: "old", receivedAt: 1000 },
+                { id: "middle", receivedAt: 3000 }
+            ]
+            Test.same(History.nextExpiryAt(history, 7), 1000 + 7 * oneDay,
+                      "the oldest retained notification determines the next expiry")
+            Test.same(History.nextExpiryAt([], 7), 0, "empty history has no scheduled expiry")
+            Test.same(History.nextExpiryAt(history, 0), 0, "disabled age retention has no scheduled expiry")
+            Test.same(History.nextExpiryAt(history, 999), 1000 + 365 * oneDay,
+                      "retention remains clamped to the supported maximum")
+            Test.same(History.nextExpiryAt([{ receivedAt: "invalid" }], 1), oneDay,
+                      "malformed receipt timestamps expire deterministically")
+            var notificationSource = notifications.text()
+            Test.includesText(notificationSource, "onNotificationHistoryChanged: root.scheduleNotificationHistoryPrune()")
+            Test.includesText(notificationSource, "notificationHistoryPruneTimer.restart()")
+            Test.same(notificationSource.indexOf("interval: 60000\n        repeat: true"), -1,
+                      "history age pruning no longer wakes every minute")
+        })
+
+        Test.finish("notifications-history-filters", 12)
     }
 }

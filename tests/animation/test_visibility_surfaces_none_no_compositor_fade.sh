@@ -3,23 +3,33 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$ROOT/tests/lib/assertions.sh"
 WIDGET="$ROOT/components/WidgetWindow.qml"
+BOTTOM_WIDGET="$ROOT/components/BottomWidget.qml"
 VISIBILITY="$ROOT/components/primitives/AnimatedVisibility.qml"
 SHELL_QML="$ROOT/shell.qml"
 
-# A stable layer-shell surface keeps the chosen per-module visibility style
-# and must become click-through and blur-free while content is hidden.
+# Dedicated windows retain their local mask; shared Bottom items export input/blur
+# geometry to the per-monitor surface that owns their actual layer-shell region.
 for token in \
     'property bool manageInputMask: false' \
     'property bool inputMaskEnabled: true' \
     'mask: root.manageInputMask ? managedInputMask : null' \
     'item: root.inputMaskEnabled ? contentHost : null' \
     'property Item backgroundBlurItem: contentHost' \
-    'property bool backgroundBlurVisible: true' \
-    'root.backgroundBlurEnabled && root.backgroundBlurVisible ? root.backgroundBlurItem : null'; do
+    'property bool backgroundBlurVisible: true'; do
     qsw_assert_contains "$WIDGET" "$token" "WidgetWindow stable surface contract: $token"
 done
 qsw_assert_contains "$WIDGET" 'width: 0' 'WidgetWindow managed mask starts with zero width'
 qsw_assert_contains "$WIDGET" 'height: 0' 'WidgetWindow managed mask starts with zero height'
+for token in \
+    'readonly property Item surfaceInputItem:' \
+    'return root.inputMaskEnabled ? contentHost : null' \
+    'readonly property Item surfaceBlurItem:' \
+    'root.backgroundBlurEnabled && root.backgroundBlurVisible' \
+    'property bool backgroundBlurVisible: true' \
+    'property bool manageInputMask: false'; do
+    qsw_assert_contains "$BOTTOM_WIDGET" "$token" "BottomWidget exported surface contract: $token"
+done
+qsw_assert_contains "$BOTTOM_WIDGET" 'z: root.stackOrder' 'BottomWidget applies universal QQuickItem z order'
 
 # Blur must follow the content item that physically moves with the slide.
 for token in \
@@ -33,7 +43,7 @@ done
 qsw_assert_not_contains "$VISIBILITY" 'contentTransform' 'no stationary Translate-only content transform'
 
 # Keep structural checks for each touched QML source; no QML parser dependency.
-for file in "$WIDGET" "$VISIBILITY" "$SHELL_QML"; do
+for file in "$WIDGET" "$BOTTOM_WIDGET" "$VISIBILITY" "$SHELL_QML"; do
     qsw_assert_delimiter_balance "$file" "balanced QML delimiters: ${file#$ROOT/}"
 done
 

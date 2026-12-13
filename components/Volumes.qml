@@ -168,6 +168,43 @@ Primitives.ModuleFrame {
             clearStreamPending(key)
     }
 
+    function nextStreamPendingExpiryAt() {
+        const current = root.streamPendingValues || ({})
+        let next = 0
+        for (const key in current) {
+            if (!Object.prototype.hasOwnProperty.call(current, key)) continue
+            const until = Number(current[key]?.until ?? 0)
+            if (until > 0 && (next === 0 || until < next)) next = until
+        }
+        return next
+    }
+
+    function scheduleStreamPendingExpiry() {
+        const next = root.nextStreamPendingExpiryAt()
+        if (next <= 0) {
+            streamPendingExpiryTimer.stop()
+            return
+        }
+        streamPendingExpiryTimer.interval = Math.max(1, Math.ceil(next - Date.now()))
+        streamPendingExpiryTimer.restart()
+    }
+
+    function expireStreamPendingValues() {
+        const now = Date.now()
+        const current = root.streamPendingValues || ({})
+        const next = {}
+        let changed = false
+        for (const key in current) {
+            if (!Object.prototype.hasOwnProperty.call(current, key)) continue
+            if (Number(current[key]?.until ?? 0) > now)
+                next[key] = current[key]
+            else
+                changed = true
+        }
+        if (changed) root.streamPendingValues = next
+        else root.scheduleStreamPendingExpiry()
+    }
+
     function applyStreamVolume(id, v) {
         const next = Math.round(clampVolume(v))
         const pending = Object.assign({}, streamPendingValues)
@@ -213,24 +250,15 @@ Primitives.ModuleFrame {
         }
     }
 
+    onStreamPendingValuesChanged: root.scheduleStreamPendingExpiry()
+
+    // Pending stream targets expire at their own deadline. A one-shot timer
+    // replaces the former 100 ms scan while preserving exact timeout behavior.
     Timer {
         id: streamPendingExpiryTimer
-        interval: 100
-        repeat: true
-        running: Object.keys(root.streamPendingValues).length > 0
-        onTriggered: {
-            const now = Date.now()
-            const current = root.streamPendingValues
-            const next = {}
-            let changed = false
-            for (const key in current) {
-                if (Object.prototype.hasOwnProperty.call(current, key) && Number(current[key]?.until ?? 0) > now)
-                    next[key] = current[key]
-                else
-                    changed = true
-            }
-            if (changed) root.streamPendingValues = next
-        }
+        interval: 1
+        repeat: false
+        onTriggered: root.expireStreamPendingValues()
     }
 
     Timer {

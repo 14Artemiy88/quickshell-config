@@ -1,0 +1,265 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Profile the production Top Apps CPU+RAM path, including the shared procfs
+# snapshot and direct combined JSON encoder. CPU-only and RAM-only profilers
+# exercise different paths and do not measure this production combination.
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+TOP_APPS_SCRIPT="$ROOT/scripts/system_monitor.d/top_apps.sh"
+
+usage() {
+    cat <<'USAGE'
+Usage: scripts/diagnostics/profile-top-apps-combined
+
+Profiles the actual combined Top Apps CPU+RAM collector. Reports the shared
+process snapshot, total-memory lookup, combined aggregation/JSON stage, full
+collector time, process scan counts and external command launches. By default
+it exercises the production direct-JSON path (one AWK aggregator, no final jq).
+
+The diagnostic isolates XDG_RUNTIME_DIR and does not change saved settings or
+persistent user state. A warm-up establishes the CPU baseline before timing.
+
+Optional environment variables:
+  TOP_APPS_COMBINED_PROFILE_RUNS       measured runs (default: 20; range 1..200)
+  TOP_APPS_COMBINED_PROFILE_WARMUPS    warm-up runs (default: 3; range 0..100)
+  TOP_APPS_COMBINED_PROFILE_REMAINDER  include system-remainder row (default: 1)
+  TOP_APPS_DIRECT_JSON=0               profile the legacy TSV+Bash+jq rollback
+  TOP_APPS_COMBINED_SINGLE_PASS=0      profile the legacy two-metric AWK path
+  TOP_APPS_PROFILE_FORCE_UPTIME=1      force monotonic /proc/uptime timing
+  TOP_APPS_PROFILE_FORCE_DATE=1        use GNU date only at whole-call boundaries
+  TOP_APPS_COMBINED_PROFILE_PROC_ROOT  procfs root for load/PSI context (default: /proc)
+USAGE
+}
+
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then usage; exit 0; fi
+if (($# > 0)); then usage >&2; exit 2; fi
+
+validate_count() {
+    local name="$1" value="$2" min="$3" max="$4"
+    [[ "$value" =~ ^[0-9]+$ ]] || { printf '%s must be an integer\n' "$name" >&2; exit 2; }
+    while [[ ${#value} -gt 1 && "$value" == 0* ]]; do value="${value#0}"; done
+    (( 10#$value >= min && 10#$value <= max )) || {
+        printf '%s must be in %s..%s\n' "$name" "$min" "$max" >&2
+        exit 2
+    }
+    printf '%s' "$((10#$value))"
+}
+
+RUNS="$(validate_count TOP_APPS_COMBINED_PROFILE_RUNS "${TOP_APPS_COMBINED_PROFILE_RUNS:-20}" 1 200)"
+WARMUPS="$(validate_count TOP_APPS_COMBINED_PROFILE_WARMUPS "${TOP_APPS_COMBINED_PROFILE_WARMUPS:-3}" 0 100)"
+REMAINDER="${TOP_APPS_COMBINED_PROFILE_REMAINDER:-1}"
+[[ "$REMAINDER" == 1 || "$REMAINDER" == 0 ]] || {
+    printf 'TOP_APPS_COMBINED_PROFILE_REMAINDER must be 0 or 1\n' >&2
+    exit 2
+}
+[[ -f "$TOP_APPS_SCRIPT" ]] || { printf 'Top Apps collector not found: %s\n' "$TOP_APPS_SCRIPT" >&2; exit 1; }
+
+if [[ "${TOP_APPS_PROFILE_FORCE_DATE:-0}" == 1 ]]; then
+    DATE_CLOCK_PROBE="$(date +%s%N 2>/dev/null || true)"
+    [[ "$DATE_CLOCK_PROBE" =~ ^[0-9]{19}$ ]] || {
+        printf 'GNU date with %%N support is required for the forced date fallback\n' >&2
+        exit 1
+    }
+    CLOCK_SOURCE='GNU date +%s%N fallback (forced; whole-call only)'
+    DETAIL_TIMINGS=0
+elif [[ "${TOP_APPS_PROFILE_FORCE_UPTIME:-0}" != 1 && "${EPOCHREALTIME:-}" =~ ^[0-9]+\.[0-9]+$ ]]; then
+    CLOCK_SOURCE='Bash EPOCHREALTIME (builtin, microsecond resolution)'
+    DETAIL_TIMINGS=1
+elif IFS=' ' read -r UPTIME_CLOCK_PROBE _ < "${TOP_APPS_PROFILE_UPTIME:-/proc/uptime}" 2>/dev/null \
+        && [[ "$UPTIME_CLOCK_PROBE" =~ ^[0-9]+\.[0-9]+$ ]]; then
+    CLOCK_SOURCE='/proc/uptime (monotonic, 10 ms resolution)'
+    DETAIL_TIMINGS=1
+else
+    DATE_CLOCK_PROBE="$(date +%s%N 2>/dev/null || true)"
+    [[ "$DATE_CLOCK_PROBE" =~ ^[0-9]{19}$ ]] || {
+        printf 'A monotonic clock is required: Bash EPOCHREALTIME, /proc/uptime or GNU date with %%N support\n' >&2
+        exit 1
+    }
+    CLOCK_SOURCE='GNU date +%s%N fallback (whole-call only)'
+    DETAIL_TIMINGS=0
+fi
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/quickshell-top-apps-combined-profile.XXXXXX")" || exit 1
+chmod 700 "$WORK"
+mkdir -m 700 "$WORK/runtime"
+PROFILE_FILE="$WORK/profile.tsv"
+: > "$PROFILE_FILE"
+chmod 600 "$PROFILE_FILE"
+export XDG_RUNTIME_DIR="$WORK/runtime"
+trap 'rm -rf -- "$WORK"' EXIT
+
+source "$TOP_APPS_SCRIPT"
+if (( ! DETAIL_TIMINGS )); then
+    # Do not launch date inside the collector's internal timing boundaries.
+    TOP_APPS_PROFILE_WHOLE_CALL_ONLY=1
+    export TOP_APPS_PROFILE_WHOLE_CALL_ONLY
+fi
+
+DIRECT_JSON="${TOP_APPS_DIRECT_JSON:-1}"
+[[ "$DIRECT_JSON" == 1 ]] || DIRECT_JSON=0
+SINGLE_PASS="${TOP_APPS_COMBINED_SINGLE_PASS:-1}"
+[[ "$SINGLE_PASS" == 1 ]] || SINGLE_PASS=0
+if (( DIRECT_JSON && SINGLE_PASS )); then
+    JSON_MODE='direct AWK JSON (production default)'
+else
+    JSON_MODE='legacy TSV/Bash/jq compatibility path'
+fi
+
+PROCESS_COUNT="$(ps -e --no-headers 2>/dev/null | awk 'END { print NR + 0 }')"
+PROC_ROOT="${TOP_APPS_COMBINED_PROFILE_PROC_ROOT:-/proc}"
+
+read_loadavg_summary() {
+    local one five fifteen runnable last_pid
+    if [[ -r "$PROC_ROOT/loadavg" ]] && IFS=' ' read -r one five fifteen runnable last_pid < "$PROC_ROOT/loadavg"; then
+        printf 'loadavg=%s/%s/%s runnable=%s' "${one:-n/a}" "${five:-n/a}" \
+            "${fifteen:-n/a}" "${runnable:-n/a}"
+    else
+        printf 'loadavg=unavailable'
+    fi
+}
+
+read_psi_summary() {
+    local kind="$1" file="$PROC_ROOT/pressure/$1" line scope token avg10
+    local some_avg10=unavailable full_avg10=unavailable
+    local -a fields=()
+    if [[ ! -r "$file" ]]; then
+        printf '%s PSI unavailable' "$kind"
+        return 0
+    fi
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        fields=()
+        read -r -a fields <<< "$line"
+        scope="${fields[0]:-}"
+        avg10=unavailable
+        for token in "${fields[@]:1}"; do
+            case "$token" in avg10=*) avg10="${token#avg10=}" ;; esac
+        done
+        case "$scope" in
+            some) some_avg10="$avg10" ;;
+            full) full_avg10="$avg10" ;;
+        esac
+    done < "$file"
+    printf '%s PSI some=%s%% full=%s%%' "$kind" "$some_avg10" "$full_avg10"
+}
+
+system_pressure_summary() {
+    printf '%s | %s | %s | %s' "$(read_loadavg_summary)" \
+        "$(read_psi_summary cpu)" "$(read_psi_summary memory)" "$(read_psi_summary io)"
+}
+
+PRESSURE_START="$(system_pressure_summary)"
+
+printf 'Top Apps combined CPU/RAM profile (wall time, milliseconds)\n'
+printf 'Clock: %s\n' "$CLOCK_SOURCE"
+if [[ "$CLOCK_SOURCE" == /proc/uptime* ]]; then
+    printf 'Timing note: internal stages use monotonic /proc/uptime (10 ms resolution); no clock subprocesses run inside collector hot paths.\n'
+elif (( ! DETAIL_TIMINGS )); then
+    printf 'Timing note: internal stage timings are omitted to avoid date subprocesses inside the collector; full-call timing uses two boundary reads.\n'
+fi
+if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then WAYLAND_STATUS=yes; else WAYLAND_STATUS=no; fi
+if [[ "${KDE_FULL_SESSION:-}" == true || -n "${KDE_SESSION_VERSION:-}" || "${XDG_CURRENT_DESKTOP:-${XDG_SESSION_DESKTOP:-}}" =~ [Kk][Dd][Ee] ]]; then
+    KDE_STATUS=detected
+else
+    KDE_STATUS=not-detected
+fi
+printf 'Desktop: %s | KDE/Plasma: %s | session: %s | Wayland: %s | processes: %s\n' \
+    "${XDG_CURRENT_DESKTOP:-${XDG_SESSION_DESKTOP:-unknown}}" "$KDE_STATUS" \
+    "${XDG_SESSION_TYPE:-unknown}" "$WAYLAND_STATUS" "$PROCESS_COUNT"
+printf 'JSON path: %s | process inventory: %s\n' "$JSON_MODE" "${TOP_APPS_CPU_INVENTORY:-procfs}"
+printf 'Warm-ups: %s | measured runs: %s | system remainder row: %s\n' "$WARMUPS" "$RUNS" "$REMAINDER"
+printf 'System pressure (start): %s\n' "$PRESSURE_START"
+printf 'Warming the combined collector...\n' >&2
+
+sample_output=''
+for ((i = 0; i < WARMUPS; i++)); do
+    sample_output="$(get_top_apps 1 1 "$REMAINDER" 'Система/прочее')"
+done
+if [[ -z "$sample_output" ]]; then
+    sample_output="$(get_top_apps 1 1 "$REMAINDER" 'Система/прочее')"
+fi
+# Validate one representative payload outside the measured loop. jq is not a
+# dependency of the production direct-JSON path; it is used only when present.
+if command -v jq >/dev/null 2>&1; then
+    printf '%s\n' "$sample_output" | jq -e 'type == "object" and (.cpu | type == "array") and (.mem | type == "array")' >/dev/null \
+        || { printf 'Combined collector returned an invalid CPU/RAM JSON payload\n' >&2; exit 1; }
+fi
+
+for ((i = 1; i <= RUNS; i++)); do
+    TOP_APPS_PROFILE_FILE="$PROFILE_FILE"
+    TOP_APPS_PROFILE_RUN_ID="$i"
+    get_top_apps 1 1 "$REMAINDER" 'Система/прочее' >/dev/null
+    unset TOP_APPS_PROFILE_FILE TOP_APPS_PROFILE_RUN_ID
+done
+
+printf '\n%-26s %9s %9s %9s %9s\n' 'Stage' 'Median' 'p95' 'Min' 'Max'
+awk -F '\t' -v runs="$RUNS" '
+function sort_values(a, n,    i, j, t) {
+    for (i = 1; i <= n; i++) for (j = i + 1; j <= n; j++) {
+        if (a[j] < a[i]) { t = a[i]; a[i] = a[j]; a[j] = t }
+    }
+}
+{
+    run = $1; metric = $2; value = $3 + 0
+    if (metric ~ /^exec_/) {
+        if (metric != "exec_date") exec_total[run] += value
+        exec_by_type[metric] += value
+        next
+    }
+    count[metric]++
+    samples[metric, count[metric]] = value
+}
+END {
+    split("proc_inventory_us ps_us proc_scan_awk_us snapshot_total_us total_memory_read_us combined_json_awk_us combined_aggregate_awk_us json_jq_us top_apps_total_us", metrics, " ")
+    for (m = 1; m <= length(metrics); m++) {
+        metric = metrics[m]; n = count[metric]
+        if (!n) continue
+        delete values
+        for (i = 1; i <= n; i++) values[i] = samples[metric, i]
+        sort_values(values, n)
+        if (n % 2) median = values[(n + 1) / 2]
+        else median = (values[n / 2] + values[n / 2 + 1]) / 2
+        p95_index = int((n * 95 + 99) / 100)
+        if (p95_index < 1) p95_index = 1
+        if (p95_index > n) p95_index = n
+        display_metric = metric
+        sub(/_us$/, "_ms", display_metric)
+        printf "%-26s %9.3f %9.3f %9.3f %9.3f\n", display_metric, median / 1000, values[p95_index] / 1000, values[1] / 1000, values[n] / 1000
+    }
+
+    split("process_rows proc_stat_reads cmdline_reads cgroup_lookups", count_metrics, " ")
+    print "\nProcess scan counts (median / p95):"
+    for (m = 1; m <= length(count_metrics); m++) {
+        metric = count_metrics[m]; n = count[metric]
+        if (!n) continue
+        delete values
+        for (i = 1; i <= n; i++) values[i] = samples[metric, i]
+        sort_values(values, n)
+        p95_index = int((n * 95 + 99) / 100)
+        if (p95_index < 1) p95_index = 1
+        if (p95_index > n) p95_index = n
+        if (n % 2) median = values[(n + 1) / 2]
+        else median = (values[n / 2] + values[n / 2 + 1]) / 2
+        printf "  %-18s %.0f / %.0f\n", metric, median, values[p95_index]
+    }
+
+    total = 0
+    for (run in exec_total) total += exec_total[run]
+    printf "\nExternal command launches: %.2f per poll (%.0f total / %s polls)\n", total / runs, total, runs
+    print "External command breakdown (average launches per poll):"
+    split("exec_ps exec_awk exec_jq exec_flock exec_mktemp exec_mv exec_rm exec_getconf", exec_metrics, " ")
+    for (m = 1; m <= length(exec_metrics); m++) {
+        metric = exec_metrics[m]
+        if (exec_by_type[metric] > 0) printf "  %-14s %.2f\n", substr(metric, 6), exec_by_type[metric] / runs
+    }
+    if (exec_by_type["exec_date"] > 0)
+        printf "Diagnostic clock launches (excluded above): %.2f date per poll\n", exec_by_type["exec_date"] / runs
+}
+' "$PROFILE_FILE"
+
+PRESSURE_END="$(system_pressure_summary)"
+printf '\nSystem pressure (end): %s\n' "$PRESSURE_END"
+printf 'PSI avg10 values are recent CPU/memory/I/O stall percentages; unavailable means the kernel did not expose that pressure file.\n'
+printf 'Profile cache/state was isolated under a private temporary XDG_RUNTIME_DIR and removed on exit.\n'
+printf 'Instrumentation is opt-in; values are diagnostic measurements, not CI thresholds.\n'
+printf 'This profile exercises get_top_apps 1 1, including the combined direct-JSON production path when enabled.\n'

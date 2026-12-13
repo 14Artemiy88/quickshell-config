@@ -23,11 +23,12 @@ qsw_assert_contains "$SETTINGS" 'progress: Config.cavaHideWhenSilent ? 1 : 0'
 qsw_assert_contains "$SETTINGS" 'checked: Config.cavaHideZeroBars'
 qsw_assert_contains "$SETTINGS" 'Config.cavaHideZeroBars = checked'
 qsw_assert_contains "$SETTINGS" 'settings.save()'
-qsw_assert_count "$CAVA" 'hideZeroBars: Config.cavaHideWhenSilent && Config.cavaHideZeroBars' 4 'all four CAVA graph regions honor the option'
+qsw_assert_count "$CAVA" 'hideZeroBars: Config.cavaHideWhenSilent && Config.cavaHideZeroBars' 3 'all three CAVA graph modes honor the option'
 qsw_assert_contains "$PRIMITIVE" 'property bool hideZeroBars: false'
 qsw_assert_contains "$PRIMITIVE" 'if (root.hideZeroBars && percent <= 0) return 0'
 qsw_assert_contains "$PRIMITIVE" 'readonly property bool renderedBarVisible: !root.hideZeroBars || renderedBarHeight > 0'
 qsw_assert_contains "$PRIMITIVE" 'return Math.max(1, Math.min(availableHeight, percent * availableHeight / 100))'
+qsw_assert_contains "$PRIMITIVE" 'Math.max(2, percent * availableHeight / 100)' 'mirrored bars preserve the old two-pixel minimum'
 
 # Preserve the original numerical edge cases using the already available awk.
 awk '

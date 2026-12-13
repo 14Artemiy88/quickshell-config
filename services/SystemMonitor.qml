@@ -32,7 +32,9 @@ Item {
             Settings.topAppsCpu ? "1" : "0",
             Settings.topAppsRam ? "1" : "0",
             Config.topAppsShowSystemRemainder ? "1" : "0",
-            Config.topAppsSystemRemainderLabel
+            Config.topAppsSystemRemainderLabel,
+            Config.networkPersistTotalsAcrossReboots ? "1" : "0",
+            String(Config.systemMonitorInterval)
         ]
         running: false
         stdout: StdioCollector {
@@ -69,6 +71,7 @@ Item {
         target: Config
         function onTopAppsShowSystemRemainderChanged() { root.syncProcess() }
         function onTopAppsSystemRemainderLabelChanged() { root.syncProcess() }
+        function onNetworkPersistTotalsAcrossRebootsChanged() { root.syncProcess() }
     }
 
     function startProcess() {

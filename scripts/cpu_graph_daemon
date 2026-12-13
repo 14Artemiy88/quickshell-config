@@ -18,8 +18,27 @@ has_prev=0
 hist=""
 delta_total=0 delta_busy=0
 sleep_pid=""
+state_tmp=""
+umask 077
+
+# Create a private state temp file without spawning mktemp on every sample.
+# noclobber gives the redirection exclusive-create semantics; the per-tick
+# BASHPID/RANDOM suffix protects against stale files and daemon PID reuse.
+create_private_state_temp() {
+    local path="${1:-}" had_noclobber=0 status=0
+    [[ -n "$path" ]] || return 1
+    [[ -o noclobber ]] && had_noclobber=1
+    set -o noclobber
+    : > "$path" 2>/dev/null || status=$?
+    (( had_noclobber )) || set +o noclobber
+    return "$status"
+}
 
 cleanup_daemon_sleep() {
+    if [[ -n "$state_tmp" ]]; then
+        rm -f -- "$state_tmp" 2>/dev/null || true
+        state_tmp=""
+    fi
     if [[ -n "$sleep_pid" ]]; then
         kill "$sleep_pid" 2>/dev/null || true
         wait "$sleep_pid" 2>/dev/null || true
@@ -134,18 +153,26 @@ while true; do
 
     # Publish the state as a single atomic replacement so a restarting daemon
     # never observes a truncated first line or a history line from another tick.
-    # mktemp already creates a private 0600 file, so chmod would only add a
-    # subprocess to every graph refresh. Avoid mkdir unless the state directory
-    # was removed or could not be created on an earlier tick.
+    # The exclusive temp-file helper creates a private 0600 file directly, so
+    # neither mktemp nor chmod is needed on every graph refresh. Avoid mkdir
+    # unless the state directory was removed or could not be created earlier.
     if [[ -d "$state_dir" ]] || mkdir -p "$state_dir" 2>/dev/null; then
-        state_tmp=$(mktemp "${STATE}.tmp.XXXXXX" 2>/dev/null || true)
-        if [[ -n "$state_tmp" ]]; then
-            if printf 'v2 %s %s\n%s\n' "$busy" "$total" "$hist" > "$state_tmp" && \
+        state_tmp="${STATE}.tmp.${BASHPID:-$$}.${RANDOM}${RANDOM}.${RANDOM}"
+        if create_private_state_temp "$state_tmp"; then
+            if printf 'v2 %s %s\n%s\n' "$busy" "$total" "$hist" >| "$state_tmp" && \
                mv -f -- "$state_tmp" "$STATE"; then
-                :
+                # Atomic rename consumed the temporary path; clearing it keeps
+                # the EXIT trap from spawning a needless cleanup command.
+                state_tmp=""
             else
                 rm -f -- "$state_tmp" 2>/dev/null || true
+                state_tmp=""
             fi
+        else
+            # A collision or unwritable runtime directory skips this state
+            # publication just as a failed mktemp did; the live history still
+            # streams to Quickshell and the next tick retries.
+            state_tmp=""
         fi
     fi
 

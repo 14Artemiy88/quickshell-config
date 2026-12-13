@@ -43,6 +43,10 @@ ShellRoot {
             Test.same(SettingsPageRegistry.saveScopeForPageId("notificationsDnd", 1), "notifications", "DND history uses Notifications save scope")
             Test.same(SettingsPageRegistry.saveScopeForPageId("general", 0), "", "General profile subtabs do not expose scoped save")
             Test.same(SettingsPageRegistry.saveScopeForPageId("modules", 0), "", "special Modules route has no shared page save scope")
+            Test.deepSame(SettingsPageRegistry.subtabsForPageId("modules"), ["Основные", "Порядок"],
+                          "special Modules page exposes General and Order subtabs")
+            Test.same(SettingsPageRegistry.pageMetadataForId("modules").hasSharedPageRoute, false,
+                      "Modules keeps its dedicated page renderer while exposing subtab metadata")
             Test.same(SettingsPageRegistry.subtabsForPageId("launcherActions").length, 3, "Launcher Actions has three subtabs")
             Test.same(SettingsPageRegistry.subtabsForPageId("notifications").length, 4, "Notifications has four subtabs")
             Test.same(SettingsPageRegistry.subtabsForPageId("missing").length, 0, "unknown page has no subtabs")

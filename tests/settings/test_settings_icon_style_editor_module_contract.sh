@@ -28,6 +28,13 @@ for file in "${consumers[@]}"; do
             qsw_assert_all_brace_blocks_contain "$file" 'SettingsIconStyleEditor {' "$property:" "Weather direction-family editor exposes $property"
         done
         qsw_assert_count "$file" 'SettingsIconStyleEditor {' 1 'Weather has one shared dynamic direction-family editor'
+    elif [[ "${file##*/}" == "SettingsWindowSection.qml" ]]; then
+        # The help marker is shown/hidden by the global comments toggle, so it
+        # deliberately has no second per-icon enabled checkbox.
+        for property in iconProperty sizeProperty colorProperty offsetXProperty offsetYProperty; do
+            qsw_assert_all_brace_blocks_contain "$file" 'SettingsIconStyleEditor {' "$property:" "Help-marker editor exposes $property"
+        done
+        qsw_assert_not_contains "$file" 'enabledProperty:' 'Help-marker visibility remains controlled by the global comments preference'
     else
         for property in iconProperty sizeProperty colorProperty offsetXProperty offsetYProperty enabledProperty; do
             qsw_assert_all_brace_blocks_contain "$file" 'SettingsIconStyleEditor {' "$property:" "${file##*/} editors expose $property"

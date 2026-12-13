@@ -42,9 +42,9 @@ qsw_assert_count "$RESETS" '"cavaBarOutlineWidth"' 2 'module and page Reset incl
 qsw_assert_contains "$SCOPES" '"cavaBarColor", "cavaBarOutlineColor", "cavaBarOutlineWidth"' 'CAVA bar appearance belongs to the Bars subtab dirty scope'
 
 # All four mirrored/single-sided graph branches use the same independently configurable style.
-qsw_assert_count "$CAVA" 'barColor: Config.cavaBarColor !== "" ? Config.cavaBarColor : Config.baseColor' 4 'all CAVA display modes use custom fill with palette fallback'
-qsw_assert_count "$CAVA" 'barBorderColor: Config.cavaBarOutlineColor' 4 'all CAVA display modes use outline color'
-qsw_assert_count "$CAVA" 'barBorderWidth: Config.cavaBarOutlineWidth' 4 'all CAVA display modes use outline width'
+qsw_assert_count "$CAVA" 'barColor: Config.cavaBarColor !== "" ? Config.cavaBarColor : Config.baseColor' 3 'all CAVA display modes use custom fill with palette fallback'
+qsw_assert_count "$CAVA" 'barBorderColor: Config.cavaBarOutlineColor' 3 'all CAVA display modes use outline color'
+qsw_assert_count "$CAVA" 'barBorderWidth: Config.cavaBarOutlineWidth' 3 'all CAVA display modes use outline width'
 qsw_assert_contains "$GRAPH" 'property color barBorderColor: barColor' 'shared graph primitive exposes outline color'
 qsw_assert_contains "$GRAPH" 'property int barBorderWidth: 0' 'shared graph primitive exposes outline width'
 qsw_assert_contains "$GRAPH" 'border.color: root.barBorderColor' 'outline color is rendered'

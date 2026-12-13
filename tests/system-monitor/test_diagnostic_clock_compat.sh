@@ -14,26 +14,41 @@ work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 mkdir -m 700 "$work/tmp"
 
-# Simulate Bash 4.x by unsetting the Bash 5-only EPOCHREALTIME variable in
-# the shell that sources the script. The profiling hooks use the same shell.
+# Simulate an older Bash by unsetting EPOCHREALTIME. The profiler should use
+# monotonic /proc/uptime for internal timings without spawning date in hot paths.
 env -i PATH="$PATH" HOME="${HOME:-/tmp}" LC_ALL=C \
     TARGET_PATH="$PROFILE" TMPDIR="$work/tmp" \
     TOP_APPS_CPU_PROFILE_RUNS=1 TOP_APPS_CPU_PROFILE_WARMUPS=0 \
     "$BASH" --noprofile --norc -c 'unset EPOCHREALTIME; source "$TARGET_PATH"' \
     > "$work/profile.txt" 2> "$work/profile.err" \
     || fail 'Top Apps profiler did not run with EPOCHREALTIME unset'
-grep -Fq 'Clock: GNU date +%s%N fallback' "$work/profile.txt" \
-    || fail 'Top Apps profiler did not report the older-Bash clock fallback'
-grep -Fq 'internal stage timings are omitted' "$work/profile.txt" \
-    || fail 'Top Apps profiler does not disable internal timing under the fallback clock'
-grep -Fq 'Diagnostic clock launches (excluded above): 2.00 date per poll' "$work/profile.txt" \
-    || fail 'whole-call fallback should use exactly two date clock reads per poll'
-grep -Eq 'top_apps_total_ms[[:space:]]+[0-9]' "$work/profile.txt" \
-    || fail 'Top Apps profile did not produce timing samples with fallback clock'
-! grep -Eq '^[[:space:]]*(ps|proc_walk|snapshot_awk|snapshot_total|aggregate_awk|remainder_awk|format_awk|json_jq)_ms[[:space:]]' "$work/profile.txt" \
-    || fail 'fallback profile emitted per-stage timings contaminated by date subprocesses'
-grep -Fq 'process_rows' "$work/profile.txt" || fail 'fallback profile lost process-row counters when stage timings were disabled'
+grep -Fq 'Clock: /proc/uptime (monotonic, 10 ms resolution)' "$work/profile.txt" \
+    || fail 'Top Apps profiler did not select the monotonic procfs fallback'
+grep -Fq 'internal stages use the monotonic /proc/uptime clock' "$work/profile.txt" \
+    || fail 'Top Apps profiler did not enable internal timings on the procfs fallback'
+grep -Eq '^[[:space:]]*(proc_inventory_ms|ps_ms)[[:space:]]+[0-9]' "$work/profile.txt" \
+    || fail 'Top Apps profile did not produce inventory timing samples with procfs fallback'
+! grep -Fq 'Diagnostic clock launches' "$work/profile.txt" \
+    || fail 'procfs fallback unexpectedly launched date in the collector hot path'
+grep -Fq 'process_rows' "$work/profile.txt" || fail 'fallback profile lost process-row counters'
 grep -Fq 'proc_stat_reads' "$work/profile.txt" || fail 'fallback profile lost /proc stat read counters'
+
+# GNU date remains a last-resort path when explicitly forced. It must stay
+# whole-call-only and use exactly two date clock reads per measured poll.
+env -i PATH="$PATH" HOME="${HOME:-/tmp}" LC_ALL=C \
+    TARGET_PATH="$PROFILE" TMPDIR="$work/tmp" \
+    TOP_APPS_PROFILE_FORCE_DATE=1 TOP_APPS_CPU_PROFILE_RUNS=1 TOP_APPS_CPU_PROFILE_WARMUPS=0 \
+    "$BASH" --noprofile --norc -c 'unset EPOCHREALTIME; source "$TARGET_PATH"' \
+    > "$work/profile-date.txt" 2> "$work/profile-date.err" \
+    || fail 'Top Apps profiler did not run with forced GNU date fallback'
+grep -Fq 'Clock: GNU date +%s%N fallback (forced; whole-call only)' "$work/profile-date.txt" \
+    || fail 'Top Apps profiler did not report the forced GNU date fallback'
+grep -Fq 'internal stage timings are omitted' "$work/profile-date.txt" \
+    || fail 'forced date fallback did not disable internal timing'
+grep -Fq 'Diagnostic clock launches (excluded above): 2.00 date per poll' "$work/profile-date.txt" \
+    || fail 'forced date fallback should use exactly two date clock reads per poll'
+grep -Eq 'top_apps_total_ms[[:space:]]+[0-9]' "$work/profile-date.txt" \
+    || fail 'Top Apps profile did not produce whole-call timing with forced date fallback'
 
 # The full System Monitor benchmark must use the same fallback for its outer
 # wall-time samples. A stub collector keeps this test independent of modules.

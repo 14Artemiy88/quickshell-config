@@ -325,6 +325,26 @@ function removeGroupByApp(history, groupLabel) {
     })
 }
 
+// Return the earliest absolute expiry timestamp for an age-retained history.
+// A zero-day retention disables age expiry, so callers should stop their
+// one-shot scheduler instead of periodically scanning the list.
+function nextExpiryAt(history, retentionDays) {
+    var source = Array.isArray(history) ? history : []
+    var days = Math.max(0, Math.min(365, Math.round(Number(retentionDays) || 0)))
+    if (days <= 0 || source.length === 0) return 0
+
+    var retentionMs = days * 86400000
+    var earliest = Infinity
+    for (var i = 0; i < source.length; ++i) {
+        var entry = source[i]
+        if (!entry) continue
+        var receivedAt = Number(entry.receivedAt)
+        if (!isFinite(receivedAt) || receivedAt < 0) receivedAt = 0
+        earliest = Math.min(earliest, receivedAt + retentionMs)
+    }
+    return isFinite(earliest) ? earliest : 0
+}
+
 // Age expiry and item-count retention are applied together. A zero-day
 // retention disables age expiry but never disables the item-count bound.
 function pruneEntries(history, now, retentionDays, limit) {

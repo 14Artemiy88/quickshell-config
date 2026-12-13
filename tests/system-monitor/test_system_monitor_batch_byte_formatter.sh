@@ -19,7 +19,7 @@ export BATCH_AWK_CALLS="$TMP/awk-calls"
 PATH="$TMP/bin:$PATH"
 export PATH
 
-values=(0 1023 1024 1536 1048575 1048576 1234567890 1099511627776 '' 'not-a-number' 123.45 -5)
+values=(0 999 1000 1536 999999 1000000 1234567890 1000000000000 '' 'not-a-number' 123.45 -5)
 expected=()
 for value in "${values[@]}"; do
     expected+=("$(format_bytes "$value")")

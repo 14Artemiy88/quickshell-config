@@ -31,6 +31,7 @@ NETWORK_CACHE_CADENCE_RUNS=4 PATH="$work/bin:$PATH" "$TARGET" > "$report" 2> "$w
 
 grep -Fq 'saved settings.json (effective active profile + overrides)' "$report" || fail 'saved settings source missing'
 grep -Fq 'System Monitor interval: 250 ms' "$report" || fail 'configured cadence missing'
+grep -Fq 'cache TTL: 2 s (derived, 2..5 s)' "$report" || fail 'adaptive cache TTL missing for sub-second cadence'
 grep -Fq 'Cadence interpretation: interval < TTL; fresh-cache hits are expected between refreshes.' "$report" || fail 'TTL/cadence interpretation missing'
 grep -Fq 'fast hits=3' "$report" || fail 'expected three fast cache hits after initial refresh'
 grep -Fq 'fast misses=1' "$report" || fail 'expected only the initial cache miss'
@@ -40,6 +41,23 @@ grep -Fq 'Refresh cadence: 1/4 polls (25.0%), 0.25 nmcli launches/poll' "$report
 [[ "$(wc -l < "$NMCLI_CALL_LOG")" -eq 1 ]] || fail 'mock nmcli did not run exactly once'
 [[ "$(sort -u "$NMCLI_RUNTIME_LOG")" == "$XDG_RUNTIME_DIR" ]] || fail 'session XDG_RUNTIME_DIR was not preserved'
 [[ -z "$(find "$work/tmp" -mindepth 1 -maxdepth 1 -print -quit)" ]] || fail 'cadence diagnostic leaked temporary files'
+
+# At the 2s default cadence, the derived 3s TTL must yield an intermediate
+# cache hit and refresh only every second poll instead of every poll.
+cat > "$work/settings-default-cadence.json" <<'JSON'
+{"settingsPersistenceFormat":"profile-overrides-v1","activeProfile":"default","profiles":{"default":{"systemMonitorInterval":2000}},"profileOverrides":{}}
+JSON
+: > "$NMCLI_CALL_LOG"
+: > "$NMCLI_RUNTIME_LOG"
+SYSTEM_MONITOR_BENCH_SETTINGS_FILE="$work/settings-default-cadence.json" \
+NETWORK_CACHE_CADENCE_RUNS=4 PATH="$work/bin:$PATH" "$TARGET" > "$work/default-cadence-report.txt" 2> "$work/default-cadence-stderr.txt" \
+    || fail 'default-cadence simulation failed with mock NetworkManager'
+grep -Fq 'System Monitor interval: 2000 ms' "$work/default-cadence-report.txt" || fail 'default polling interval missing'
+grep -Fq 'cache TTL: 3 s (derived, 2..5 s)' "$work/default-cadence-report.txt" || fail '2s polling cadence did not derive 3s cache TTL'
+grep -Fq 'fast hits=2' "$work/default-cadence-report.txt" || fail 'expected two fast cache hits at default cadence'
+grep -Fq 'refreshes=2' "$work/default-cadence-report.txt" || fail 'expected two refreshes across four default-cadence polls'
+grep -Fq 'nmcli launches=2' "$work/default-cadence-report.txt" || fail 'expected nmcli to launch every second default-cadence poll'
+[[ "$(wc -l < "$NMCLI_CALL_LOG")" -eq 2 ]] || fail 'mock nmcli did not run exactly twice at default cadence'
 
 # A malformed stored configuration must not be silently replaced by defaults.
 printf '{ invalid json\n' > "$work/settings-invalid.json"

@@ -23,6 +23,9 @@ Item {
     property color disabledBorderColor: Config.baseColor
     property real radius: Config.radius
     property real borderWidth: Math.max(1, Config.frameBorderWidth)
+    // Allows compact icon-only controls to stay visually borderless, including
+    // after receiving keyboard focus, without changing the global button style.
+    property bool borderEnabled: true
     property real fontSize: 10
     property bool fontBold: false
     property alias hovered: mouse.containsMouse
@@ -59,9 +62,10 @@ Item {
             : (root.activeFocus || root.emphasized || (root.borderOnHover && mouse.containsMouse)
                 ? root.accentColor
                 : root.outlineColor)
-        border.width: root.activeFocus
-            ? Math.max(2, root.borderWidth)
-            : (Config.buttonBordersEnabled ? root.borderWidth : 0)
+        border.width: !root.borderEnabled ? 0
+            : (root.activeFocus
+                ? Math.max(2, root.borderWidth)
+                : (Config.buttonBordersEnabled ? root.borderWidth : 0))
 
         Text {
             anchors.fill: parent

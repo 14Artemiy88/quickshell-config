@@ -4,6 +4,10 @@
 // The shared helper keeps the production selectors directly testable in QML.
 function changeSpec(pageId, sub) {
         var specs = {
+            "modules": [
+                null,
+                { keys: ["moduleBottomOrder"] }
+            ],
             "hotkeys": [
                 { nested: { hotkeyBindings: ["shell.toggleLauncher", "launcher.tab.1", "launcher.tab.2", "launcher.tab.3", "launcher.tab.4", "launcher.tab.5", "launcher.tab.6", "launcher.tab.7", "launcher.tab.8", "launcher.tab.9", "launcher.tab.0", "launcher.showApps", "launcher.emoji.toggleFavorite", "launcher.nix.openAddCommand"] } },
                 { nested: { hotkeyBindings: ["shell.openSettings", "settings.exitMoveMode", "settings.close", "settings.search.next", "settings.search.previous"] } },
@@ -16,7 +20,8 @@ function changeSpec(pageId, sub) {
                 { prefixes: ["timerIcon", "timerAlarmIcon"], keys: ["timerIconOrder"] },
                 { keys: ["timerElapsedFont", "timerElapsedFontSize", "timerElapsedColor", "timerElapsedX", "timerElapsedY", "timerCommentFont", "timerCommentFontSize", "timerCommentColor", "timerCommentX", "timerCommentY", "timerMinHeight", "timerRowRightMargin", "timerRowSpacing", "timerRowTopMargin", "timerWheelStep", "timerCommentAlignFurthest", "timerCommentGap", "timerCommentMaxLength", "timerCommentWidth"] },
                 { prefixes: ["animationTimer", "timerButton"], exclude: ["animationTimerMorphEnabled", "animationTimerOptionsVisibilityStyle", "animationTimerOptionsVisibilityProfile", "animationTimerOptionsDuration"] },
-                { prefixes: ["timerOptionsCommentIcon", "timerOptionsDurationIcon", "timerOptionsRefreshIcon", "timerOptionsPauseIcon", "timerOptionsColorIcon"], keys: ["timerOptionsActionIconOrder", "animationTimerOptionsVisibilityStyle", "animationTimerOptionsVisibilityProfile", "animationTimerOptionsDuration"] }
+                { prefixes: ["timerOptionsCommentIcon", "timerOptionsDurationIcon", "timerOptionsRefreshIcon", "timerOptionsPauseIcon", "timerOptionsColorIcon"], keys: ["timerOptionsActionIconOrder", "animationTimerOptionsVisibilityStyle", "animationTimerOptionsVisibilityProfile", "animationTimerOptionsDuration"] },
+                null
             ],
             "player": [
                 { keys: ["playerPriority", "playerUpdateInterval"] },
@@ -47,7 +52,7 @@ function changeSpec(pageId, sub) {
                 { keys: ["animationCpuMorphDuration", "animationCpuMorphProfile"] }
             ],
             "network": [
-                { keys: ["systemMonitorInterval"] },
+                { keys: ["systemMonitorInterval", "networkPersistTotalsAcrossReboots"] },
                 { prefixes: ["network"], keys: ["networksAlwaysVisible"], nested: { colors: ["networkUpload", "networkDownload"] } },
                 { keys: ["animationNetworkVisibilityStyle", "animationNetworkVisibilityProfile", "animationNetworkVisibilityDuration", "animationNetworkMorphDuration", "animationNetworkMorphProfile"] }
             ],
@@ -74,7 +79,7 @@ function changeSpec(pageId, sub) {
                 { prefixes: ["animationCalendar"] }
             ],
             "settingsWindow": [
-                { keys: ["settingsFont", "settingsFontSize", "settingsFontScale", "settingsUiScale", "settingsShowDescriptions", "settingsSidebarActiveTabStyle", "settingsSubTabActiveTabStyle", "settingsActiveTabColor", "settingsPadding", "settingsSpacing", "settingsSearchHighlightColor", "settingsSearchHighlightBorderWidth", "settingsSearchMatchCountFontSize"] },
+                { keys: ["settingsFont", "settingsFontSize", "settingsFontScale", "settingsUiScale", "settingsShowDescriptions", "settingsDescriptionIcon", "settingsDescriptionIconSize", "settingsDescriptionIconColor", "settingsDescriptionIconX", "settingsDescriptionIconY", "settingsSidebarActiveTabStyle", "settingsSubTabActiveTabStyle", "settingsActiveTabColor", "settingsPadding", "settingsSpacing", "settingsSearchHighlightColor", "settingsSearchHighlightBorderWidth", "settingsSearchMatchCountFontSize"] },
                 { keys: ["settingsGeometry", "settingsMonitorName", "settingsBackground", "settingsBorder", "animationSettingsVisibilityStyle", "animationSettingsVisibilityProfile"], nested: { colors: ["settingsBackground", "settingsBorder"], moduleBlurEnabled: ["settings"] } },
                 { keys: ["settingsNavigationOrder", "settingsTabLabels"] }
             ],

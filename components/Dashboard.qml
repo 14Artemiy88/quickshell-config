@@ -14,6 +14,11 @@ PanelWindow {
     id: root
 
     property bool open: false
+    // Escape is owned by the Dashboard window itself. ApplicationShortcut on
+    // ShellRoot can lose to a focused child inside a Quickshell PanelWindow.
+    property string backOrCloseSequence: ""
+    property bool backOrCloseShortcutEnabled: false
+    signal backOrCloseRequested()
     property bool historyViewActive: false
     property var notificationHistoryModel: []
     property string notificationHistorySearchText: ""
@@ -37,6 +42,13 @@ PanelWindow {
     property real layoutDragPressX: 0
     property real layoutDragPressY: 0
     readonly property string configuredMonitorName: String((Settings.moduleMonitors || {}).dashboard || Config.monitorName || "")
+
+    Shortcut {
+        sequence: root.backOrCloseSequence
+        context: Qt.WindowShortcut
+        enabled: root.open && root.backOrCloseShortcutEnabled && root.backOrCloseSequence.length > 0
+        onActivated: root.backOrCloseRequested()
+    }
 
     function isHistoryAppSelected(appName) {
         var target = String(appName || "").trim().toLowerCase()
@@ -285,9 +297,20 @@ PanelWindow {
     signal historyEntryDeleteRequested(string entryId)
     signal historyGroupDeleteRequested(string appGroup)
 
-    readonly property var playerData: root.playerSource && root.playerSource.dashboardPlayer
-                                      ? root.playerSource.dashboardPlayer
-                                      : (root.playerSource && root.playerSource.player ? root.playerSource.player : ({}))
+    readonly property var playerData: {
+        var source = root.playerSource
+        if (!source)
+            return ({})
+        var selected = source.dashboardPlayer
+        // The primary Player snapshot is the Dashboard fallback when no
+        // independently discovered backend is selected. Its playback clock is
+        // published separately from static metadata to avoid full-widget churn.
+        if (selected && selected !== source.player && typeof selected === "object")
+            return selected
+        if (source.currentPlayerSnapshot && typeof source.currentPlayerSnapshot === "object")
+            return source.currentPlayerSnapshot
+        return source.player || ({})
+    }
     readonly property var weatherData: root.weatherSource && root.weatherSource.now
                                        ? root.weatherSource.now : ({})
     readonly property int cpuUsage: {

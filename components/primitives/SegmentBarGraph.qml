@@ -1,7 +1,7 @@
 import QtQuick
 
 // Shared renderer for compact horizontal strips of percentage bars.
-// direction "up" anchors bar bottoms; "down" anchors bar tops.
+// direction "up" anchors bar bottoms; "down" anchors bar tops; "both" centers one continuous mirrored bar.
 Item {
     id: root
 
@@ -25,6 +25,8 @@ Item {
         var percent = Number(value)
         if (!isFinite(percent)) percent = 0
         if (root.hideZeroBars && percent <= 0) return 0
+        if (root.direction === "both")
+            return Math.min(availableHeight, Math.max(2, percent * availableHeight / 100))
         return Math.max(1, Math.min(availableHeight, percent * availableHeight / 100))
     }
 
@@ -45,40 +47,33 @@ Item {
                         : 0)
                 height: barRow.height
 
-                // Keep the fill at its full calculated size. Rectangle borders
-                // are painted inside their own bounds, so the outline gets a
-                // separate, expanded rectangle whose inner edge meets the fill.
+                // Draw one continuous mirrored bar, with fill and expanded
+                // outer outline in the same Rectangle; this single centered
+                // shape spans both halves without additional per-bar items.
+                // Rectangle borders are inset, so expanding the outer geometry
+                // by the border width preserves the exact inner fill dimensions.
                 readonly property real renderedBarWidth: root.barWidthRatio > 0
                     ? Math.max(1, Math.round(width * root.barWidthRatio))
                     : root.barWidth
                 readonly property real renderedBarHeight: root.barHeightFor(value, parent.height)
                 readonly property real renderedBarX: (width - renderedBarWidth) / 2
-                readonly property real renderedBarY: root.direction === "up"
-                    ? height - renderedBarHeight : 0
+                readonly property real renderedBarY: root.direction === "both"
+                    ? (height - renderedBarHeight) / 2
+                    : root.direction === "up" ? height - renderedBarHeight : 0
                 readonly property real outlineExpansion: Math.max(0, root.barBorderWidth)
                 readonly property bool renderedBarVisible: !root.hideZeroBars || renderedBarHeight > 0
 
                 Rectangle {
-                    id: barFill
-                    x: parent.renderedBarX
-                    y: parent.renderedBarY
-                    width: parent.renderedBarWidth
-                    height: parent.renderedBarHeight
-                    visible: parent.renderedBarVisible
-                    color: root.barColor
-                }
-
-                Rectangle {
-                    id: barOutline
+                    id: barShape
                     x: parent.renderedBarX - parent.outlineExpansion
                     y: parent.renderedBarY - parent.outlineExpansion
                     width: parent.renderedBarWidth + parent.outlineExpansion * 2
                     height: parent.renderedBarHeight + parent.outlineExpansion * 2
-                    visible: parent.renderedBarVisible && parent.outlineExpansion > 0
-                    color: "transparent"
+                    visible: parent.renderedBarVisible
+                    color: root.barColor
                     border.color: root.barBorderColor
                     border.width: parent.outlineExpansion
-                    z: 1
+
                 }
             }
         }

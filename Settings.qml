@@ -52,6 +52,14 @@ QtObject {
     property bool dashboard: true
     property var moduleFrames: ({time:true, calendar:true, cpu:true, cpuGraph:true, topAppsCpu:true, topAppsRam:true, networkStat:true, weatherNow:true, weatherHourly:true, weatherDaily:true, timer:true, volumes:true, player:true, mopidy:false, cava:true, networks:true, notifications:true, dashboard:true, launcher:true})
     property var moduleMonitors: ({})
+    // Bottom-to-top order for ordinary Bottom-layer modules. Modules that own
+    // dedicated temporary Top/Overlay surfaces remain outside this shared stack.
+    readonly property var defaultModuleBottomOrder: [
+        "time", "cpu", "cpuGraph", "topAppsCpu", "topAppsRam", "networkStat",
+        "weatherNow", "weatherHourly", "weatherDaily", "timer", "calendar",
+        "volumes", "player", "cava", "networks"
+    ]
+    property var moduleBottomOrder: defaultModuleBottomOrder.slice(0)
     property var moduleBackgrounds: ({time:true, calendar:true, cpu:true, cpuGraph:true, topAppsCpu:true, topAppsRam:true, networkStat:true, weatherNow:true, weatherHourly:true, weatherDaily:true, timer:true, volumes:true, player:true, mopidy:false, cava:true, networks:true, notifications:true, dashboard:true, launcher:true})
     property var moduleBlurEnabled: ({time:false, calendar:false, cpu:false, cpuGraph:false, topAppsCpu:false, topAppsRam:false, networkStat:false, weatherNow:false, weatherHourly:false, weatherDaily:false, timer:false, volumes:false, player:false, mopidy:false, cava:false, networks:false, notifications:false, dashboard:false, launcher:false, settings:false})
     // Temporary geometry used while dragging modules in layout-edit mode.

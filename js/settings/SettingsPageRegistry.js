@@ -14,7 +14,7 @@ var NAVIGATION_GROUPS = [
 ]
 
 var TAB_DEFINITIONS = [
-    { id: "modules", defaultLabel: "Включение модулей", groupId: "modules", description: "Включение и отключение модулей оболочки.", keywords: ["включить модуль", "отключить модуль", "компоненты оболочки", "виджеты", "список модулей"] },
+    { id: "modules", defaultLabel: "Включение модулей", groupId: "modules", description: "Включение и отключение модулей оболочки.", keywords: ["включить модуль", "отключить модуль", "компоненты оболочки", "виджеты", "список модулей"], subTabs: ["Основные", "Порядок"] },
     { id: "time", defaultLabel: "Часы", groupId: "modules", description: "Шрифт, размер, цвет и независимое положение времени, даты и дня недели.", keywords: ["часы", "цифровые часы", "время на рабочем столе", "циферблат", "шрифт часов", "размер времени", "шрифт даты", "цвет часов", "цвет даты", "положение текста часов", "дата", "день недели", "clock"] },
     { id: "dashboard", defaultLabel: "Dashboard", groupId: "dashboard", description: "Состав, порядок, видимость, размеры и анимация панели Dashboard.", keywords: ["панель обзора", "главный экран", "карточки панели", "виджеты панели", "обзор системы", "анимация dashboard", "появление панели", "исчезновение панели"] },
     { id: "themes", defaultLabel: "Темы и цвета", groupId: "appearance", description: "Цветовые схемы, палитры, акцентные и пользовательские цвета.", keywords: ["палитра", "цветовая схема", "тема оформления", "акцентный цвет", "цвета интерфейса", "theme", "color scheme"] },
@@ -52,7 +52,7 @@ var OTHER_PAGE_DEFINITIONS = [
     { id: "hotkeys", saveScope: "hotkeys", subTabs: ["Лаунчер", "Окно настроек", "Dashboard", "Окно питания"] },
     { id: "powerWindow", saveScope: "powerWindow", subTabs: [] },
     { id: "interface", saveScope: "general", subTabs: [] },
-    { id: "timers", saveScope: "timer", subTabs: ["Основные", "Окно окончания", "Иконки", "Разметка", "Анимации", "Опции таймера"] },
+    { id: "timers", saveScope: "timer", subTabs: ["Основные", "Окно окончания", "Иконки", "Разметка", "Анимации", "Опции таймера", "Расписание"] },
     { id: "player", saveScope: "player", subTabs: ["Общее", "Тишина", "Оставшееся время", "Метаданные", "Иконки", "Прогресс", "Обложка и фон", "Анимация"] },
     { id: "weather", saveScope: "weather", subTabs: ["Общие", "Сейчас", "По часам", "По дням", "Анимация"] },
     { id: "cava", saveScope: "cava", subTabs: ["Основные", "Полосы", "Анимация"] },
@@ -561,6 +561,10 @@ function hasOtherPageId(id) {
 // canonical subtab order below; keep aliases narrow enough to avoid making
 // unrelated controls match generic words such as "время" or "цвет".
 var SUBTAB_KEYWORDS = {
+    modules: [
+        ["включение и отключение модулей", "видимость виджетов", "настройки встроенных модулей"],
+        ["порядок наложения", "слои bottom", "z-order", "порядок сверху вниз", "перетаскивание модулей", "какой виджет поверх другого"]
+    ],
     hotkeys: [
         ["показать или скрыть лаунчер", "открыть лаунчер", "переключение вкладок лаунчера", "избранное эмодзи", "команда nix", "добавить пакет"],
         ["открыть настройки", "закрыть окно настроек", "поиск настроек", "следующее совпадение", "перемещение окна настроек"],
@@ -577,7 +581,8 @@ var SUBTAB_KEYWORDS = {
         ["значки таймера", "символы таймера"],
         ["расположение элементов", "порядок элементов", "разметка таймера"],
         ["эффекты таймера", "движение элементов"],
-        ["дополнительные режимы", "действия таймера", "опции обратного отсчета"]
+        ["дополнительные режимы", "действия таймера", "опции обратного отсчета"],
+        ["расписание таймеров", "запланированный таймер", "повторяющийся таймер", "будни", "дни недели", "одноразовый таймер", "отложенный таймер", "таймер по дате"]
     ],
     player: [
         ["музыкальный плеер", "воспроизведение трека", "медиаплеер"],
@@ -677,6 +682,15 @@ var SUBTAB_KEYWORDS = {
 // plus the established subtab index, so no stored settings are migrated.
 function subTabMetadataForPageId(id) {
     var page = pageForId(id)
+    if (!page) {
+        var pageId = String(id === undefined || id === null ? "" : id)
+        for (var tabIndex = 0; tabIndex < TAB_DEFINITIONS.length; ++tabIndex) {
+            if (TAB_DEFINITIONS[tabIndex].id === pageId) {
+                page = TAB_DEFINITIONS[tabIndex]
+                break
+            }
+        }
+    }
     if (!page || !Array.isArray(page.subTabs))
         return []
     var result = []

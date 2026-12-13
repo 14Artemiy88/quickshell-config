@@ -4,6 +4,7 @@
 
 .import "SettingsScopeRegistry.js" as ScopeRegistry
 .import "SettingsSchema.js" as Schema
+.import "SettingsBottomOrder.js" as BottomOrder
 .import "../power/PowerWindowActions.js" as PowerWindowActions
 
 var activeResetScopeContext = null
@@ -214,6 +215,10 @@ function applyConfigKeysFromProfile(owner, config, profile, names) {
             // default curve when that scope is reset, rather than retaining a
             // stale value from a different profile.
             config[name] = cloneResetScopeValue(owner.defaultConfig[name])
+        } else if (name === "cpuGraphAnimationFps"
+                && owner && owner.defaultConfig && owner.defaultConfig[name] !== undefined) {
+            // Older profiles predate the configurable graph frame rate.
+            config[name] = owner.defaultConfig[name]
         }
     }
 
@@ -265,7 +270,7 @@ function resetSettingsWindowFromProfileImplementation(owner, config) {
         else
             owner.settingsMonitorName = config.monitorName
     }
-    applyConfigKeysFromProfile(owner, config, profile, ["animationSettingsVisibilityStyle", "animationSettingsVisibilityProfile", "settingsFont", "settingsFontSize", "settingsFontScale", "settingsUiScale", "settingsShowDescriptions", "settingsSidebarActiveTabStyle", "settingsSubTabActiveTabStyle", "settingsActiveTabColor", "settingsPadding", "settingsSpacing", "settingsSearchHighlightColor", "settingsSearchHighlightBorderWidth", "settingsSearchMatchCountFontSize", "settingsSearchVisible", "settingsNavigationOrder", "settingsTabLabels"])
+    applyConfigKeysFromProfile(owner, config, profile, ["animationSettingsVisibilityStyle", "animationSettingsVisibilityProfile", "settingsFont", "settingsFontSize", "settingsFontScale", "settingsUiScale", "settingsShowDescriptions", "settingsDescriptionIcon", "settingsDescriptionIconSize", "settingsDescriptionIconColor", "settingsDescriptionIconX", "settingsDescriptionIconY", "settingsSidebarActiveTabStyle", "settingsSubTabActiveTabStyle", "settingsActiveTabColor", "settingsPadding", "settingsSpacing", "settingsSearchHighlightColor", "settingsSearchHighlightBorderWidth", "settingsSearchMatchCountFontSize", "settingsSearchVisible", "settingsNavigationOrder", "settingsTabLabels"])
     if (resetScopeAllows(owner, ["settingsNavigationOrder"])) {
         if (profile.settingsNavigationOrder !== undefined)
             config.settingsNavigationOrder = owner && typeof owner.normalizeSettingsNavigationOrder === "function"
@@ -284,6 +289,16 @@ function resetSettingsWindowFromProfileImplementation(owner, config) {
         config.settingsSearchVisible = owner.defaultConfig.settingsSearchVisible
     if (profile.settingsShowDescriptions === undefined)
         config.settingsShowDescriptions = owner.defaultConfig.settingsShowDescriptions !== false
+    if (profile.settingsDescriptionIcon === undefined)
+        config.settingsDescriptionIcon = String(owner.defaultConfig.settingsDescriptionIcon || "")
+    if (profile.settingsDescriptionIconSize === undefined)
+        config.settingsDescriptionIconSize = Number(owner.defaultConfig.settingsDescriptionIconSize || 10)
+    if (profile.settingsDescriptionIconColor === undefined)
+        config.settingsDescriptionIconColor = String(owner.defaultConfig.settingsDescriptionIconColor || "")
+    if (profile.settingsDescriptionIconX === undefined)
+        config.settingsDescriptionIconX = Number(owner.defaultConfig.settingsDescriptionIconX || 0)
+    if (profile.settingsDescriptionIconY === undefined)
+        config.settingsDescriptionIconY = Number(owner.defaultConfig.settingsDescriptionIconY || 0)
     if (resetScopeAllows(owner, ["settingsSidebarActiveTabStyle"]) && profile.settingsSidebarActiveTabStyle === undefined)
         config.settingsSidebarActiveTabStyle = String(owner.defaultConfig.settingsSidebarActiveTabStyle || "border_text")
     if (resetScopeAllows(owner, ["settingsSubTabActiveTabStyle"]) && profile.settingsSubTabActiveTabStyle === undefined)
@@ -380,15 +395,15 @@ function resetModuleImplementation(owner, config, moduleName) {
         applyConfigKeysFromProfile(owner, config, profile, [
             "cpuUpdateInterval", "cpuBarThickness", "cpuBarWidth", "cpuRowHeight", "cpuRowSpacing",
             "cpuLabelLeftPadding", "cpuBarLeftOffset", "cpuBarRadius", "cpuBarDirection", "cpuCoreIcon", "cpuCoreIconSize", "cpuCoreIconColor", "cpuCoreIconX", "cpuCoreIconY", "cpuCoreIconEnabled", "cpuRamIcon", "cpuRamIconSize", "cpuRamIconColor", "cpuRamIconX", "cpuRamIconY", "cpuRamIconEnabled", "cpuGraphSegmentSlotWidth",
-            "cpuGraphBarWidth", "cpuShowRam", "animationCpuMorphDuration", "animationCpuMorphProfile"
+            "cpuGraphBarWidth", "cpuGraphAnimationFps", "cpuShowRam", "animationCpuMorphDuration", "animationCpuMorphProfile"
         ])
     } else if (moduleName === "cpuGraph") {
-        applyConfigKeysFromProfile(owner, config, profile, ["cpuGraphSegmentSlotWidth", "cpuGraphBarWidth", "cpuGraphMode"])
+        applyConfigKeysFromProfile(owner, config, profile, ["cpuGraphSegmentSlotWidth", "cpuGraphBarWidth", "cpuGraphAnimationFps", "cpuGraphMode"])
     } else if (moduleName === "topAppsCpu" || moduleName === "topAppsRam") {
         applyConfigKeysFromProfile(owner, config, profile, ["topAppsShowHeaders", "topAppsCpuHeaderTitle", "topAppsCpuHeaderSubtitle", "topAppsRamHeaderTitle", "topAppsRamHeaderSubtitle", "topAppsHeaderTitleFontSize", "topAppsHeaderTitleFont", "topAppsHeaderTitleColor", "topAppsHeaderTitleX", "topAppsHeaderTitleY", "topAppsHeaderSubtitleFontSize", "topAppsHeaderSubtitleFont", "topAppsHeaderSubtitleColor", "topAppsHeaderSubtitleX", "topAppsHeaderSubtitleY", "topAppsProcessValueFont", "topAppsProcessValueFontSize", "topAppsProcessValueColor", "topAppsProcessValueX", "topAppsProcessValueY", "topAppsProcessNameFont", "topAppsProcessNameFontSize", "topAppsProcessNameColor", "topAppsProcessNameX", "topAppsProcessNameY", "topAppsRamSubtitleFont", "topAppsRamSubtitleFontSize", "topAppsRamSubtitleColor", "topAppsRamSubtitleX", "topAppsRamSubtitleY", "topAppsRamTitleFont", "topAppsRamTitleFontSize", "topAppsRamTitleColor", "topAppsRamTitleX", "topAppsRamTitleY", "topAppsCpuSubtitleFont", "topAppsCpuSubtitleFontSize", "topAppsCpuSubtitleColor", "topAppsCpuSubtitleX", "topAppsCpuSubtitleY", "topAppsCpuTitleFont", "topAppsCpuTitleFontSize", "topAppsCpuTitleColor", "topAppsCpuTitleX", "topAppsCpuTitleY", "topAppsShowBars", "topAppsBarX", "topAppsBarY", "topAppsBarHeight", "topAppsBarWidth", "topAppsShowSystemRemainder", "topAppsSystemRemainderLabel", "topAppsFont", "topAppsFontSize", "topAppsColor", "topAppsX", "topAppsY", "topAppsRowSpacing", "topAppsTopOffset"])
     } else if (moduleName === "networkStat" || moduleName === "networks") {
         applyConfigKeysFromProfile(owner, config, profile, [
-            "systemMonitorInterval", "networkShowUpload", "networkShowDownload", "networksAlwaysVisible", "networkSpacing", "networkTopPadding",
+            "systemMonitorInterval", "networkPersistTotalsAcrossReboots", "networkShowUpload", "networkShowDownload", "networksAlwaysVisible", "networkSpacing", "networkTopPadding",
             "networkUploadIcon", "networkUploadIconSize", "networkUploadIconColor", "networkUploadIconX", "networkUploadIconY", "networkUploadIconEnabled",
             "networkDownloadIcon", "networkDownloadIconSize", "networkDownloadIconColor", "networkDownloadIconX", "networkDownloadIconY", "networkDownloadIconEnabled",
             "networkUploadTextFont", "networkUploadTextFontSize", "networkUploadTextColor", "networkUploadTextX", "networkUploadTextY", "networkDownloadTextFont", "networkDownloadTextFontSize", "networkDownloadTextColor", "networkDownloadTextX", "networkDownloadTextY", "networkRightPadding",
@@ -583,6 +598,9 @@ function resetModulesImplementation(owner, config) {
     owner.geometry = restoreOverviewMap(
         owner.geometry, profile.geometry, owner.defaultGeometry, names, "geometry", owner, "modules", null)
 
+    var bottomOrderDefaults = Array.isArray(owner.defaultModuleBottomOrder) ? owner.defaultModuleBottomOrder : []
+    owner.moduleBottomOrder = BottomOrder.normalize(profile.moduleBottomOrder, bottomOrderDefaults)
+
     if (config) {
         // Launcher is a separate overview row; its enablement and dimensions
         // are profile values just like the other visible row controls.
@@ -738,7 +756,7 @@ function resetColorsImplementation(owner, config, names, themes, colorNames) {
 
 function resetCpuSettingsImplementation(owner, config) {
     var profile = activeProfileData(owner); if (!profile) return
-    applyConfigKeysFromProfile(owner, config, profile, ["cpuUpdateInterval", "cpuBarThickness", "cpuBarWidth", "cpuRowHeight", "cpuRowSpacing", "cpuLabelLeftPadding", "cpuBarLeftOffset", "cpuBarRadius", "cpuBarDirection", "cpuCoreIcon", "cpuCoreIconSize", "cpuCoreIconColor", "cpuCoreIconX", "cpuCoreIconY", "cpuCoreIconEnabled", "cpuRamIcon", "cpuRamIconSize", "cpuRamIconColor", "cpuRamIconX", "cpuRamIconY", "cpuRamIconEnabled", "cpuGraphSegmentSlotWidth", "cpuGraphBarWidth", "cpuGraphMode", "cpuShowRam", "animationCpuMorphDuration", "animationCpuMorphProfile", "topAppsShowHeaders", "topAppsCpuHeaderTitle", "topAppsCpuHeaderSubtitle", "topAppsRamHeaderTitle", "topAppsRamHeaderSubtitle", "topAppsHeaderTitleFontSize", "topAppsHeaderTitleFont", "topAppsHeaderTitleColor", "topAppsHeaderTitleX", "topAppsHeaderTitleY", "topAppsHeaderSubtitleFontSize", "topAppsHeaderSubtitleFont", "topAppsHeaderSubtitleColor", "topAppsHeaderSubtitleX", "topAppsHeaderSubtitleY", "topAppsProcessValueFont", "topAppsProcessValueFontSize", "topAppsProcessValueColor", "topAppsProcessValueX", "topAppsProcessValueY", "topAppsProcessNameFont", "topAppsProcessNameFontSize", "topAppsProcessNameColor", "topAppsProcessNameX", "topAppsProcessNameY", "topAppsRamSubtitleFont", "topAppsRamSubtitleFontSize", "topAppsRamSubtitleColor", "topAppsRamSubtitleX", "topAppsRamSubtitleY", "topAppsRamTitleFont", "topAppsRamTitleFontSize", "topAppsRamTitleColor", "topAppsRamTitleX", "topAppsRamTitleY", "topAppsCpuSubtitleFont", "topAppsCpuSubtitleFontSize", "topAppsCpuSubtitleColor", "topAppsCpuSubtitleX", "topAppsCpuSubtitleY", "topAppsCpuTitleFont", "topAppsCpuTitleFontSize", "topAppsCpuTitleColor", "topAppsCpuTitleX", "topAppsCpuTitleY", "topAppsShowBars", "topAppsBarX", "topAppsBarY", "topAppsBarHeight", "topAppsBarWidth", "topAppsShowSystemRemainder", "topAppsSystemRemainderLabel", "topAppsFont", "topAppsFontSize", "topAppsColor", "topAppsX", "topAppsY", "topAppsRowSpacing", "topAppsTopOffset"])
+    applyConfigKeysFromProfile(owner, config, profile, ["cpuUpdateInterval", "cpuBarThickness", "cpuBarWidth", "cpuRowHeight", "cpuRowSpacing", "cpuLabelLeftPadding", "cpuBarLeftOffset", "cpuBarRadius", "cpuBarDirection", "cpuCoreIcon", "cpuCoreIconSize", "cpuCoreIconColor", "cpuCoreIconX", "cpuCoreIconY", "cpuCoreIconEnabled", "cpuRamIcon", "cpuRamIconSize", "cpuRamIconColor", "cpuRamIconX", "cpuRamIconY", "cpuRamIconEnabled", "cpuGraphSegmentSlotWidth", "cpuGraphBarWidth", "cpuGraphAnimationFps", "cpuGraphMode", "cpuShowRam", "animationCpuMorphDuration", "animationCpuMorphProfile", "topAppsShowHeaders", "topAppsCpuHeaderTitle", "topAppsCpuHeaderSubtitle", "topAppsRamHeaderTitle", "topAppsRamHeaderSubtitle", "topAppsHeaderTitleFontSize", "topAppsHeaderTitleFont", "topAppsHeaderTitleColor", "topAppsHeaderTitleX", "topAppsHeaderTitleY", "topAppsHeaderSubtitleFontSize", "topAppsHeaderSubtitleFont", "topAppsHeaderSubtitleColor", "topAppsHeaderSubtitleX", "topAppsHeaderSubtitleY", "topAppsProcessValueFont", "topAppsProcessValueFontSize", "topAppsProcessValueColor", "topAppsProcessValueX", "topAppsProcessValueY", "topAppsProcessNameFont", "topAppsProcessNameFontSize", "topAppsProcessNameColor", "topAppsProcessNameX", "topAppsProcessNameY", "topAppsRamSubtitleFont", "topAppsRamSubtitleFontSize", "topAppsRamSubtitleColor", "topAppsRamSubtitleX", "topAppsRamSubtitleY", "topAppsRamTitleFont", "topAppsRamTitleFontSize", "topAppsRamTitleColor", "topAppsRamTitleX", "topAppsRamTitleY", "topAppsCpuSubtitleFont", "topAppsCpuSubtitleFontSize", "topAppsCpuSubtitleColor", "topAppsCpuSubtitleX", "topAppsCpuSubtitleY", "topAppsCpuTitleFont", "topAppsCpuTitleFontSize", "topAppsCpuTitleColor", "topAppsCpuTitleX", "topAppsCpuTitleY", "topAppsShowBars", "topAppsBarX", "topAppsBarY", "topAppsBarHeight", "topAppsBarWidth", "topAppsShowSystemRemainder", "topAppsSystemRemainderLabel", "topAppsFont", "topAppsFontSize", "topAppsColor", "topAppsX", "topAppsY", "topAppsRowSpacing", "topAppsTopOffset"])
     // The four Top Apps bar colors live inside profile.colors. Restore only
     // those fields here so the CPU/RAM page-level Reset action also clears
     // their sparse overrides without disturbing unrelated palette edits.
@@ -755,7 +773,7 @@ function resetCpuSettingsImplementation(owner, config) {
 function resetNetworkSettingsImplementation(owner, config, themes, colorNames) {
     var profile = activeProfileData(owner); if (!profile) return
     applyConfigKeysFromProfile(owner, config, profile, [
-        "systemMonitorInterval", "networkShowUpload", "networkShowDownload", "networkUploadFirst",
+        "systemMonitorInterval", "networkPersistTotalsAcrossReboots", "networkShowUpload", "networkShowDownload", "networkUploadFirst",
         "networkUploadIcon", "networkUploadIconSize", "networkUploadIconColor", "networkUploadIconX", "networkUploadIconY", "networkUploadIconEnabled",
         "networkDownloadIcon", "networkDownloadIconSize", "networkDownloadIconColor", "networkDownloadIconX", "networkDownloadIconY", "networkDownloadIconEnabled",
         "networksAlwaysVisible", "networkSpacing", "networkTopPadding",

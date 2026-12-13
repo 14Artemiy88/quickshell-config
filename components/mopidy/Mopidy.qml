@@ -28,7 +28,6 @@ Primitives.ModuleFrame {
     property bool queueAvailable: false
     // Invalidate in-flight snapshots when the module is disabled/re-enabled.
     property int queuePollGeneration: 0
-    property int queuePositionPollGeneration: 0
     property int statusPollGeneration: 0
     property bool applicationWasSuspended: Qt.application.state === Qt.ApplicationSuspended
     property bool resumePollPending: false
@@ -50,6 +49,13 @@ Primitives.ModuleFrame {
     property bool mixerSoftMuteMigrationAttempted: false
     property bool mixerSoftMuteMigrationPending: false
     property bool playbackPrefsAvailable: false
+    // Poll status at the normal 1s cadence while playing. When playback is
+    // paused/stopped, position is stable and a 2s cadence is sufficient; an
+    // unknown state keeps the fast cadence so startup/offline recovery is not
+    // delayed. User actions still request an immediate refresh.
+    property string mopidyPlaybackState: "unknown"
+    readonly property int effectiveStatusPollInterval:
+        (root.mopidyPlaybackState === "paused" || root.mopidyPlaybackState === "stopped") ? 2000 : 1000
     property bool mopidyRandom: false
     property bool mopidyRepeat: false
     property bool mopidySingle: false
@@ -139,7 +145,7 @@ Primitives.ModuleFrame {
     property alias queueReorderHost: queueReorderOverlay
     readonly property bool queueReorderEnabled: root.queueAvailable && root.tracks.length > 1
         && root.tracklistVersion >= 0 && !root.queueBusy && !root.queueMovePending
-        && !queueProcess.running && !queuePositionProcess.running
+        && !queueProcess.running
 
     readonly property var queueLayout: {
         var items = root.queueItems
@@ -533,14 +539,6 @@ Primitives.ModuleFrame {
         queueProcess.running = true
     }
 
-    function refreshPlaybackPosition() {
-        if (root.shuttingDown) return
-        if (!Settings.mopidy || root.resumePollPending || queuePositionProcess.running || root.queueMovePending || root.queueReorderDragging) return
-        root.queuePositionPollGeneration += 1
-        queuePositionProcess.requestGeneration = root.queuePositionPollGeneration
-        queuePositionProcess.running = true
-    }
-
     function applyPlaybackPositionSnapshot(data) {
         return MopidyPosition.applyPlaybackPositionSnapshot(root, data)
     }
@@ -616,7 +614,6 @@ Primitives.ModuleFrame {
 
         root.resumePollPending = true
         root.queuePollGeneration += 1
-        root.queuePositionPollGeneration += 1
         root.statusPollGeneration += 1
 
         Qt.callLater(function() { root.maybeRunResumePolls() })
@@ -626,12 +623,11 @@ Primitives.ModuleFrame {
         if (root.shuttingDown) return
         if (!root.resumePollPending || !Settings.mopidy)
             return
-        if (queueProcess.running || queuePositionProcess.running || mopidyStatusProcess.running)
+        if (queueProcess.running || mopidyStatusProcess.running)
             return
 
         root.resumePollPending = false
         root.refreshQueue()
-        root.refreshPlaybackPosition()
         root.refreshMopidyStatus()
     }
 
@@ -1332,34 +1328,6 @@ Primitives.ModuleFrame {
     }
 
     Process {
-        id: queuePositionProcess
-        property int requestGeneration: -1
-        command: [Quickshell.shellDir + "/scripts/mopidy/tracklist.sh", "position"]
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (root.shuttingDown) return
-                if (queuePositionProcess.requestGeneration !== root.queuePositionPollGeneration) {
-                    queuePositionProcess.running = false
-                    return
-                }
-                var refreshFullQueue = false
-                try {
-                    var data = JSON.parse(this.text.trim() || "{}")
-                    refreshFullQueue = root.applyPlaybackPositionSnapshot(data)
-                } catch (e) {
-                    // A failed lightweight poll must not clear a usable queue;
-                    // the next tick will retry and detect version/current-track changes.
-                }
-                queuePositionProcess.running = false
-                if (refreshFullQueue) root.refreshQueue()
-            }
-        }
-        stderr: StdioCollector {}
-        onExited: { if (!root.shuttingDown) root.maybeRunResumePolls() }
-    }
-
-    Process {
         id: queueProcess
         property int requestGeneration: -1
         command: [Quickshell.shellDir + "/scripts/mopidy/tracklist.sh", "get"]
@@ -1528,11 +1496,21 @@ Primitives.ModuleFrame {
                         mixerPendingRefreshTimer.restart()
                     }
 
+                    var playbackState = String(playback.state || "unknown").toLowerCase()
+                    root.mopidyPlaybackState = playbackState === "playing" || playbackState === "paused" || playbackState === "stopped"
+                        ? playbackState : "unknown"
                     root.playbackPrefsAvailable = playback.ok === true
                     root.mopidyRandom = !!playback.random
                     root.mopidyRepeat = !!playback.repeat
                     root.mopidySingle = !!playback.single
+                    var position = data.position || ({})
+                    if (position.ok === true && !root.queueMovePending && !root.queueReorderDragging) {
+                        var refreshFullQueue = root.applyPlaybackPositionSnapshot(position)
+                        if (refreshFullQueue)
+                            root.refreshQueue()
+                    }
                 } catch (e) {
+                    root.mopidyPlaybackState = "unknown"
                     root.mixerAvailable = false
                     if (!root.mixerCommandPending) {
                         root.mopidyVolume = -1
@@ -1947,11 +1925,10 @@ Primitives.ModuleFrame {
     }
 
     Timer {
-        // Keep countdown labels smooth without downloading and rebuilding the
-        // complete queue every second. Queue data refreshes when its version or
-        // the current track changes. A long gap catches system sleep/resume on
-        // desktop platforms that do not emit Qt.ApplicationSuspended.
-        interval: 1000
+        // One batched read updates mixer state, playback preferences and the
+        // lightweight position snapshot. While paused/stopped, position is stable,
+        // so poll at half the active cadence. A long gap still catches sleep/resume.
+        interval: root.effectiveStatusPollInterval
         running: !root.shuttingDown && Settings.loaded && Settings.mopidy
         repeat: true
         triggeredOnStart: true
@@ -1961,16 +1938,9 @@ Primitives.ModuleFrame {
             root.lastPlaybackPollTickAt = now
             if (elapsed > 5000)
                 root.refreshAfterSystemResume()
-            root.refreshPlaybackPosition()
+            else
+                root.refreshMopidyStatus()
         }
-    }
-
-    Timer {
-        interval: 1200
-        running: !root.shuttingDown && Settings.loaded && Settings.mopidy
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: root.refreshMopidyStatus()
     }
 
     Connections {
@@ -2007,16 +1977,16 @@ Primitives.ModuleFrame {
         function onMopidyChanged() {
             if (root.shuttingDown) return
             if (Settings.mopidy) {
+                root.mopidyPlaybackState = "unknown"
                 root.lastPlaybackPollTickAt = Date.now()
                 root.refreshQueue()
                 root.refreshMopidyStatus()
             } else {
+                root.mopidyPlaybackState = "unknown"
                 root.resumePollPending = false
                 root.queuePollGeneration += 1
-                root.queuePositionPollGeneration += 1
                 root.statusPollGeneration += 1
                 if (queueProcess.running) queueProcess.running = false
-                if (queuePositionProcess.running) queuePositionProcess.running = false
                 if (queueActionProcess.running) queueActionProcess.running = false
                 if (queueReorderProcess.running) queueReorderProcess.running = false
                 if (mopidyStatusProcess.running) mopidyStatusProcess.running = false
@@ -2103,14 +2073,12 @@ Primitives.ModuleFrame {
         root.browseEntryCoverQueue = []
         root.browseEntryCoverActiveUri = ""
         root.queuePollGeneration += 1
-        root.queuePositionPollGeneration += 1
         root.statusPollGeneration += 1
         mopidyLaunchCooldownTimer.stop()
         addNoticeTimer.stop()
         mixerPendingRefreshTimer.stop()
         mixerPendingFallbackTimer.stop()
         root.stopMopidyProcess(mopidyLaunchProcess)
-        root.stopMopidyProcess(queuePositionProcess)
         root.stopMopidyProcess(queueProcess)
         root.stopMopidyProcess(queueReorderProcess)
         root.stopMopidyProcess(queueActionProcess)

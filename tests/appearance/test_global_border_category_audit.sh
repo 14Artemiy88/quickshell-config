@@ -29,7 +29,8 @@ grep -Fq 'Config.inputBordersEnabled' "$ROOT/components/mopidy/MopidyLibraryView
 # Intentional exceptions: keyboard-focus outlines and drag/drop indicators remain
 # visible independently of decorative border toggles for accessibility.
 grep -Fq 'root.keyboardFocused ? 2' "$ROOT/components/primitives/HoverButtonSurface.qml"
-grep -Fq 'border.width: root.activeFocus' "$ROOT/components/settings/primitives/SettingsButton.qml"
+grep -Fq 'Math.max(2, root.borderWidth)' "$ROOT/components/settings/primitives/SettingsButton.qml"
+grep -Fq 'border.width: !root.borderEnabled ? 0' "$ROOT/components/settings/primitives/SettingsButton.qml"
 grep -Fq 'dragHandler.active || root.activeFocus' "$ROOT/components/primitives/DragReorderHandle.qml"
 grep -Fq 'root.dropIndicatorBorderWidth' "$ROOT/components/primitives/DragReorderHandle.qml"
 

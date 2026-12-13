@@ -18,7 +18,7 @@ Column {
         settingsSearchSubTabIndex: 0
         width: parent.width
         showFrame: true
-        changeKeys: ({ keys: ["systemMonitorInterval"] })
+        changeKeys: ({ keys: ["systemMonitorInterval", "networkPersistTotalsAcrossReboots"] })
         padding: 8
         contentSpacing: 6
 
@@ -31,6 +31,7 @@ Column {
         }
 
         SettingsRow {
+            id: systemMonitorIntervalRow
             label: "Интервал обновления данных (мс)"
             labelWidth: 210
             width: parent.width
@@ -57,12 +58,54 @@ Column {
             }
         }
 
-        Text {
+        SettingsCheckBox {
+            id: networkPersistTotalsCheck
+            width: parent.width
+            height: 30
+            text: "Сохранять общий трафик между перезагрузками ПК"
+            settingsSearchId: "network-persist-totals"
+            settingsSearchLabel: "Сохранять общий трафик между перезагрузками ПК"
+            settingsSearchKeywords: "сеть трафик объём объем накопленный статистика сеанс перезагрузка компьютер сохранить хранить между запусками persist persistent totals reboot"
+            settingsSearchSubTabIndex: 0
+            accessibleLabel: settingsSearchLabel
+            checked: Config.networkPersistTotalsAcrossReboots
+            onToggled: {
+                Config.networkPersistTotalsAcrossReboots = checked
+                root.settings.save()
+            }
+            Connections {
+                target: Config
+                function onNetworkPersistTotalsAcrossRebootsChanged() {
+                    networkPersistTotalsCheck.checked = Config.networkPersistTotalsAcrossReboots
+                }
+            }
+        }
+
+        SettingsDescription {
+            width: parent.width
+            text: "По умолчанию общий объём считается только за текущую загрузку системы: он переживает перезапуск Quickshell, но сбрасывается после перезагрузки ПК. Включите эту опцию, чтобы сохранять накопленный объём между загрузками."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
+            wrapMode: Text.WordWrap
+        }
+
+        SettingsDescription {
+            targetItem: systemMonitorIntervalRow
+            width: parent.width
             text: "Увеличение интервала снижает фоновую нагрузку. 2000 мс — рекомендуемое значение для обычного использования."
             color: Config.textMuted
             font.family: Config.settingsFontFamily
             font.pixelSize: Config.settingsUiSize(9)
+            wrapMode: Text.WordWrap
+        }
+
+        SettingsDescription {
             width: parent.width
+            text: "Скорость — изменение счётчиков интерфейсов за фактический интервал. Общий объём сохраняется между перезапусками оболочки; сохранение между перезагрузками ПК включается отдельной опцией выше. При первом запуске он инициализируется доступными текущими счётчиками; более раннюю историю восстановить нельзя. Счётчик интерфейса отражает системный трафик выбранных интерфейсов всех приложений и не обязан совпадать со статистикой сеанса отдельной программы. При сравнении с Transmission учитывайте, что здесь суммируются системные счётчики интерфейсов, а там — данные самого приложения; также должны совпадать периоды измерения. Размеры и скорости показаны в десятичных единицах KB/MB/GB/TB (1000 байт на KB; B означает байты). Команда scripts/diagnostics/network-interface-accounting показывает включённые и исключённые интерфейсы и отмечает, если маршрут по умолчанию идёт через исключённый интерфейс."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
             wrapMode: Text.WordWrap
         }
     }
@@ -479,7 +522,6 @@ settingsSearchSubTabIndex: 1
         }
 
         SettingsGroup {
-            visible: Config.settingsShowDescriptions
             width: parent.width
             showFrame: true
             heading: "Что управляется"

@@ -29,4 +29,11 @@ qsw_assert_section_contains "$PLAYER" 'function onPlayerChanged()' 'function onL
 qsw_assert_contains "$DEFAULTS" 'dashboardVisibleCards: ["today", "system", "network", "weather", "media"]' 'default Dashboard layout keeps Media enabled'
 qsw_assert_contains "$SHELL" 'dashboardActive: Settings.dashboard && shell.dashboardVisible' 'Dashboard lifecycle signal remains connected to Player'
 
-echo 'PASS: Player and Dashboard backend polls are serialized, fair, and visibility-gated'
+# Keep the primary backend scan at the configured cadence while a backend is
+# active, but back off empty scans to at most one every 2 seconds.
+qsw_assert_contains "$PLAYER" 'readonly property int effectivePlayerPollInterval' 'adaptive primary poll interval missing'
+qsw_assert_contains "$PLAYER" 'var hasActiveBackend = root.player && String(root.player.player || "").trim().length > 0' 'idle detection must retain paused/playing backend snapshots'
+qsw_assert_contains "$PLAYER" 'Math.max(configured, Math.min(2000, configured * 2))' 'idle polling must be capped at 2 seconds'
+qsw_assert_contains "$PLAYER" 'interval: root.effectivePlayerPollInterval' 'primary poll timer does not use adaptive cadence'
+
+echo 'PASS: Player and Dashboard backend polls are serialized, fair, visibility-gated, and adaptive while idle'

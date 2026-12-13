@@ -14,12 +14,12 @@ for file in "$WIDGET" "$HELPER" "$DAEMON" "$QML_SUITE" "$RUNNER"; do
 done
 
 qsw_assert_contains "$WIDGET" 'import "../js/timer/TimerDaemonLifecycle.js" as TimerDaemonLifecycle' 'TimerWidget imports the daemon recovery policy'
-qsw_assert_contains "$WIDGET" 'running: Settings.loaded && Settings.timer && !root.timerDaemonRestartScheduled' 'the daemon runs only when Timer is enabled and no retry delay is pending'
+qsw_assert_contains "$WIDGET" 'running: Settings.loaded && !root.timerDaemonRestartScheduled' 'the timer runtime remains active when its visual module is hidden'
 qsw_assert_contains "$WIDGET" 'onRunningChanged:' 'unexpected Process exits schedule daemon recovery'
-qsw_assert_contains "$WIDGET" 'TimerDaemonLifecycle.shouldKeepDaemonRunning(Settings.loaded, Settings.timer)' 'settings-driven stops are not mistaken for daemon failures'
+qsw_assert_contains "$WIDGET" 'TimerDaemonLifecycle.shouldKeepDaemonRunning(Settings.loaded)' 'settings unloads stop the runtime service without tying it to widget visibility'
 qsw_assert_contains "$WIDGET" 'TimerDaemonLifecycle.restartDelayMs(root.timerDaemonRestartAttempt)' 'restarts use bounded exponential backoff'
 qsw_assert_contains "$WIDGET" 'root.timerDaemonRestartAttempt = 0' 'a valid daemon snapshot resets the retry backoff'
-qsw_assert_contains "$WIDGET" 'root.resetTimerDaemonRecovery()' 'settings reload or disabling Timer cancels pending retries'
+qsw_assert_contains "$WIDGET" 'root.resetTimerDaemonRecovery()' 'settings reload cancels pending runtime retries'
 qsw_assert_contains "$HELPER" 'function restartDelayMs(attempt)' 'restart delay policy is independently testable'
 qsw_assert_contains "$HELPER" 'Math.min(15000, 1000 * Math.pow(2, normalizedAttempt(attempt)))' 'retry delay is capped at fifteen seconds'
 

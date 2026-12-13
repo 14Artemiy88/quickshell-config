@@ -17,10 +17,34 @@ get_process_snapshot() {
 aggregate_process_rows() {
     printf 'aggregate:%s\n' "$1" >> "$CALL_LOG"
     if [[ "$1" == cpu ]]; then
-        printf 'appA\t50.0000\t1\t100\nappB\t25.0000\t1\t200\n'
+        local rows=$'appA\t50.0000\t1\t100\nappB\t25.0000\t1\t200'
+        if [[ -n "${3:-}" ]]; then
+            format_top_apps_rows_tsv "$rows" cpu "$3"
+        else
+            printf '%s\n' "$rows"
+        fi
     else
-        printf 'appA\t4000\t1\t100\nappB\t2000\t1\t200\n'
+        local rows=$'appA\t4000\t1\t100\nappB\t2000\t1\t200'
+        if [[ -n "${3:-}" ]]; then
+            format_top_apps_rows_tsv "$rows" mem "$3"
+        else
+            printf '%s\n' "$rows"
+        fi
     fi
+}
+aggregate_process_payload_rows() {
+    printf 'aggregate:both\n' >> "$CALL_LOG"
+    local cpu_rows=$'appA\t50.0000\t1\t100\nappB\t25.0000\t1\t200'
+    local mem_rows=$'appA\t4000\t1\t100\nappB\t2000\t1\t200'
+    local cpu_formatted mem_formatted line
+    cpu_formatted="$(format_top_apps_rows_tsv "$cpu_rows" cpu "${2:-0}")"
+    mem_formatted="$(format_top_apps_rows_tsv "$mem_rows" mem "${5:-0}")"
+    if [[ "${9:-0}" == "1" ]]; then
+        format_top_apps_payload_json "$cpu_formatted" "$mem_formatted"
+        return
+    fi
+    while IFS= read -r line; do [[ -n "$line" ]] && printf 'C\t%s\n' "$line"; done <<< "$cpu_formatted"
+    while IFS= read -r line; do [[ -n "$line" ]] && printf 'M\t%s\n' "$line"; done <<< "$mem_formatted"
 }
 get_cpu_capacity_percent() { printf 'capacity:cpu\n' >> "$CALL_LOG"; if [[ -n "${1:-}" ]]; then printf -v "$1" '%s' '800.0000'; else printf '800.0000\n'; fi; }
 get_total_memory_kib() { printf 'capacity:ram\n' >> "$CALL_LOG"; if [[ -n "${1:-}" ]]; then printf -v "$1" '%s' '16000'; else printf '16000\n'; fi; }
@@ -53,7 +77,8 @@ both_output="$(get_top_apps 1 1)" || fail 'combined request failed'
 jq -e '.cpu | length == 2' <<< "$both_output" >/dev/null || fail 'combined request lost CPU rows'
 jq -e '.mem | length == 2' <<< "$both_output" >/dev/null || fail 'combined request lost RAM rows'
 [[ "$(grep -c '^snapshot$' "$CALL_LOG")" == 1 ]] || fail 'combined request sampled processes more than once'
-[[ "$(grep -c '^aggregate:' "$CALL_LOG")" == 2 ]] || fail 'combined request did not run both aggregations exactly once'
+[[ "$(grep -c '^aggregate:both$' "$CALL_LOG")" == 1 ]] || fail 'combined request did not use the shared CPU/RAM aggregation exactly once'
+! grep -Eq '^aggregate:(cpu|mem)$' "$CALL_LOG" || fail 'combined request reintroduced separate CPU/RAM aggregation processes'
 
 # No requested section needs no process scan; no-arg calls remain backwards compatible.
 : > "$CALL_LOG"

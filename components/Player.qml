@@ -11,7 +11,29 @@ Primitives.ModuleFrame {
     moduleName: "player"
     signal mopidyToggleRequested()
     signal mediaTrackChanged(var snapshot)
+    // Keep slowly-changing presentation data separate from the 1 Hz playback
+    // clock. Replacing the whole object on every poll invalidates every binding
+    // that reads root.player, even when only position/time-left changed.
     property var player: ({})
+    property string playerPosition: ""
+    property string playerDuration: ""
+    property string playerTimeleft: ""
+    readonly property var currentPlayerSnapshot: {
+        var source = root.player && typeof root.player === "object" ? root.player : ({})
+        // The Dashboard consumes the live playback clock only while its Media
+        // card is visible. When the Dashboard is closed (or that card is
+        // hidden), keep the stable presentation object instead of allocating
+        // and publishing a fresh snapshot on every Player poll.
+        if (!root.dashboardMediaActive)
+            return source
+        var snapshot = ({})
+        for (var key in source)
+            snapshot[key] = source[key]
+        snapshot.position = root.playerPosition
+        snapshot.duration = root.playerDuration
+        snapshot.timeleft = root.playerTimeleft
+        return snapshot
+    }
     property bool mediaOsdSnapshotInitialized: false
     property string mediaOsdTrackSignature: ""
 
@@ -32,12 +54,39 @@ Primitives.ModuleFrame {
         return [backend, title, artist, album].join("\u001f")
     }
 
+    function playerPresentationMatches(previous, next) {
+        var fields = ["first_line", "second_line", "third_line", "status", "image", "text", "player", "artist", "title_class"]
+        var before = previous && typeof previous === "object" ? previous : ({})
+        var after = next && typeof next === "object" ? next : ({})
+        for (var i = 0; i < fields.length; ++i) {
+            var key = fields[i]
+            var left = before[key] === undefined || before[key] === null ? "" : String(before[key])
+            var right = after[key] === undefined || after[key] === null ? "" : String(after[key])
+            if (left !== right)
+                return false
+        }
+        return true
+    }
+
     function acceptPlayerSnapshot(snapshot) {
         var data = snapshot && typeof snapshot === "object" ? snapshot : ({})
         var previousSignature = root.mediaOsdTrackSignature
         var nextSignature = root.mediaOsdSignature(data)
         var wasInitialized = root.mediaOsdSnapshotInitialized
-        root.player = data
+
+        // These values drive only the time label and progress control. Updating
+        // them independently avoids invalidating metadata, cover-art and layout
+        // bindings on every playback-position poll.
+        root.playerPosition = data.position === undefined || data.position === null ? "" : String(data.position)
+        root.playerDuration = data.duration === undefined || data.duration === null ? "" : String(data.duration)
+        root.playerTimeleft = data.timeleft === undefined || data.timeleft === null ? "" : String(data.timeleft)
+
+        // Replace the presentation object only when something actually shown
+        // outside the progress/time controls changed (track, backend, artwork,
+        // status, or visible metadata).
+        if (!root.playerPresentationMatches(root.player, data))
+            root.player = data
+
         root.mediaOsdSnapshotInitialized = true
         if (!nextSignature)
             return
@@ -112,6 +161,17 @@ Primitives.ModuleFrame {
     readonly property bool dashboardMediaActive: root.dashboardActive
         && Array.isArray(Config.dashboardVisibleCards)
         && Config.dashboardVisibleCards.indexOf("media") >= 0
+    // An idle Player has no active backend snapshot. Avoid launching the full
+    // backend-priority scan every configured tick while nothing is playing;
+    // cap idle discovery at 2 seconds so newly started media is still noticed
+    // promptly. Playing/paused sources retain the user's configured cadence.
+    readonly property int effectivePlayerPollInterval: {
+        var configured = Number(Config.playerUpdateInterval || 1000)
+        if (!isFinite(configured) || configured < 1)
+            configured = 1000
+        var hasActiveBackend = root.player && String(root.player.player || "").trim().length > 0
+        return hasActiveBackend ? configured : Math.max(configured, Math.min(2000, configured * 2))
+    }
     property var dashboardPlayers: []
     property string dashboardSelectedBackend: ""
     property var dashboardSelectedSnapshot: null
@@ -347,7 +407,7 @@ Primitives.ModuleFrame {
         }
     }
     Timer {
-        interval: Config.playerUpdateInterval
+        interval: root.effectivePlayerPollInterval
         running: !root.shuttingDown && Settings.loaded && Settings.player
         repeat: true
         triggeredOnStart: true
@@ -715,7 +775,7 @@ Primitives.ModuleFrame {
         x: 0; y: root.effectivePlayerControlTopMargin + root.effectivePlayerTimeY
         width: parent.width
         horizontalAlignment: Text.AlignRight
-        text: root.player.timeleft || ""
+        text: root.playerTimeleft || ""
         textColor: String(Config.playerTimeColor || "").trim().length > 0 ? Config.playerTimeColor : Config.text
         transform: Translate { x: root.effectivePlayerTimeX }
         fontFamily: Config.playerTimeFont
@@ -804,31 +864,30 @@ Primitives.ModuleFrame {
         pendingSeekTimeout.stop()
     }
 
+    function validatePendingSeek() {
+        var pending = Number(root.pendingSeekPercent)
+        if (pending < 0)
+            return
+
+        var current = Number(root.playerPosition || 0)
+        var duration = Number(root.playerDuration || 0)
+        var player = root.player.player || ""
+        if (player !== root.pendingSeekPlayer || duration !== root.pendingSeekDuration
+                || Math.abs(current - pending) <= 0.5)
+            root.clearPendingSeek()
+    }
+
     Connections {
         target: root
-        function onPlayerChanged() {
-            var pending = Number(root.pendingSeekPercent)
-            if (pending < 0)
-                return
-
-            var current = Number(root.player.position || 0)
-            var duration = Number(root.player.duration || 0)
-            var player = root.player.player || ""
-
-            if (
-                player !== root.pendingSeekPlayer ||
-                duration !== root.pendingSeekDuration ||
-                Math.abs(current - pending) <= 0.5
-            ) {
-                root.clearPendingSeek()
-            }
-        }
+        function onPlayerChanged() { root.validatePendingSeek() }
+        function onPlayerPositionChanged() { root.validatePendingSeek() }
+        function onPlayerDurationChanged() { root.validatePendingSeek() }
     }
 
     // Public seek entry point shared with Dashboard. Keep all optimistic
     // position state and backend routing inside the owning Player module.
     function seekToPercent(percent) {
-        var duration = Number(root.player.duration || 0)
+        var duration = Number(root.playerDuration || 0)
         var backend = String(root.player.player || "").trim()
         var target = Number(percent)
         if (backend === "" || !isFinite(duration) || duration <= 0 || !isFinite(target))
@@ -840,7 +899,7 @@ Primitives.ModuleFrame {
     function requestSeek(percent) {
         var target = Math.max(0, Math.min(100, Number(percent)))
         root.pendingSeekPercent = target
-        root.pendingSeekDuration = Number(root.player.duration || 0)
+        root.pendingSeekDuration = Number(root.playerDuration || 0)
         root.pendingSeekPlayer = root.player.player || ""
         pendingSeekTimeout.restart()
         // Do not assign to progress.value here: it has a declarative binding
@@ -884,8 +943,8 @@ Primitives.ModuleFrame {
                 anchors.fill: parent
                 from: 0; to: 100
                 value: {
-                    var current = Number(root.player.position || 0)
-                    var duration = Number(root.player.duration || 0)
+                    var current = Number(root.playerPosition || 0)
+                    var duration = Number(root.playerDuration || 0)
                     var player = root.player.player || ""
                     var pending = Number(root.pendingSeekPercent)
 

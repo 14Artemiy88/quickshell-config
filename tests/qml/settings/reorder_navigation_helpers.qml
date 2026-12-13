@@ -10,6 +10,7 @@ ShellRoot {
     FileView { id: cavaSource; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsCavaSection.qml"); blockLoading: true; printErrors: false }
     FileView { id: navigationSource; path: Qt.resolvedUrl("../../../components/settings/SettingsNavigationController.qml"); blockLoading: true; printErrors: false }
     FileView { id: configSource; path: Qt.resolvedUrl("../../../Config.qml"); blockLoading: true; printErrors: false }
+    FileView { id: modulesSource; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsModulesSection.qml"); blockLoading: true; printErrors: false }
 
     Component.onCompleted: {
         Test.begin()
@@ -67,6 +68,25 @@ ShellRoot {
                        "tools dirty selector covers the first and last built-in tools")
         })
 
+        Test.runCase("Modules Bottom order is isolated in its own searchable subtab", function() {
+            Test.deepSame(SettingsPageRegistry.subtabsForPageId("modules"), ["Основные", "Порядок"],
+                          "Modules page exposes exactly two subtabs")
+            var orderScope = SettingsSubTabScopes.changeSpec("modules", 1)
+            Test.deepSame(orderScope.keys, ["moduleBottomOrder"],
+                          "Order subtab dirty state tracks only the saved Bottom order")
+            Test.same(SettingsSubTabScopes.changeSpec("modules", 0), null,
+                      "General module controls do not inherit the Order subtab dirty scope")
+            var source = modulesSource.text()
+            Test.check(source.indexOf('host.currentPageSubTabIndex === 0') >= 0,
+                       "normal module controls are hidden outside General subtab")
+            Test.check(source.indexOf('host.currentPageSubTabIndex === 1') >= 0,
+                       "Bottom order group is hidden outside Order subtab")
+            Test.check(source.indexOf('settingsSearchSubTabIndex: 1') >= 0,
+                       "order editor is explicitly routed to the Order subtab from search")
+            Test.check(source.indexOf('host.currentPageSubTabs') >= 0,
+                       "Modules page renders the shared SettingsSubTab model")
+        })
+
         // Port of test_cava_settings_placement.sh.
         Test.runCase("CAVA controls and dirty markers follow their subtabs", function() {
             Test.deepSame(SettingsPageRegistry.subtabsForPageId("cava"), ["Основные", "Полосы", "Анимация"],
@@ -100,6 +120,6 @@ ShellRoot {
                           "CAVA bars selector owns geometry and appearance controls")
         })
 
-        Test.finish("settings-reorder-navigation-helpers", 3)
+        Test.finish("settings-reorder-navigation-helpers", 4)
     }
 }

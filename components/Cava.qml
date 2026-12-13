@@ -13,6 +13,8 @@ Primitives.ModuleFrame {
     // Keep the latest raw snapshot for signal detection, while graph delegates
     // consume one shared ListModel with per-row change notifications.
     property var values: []
+    // Cached normalized values avoid a ListModel.get() call for every bar/frame.
+    property var cavaGraphValues: []
     property bool soundActive: true
     readonly property bool graphShouldBeVisible: !Config.cavaHideWhenSilent || root.soundActive
     property real graphVisibilityProgress: graphShouldBeVisible ? 1 : 0
@@ -81,7 +83,10 @@ Primitives.ModuleFrame {
     // their height/visibility bindings on every audio frame. Both mirrored
     // graph regions share this model rather than maintaining duplicate arrays.
     function syncGraphValues(samples) {
-        return CavaGraphValuesModel.sync(cavaValuesModel, samples, Config.cavaBars)
+        var update = CavaGraphValuesModel.sync(
+            cavaValuesModel, samples, Config.cavaBars, root.cavaGraphValues)
+        root.cavaGraphValues = update.values
+        return update
     }
 
     function updateSignalState(samples, knownPeak) {
@@ -166,6 +171,8 @@ Primitives.ModuleFrame {
 
     function restartCava() {
         root.values = []
+        // Keep the previous JS snapshot until syncGraphValues compares it with
+        // the zero frame, so existing non-zero ListModel rows are cleared.
         root.syncGraphValues([])
         if (!Settings.loaded || !Settings.cava) {
             root.cavaRestartPending = false
@@ -226,44 +233,19 @@ Primitives.ModuleFrame {
     Component {
         id: bothModeComponent
 
-        // Mirrored mode: preserve the original CAVA layout.
-        Item {
+        // The upper/lower halves form one vertically centered mirrored bar.
+        // Render the shared values model once instead of creating two Repeaters.
+        Primitives.SegmentBarGraph {
             anchors.fill: parent
-
-            Item {
-                width: parent.width
-                height: parent.height / 2
-                Primitives.SegmentBarGraph {
-                    anchors.fill: parent
-                    valuesModel: cavaValuesModel
-                    barCount: Config.cavaBars
-                    spacing: Config.cavaRowSpacing
-                    barWidthRatio: Config.cavaBarWidthRatio
-                    hideZeroBars: Config.cavaHideWhenSilent && Config.cavaHideZeroBars
-                    barColor: Config.cavaBarColor !== "" ? Config.cavaBarColor : Config.baseColor
-                    barBorderColor: Config.cavaBarOutlineColor
-                    barBorderWidth: Config.cavaBarOutlineWidth
-                    direction: "up"
-                }
-            }
-
-            Item {
-                y: parent.height / 2
-                width: parent.width
-                height: parent.height / 2
-                Primitives.SegmentBarGraph {
-                    anchors.fill: parent
-                    valuesModel: cavaValuesModel
-                    barCount: Config.cavaBars
-                    spacing: Config.cavaRowSpacing
-                    barWidthRatio: Config.cavaBarWidthRatio
-                    hideZeroBars: Config.cavaHideWhenSilent && Config.cavaHideZeroBars
-                    barColor: Config.cavaBarColor !== "" ? Config.cavaBarColor : Config.baseColor
-                    barBorderColor: Config.cavaBarOutlineColor
-                    barBorderWidth: Config.cavaBarOutlineWidth
-                    direction: "down"
-                }
-            }
+            valuesModel: cavaValuesModel
+            barCount: Config.cavaBars
+            spacing: Config.cavaRowSpacing
+            barWidthRatio: Config.cavaBarWidthRatio
+            hideZeroBars: Config.cavaHideWhenSilent && Config.cavaHideZeroBars
+            barColor: Config.cavaBarColor !== "" ? Config.cavaBarColor : Config.baseColor
+            barBorderColor: Config.cavaBarOutlineColor
+            barBorderWidth: Config.cavaBarOutlineWidth
+            direction: "both"
         }
     }
 

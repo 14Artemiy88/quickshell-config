@@ -3,7 +3,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$ROOT/tests/lib/assertions.sh"
 CONFIG="$ROOT/Config.qml"; DEFAULTS="$ROOT/js/settings/SettingsDefaults.js"; PERSISTENCE="$ROOT/js/settings/SettingsPersistence.js"; RESETS="$ROOT/js/settings/SettingsResets.js"
-HOST="$ROOT/components/WidgetWindow.qml"; DASHBOARD="$ROOT/components/Dashboard.qml"; LAUNCHER="$ROOT/components/launcher/Launcher.qml"; OSD="$ROOT/components/osd/SystemOsd.qml"; NOTIFICATIONS="$ROOT/components/notifications/Notifications.qml"; TIMER_OPTIONS="$ROOT/components/TimerOptions.qml"; SHELL_SCRIPT="$ROOT/shell.qml"; GENERAL="$ROOT/components/settings/sections/SettingsInterfaceSection.qml"; SETTINGS_WINDOW="$ROOT/components/settings/sections/SettingsWindowSection.qml"; SETTINGS_COMBO="$ROOT/components/settings/primitives/SettingsComboBox.qml"; MODULE_EDITOR="$ROOT/components/ModuleLayoutEditorWindow.qml"; PROXY="$ROOT/components/LayoutEditorProxyWindow.qml"; LAYOUT_EDITOR="$ROOT/components/LayoutEditorWindow.qml"
+HOST="$ROOT/components/WidgetWindow.qml"; BOTTOM_HOST="$ROOT/components/BottomWidget.qml"; DASHBOARD="$ROOT/components/Dashboard.qml"; LAUNCHER="$ROOT/components/launcher/Launcher.qml"; OSD="$ROOT/components/osd/SystemOsd.qml"; NOTIFICATIONS="$ROOT/components/notifications/Notifications.qml"; TIMER_OPTIONS="$ROOT/components/TimerOptions.qml"; SHELL_SCRIPT="$ROOT/shell.qml"; GENERAL="$ROOT/components/settings/sections/SettingsInterfaceSection.qml"; SETTINGS_WINDOW="$ROOT/components/settings/sections/SettingsWindowSection.qml"; SETTINGS_COMBO="$ROOT/components/settings/primitives/SettingsComboBox.qml"; MODULE_EDITOR="$ROOT/components/ModuleLayoutEditorWindow.qml"; PROXY="$ROOT/components/LayoutEditorProxyWindow.qml"; LAYOUT_EDITOR="$ROOT/components/LayoutEditorWindow.qml"
 for key in uiScale settingsUiScale; do
     qsw_assert_contains "$CONFIG" "property int $key: SettingsDefaults.value(\"$key\")" "$key reads centralized 100% default"
     qsw_assert_contains "$DEFAULTS" "$key: 100" "$key profile default"
@@ -19,6 +19,9 @@ qsw_assert_contains "$HOST" 'y: root.visibilityOverscanPhysicalY' 'Window conten
 qsw_assert_contains "$HOST" 'width: root.contentWidth' 'Window logical content width'
 qsw_assert_contains "$HOST" 'height: root.contentHeight' 'Window logical content height'
 qsw_assert_contains "$HOST" 'scale: root.surfaceScale' 'Window surface scale'
+qsw_assert_contains "$BOTTOM_HOST" 'scale: root.surfaceScale' 'Shared Bottom item scale'
+qsw_assert_contains "$BOTTOM_HOST" 'width: Math.max(1, root.visualContentWidth + root.visibilityOverscanPhysicalX * 2)' 'Shared Bottom item physical width'
+qsw_assert_contains "$BOTTOM_HOST" 'height: Math.max(1, root.visualContentHeight + root.visibilityOverscanPhysicalY * 2)' 'Shared Bottom item physical height'
 qsw_assert_contains "$HOST" 'transformOrigin: Item.TopLeft' 'Window surface transform origin'
 qsw_assert_contains "$HOST" 'root.moduleName === "settings"' 'Settings window scale branch'
 qsw_assert_contains "$HOST" 'Config.settingsUiScaleFactor()' 'Independent Settings UI scale'
@@ -60,4 +63,4 @@ qsw_assert_contains "$GENERAL" 'targetProperty: "uiScale"' 'Module scale setting
 qsw_assert_contains "$GENERAL" 'targetProperty: "fontScale"' 'Module font scale setting'
 qsw_assert_contains "$SETTINGS_WINDOW" 'targetProperty: "settingsUiScale"' 'Settings UI scale setting'
 qsw_assert_contains "$SETTINGS_WINDOW" 'targetProperty: "settingsFontScale"' 'Settings font scale setting'
-echo 'UI geometry scaling: module windows, Dashboard, Launcher, OSD and notifications; independent Settings scale: OK'
+echo 'UI geometry scaling: dedicated windows, shared Bottom items, Dashboard, Launcher, OSD and notifications; independent Settings scale: OK'

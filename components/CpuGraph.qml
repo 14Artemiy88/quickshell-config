@@ -60,43 +60,20 @@ Primitives.ModuleFrame {
     Component {
         id: bothModeComponent
 
-        // Both halves retain the mirrored graph with its baseline in the center.
-        Column {
+        // The two mirrored halves have identical values, timing and color.
+        // Render their union as one centered bar in a single flowing strip
+        // instead of maintaining two independent models, Repeaters and
+        // per-second animations for the same 51 samples.
+        Primitives.FlowingSegmentBarGraph {
             anchors.fill: parent
             anchors.margins: 3
-            spacing: 0
-
-            Item {
-                width: parent.width
-                height: parent.height / 2
-                Primitives.FlowingSegmentBarGraph {
-                    anchors.fill: parent
-                    values: root.values
-                    barCount: 51
-                    slotWidth: root.effectiveGraphSlotWidth
-                    barWidth: root.effectiveGraphBarWidth
-                    barColor: Config.baseColor
-                    barBorderColor: Config.baseColor
-                    barBorderWidth: 1
-                    direction: "up"
-                }
-            }
-
-            Item {
-                width: parent.width
-                height: parent.height / 2
-                Primitives.FlowingSegmentBarGraph {
-                    anchors.fill: parent
-                    values: root.values
-                    barCount: 51
-                    slotWidth: root.effectiveGraphSlotWidth
-                    barWidth: root.effectiveGraphBarWidth
-                    barColor: Config.baseColor
-                    barBorderColor: Config.baseColor
-                    barBorderWidth: 1
-                    direction: "down"
-                }
-            }
+            values: root.values
+            frameRate: Config.cpuGraphAnimationFps
+            barCount: 51
+            slotWidth: root.effectiveGraphSlotWidth
+            barWidth: root.effectiveGraphBarWidth
+            barColor: Config.baseColor
+            direction: "both"
         }
     }
 
@@ -110,12 +87,11 @@ Primitives.ModuleFrame {
             Primitives.FlowingSegmentBarGraph {
                 anchors.fill: parent
                 values: root.values
+                frameRate: Config.cpuGraphAnimationFps
                 barCount: 51
                 slotWidth: root.effectiveGraphSlotWidth
                 barWidth: root.effectiveGraphBarWidth
                 barColor: Config.baseColor
-                barBorderColor: Config.baseColor
-                barBorderWidth: 1
                 direction: "up"
             }
         }
@@ -131,12 +107,11 @@ Primitives.ModuleFrame {
             Primitives.FlowingSegmentBarGraph {
                 anchors.fill: parent
                 values: root.values
+                frameRate: Config.cpuGraphAnimationFps
                 barCount: 51
                 slotWidth: root.effectiveGraphSlotWidth
                 barWidth: root.effectiveGraphBarWidth
                 barColor: Config.baseColor
-                barBorderColor: Config.baseColor
-                barBorderWidth: 1
                 direction: "down"
             }
         }

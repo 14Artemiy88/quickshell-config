@@ -12,6 +12,11 @@ source "$ROOT/scripts/timer.d/daemon.sh"
 SAY_LOG="$WORK/say.log"
 say() { printf 'ding\n' >> "$SAY_LOG"; }
 timer_ensure_dirs
+# Use a stable synthetic boottime so the paused timestamp remains positive on
+# freshly booted CI runners as well as long-running developer machines.
+TIMER_BOOTTIME_FILE="$WORK/boottime"
+printf '5000.00 0.00\n' > "$TIMER_BOOTTIME_FILE"
+export TIMER_BOOTTIME_FILE
 fail() { printf 'Timer daemon inline entry: FAIL: %s\n' "$1" >&2; exit 1; }
 
 now="$(timer_boottime)"

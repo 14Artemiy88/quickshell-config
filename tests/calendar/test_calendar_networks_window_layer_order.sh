@@ -3,25 +3,27 @@ set -euo pipefail
 ROOT="$(cd -- "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$ROOT/tests/lib/assertions.sh"
 SHELL_QML="$ROOT/shell.qml"
+BOTTOM_WIDGET="$ROOT/components/BottomWidget.qml"
 WINDOW="$ROOT/components/WidgetWindow.qml"
-NEXT_WINDOW=$'\n    WidgetWindow {'
+NEXT_WIDGET=$'\n    BottomWidget {'
 
-# Check each actual WidgetWindow block independently. Starting at moduleName
-# retains the same block-local checks as the former source parser.
-for module in calendar networks weatherNow weatherHourly weatherDaily; do
+# Calendar, Networks, and Weather are child Items in the same bottom layer-shell surface.
+for module in calendar weatherNow weatherHourly weatherDaily; do
   if [[ "$module" == calendar ]]; then
     marker='id: calendarWindow'
   else
     marker="moduleName: \"$module\""
   fi
-  qsw_assert_section_contains "$SHELL_QML" "$marker" "$NEXT_WINDOW" 'bottomLayer: true' "$module must remain below normal application windows"
-  qsw_assert_section_not_contains "$SHELL_QML" "$marker" "$NEXT_WINDOW" 'bottomLayer: false' "$module must not be forced above normal windows"
+  qsw_assert_section_contains "$SHELL_QML" "$marker" "$NEXT_WIDGET" 'surfaceHost: shell.bottomSurfaceContentForScreen' "$module is attached to its monitor shared surface"
+  qsw_assert_section_not_contains "$SHELL_QML" "$marker" "$NEXT_WIDGET" 'WlrLayer.Top' "$module must not be individually promoted above applications"
 done
+qsw_assert_contains "$SHELL_QML" 'moduleName: "networks"' 'Networks is represented by a Bottom child Item'
+qsw_assert_contains "$SHELL_QML" 'surfaceHost: shell.bottomSurfaceContentForScreen(networksWindow.screen)' 'Networks is routed to its monitor shared surface'
 
-qsw_assert_count "$SHELL_QML" 'moduleName: "weatherNow"' 1 'Weather Now has one independent window'
-qsw_assert_count "$SHELL_QML" 'moduleName: "weatherHourly"' 1 'Weather Hourly has one independent window'
-qsw_assert_count "$SHELL_QML" 'moduleName: "weatherDaily"' 1 'Weather Daily has one independent window'
-qsw_assert_contains "$WINDOW" 'property int normalWlrLayer: bottomLayer ? WlrLayer.Bottom : WlrLayer.Top' 'WidgetWindow normal layer mapping'
-qsw_assert_contains "$WINDOW" 'property int editWlrLayer: WlrLayer.Top' 'WidgetWindow edit layer mapping'
-qsw_assert_contains "$WINDOW" 'WlrLayershell.layer: root.layoutEditMode ? root.editWlrLayer : root.normalWlrLayer' 'WidgetWindow layout-edit promotion'
-printf 'Calendar, Networks and Weather windows retain bottom-layer behavior: OK\n'
+qsw_assert_count "$SHELL_QML" 'BottomWidget {' 15 'all ordinary modules use the shared Bottom Item host'
+qsw_assert_count "$SHELL_QML" 'WidgetWindow {' 2 'only Mopidy and Settings retain independent WidgetWindows'
+qsw_assert_contains "$SHELL_QML" 'WlrLayershell.layer: shell.layoutEditMode ? WlrLayer.Top : WlrLayer.Bottom' 'shared surface stays Bottom except global layout editing'
+qsw_assert_contains "$BOTTOM_WIDGET" 'z: root.stackOrder' 'ordinary module z order is applied in one shared QQuickItem stacking context'
+qsw_assert_contains "$BOTTOM_WIDGET" 'ModuleBottomOrder.zValue(Settings.moduleBottomOrder, root.moduleName)' 'stack z comes from the saved universal ordering'
+qsw_assert_contains "$WINDOW" 'WlrLayershell.layer: root.layoutEditMode ? root.editWlrLayer : root.normalWlrLayer' 'independent overlays retain their own layer behavior'
+printf 'Calendar, Networks and Weather share the Bottom surface; Top remains reserved for edit mode and dedicated overlays: OK\n'

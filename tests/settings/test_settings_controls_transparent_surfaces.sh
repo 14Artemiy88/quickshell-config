@@ -17,8 +17,12 @@ for pair in \
  file="${pair%%|*}"; needle="${pair#*|}"
  qsw_assert_contains "$file" "$needle" "transparent settings surfaces: $file $needle"
 done
+schedule_popup="$SETTINGS/sections/SettingsTimerScheduleSection.qml"
+qsw_assert_section_contains "$schedule_popup" 'id: datePopup' '    SettingsGroup {' 'color: Config.settingsBackground' 'Date picker overlay keeps its own readable popup surface'
+qsw_assert_section_contains "$schedule_popup" 'id: datePopup' '    SettingsGroup {' 'border.width: Config.popupBordersEnabled' 'Date picker overlay follows popup border category'
+qsw_assert_count "$schedule_popup" 'color: Config.settingsBackground' 1 'Date picker popup is the only filled surface in the schedule section'
 while IFS= read -r -d '' file; do
- case "$(basename "$file")" in SettingsWidget.qml|SettingsComboBox.qml) continue ;; esac
+ case "$(basename "$file")" in SettingsWidget.qml|SettingsComboBox.qml|SettingsTimerScheduleSection.qml) continue ;; esac
  if grep -Fq 'color: Config.settingsBackground' "$file" || grep -Fq 'backgroundColor: Config.settingsBackground' "$file"; then
   echo "section-local resting fill remains in ${file#"$ROOT/"}" >&2; exit 1
  fi

@@ -13,9 +13,10 @@ usage() {
 Usage: scripts/diagnostics/profile-top-apps-cpu
 
 Profiles the existing Top Apps CPU collector on the current machine. Reports
-median/p95 wall time for ps, the per-process /proc scan, CPU-snapshot AWK,
-application aggregation, system-remainder aggregation, row formatting and JSON
-encoding. It also counts the external commands launched by each measured poll.
+median/p95 wall time for process inventory (Bash /proc glob by default, or ps
+when explicitly selected), the combined AWK process scan/CPU snapshot,
+application aggregation/ranking/formatting (including the optional system
+remainder) and JSON encoding. It also counts external commands per measured poll.
 
 The diagnostic warms the collector first, then measures with an isolated
 XDG_RUNTIME_DIR. It does not change saved settings or runtime source data.
@@ -24,6 +25,7 @@ Optional environment variables:
   TOP_APPS_CPU_PROFILE_RUNS       measured runs (default: 20; range 1..200)
   TOP_APPS_CPU_PROFILE_WARMUPS    warm-up runs (default: 3; range 0..100)
   TOP_APPS_CPU_PROFILE_REMAINDER  include system-remainder row (default: 1)
+  TOP_APPS_CPU_INVENTORY=ps       use the v2063 ps inventory for A/B comparison
 USAGE
 }
 
@@ -49,16 +51,28 @@ REMAINDER="${TOP_APPS_CPU_PROFILE_REMAINDER:-1}"
     exit 2
 }
 [[ -f "$TOP_APPS_SCRIPT" ]] || { printf 'Top Apps collector not found: %s\n' "$TOP_APPS_SCRIPT" >&2; exit 1; }
-if [[ "${EPOCHREALTIME:-}" =~ ^[0-9]+\.[0-9]+$ ]]; then
-    CLOCK_SOURCE='Bash EPOCHREALTIME (builtin)'
+if [[ "${TOP_APPS_PROFILE_FORCE_DATE:-0}" == 1 ]]; then
+    DATE_CLOCK_PROBE="$(date +%s%N 2>/dev/null || true)"
+    [[ "$DATE_CLOCK_PROBE" =~ ^[0-9]{19}$ ]] || {
+        printf 'GNU date with %%N support is required for the forced date fallback\n' >&2
+        exit 1
+    }
+    CLOCK_SOURCE='GNU date +%s%N fallback (forced; whole-call only)'
+    DETAIL_TIMINGS=0
+elif [[ "${TOP_APPS_PROFILE_FORCE_UPTIME:-0}" != 1 && "${EPOCHREALTIME:-}" =~ ^[0-9]+\.[0-9]+$ ]]; then
+    CLOCK_SOURCE='Bash EPOCHREALTIME (builtin, microsecond resolution)'
+    DETAIL_TIMINGS=1
+elif IFS=' ' read -r UPTIME_CLOCK_PROBE _ < "${TOP_APPS_PROFILE_UPTIME:-/proc/uptime}" 2>/dev/null \
+        && [[ "$UPTIME_CLOCK_PROBE" =~ ^[0-9]+\.[0-9]+$ ]]; then
+    CLOCK_SOURCE='/proc/uptime (monotonic, 10 ms resolution)'
     DETAIL_TIMINGS=1
 else
     DATE_CLOCK_PROBE="$(date +%s%N 2>/dev/null || true)"
     [[ "$DATE_CLOCK_PROBE" =~ ^[0-9]{19}$ ]] || {
-        printf 'A high-resolution clock is required: use Bash 5+ or GNU date with %%N support\n' >&2
+        printf 'A monotonic clock is required: Bash EPOCHREALTIME, /proc/uptime or GNU date with %%N support\n' >&2
         exit 1
     }
-    CLOCK_SOURCE='GNU date +%s%N fallback (older Bash; whole-call only)'
+    CLOCK_SOURCE='GNU date +%s%N fallback (whole-call only)'
     DETAIL_TIMINGS=0
 fi
 command -v jq >/dev/null 2>&1 || { printf 'jq is required by the existing Top Apps collector\n' >&2; exit 1; }
@@ -74,9 +88,8 @@ trap 'rm -rf -- "$WORK"' EXIT
 
 source "$TOP_APPS_SCRIPT"
 if (( ! DETAIL_TIMINGS )); then
-    # Keep fallback-clock instrumentation to two date reads per measured poll.
-    # Internal stage timing would launch date repeatedly inside the hot path
-    # and contaminate the result on Bash versions without EPOCHREALTIME.
+    # Keep date fallback instrumentation to two outer clock reads per measured poll.
+    # Internal stage timing would launch date repeatedly inside the hot path.
     TOP_APPS_PROFILE_WHOLE_CALL_ONLY=1
     export TOP_APPS_PROFILE_WHOLE_CALL_ONLY
 fi
@@ -85,7 +98,9 @@ PROCESS_COUNT="$(ps -e --no-headers 2>/dev/null | awk 'END { print NR + 0 }')"
 
 printf 'Top Apps CPU profile (wall time, milliseconds)\n'
 printf 'Clock: %s\n' "$CLOCK_SOURCE"
-if (( ! DETAIL_TIMINGS )); then
+if [[ "$CLOCK_SOURCE" == /proc/uptime* ]]; then
+    printf 'Timing note: internal stages use the monotonic /proc/uptime clock (10 ms resolution); no clock subprocesses run inside collector hot paths.\n'
+elif (( ! DETAIL_TIMINGS )); then
     printf 'Timing note: internal stage timings are omitted to avoid launching date inside collector hot paths; whole-call timing uses two clock boundaries per poll.\n'
 fi
 if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then WAYLAND_STATUS=yes; else WAYLAND_STATUS=no; fi
@@ -97,6 +112,7 @@ fi
 printf 'Desktop: %s | KDE/Plasma: %s | session: %s | Wayland: %s | processes: %s\n' \
     "${XDG_CURRENT_DESKTOP:-${XDG_SESSION_DESKTOP:-unknown}}" "$KDE_STATUS" \
     "${XDG_SESSION_TYPE:-unknown}" "$WAYLAND_STATUS" "$PROCESS_COUNT"
+printf 'Process inventory: %s\n' "${TOP_APPS_CPU_INVENTORY:-procfs}"
 printf 'Warm-ups: %s | measured runs: %s | system remainder row: %s\n' \
     "$WARMUPS" "$RUNS" "$REMAINDER"
 printf 'Warming the collector...\n' >&2
@@ -134,7 +150,7 @@ function sort_values(a, n,    i, j, t) {
     samples[metric, count[metric]] = value
 }
 END {
-    split("ps_us proc_walk_us snapshot_awk_us snapshot_total_us aggregate_awk_us remainder_awk_us format_awk_us json_jq_us top_apps_total_us", metrics, " ")
+    split("proc_inventory_us ps_us proc_scan_awk_us snapshot_total_us aggregate_format_awk_us json_jq_us top_apps_total_us", metrics, " ")
     for (m = 1; m <= length(metrics); m++) {
         metric = metrics[m]
         n = count[metric]
@@ -155,7 +171,7 @@ END {
             printf "%-22s %9.1f %9.1f %9.1f %9.1f\n", metric, median, values[p95_index], values[1], values[n]
         }
     }
-    split("process_rows proc_stat_reads cmdline_reads", count_metrics, " ")
+    split("process_rows proc_stat_reads cmdline_reads cgroup_lookups", count_metrics, " ")
     print "\nProcess scan counts (median / p95):"
     for (m = 1; m <= length(count_metrics); m++) {
         metric = count_metrics[m]
@@ -188,4 +204,4 @@ END {
 
 printf '\nProfile cache/state was isolated under a private temporary XDG_RUNTIME_DIR and removed on exit.\n'
 printf 'Instrumentation is opt-in; values are diagnostic measurements, not CI thresholds.\n'
-printf 'The per-process loop includes Bash parsing and /proc/<pid>/stat reads; cmdline reads are counted separately.\n'
+printf 'The CPU fast path reads /proc/<pid>/stat and /proc/<pid>/cgroup directly; cmdline reads remain limited to IDE candidates.\n'

@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Show exactly which /proc/net/dev interfaces the Network Stat collector uses,
+# why others are excluded, and whether a default route points at an excluded
+# interface. Optional arguments make the diagnostic safe to test with fixtures:
+#   network-interface-accounting [proc-net-dev] [sys-class-net] [routes-file]
+PROC_NET_DEV="${1:-/proc/net/dev}"
+SYS_CLASS_NET="${2:-/sys/class/net}"
+ROUTES_FILE="${3:-}"
+
+if [[ ! -r "$PROC_NET_DEV" ]]; then
+    printf 'Cannot read network counters: %s\n' "$PROC_NET_DEV" >&2
+    exit 1
+fi
+
+ip_output=''
+if [[ -n "$ROUTES_FILE" ]]; then
+    if [[ -r "$ROUTES_FILE" ]]; then
+        ip_output="$(cat -- "$ROUTES_FILE")"
+    fi
+elif command -v ip >/dev/null 2>&1; then
+    ip_output="$(ip -o route show table all default 2>/dev/null || true)"
+fi
+
+declare -A device_leaves=() default_routes=()
+declare -a interfaces=()
+selected_filter=0
+
+if [[ -d "$SYS_CLASS_NET" ]]; then
+    for iface_path in "$SYS_CLASS_NET"/*; do
+        [[ -e "$iface_path" ]] || continue
+        iface="${iface_path##*/}"
+        [[ "$iface" != 'lo' && -e "$iface_path/device" ]] || continue
+        ifindex=''; iflink=''
+        IFS= read -r ifindex < "$iface_path/ifindex" 2>/dev/null || true
+        IFS= read -r iflink < "$iface_path/iflink" 2>/dev/null || true
+        if [[ "$ifindex" =~ ^[0-9]+$ && "$iflink" =~ ^[0-9]+$ && "$ifindex" == "$iflink" ]]; then
+            device_leaves["$iface"]="$ifindex"
+        fi
+    done
+    ((${#device_leaves[@]} > 0)) && selected_filter=1
+fi
+
+while IFS= read -r route_line; do
+    [[ -n "$route_line" ]] || continue
+    if [[ "$route_line" =~ (^|[[:space:]])dev[[:space:]]+([^[:space:]]+) ]]; then
+        default_routes["${BASH_REMATCH[2]}"]=1
+    fi
+done <<< "$ip_output"
+
+printf 'Network Stat interface accounting\n'
+printf 'Source: %s\n' "$PROC_NET_DEV"
+if (( selected_filter )); then
+    printf 'Selection policy: device-backed leaf interfaces (ifindex == iflink)\n'
+else
+    printf 'Selection policy: fallback, all non-loopback interfaces (no device-backed leaf found)\n'
+fi
+if ((${#default_routes[@]} > 0)); then
+    printf 'Default-route interface(s):'
+    for iface in "${!default_routes[@]}"; do printf ' %s' "$iface"; done
+    printf '\n'
+else
+    printf 'Default-route interface(s): unavailable (iproute2 or route data not available)\n'
+fi
+printf '\n%-12s %-10s %-10s %-13s %-18s %-18s %s\n' 'INTERFACE' 'IFINDEX' 'IFLINK' 'COLLECTOR' 'RX_BYTES' 'TX_BYTES' 'DEFAULT_ROUTE'
+
+sum_rx=0
+sum_tx=0
+excluded_rx=0
+excluded_tx=0
+while IFS= read -r line; do
+    [[ "$line" == *:* ]] || continue
+    iface="${line%%:*}"
+    iface="${iface//[[:space:]]/}"
+    [[ -n "$iface" && "$iface" != 'lo' ]] || continue
+    counters="${line#*:}"
+    read -r -a fields <<< "$counters"
+    ((${#fields[@]} >= 9)) || continue
+    rx="${fields[0]}"
+    tx="${fields[8]}"
+    [[ "$rx" =~ ^[0-9]+$ && "$tx" =~ ^[0-9]+$ ]] || continue
+
+    ifindex='-'; iflink='-'
+    if [[ -r "$SYS_CLASS_NET/$iface/ifindex" ]]; then IFS= read -r ifindex < "$SYS_CLASS_NET/$iface/ifindex" || ifindex='-'; fi
+    if [[ -r "$SYS_CLASS_NET/$iface/iflink" ]]; then IFS= read -r iflink < "$SYS_CLASS_NET/$iface/iflink" || iflink='-'; fi
+
+    if (( ! selected_filter )) || [[ -n "${device_leaves[$iface]+present}" ]]; then
+        collector='INCLUDED'
+        sum_rx=$((sum_rx + 10#$rx))
+        sum_tx=$((sum_tx + 10#$tx))
+    else
+        collector='EXCLUDED'
+        excluded_rx=$((excluded_rx + 10#$rx))
+        excluded_tx=$((excluded_tx + 10#$tx))
+    fi
+    route='no'
+    [[ -n "${default_routes[$iface]+present}" ]] && route='YES'
+    printf '%-12s %-10s %-10s %-13s %-18s %-18s %s\n' \
+        "$iface" "$ifindex" "$iflink" "$collector" "$rx" "$tx" "$route"
+done < "$PROC_NET_DEV"
+
+printf '\nIncluded totals: RX=%s bytes, TX=%s bytes\n' "$sum_rx" "$sum_tx"
+printf 'Excluded totals: RX=%s bytes, TX=%s bytes\n' "$excluded_rx" "$excluded_tx"
+for iface in "${!default_routes[@]}"; do
+    if (( selected_filter )) && [[ -z "${device_leaves[$iface]+present}" ]]; then
+        printf 'WARNING: default-route interface %s is excluded by the current collector filter.\n' "$iface"
+    fi
+done
+printf '\nThese are kernel interface counters, not per-application counters. Use the interface list and route warning to check whether the collector follows the actual egress path.\n'

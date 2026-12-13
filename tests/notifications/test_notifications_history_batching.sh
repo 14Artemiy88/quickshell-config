@@ -27,6 +27,11 @@ qsw_assert_contains "$QML" 'function flushNotificationHistoryBatch()' 'the timer
 qsw_assert_contains "$QML" 'root.pendingNotificationHistoryEntries = []' 'disabled modules discard pending history work'
 qsw_assert_section_not_contains "$QML" 'function recordNotificationHistory(notification, receivedAt)' 'function findTrackedNotification(' 'root.pruneNotificationHistory()' 'history age pruning is not repeated for every incoming event'
 qsw_assert_contains "$HISTORY" 'function upsertEntries(history, entries, limit)' 'batch history helper is available'
+qsw_assert_contains "$HISTORY" 'function nextExpiryAt(history, retentionDays)' 'history expiry can be scheduled by the nearest absolute deadline'
+qsw_assert_contains "$QML" 'function scheduleNotificationHistoryPrune()' 'history pruning uses an event-driven one-shot schedule'
+qsw_assert_contains "$QML" 'notificationHistoryPruneTimer.restart()' 'history changes re-arm the one-shot expiry timer'
+qsw_assert_contains "$QML" 'onNotificationHistoryChanged: root.scheduleNotificationHistoryPrune()' 'new history snapshots reschedule age expiry'
+qsw_assert_section_not_contains "$QML" 'id: notificationHistoryPruneTimer' 'PanelWindow {' 'interval: 60000' 'history expiry does not use a periodic minute scan'
 qsw_assert_contains "$HISTORY" 'function preserveReplacementState(history, pendingEntries, snapshot)' 'persistent timer replacements preserve their read state and first receipt time'
 qsw_assert_contains "$HISTORY" 'Object.create(null)' 'ID lookup avoids prototype-key collisions'
 qsw_assert_contains "$HISTORY" 'function upsertEntry(history, entry, limit)' 'single-entry API remains compatible'
@@ -40,8 +45,8 @@ qsw_assert_before "$QML" 'if (NotificationAppCatalog.sameSenderCatalog(currentSe
 qsw_assert_contains "$SUITE" 'History.upsertEntries(original, batch, 10)' 'QML suite exercises batch insertion'
 qsw_assert_contains "$SUITE" 'Catalog.sameSenderCatalog(senderSnapshot' 'QML suite verifies sender no-op detection'
 qsw_assert_contains "$SUITE" '12000' 'QML suite includes a high-volume history batch'
-[[ "$(grep -c 'Test\.runCase(' "$SUITE" || true)" -eq 11 ]] || { echo 'History filter QML suite must contain eleven cases' >&2; exit 1; }
-qsw_assert_contains "$SUITE" 'Test.finish("notifications-history-filters", 11)' 'QML suite case count is consistent'
+[[ "$(grep -c 'Test\.runCase(' "$SUITE" || true)" -eq 12 ]] || { echo 'History filter QML suite must contain twelve cases' >&2; exit 1; }
+qsw_assert_contains "$SUITE" 'Test.finish("notifications-history-filters", 12)' 'QML suite case count is consistent'
 qsw_assert_contains "$CHECK" 'test_notifications_history_batching.sh' 'history batching test is registered'
 [[ "$(grep -Fxc 'run_test "$ROOT/tests/notifications/test_notifications_history_batching.sh"' "$CHECK" || true)" -eq 1 ]] || {
     echo 'Notification history batching test must be registered exactly once' >&2; exit 1;

@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+source "$ROOT/scripts/system_monitor.d/common.sh"
+source "$ROOT/scripts/system_monitor.d/network_stat.sh"
+
+usage() {
+    cat <<'USAGE'
+Usage: scripts/diagnostics/compare-network-stat-totals-temp
+
+Compares the default locked reusable sibling temp + atomic mv totals publisher
+with the legacy random mktemp + atomic mv fallback. Both variants use independent
+state/cache files and identical synthetic interface counter snapshots. The
+durable totals files must be byte-identical at the end.
+
+Optional environment variables:
+  NETWORK_STAT_TOTALS_TEMP_COMPARE_RUNS       measured pairs (default: 50; range 1..200)
+  NETWORK_STAT_TOTALS_TEMP_COMPARE_WARMUPS    warm-up pairs (default: 5; range 0..100)
+  NETWORK_STAT_TOTALS_TEMP_COMPARE_DIR        parent directory for isolated state; defaults to XDG_RUNTIME_DIR
+                                               (set to the persistent totals directory when testing that mode)
+  NETWORK_STAT_TOTALS_TEMP_MODE               production default is reuse; set to mktemp to force legacy writer
+USAGE
+}
+if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then usage; exit 0; fi
+(($# == 0)) || { usage >&2; exit 2; }
+
+validate_count() {
+    local name="$1" value="$2" min="$3" max="$4"
+    [[ "$value" =~ ^[0-9]+$ ]] || { printf '%s must be an integer\n' "$name" >&2; exit 2; }
+    while [[ ${#value} -gt 1 && "$value" == 0* ]]; do value="${value#0}"; done
+    (( 10#$value >= min && 10#$value <= max )) || {
+        printf '%s must be in %s..%s\n' "$name" "$min" "$max" >&2; exit 2;
+    }
+    printf '%s' "$((10#$value))"
+}
+RUNS="$(validate_count NETWORK_STAT_TOTALS_TEMP_COMPARE_RUNS "${NETWORK_STAT_TOTALS_TEMP_COMPARE_RUNS:-50}" 1 200)"
+WARMUPS="$(validate_count NETWORK_STAT_TOTALS_TEMP_COMPARE_WARMUPS "${NETWORK_STAT_TOTALS_TEMP_COMPARE_WARMUPS:-5}" 0 100)"
+command -v flock >/dev/null 2>&1 || { printf 'flock is required for the locked totals writer comparison\n' >&2; exit 1; }
+command -v date >/dev/null 2>&1 || { printf 'GNU date is required for high-resolution boundary timing\n' >&2; exit 1; }
+clock_probe="$(date +%s%N 2>/dev/null || true)"
+[[ "$clock_probe" =~ ^[0-9]{19}$ ]] || { printf 'GNU date with %%N support is required\n' >&2; exit 1; }
+
+if [[ -n "${NETWORK_STAT_TOTALS_TEMP_COMPARE_DIR:-}" ]]; then
+    COMPARE_PARENT="$NETWORK_STAT_TOTALS_TEMP_COMPARE_DIR"
+else
+    COMPARE_PARENT="${XDG_RUNTIME_DIR:-}"
+    if [[ ! -d "$COMPARE_PARENT" || ! -w "$COMPARE_PARENT" ]]; then
+        COMPARE_PARENT="${TMPDIR:-/tmp}"
+    fi
+fi
+[[ -d "$COMPARE_PARENT" && -w "$COMPARE_PARENT" ]] || {
+    printf 'Comparison directory is not writable: %s\n' "$COMPARE_PARENT" >&2; exit 1;
+}
+WORK="$(mktemp -d "$COMPARE_PARENT/quickshell-network-totals-compare.XXXXXX")" || exit 1
+chmod 700 "$WORK"
+trap 'rm -rf -- "$WORK"' EXIT
+mkdir -p "$WORK/sysfs/eth0/device" "$WORK/mktemp" "$WORK/reuse"
+printf '2\n' > "$WORK/sysfs/eth0/ifindex"
+printf '2\n' > "$WORK/sysfs/eth0/iflink"
+printf '01234567-89ab-cdef-0123-456789abcdef\n' > "$WORK/boot-id"
+DEV="$WORK/net-dev"
+UPTIME="$WORK/uptime"
+PROFILE="$WORK/profile.tsv"
+: > "$PROFILE"
+chmod 600 "$PROFILE"
+write_snapshot() {
+    local step="$1" rx tx seconds
+    rx=$((100000 + step * 4096))
+    tx=$((200000 + step * 8192))
+    seconds=$((100 + step))
+    cat > "$DEV" <<EOF_DEV
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+ lo: 0 1 0 0 0 0 0 0 0 1 0 0 0 0 0 0
+ eth0: $rx 1 0 0 0 0 0 0 $tx 1 0 0 0 0 0 0 0
+EOF_DEV
+    printf '%s.00 100.00\n' "$seconds" > "$UPTIME"
+}
+clock_now_us() {
+    local destination="$1" stamp
+    stamp="$(date +%s%N 2>/dev/null)" || return 1
+    [[ "$stamp" =~ ^[0-9]{19}$ ]] || return 1
+    printf -v "$destination" '%s' "$((10#$stamp / 1000))"
+}
+run_variant() {
+    local mode="$1" run_id="$2" output_file="$3" start_us end_us
+    if [[ -n "$run_id" ]]; then
+        export NETWORK_COLLECTOR_PROFILE_FILE="$PROFILE"
+        export NETWORK_COLLECTOR_PROFILE_RUN_ID="$run_id"
+        export NETWORK_COLLECTOR_PROFILE_KIND=network_stat
+    else
+        unset NETWORK_COLLECTOR_PROFILE_FILE NETWORK_COLLECTOR_PROFILE_RUN_ID NETWORK_COLLECTOR_PROFILE_KIND || true
+    fi
+    export NETWORK_STAT_TOTALS_TEMP_MODE="$mode"
+    if [[ -n "$run_id" ]]; then clock_now_us start_us; fi
+    get_network_stat "$WORK/$mode/state" "$DEV" "$UPTIME" "$WORK/sysfs" \
+        "$WORK/$mode/totals" "$WORK/boot-id" 0 > "$output_file"
+    if [[ -n "$run_id" ]]; then
+        clock_now_us end_us
+        (( end_us >= start_us )) || return 1
+        printf '%s\t%s\t%s\t%s\n' "$run_id" "$mode" wall_us "$((end_us - start_us))" >> "$PROFILE"
+    fi
+}
+
+# Seed each independent totals state at identical counters before measurements.
+write_snapshot 0
+run_variant mktemp '' "$WORK/mktemp/seed.json"
+run_variant reuse '' "$WORK/reuse/seed.json"
+
+# Profile events are written only for measured calls; warmups exercise each
+# writer without adding samples to the result distribution.
+for ((i=1; i<=WARMUPS; i++)); do
+    write_snapshot "$i"
+    if (( i % 2 )); then
+        run_variant mktemp '' "$WORK/mktemp/warm.json"
+        run_variant reuse '' "$WORK/reuse/warm.json"
+    else
+        run_variant reuse '' "$WORK/reuse/warm.json"
+        run_variant mktemp '' "$WORK/mktemp/warm.json"
+    fi
+done
+for ((i=1; i<=RUNS; i++)); do
+    step=$((WARMUPS + i))
+    write_snapshot "$step"
+    if (( i % 2 )); then
+        run_variant mktemp "mktemp_$i" "$WORK/mktemp/current.json"
+        run_variant reuse "reuse_$i" "$WORK/reuse/current.json"
+    else
+        run_variant reuse "reuse_$i" "$WORK/reuse/current.json"
+        run_variant mktemp "mktemp_$i" "$WORK/mktemp/current.json"
+    fi
+    cmp -s "$WORK/mktemp/current.json" "$WORK/reuse/current.json" || {
+        printf 'Network Stat output mismatch at pair %s\n' "$i" >&2; exit 1;
+    }
+done
+cmp -s "$WORK/mktemp/totals" "$WORK/reuse/totals" || {
+    printf 'Durable cumulative totals differ between variants\n' >&2; exit 1;
+}
+[[ ! -e "$WORK/reuse/totals.tmp-reuse-v1" ]] || { printf 'Reusable temp path remained after atomic rename\n' >&2; exit 1; }
+
+printf 'Network Stat cumulative totals publication comparison\n'
+printf 'Clock: GNU date +%%s%%N at whole-call boundaries (date launches excluded from collector counts)\n'
+printf 'Timing note: identical synthetic proc/sysfs snapshots, separate state files, alternating variant order.\n'
+printf 'Storage directory: %s\n' "$COMPARE_PARENT"
+printf 'Warm-up pairs: %s | measured pairs: %s | totals update forced each pair\n' "$WARMUPS" "$RUNS"
+printf 'Variants: random mktemp + atomic mv vs. locked reusable temp + atomic mv\n'
+awk -F '\t' -v runs="$RUNS" '
+function sort_values(a,n, i,j,t) { for(i=1;i<=n;i++) for(j=i+1;j<=n;j++) if(a[j]<a[i]) {t=a[i];a[i]=a[j];a[j]=t} }
+{
+    if ($3 == "wall_us") { n[$2]++; values[$2,n[$2]]=$4+0 }
+    else {
+        mode=$1
+        sub(/_[0-9]+$/, "", mode)
+        if (mode == "mktemp" || mode == "reuse") {
+            if ($3 ~ /^exec_/ || $3 == "network_stat_totals_reuse_temp") events[mode,$3]+=$4+0
+        }
+    }
+}
+END {
+    print "Variant                    Median ms     p95 ms       Min       Max"
+    for (k=1;k<=2;k++) {
+        mode=(k==1 ? "mktemp" : "reuse"); count=n[mode]
+        for(i=1;i<=count;i++) sorted[i]=values[mode,i]
+        sort_values(sorted,count)
+        median=(count%2)?sorted[(count+1)/2]:(sorted[count/2]+sorted[count/2+1])/2
+        p95=int((count*95+99)/100); if(p95<1)p95=1; if(p95>count)p95=count
+        printf "%-25s %9.3f %9.3f %9.3f %9.3f\n", mode, median/1000, sorted[p95]/1000, sorted[1]/1000, sorted[count]/1000
+        delete sorted
+    }
+    print "\nProcess launches per measured publication (average):"
+    split("exec_flock exec_mktemp_totals exec_mv_totals exec_rm_totals network_stat_totals_reuse_temp", metric, " ")
+    for(k=1;k<=2;k++) {
+        mode=(k==1?"mktemp":"reuse"); printf "  %s:",mode
+        for(i=1;i<=length(metric);i++) {
+            v=events[mode,metric[i]]/runs
+            if(v>0) printf " %s=%.2f",metric[i],v
+        }
+        printf "\n"
+    }
+}
+' "$PROFILE"
+printf 'Output equivalence: byte-for-byte identical per pair\n'
+printf 'Durable totals equivalence: byte-for-byte identical\n'
+printf 'Reusable temp path is used only under the existing exclusive flock; unlocked callers retain random mktemp.\n'

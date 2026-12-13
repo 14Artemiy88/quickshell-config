@@ -16,24 +16,33 @@ TMPDIR="$work/tmp" TOP_APPS_CPU_PROFILE_RUNS=2 TOP_APPS_CPU_PROFILE_WARMUPS=1 \
 
 if grep -Fq 'Clock: GNU date +%s%N fallback' "$work/report.txt"; then
     grep -Eq '^[[:space:]]*top_apps_total_ms[[:space:]]+[0-9]' "$work/report.txt" \
-        || fail 'whole-call timing is missing with the fallback clock'
-    ! grep -Eq '^[[:space:]]*(ps|proc_walk|snapshot_awk|snapshot_total|aggregate_awk|remainder_awk|format_awk|json_jq)_ms[[:space:]]' "$work/report.txt" \
-        || fail 'fallback clock unexpectedly emitted distorted internal stage timings'
+        || fail 'whole-call timing is missing with the date fallback'
+    ! grep -Eq '^[[:space:]]*(ps|proc_scan_awk|snapshot_total|aggregate_format_awk|aggregate_awk|remainder_awk|format_awk|json_jq)_ms[[:space:]]' "$work/report.txt" \
+        || fail 'date fallback unexpectedly emitted distorted internal stage timings'
 else
-    for metric in ps_ms proc_walk_ms snapshot_awk_ms snapshot_total_ms aggregate_awk_ms \
-        remainder_awk_ms format_awk_ms json_jq_ms top_apps_total_ms; do
+    for metric in proc_inventory_ms proc_scan_awk_ms snapshot_total_ms aggregate_format_awk_ms \
+        json_jq_ms top_apps_total_ms; do
         grep -Eq "^[[:space:]]*$metric[[:space:]]+[0-9]" "$work/report.txt" \
             || fail "profile report is missing $metric"
     done
 fi
-for metric in process_rows proc_stat_reads cmdline_reads; do
+for metric in process_rows proc_stat_reads cmdline_reads cgroup_lookups; do
     grep -Fq "$metric" "$work/report.txt" || fail "profile report is missing $metric counts"
 done
 grep -Fq 'External command launches:' "$work/report.txt" || fail 'external command invocation count is missing'
-for command in ps awk jq flock mktemp mv rm; do
+awk_count="$(awk '$1 == "awk" { print $2 + 0 }' "$work/report.txt")"
+[[ -n "$awk_count" ]] || fail 'external awk invocation count is missing'
+awk -v count="$awk_count" 'BEGIN { exit !(count <= 2.1) }' || fail "CPU hot path uses too many AWK launches: $awk_count"
+for command in awk jq flock mv; do
     grep -Eq "^[[:space:]]+$command[[:space:]]+[0-9]" "$work/report.txt" \
         || fail "external invocation breakdown is missing $command"
 done
+! grep -Eq '^[[:space:]]+mktemp[[:space:]]+[0-9]' "$work/report.txt" \
+    || fail 'normal CPU polling still launches mktemp for its snapshot workspace'
+! grep -Eq '^[[:space:]]+ps[[:space:]]+[0-9]' "$work/report.txt" \
+    || fail 'default CPU profiling still launches ps for process inventory'
+! grep -Eq '^[[:space:]]+rm[[:space:]]+[0-9]' "$work/report.txt" \
+    || fail 'normal CPU polling still launches rm for the state path consumed by mv'
 [[ -z "$(find "$work/tmp" -mindepth 1 -maxdepth 1 -print -quit)" ]] \
     || fail 'profiler left temporary state behind'
 

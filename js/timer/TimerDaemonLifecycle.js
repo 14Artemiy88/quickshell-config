@@ -1,10 +1,11 @@
 .pragma library
 
-// Process exits can be transient (for example, a runtime restart) or repeated
-// (for example, a missing dependency). Back off without ever spinning in a
-// tight restart loop, and reset the attempt counter after a valid snapshot.
-function shouldKeepDaemonRunning(settingsLoaded, timerEnabled) {
-    return settingsLoaded === true && timerEnabled === true
+// The daemon owns timer runtime and durable schedule execution, not the
+// visibility of the Timer widget. Keep it alive whenever settings are loaded;
+// hiding the visual module must not suspend scheduled or already-running timers.
+// Process exits can be transient or repeated, so recovery stays bounded.
+function shouldKeepDaemonRunning(settingsLoaded) {
+    return settingsLoaded === true
 }
 
 function normalizedAttempt(value) {

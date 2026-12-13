@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+usage() {
+    cat <<'USAGE'
+Compare combined CPU/RAM aggregation with and without reusing its CPU-built PID maps.
+
+Usage:
+  scripts/diagnostics/compare-top-apps-map-reuse-aggregation
+
+Environment:
+  TOP_APPS_MAP_REUSE_RUNS       measured pairs (default: 100; range 1..200)
+  TOP_APPS_MAP_REUSE_WARMUPS    warm-up pairs (default: 10; range 0..100)
+
+One fixed process snapshot is captured before timing. Both variants run the
+same combined AWK aggregator; the candidate skips rebuilding PID/PPID maps for
+the RAM section, reusing the maps already built by CPU aggregation. The script
+checks byte-for-byte output equivalence before timing and does not modify saved
+settings or persistent state.
+USAGE
+}
+case "${1:-}" in
+    -h|--help) usage; exit 0 ;;
+    '') ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+validate_count() {
+    local name="$1" value="$2" min="$3" max="$4"
+    [[ "$value" =~ ^[0-9]+$ ]] || { printf '%s must be an integer\n' "$name" >&2; exit 2; }
+    while [[ ${#value} -gt 1 && "$value" == 0* ]]; do value="${value#0}"; done
+    (( 10#$value >= min && 10#$value <= max )) || {
+        printf '%s must be in %s..%s\n' "$name" "$min" "$max" >&2
+        exit 2
+    }
+    printf '%s' "$((10#$value))"
+}
+RUNS="$(validate_count TOP_APPS_MAP_REUSE_RUNS "${TOP_APPS_MAP_REUSE_RUNS:-100}" 1 200)"
+WARMUPS="$(validate_count TOP_APPS_MAP_REUSE_WARMUPS "${TOP_APPS_MAP_REUSE_WARMUPS:-10}" 0 100)"
+command -v jq >/dev/null 2>&1 || { printf 'jq is required by the existing process snapshot setup\n' >&2; exit 1; }
+DATE_PROBE="$(date +%s%N 2>/dev/null || true)"
+[[ "$DATE_PROBE" =~ ^[0-9]{19}$ ]] || { printf 'GNU date with %%N support is required\n' >&2; exit 1; }
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/top-apps-map-reuse.XXXXXX")"
+chmod 700 "$WORK"
+mkdir -m 700 "$WORK/runtime"
+trap 'rm -rf -- "$WORK"' EXIT
+export XDG_RUNTIME_DIR="$WORK/runtime"
+unset TOP_APPS_PROFILE_FILE TOP_APPS_PROFILE_RUN_ID || true
+source "$ROOT/scripts/system_monitor.d/top_apps.sh"
+
+get_process_snapshot 1 >/dev/null
+snapshot="$(get_process_snapshot 1)"
+[[ -n "$snapshot" ]] || { printf 'Could not capture a CPU process snapshot\n' >&2; exit 1; }
+# Ensure the CPU aggregation performs ranking work on every run, while keeping
+# all identity, PPID, cgroup and command-line metadata unchanged.
+printf '%s\n' "$snapshot" | LC_ALL=C awk -F '\t' 'BEGIN { OFS="\t" } NF >= 5 { $2 = sprintf("%.4f", ((NR * 17) % 97 + 1) / 10); print }' > "$WORK/snapshot.tsv"
+snapshot="$(<"$WORK/snapshot.tsv")"
+[[ -n "$snapshot" ]] || { printf 'Normalized snapshot is empty\n' >&2; exit 1; }
+
+cpu_capacity=0 total_memory_kib=0 system_cpu_load_pct=0.0000
+get_cpu_capacity_percent cpu_capacity
+get_total_memory_kib total_memory_kib
+get_system_cpu_load_percent system_cpu_load_pct
+
+run_variant() {
+    local reuse="$1" rows
+    rows="$(printf '%s\n' "$snapshot" | aggregate_process_payload_rows 4 \
+        "$cpu_capacity" "$system_cpu_load_pct" 'Система/прочее' "$total_memory_kib" "$reuse")"
+    [[ -n "$rows" ]] || true
+}
+
+baseline="$(run_variant 0; printf '\n')"
+candidate="$(run_variant 1; printf '\n')"
+[[ "$baseline" == "$candidate" ]] || {
+    printf 'Map-reuse output differs from the established combined aggregation.\n' >&2
+    diff -u <(printf '%s' "$baseline") <(printf '%s' "$candidate") >&2 || true
+    exit 1
+}
+
+now_ns() {
+    local stamp
+    stamp="$(date +%s%N 2>/dev/null)" || return 1
+    [[ "$stamp" =~ ^[0-9]{19}$ ]] || return 1
+    printf '%s' "$stamp"
+}
+measure() {
+    local id="$1" variant="$2" reuse start end elapsed
+    reuse=0; [[ "$variant" == reuse ]] && reuse=1
+    start="$(now_ns)"
+    run_variant "$reuse"
+    end="$(now_ns)"
+    elapsed=$((end - start))
+    (( elapsed >= 0 )) || { printf 'Clock moved backwards\n' >&2; return 1; }
+    printf '%s\t%s\t%s\n' "$id" "$variant" "$elapsed" >> "$WORK/timings.tsv"
+}
+for ((i=1; i<=WARMUPS; i++)); do
+    if (( i % 2 )); then run_variant 0; run_variant 1; else run_variant 1; run_variant 0; fi
+done
+for ((i=1; i<=RUNS; i++)); do
+    if (( i % 2 )); then measure "$i" current; measure "$i" reuse
+    else measure "$i" reuse; measure "$i" current; fi
+done
+
+process_rows="$(awk 'END { print NR + 0 }' "$WORK/snapshot.tsv")"
+printf 'Top Apps CPU/RAM shared-map aggregation comparison\n'
+printf 'Clock: GNU date +%%s%%N at timing boundaries\n'
+printf 'Timing note: fixed snapshot, alternating order, identical output verified before timing.\n'
+printf 'Processes in fixed snapshot: %s | warm-up pairs: %s | measured pairs: %s\n' "$process_rows" "$WARMUPS" "$RUNS"
+printf 'Variants: current combined aggregation vs. reuse CPU-built PID/PPID maps for RAM\n'
+printf '%-24s %10s %10s %10s %10s\n' 'Variant' 'Median' 'p95' 'Min' 'Max'
+awk -F '\t' '
+function sort(a,n, i,j,v) { for(i=2;i<=n;i++){v=a[i];j=i-1;while(j>=1&&a[j]>v){a[j+1]=a[j];j--}a[j+1]=v} }
+function report(label,a,n, p,med) {
+ if(!n)return
+ sort(a,n);p=int((n*95+99)/100);if(p<1)p=1;if(p>n)p=n
+ med=(n%2)?a[(n+1)/2]:(a[n/2]+a[n/2+1]) / 2
+ printf "%-24s %10.3f %10.3f %10.3f %10.3f\n",label,med/1000000,a[p]/1000000,a[1]/1000000,a[n]/1000000
+}
+{ id=$1;variant=$2;v=$3+0;all[variant,++count[variant]]=v;paired[variant,id]=v }
+END {
+ delete values;for(i=1;i<=count["current"];i++)values[i]=all["current",i];report("current",values,count["current"])
+ delete values;for(i=1;i<=count["reuse"];i++)values[i]=all["reuse",i];report("reuse_maps",values,count["reuse"])
+ delete deltas;for(i=1;i<=count["current"];i++)deltas[i]=paired["reuse",i]-paired["current",i];report("reuse-minus-current",deltas,count["current"])
+}
+' "$WORK/timings.tsv"
+printf 'Output equivalence: byte-for-byte identical\n'
+printf 'Aggregation AWK launches per poll: current=1 | reuse_maps=1\n'
+printf 'The candidate avoids rebuilding PID/PPID/IDE maps during the RAM half of the combined aggregation.\n'

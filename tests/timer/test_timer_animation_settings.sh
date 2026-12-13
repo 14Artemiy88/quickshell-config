@@ -14,7 +14,7 @@ for token in 'animationTimerMorphEnabled' 'var legacyTimerMorphEnabled = o.anima
 qsw_assert_contains "$SCOPE" 'timer: ["timer", "animationTimer"]'
 qsw_assert_contains "$RESET_VISIBILITY" 'ScopeRegistry.hasChanges(root, scope, argument)'
 qsw_assert_contains "$N" 'prefixes: ["animationTimer", "timerButton"]'
-qsw_assert_contains "$REG" '{ id: "timers", saveScope: "timer", subTabs: ["Основные", "Окно окончания", "Иконки", "Разметка", "Анимации", "Опции таймера"] }'
+qsw_assert_contains "$REG" '{ id: "timers", saveScope: "timer", subTabs: ["Основные", "Окно окончания", "Иконки", "Разметка", "Анимации", "Опции таймера", "Расписание"] }'
 for token in 'heading: "Внутренние переходы таймера"' 'SettingsAnimationGroup {' 'duration: Config.animationTimerMorphDuration' 'profile: Config.animationTimerMorphProfile' 'onDurationEdited:' 'onProfileEdited:'; do qsw_assert_contains "$SEC" "$token"; done
 for token in 'animationsEnabled:' 'onAnimationEnabledEdited:' 'Config.animationTimerMorphProfile !== "none"'; do qsw_assert_not_contains "$SEC" "$token"; done
 COUNT="$(grep -Foc 'visible: root.host.currentPageId === "timers" && root.host.currentPageSubTabIndex === 4' "$SEC")"; [[ "$COUNT" -ge 4 ]] || { echo "Timer option gating count expected >=4, got $COUNT" >&2; exit 1; }

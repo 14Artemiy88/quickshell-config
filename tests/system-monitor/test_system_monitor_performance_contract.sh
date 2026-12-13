@@ -14,13 +14,9 @@ export TOP_APPS_PROC_STAT="$TMP/proc/stat"
 export PATH="$TMP/bin:$PATH"
 
 # --- Top Apps CPU: process snapshot lock protects previous/current samples. ---
-cat > "$TMP/bin/ps" <<'MOCK_PS'
-#!/usr/bin/env bash
-printf '401 1 4096 /user.slice/user-1000.slice/app-test.scope java worker with spaces\n'
-MOCK_PS
-chmod +x "$TMP/bin/ps"
 printf '%s (java) S 1 %s %s 0 0 0 0 0 0 0 100 20 0 0 20 0 1 0 %s 8192 4\n' \
     401 401 401 12345 > "$TMP/proc/401/stat"
+printf '0::/user.slice/user-1000.slice/app-test.scope\n' > "$TMP/proc/401/cgroup"
 printf 'cpu 100 0 100 100 0 0 0 0 0 0\n' > "$TOP_APPS_PROC_STAT"
 source "$ROOT/scripts/system_monitor.d/top_apps.sh"
 for i in {1..6}; do
@@ -30,7 +26,7 @@ wait
 for i in {1..6}; do
     snapshot="$(<"$TMP/top-apps-$i.tsv")"
     [[ -n "$snapshot" ]] || fail "Top Apps worker $i returned an empty snapshot"
-    printf '%s\n' "$snapshot" | awk -F '\t' '$1 == "java worker with spaces" && $4 == 401 && $6 == "/user.slice/user-1000.slice/app-test.scope" { ok=1 } END { exit !ok }' \
+    printf '%s\n' "$snapshot" | awk -F '\t' '$1 == "java" && $4 == 401 && $6 == "/user.slice/user-1000.slice/app-test.scope" { ok=1 } END { exit !ok }' \
         || fail "Top Apps worker $i lost comm/cgroup fields: $snapshot"
 done
 state_file="$XDG_RUNTIME_DIR/quickshell-top-apps-cpu-${UID}.tsv"
@@ -61,7 +57,7 @@ for i in {1..6}; do
         || fail "Network Stat worker $i returned an invalid JSON contract"
 done
 [[ "$(wc -w < "$TMP/network-stat.state")" -eq 4 ]] || fail 'Network Stat state was torn or had an unexpected legacy shape'
-[[ -e "$TMP/network-stat.state.lock" ]] || fail 'Network Stat lock file was not created'
+[[ -e "$TMP/network-stat.state.totals.lock" ]] || fail 'Network Stat lock file was not created'
 
 # --- Networks: many simultaneous expired-cache reads share one nmcli refresh. ---
 source "$ROOT/scripts/system_monitor.d/network_connections.sh"
@@ -88,7 +84,10 @@ for i in {1..8}; do
 done
 [[ "$(grep -c '^refresh$' "$NETWORK_PERF_NMCLI_LOG" || true)" -eq 1 ]] \
     || fail 'parallel Networks cache misses ran nmcli more than once'
-jq -e 'length == 2 and .[0].name == "Office WiFi" and .[1].name == "VPN"' "$TMP/connections.json" >/dev/null \
+_network_connections_read_cache "$TMP/connections.json" "$TMP/connections.time" \
+    || fail 'published Networks cache could not be read'
+jq -e 'length == 2 and .[0].name == "Office WiFi" and .[1].name == "VPN"' \
+    <<< "$NETWORK_CONNECTIONS_CACHED_PAYLOAD" >/dev/null \
     || fail 'published Networks cache is not valid complete JSON'
 
 # --- Volumes: stateless concurrent reads preserve the exact JSON payload. ---
@@ -114,8 +113,10 @@ for i in {1..8}; do
 done
 
 # None of the stress tests should leak per-call intermediate files.
-if find "$XDG_RUNTIME_DIR" -maxdepth 1 -type d -name 'top-apps-snapshot.*' | grep -q .; then
-    fail 'Top Apps left a temporary snapshot workspace after parallel polls'
+if find "$XDG_RUNTIME_DIR" -maxdepth 1 -type f \
+    \( -name 'top-apps-snapshot.*.previous' -o -name 'top-apps-snapshot.*.state' \) \
+    -print -quit | grep -q .; then
+    fail 'Top Apps left a temporary snapshot file after parallel polls'
 fi
 
 printf 'System Monitor performance contract: concurrent Top Apps state, Network Stat sample serialization, Networks single-flight cache refresh and Volumes JSON contract: OK\n'

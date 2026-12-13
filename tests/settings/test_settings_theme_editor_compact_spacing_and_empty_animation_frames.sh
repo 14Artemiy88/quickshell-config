@@ -18,9 +18,12 @@ qsw_assert_contains "$group" 'root.padding + (root.hasHeading ? root.headingCont
 qsw_assert_contains "$group" '(root.hasHeading ? root.headingContentGap : 0)'
 qsw_assert_contains "$colors" 'headingActions: Component {'
 qsw_assert_contains "$group" 'headingActionsLoader.width + 8' 'legend reserves space for Save/Reset icons'
-qsw_assert_contains "$description" 'visible: Config.settingsShowDescriptions && root.descriptionConditionVisible'
+qsw_assert_contains "$description" 'readonly property bool available: root.descriptionConditionVisible'
+qsw_assert_contains "$description" 'root.descriptionConditionVisible'
+qsw_assert_contains "$description" 'visible: root.showText || root.height > 0.5'
 for relative in SettingsCavaSection SettingsCalendarSection SettingsNetworkSection SettingsCpuRamSection SettingsWeatherAnimationSection SettingsPlayerAnimationSection; do
     file="$ROOT/components/settings/sections/${relative}.qml"
-    qsw_assert_preceding_window_contains "$file" 'heading: "Что управляется"' 600 'Config.settingsShowDescriptions' "${relative} explainer frame is description-gated"
+    qsw_assert_contains "$file" 'heading: "Что управляется"' "${relative} retains its explainer frame"
+    qsw_assert_contains "$file" 'SettingsDescription {' "${relative} uses the shared field-comment component"
 done
 printf 'Theme editor compact frame header, collapsed hidden descriptions, and all six animation explainer frames: OK\n'

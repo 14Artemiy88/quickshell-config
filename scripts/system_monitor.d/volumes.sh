@@ -96,6 +96,120 @@ get_volumes() {
         profile_timing=1
     fi
 
+    # Optional direct encoder: parse pactl and emit the final JSON in the same
+    # AWK pass. Fixed-snapshot KDE comparisons confirm this path is faster
+    # for representative sink-input sets; the byte-safe Bash encoder remains
+    # available as an explicit rollback with VOLUME_JSON_ENCODER=bash.
+    if [[ "${VOLUME_JSON_ENCODER:-awk}" == "awk" ]]; then
+        local encoded='' json_output='' encoded_count=''
+        if [[ -n "${VOLUME_COLLECTOR_PROFILE_FILE:-}" &&
+              -n "${VOLUME_COLLECTOR_PROFILE_RUN_ID:-}" &&
+              -n "${VOLUME_COLLECTOR_PROFILE_KIND:-}" ]]; then
+            system_monitor_volume_profile_record exec_pactl 1
+            system_monitor_volume_profile_record exec_awk 1
+        fi
+        encoded="$(pactl list sink-inputs 2>/dev/null | awk '
+            function extract_media_name(line, pos, i, c, result, escaped) {
+                pos = index(line, "media.name = \"" )
+                if (!pos) return ""
+                i = pos + length("media.name = \"" )
+                result = ""
+                escaped = 0
+                for (; i <= length(line); i++) {
+                    c = substr(line, i, 1)
+                    if (escaped) {
+                        if (c == "n" || c == "r" || c == "t") result = result " "
+                        else result = result c
+                        escaped = 0
+                    } else if (c == "\\") {
+                        escaped = 1
+                    } else if (c == "\"") {
+                        break
+                    } else {
+                        result = result c
+                    }
+                }
+                return result
+            }
+            function json_quote(value, result, i, c) {
+                result = "\""
+                for (i = 1; i <= length(value); i++) {
+                    c = substr(value, i, 1)
+                    if (c == "\\") result = result "\\\\"
+                    else if (c == "\"") result = result "\\\""
+                    else if (c in control_escape) result = result control_escape[c]
+                    else result = result c
+                }
+                return result "\""
+            }
+            function emit_record() {
+                if (num == "" || vol == "" || !got_name) return
+                if (count++) printf ","
+                printf "{\"num\":%s,\"value\":%s,\"name\":%s}", \
+                    json_quote(num), json_quote(vol), json_quote(name)
+            }
+            BEGIN {
+                for (i = 1; i < 32; i++) control_escape[sprintf("%c", i)] = sprintf("\\u%04x", i)
+                control_escape[sprintf("%c", 127)] = "\\u007f"
+                control_escape[sprintf("%c", 8)] = "\\b"
+                control_escape[sprintf("%c", 12)] = "\\f"
+                control_escape[sprintf("%c", 10)] = "\\n"
+                control_escape[sprintf("%c", 13)] = "\\r"
+                control_escape[sprintf("%c", 9)] = "\\t"
+                printf "["
+            }
+            /Sink Input #[0-9]+|Вход аудиоприёмника №[0-9]+/ {
+                emit_record()
+                num = $0
+                if (num ~ /№/) sub(/.*№/, "", num)
+                else sub(/.*#/, "", num)
+                vol = ""; name = ""; got_name = 0
+            }
+            /(Volume:|Громкость:)/ {
+                if (vol == "") {
+                    fields = split($0, parts, " ")
+                    for (i = 1; i <= fields; i++) {
+                        if (parts[i] ~ /^[0-9]+([.][0-9]+)?%$/) {
+                            vol = parts[i]
+                            sub(/%$/, "", vol)
+                            break
+                        }
+                    }
+                }
+            }
+            /media.name =/ {
+                parsed = extract_media_name($0)
+                if (!got_name && parsed != "") {
+                    name = parsed
+                    got_name = 1
+                }
+            }
+            END {
+                emit_record()
+                printf "]\n%d", count
+            }
+        ' )"
+        encoded_count="${encoded##*$'\n'}"
+        json_output="${encoded%$'\n'*}"
+        if [[ ! "$encoded_count" =~ ^[0-9]+$ || -z "$json_output" ]]; then
+            encoded_count=0
+            json_output='[]'
+        fi
+        if [[ -n "${VOLUME_COLLECTOR_PROFILE_FILE:-}" &&
+              -n "${VOLUME_COLLECTOR_PROFILE_RUN_ID:-}" &&
+              -n "${VOLUME_COLLECTOR_PROFILE_KIND:-}" ]]; then
+            system_monitor_volume_profile_record volume_json_awk_encode 1
+            system_monitor_volume_profile_record volume_sink_inputs "$encoded_count"
+        fi
+        if (( profile_timing )); then
+            if system_monitor_volume_profile_now_us parse_end_us; then
+                system_monitor_volume_profile_record volume_parse_and_encode_us "$((parse_end_us - parse_start_us))"
+            fi
+        fi
+        printf '%s\n' "$json_output"
+        return 0
+    fi
+
     # pactl's human-readable headings may be localized. Accept the common
     # English and Russian forms while preserving arbitrary stream names via
     # NUL-delimited records between awk and Bash.

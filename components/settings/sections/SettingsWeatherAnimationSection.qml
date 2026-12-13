@@ -68,7 +68,7 @@ Column {
     }
 
     SettingsGroup {
-        visible: root.visible && Config.settingsShowDescriptions
+        visible: root.visible
         width: parent.width
         showFrame: true
         heading: "Что управляется"

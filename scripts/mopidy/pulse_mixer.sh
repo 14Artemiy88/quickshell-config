@@ -58,11 +58,46 @@ mopidy_pulse_parse_sink_inputs() {
     '
 }
 
+# Return 0 when a readable process command line contains Mopidy, 1 when it
+# does not, and 2 when procfs cannot be read. The common path reads NUL-delimited
+# argv directly in Bash instead of starting `ps` for every generic sink input.
+# Keep a `ps` fallback for restricted/non-procfs environments in the caller.
+mopidy_pulse_process_is_mopidy() {
+    local pid="${1:-}" proc_root="${MOPIDY_PROC_ROOT:-/proc}" cmdline_file arg cmdline_fd
+    [[ "$pid" =~ ^[1-9][0-9]*$ ]] || return 1
+    cmdline_file="$proc_root/$pid/cmdline"
+    # Open explicitly so a failed read is distinguishable from a readable
+    # command line that simply contains no Mopidy argument.
+    if ! { exec {cmdline_fd}< "$cmdline_file"; } 2>/dev/null; then
+        return 2
+    fi
+    while IFS= read -r -d '' arg || [[ -n "$arg" ]]; do
+        if [[ "${arg,,}" == *mopidy* ]]; then
+            exec {cmdline_fd}<&-
+            return 0
+        fi
+    done <&"$cmdline_fd"
+    exec {cmdline_fd}<&-
+    return 1
+}
+
+# Preserve command visibility on systems where procfs cmdline files are
+# hidden. This fallback is deliberately exceptional: a readable proc entry
+# that simply does not contain Mopidy must not start another process.
+mopidy_pulse_process_matches_mopidy() {
+    local pid="${1:-}" proc_status=0 cmd
+    mopidy_pulse_process_is_mopidy "$pid" && return 0
+    proc_status=$?
+    (( proc_status == 2 )) || return 1
+    cmd="$(ps -p "$pid" -o args= 2>/dev/null || true)"
+    [[ "${cmd,,}" == *mopidy* ]]
+}
+
 # Emit matching stream rows as "sink-input-id mute-state". Usually
 # application.name/binary identifies Mopidy directly. If the stream uses a
 # generic GStreamer name, inspect only its owning PID as a fallback.
 mopidy_pulse_matching_inputs() {
-    local records id muted app binary pid media_name cmd app_l binary_l media_l cmd_l matched
+    local records id muted app binary pid media_name app_l binary_l media_l matched
     records="$(mopidy_pulse_parse_sink_inputs)" || return 1
     [[ -n "$records" ]] || return 1
     while IFS=$'\034' read -r id muted app binary pid media_name; do
@@ -75,11 +110,9 @@ mopidy_pulse_matching_inputs() {
             matched=1
         elif [[ "$pid" =~ ^[0-9]+$ ]]; then
             # application.process.binary can be a generic Python/GStreamer
-            # executable; consult the owning PID when identifying metadata is
+            # executable; inspect argv only when identifying metadata is
             # absent or generic. Empty pactl properties must not shift the PID.
-            cmd="$(ps -p "$pid" -o args= 2>/dev/null || true)"
-            cmd_l="${cmd,,}"
-            [[ "$cmd_l" == *mopidy* ]] && matched=1
+            mopidy_pulse_process_matches_mopidy "$pid" && matched=1
         fi
         if (( matched )); then
             [[ "$muted" == "yes" ]] || muted=no

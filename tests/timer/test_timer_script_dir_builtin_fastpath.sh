@@ -8,6 +8,7 @@ if grep -Eq 'dirname[[:space:]]+.*\$0|dirname[[:space:]]+.*BASH_SOURCE' "$TARGET
     fail 'external dirname remains in timer prologue'
 fi
 grep -Fq 'TIMER_SCRIPT_PATH="${BASH_SOURCE[0]}"' "$TARGET" || fail 'Bash source-path handling is missing'
+grep -Fq 'source "$TIMER_SCRIPT_DIR/timer.d/schedule.sh"' "$TARGET" || fail 'schedule sibling source path is missing'
 grep -Fq 'source "$TIMER_SCRIPT_DIR/timer.d/daemon.sh"' "$TARGET" || fail 'daemon sibling source path is missing'
 
 work="$(mktemp -d)"
@@ -23,6 +24,9 @@ printf 'common\n' >> "$TEST_SOURCE_LOG"
 STUB
 cat > "$project/scripts/timer.d/actions.sh" <<'STUB'
 printf 'actions\n' >> "$TEST_SOURCE_LOG"
+STUB
+cat > "$project/scripts/timer.d/schedule.sh" <<'STUB'
+printf 'schedule\n' >> "$TEST_SOURCE_LOG"
 STUB
 cat > "$project/scripts/timer.d/daemon.sh" <<'STUB'
 run_daemon() { printf 'daemon\n'; }
@@ -53,7 +57,7 @@ for mode in absolute relative; do
         output="$(cd "$work" && TEST_SOURCE_LOG="$work/source.log" bash 'Timer Project With Spaces/scripts/timer')" || fail 'relative invocation failed'
     fi
     [[ "$output" == daemon ]] || fail "$mode invocation returned unexpected output: $output"
-    expected=$'env\ncommon\nactions'
+    expected=$'env\ncommon\nactions\nschedule'
     actual="$(cat "$work/source.log")"
     [[ "$actual" == "$expected" ]] || fail "$mode invocation sourced the wrong siblings: $actual"
 done

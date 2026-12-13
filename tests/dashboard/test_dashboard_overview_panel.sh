@@ -42,7 +42,7 @@ for token in \
   '? "Активное сетевое подключение"' '"Активные сетевые подключения (" + names.length + ")"' \
   'return heading + ": " + descriptions.join("; ")' 'readonly property string networkConnectionText:' \
   'readonly property string networkConnectionAccessibleText:' 'property string systemUptimeAccessibleText: ""' \
-  'root.weatherSource.now' 'root.playerSource.player' 'id: settingsButton' 'text: "󰒓"' 'settingsRequested()' \
+  'root.weatherSource.now' 'root.playerData.player' 'return source.player || ({})' 'id: settingsButton' 'text: "󰒓"' 'settingsRequested()' \
   'title: modelData.label' \
   'property var orderedCards: DashboardCards.orderedVisible(Config.dashboardCardOrder, Config.dashboardVisibleCards)' \
   'DashboardCards.resolveDashboardLayout(' 'DashboardCards.clampScrollPosition(' 'property string navigationCardId: ""' \
@@ -54,7 +54,10 @@ for token in \
   qsw_assert_contains "$DASH" "$token" "Dashboard is missing expected feature: ${token:0:80}"
 done
 qsw_assert_contains "$MANAGER" 'dashboard.backOrClose' 'Dashboard Escape behavior is centrally registered'
-qsw_assert_contains "$MANAGER" 'sequence: root.sequenceFor("dashboard.backOrClose")' 'Dashboard Escape uses centralized hotkey sequence'
+qsw_assert_contains "$DASH" 'sequence: root.backOrCloseSequence' 'Dashboard Escape is scoped to its own window'
+qsw_assert_contains "$DASH" 'context: Qt.WindowShortcut' 'Dashboard Escape works while a child control owns focus'
+qsw_assert_contains "$DASH" 'onActivated: root.backOrCloseRequested()' 'Dashboard Escape forwards to centralized routing'
+qsw_assert_contains "$MANAGER" 'case "dashboard.backOrClose":' 'Dashboard Escape action remains centrally dispatched'
 qsw_assert_count "$DASH" 'usedGiB.toFixed(1)' 2 'RAM and swap capacity values retain decimal formatting'
 qsw_assert_count "$DASH" 'totalGiB.toFixed(1)' 2 'RAM and swap total values retain decimal formatting'
 qsw_assert_contains "$DASH" 'values.push(value.toFixed(2))' 'system load averages retain decimal-point formatting'

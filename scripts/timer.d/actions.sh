@@ -6,6 +6,7 @@ timer_set_duration() { timer_with_lock timer_set_duration_locked "$1" "$2"; }
 timer_delete()   { timer_with_lock timer_delete_locked "$1"; }
 timer_add_at()   { timer_with_lock timer_add_at_locked "$1" "$2" "$3" "$4"; }
 timer_add()      { timer_with_lock timer_add_locked "$1" "$2" "$3" "$4" "$5"; }
+timer_add_scheduled() { timer_with_lock timer_add_scheduled_locked "$1" "$2" "$3" "$4" "$5" "${6:-full}" "${7:-#000000}" "${8:-#ffffff}"; }
 update_color()   { timer_with_lock update_color_locked "$1" "$2" "$3" "$4"; }
 set_color()      { timer_with_lock set_color_locked "$1" "$2"; }
 set_comment()    { timer_with_lock set_comment_locked "$1" "$2"; }
@@ -126,6 +127,33 @@ timer_add_locked() {
     end=$((now + minutes * 60))
     file="$TIMER_DIR/${now}_$RANDOM"
     contents="$minutes $end 0 $(get_color "$color_mode" "$color_min" "$color_max") 0 $comment"
+    timer_create_file "$file" "$contents"
+}
+
+
+timer_add_scheduled_locked() {
+    local event_id="$1" occurrence="$2" minutes="$3" remaining_seconds="$4" comment="$5"
+    local color_mode="${6:-full}" color_min="${7:-#000000}" color_max="${8:-#ffffff}"
+    local now file contents safe_id
+    [[ "$event_id" =~ ^[A-Za-z0-9_-]{1,80}$ ]] || return 2
+    [[ "$occurrence" =~ ^[0-9]+$ ]] || return 2
+    [[ "$minutes" =~ ^[0-9]{1,5}$ ]] || return 2
+    minutes=$((10#$minutes))
+    (( minutes >= 1 && minutes <= 10080 )) || return 2
+    [[ "$remaining_seconds" =~ ^[0-9]{1,7}$ ]] || return 2
+    remaining_seconds=$((10#$remaining_seconds))
+    (( remaining_seconds >= 1 && remaining_seconds <= minutes * 60 )) || return 2
+    [[ "$comment" != *$'\n'* && "$comment" != *$'\r'* && ${#comment} -le 160 ]] || return 2
+    timer_boottime_into now || return 1
+    safe_id="$event_id"
+    file="$TIMER_DIR/scheduled_${safe_id}_${occurrence}"
+    # The deterministic name is the idempotency key. If a process was
+    # interrupted after publishing the timer but before committing the
+    # schedule's lastRun field, the next scheduler pass reuses this record.
+    [[ -f "$file" ]] && return 0
+    # Keep the original interval for progress, but set the monotonic deadline
+    # to the scheduled occurrence's absolute end (start + configured duration).
+    contents="$minutes $((now + remaining_seconds)) 0 $(get_color "$color_mode" "$color_min" "$color_max") 0 $comment"
     timer_create_file "$file" "$contents"
 }
 

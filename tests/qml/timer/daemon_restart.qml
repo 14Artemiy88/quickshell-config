@@ -14,15 +14,15 @@ ShellRoot {
 
     Component.onCompleted: {
         Test.begin()
-        Test.runCase("daemon recovery is gated by authoritative Timer settings", function() {
-            Test.same(DaemonLifecycle.shouldKeepDaemonRunning(true, true), true,
-                      "a loaded enabled Timer keeps its daemon alive")
-            Test.same(DaemonLifecycle.shouldKeepDaemonRunning(false, true), false,
+        Test.runCase("daemon recovery follows settings load and is independent of widget visibility", function() {
+            Test.same(DaemonLifecycle.shouldKeepDaemonRunning(true), true,
+                      "loaded settings keep the runtime daemon alive")
+            Test.same(DaemonLifecycle.shouldKeepDaemonRunning(false), false,
                       "a settings reload does not restart a stopped daemon prematurely")
-            Test.same(DaemonLifecycle.shouldKeepDaemonRunning(true, false), false,
-                      "disabling Timer never schedules a daemon restart")
+            Test.same(DaemonLifecycle.shouldKeepDaemonRunning(true, false), true,
+                      "hiding the Timer module does not stop scheduled countdowns")
             Test.same(DaemonLifecycle.shouldKeepDaemonRunning(false, false), false,
-                      "unknown settings and a disabled Timer remain stopped")
+                      "unloaded settings always stop the runtime daemon")
         })
         Test.runCase("daemon restart backoff grows and stays bounded", function() {
             Test.same(DaemonLifecycle.restartDelayMs(0), 1000, "first recovery waits one second")
@@ -38,12 +38,12 @@ ShellRoot {
         })
         Test.runCase("TimerWidget supervises the Process without a tight restart loop", function() {
             var widget = widgetSource.text()
-            Test.includesText(widget, 'running: Settings.loaded && Settings.timer && !root.timerDaemonRestartScheduled',
-                              "process starts only after settings load and when retry delay ends")
+            Test.includesText(widget, 'running: Settings.loaded && !root.timerDaemonRestartScheduled',
+                              "process starts after settings load regardless of Timer widget visibility")
             Test.includesText(widget, 'onRunningChanged:', "unexpected process exits are observed")
             Test.includesText(widget, 'timerDaemonRestartTimer.restart()', "recovery is delayed instead of immediate spinning")
             Test.includesText(widget, 'root.timerDaemonRestartAttempt = 0', "a valid snapshot clears the failure streak")
-            Test.includesText(widget, 'root.resetTimerDaemonRecovery()', "settings unload/disable cancels pending recovery")
+            Test.includesText(widget, 'root.resetTimerDaemonRecovery()', "settings unload cancels pending runtime recovery")
         })
         Test.finish("timer-daemon-restart", 3)
     }

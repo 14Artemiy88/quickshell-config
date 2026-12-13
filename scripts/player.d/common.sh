@@ -53,8 +53,22 @@ mpv_snapshot_key() {
     printf '%s\n' "$result_key"
 }
 
+# Normalize epoch values read from cache metadata before Bash arithmetic.
+# Runtime sidecars are user-owned files; strict decimal/range checks prevent
+# malformed or oversized contents from being interpreted as octal or overflow.
+mpv_normalize_epoch_into() {
+    local output_var="${1:-}" value="${2:-}"
+    [[ "$output_var" =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ && "$value" =~ ^[0-9]{1,64}$ ]] || return 1
+    while [[ ${#value} -gt 1 && "${value:0:1}" == "0" ]]; do value="${value:1}"; done
+    (( ${#value} <= 19 )) || return 1
+    if [[ ${#value} -eq 19 && "$value" > "9223372036854775807" ]]; then
+        return 1
+    fi
+    printf -v "$output_var" '%s' "$value"
+}
+
 mpv_store_latest_snapshot_for_key() {
-    local key="${1:-}" snapshot_name="${2:-}" pointer tmp
+    local key="${1:-}" snapshot_name="${2:-}" published_at="${3:-}" pointer tmp
     [[ "$key" =~ ^[0-9a-f]{24}$ && -d "$IMG_PATH" ]] || return 1
     pointer="$IMG_PATH/.mpv-${key}.latest"
     if [[ -z "$snapshot_name" ]]; then
@@ -63,7 +77,13 @@ mpv_store_latest_snapshot_for_key() {
         return 1
     fi
     tmp="$pointer.$$.${RANDOM}.tmp"
-    if ! printf '%s\n' "$snapshot_name" > "$tmp"; then
+    local normalized_published_at=''
+    if [[ "$snapshot_name" != "-" ]] && mpv_normalize_epoch_into normalized_published_at "$published_at"; then
+        printf '%s\n%s\n' "$snapshot_name" "$normalized_published_at" > "$tmp" || {
+            rm -f -- "$tmp" 2>/dev/null || true
+            return 1
+        }
+    elif ! printf '%s\n' "$snapshot_name" > "$tmp"; then
         rm -f -- "$tmp" 2>/dev/null || true
         return 1
     fi
@@ -71,6 +91,51 @@ mpv_store_latest_snapshot_for_key() {
         rm -f -- "$tmp" 2>/dev/null || true
         return 1
     }
+}
+
+# Read the cached publication timestamp only when the sidecar still points at
+# this exact snapshot. The second line is additive: older one-line sidecars
+# remain readable and are upgraded lazily after one mtime lookup.
+mpv_latest_snapshot_epoch_for_path_into() {
+    local output_var="${1:-}" key="${2:-}" snapshot_path="${3:-}" pointer
+    local descriptor snapshot_name published_at extra
+    [[ "$output_var" =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ && "$key" =~ ^[0-9a-f]{24}$ \
+        && -n "$snapshot_path" ]] || return 2
+    pointer="$IMG_PATH/.mpv-${key}.latest"
+    [[ -r "$pointer" ]] || return 1
+    exec {descriptor}< "$pointer" || return 1
+    IFS= read -r snapshot_name <&"$descriptor" || snapshot_name=''
+    IFS= read -r published_at <&"$descriptor" || published_at=''
+    extra=''
+    if IFS= read -r extra <&"$descriptor" || [[ -n "$extra" ]]; then
+        exec {descriptor}<&-
+        return 1
+    fi
+    exec {descriptor}<&-
+    [[ "$snapshot_name" == "${snapshot_path##*/}" ]] || return 1
+    local normalized_published_at=''
+    mpv_normalize_epoch_into normalized_published_at "$published_at" || return 1
+    printf -v "$output_var" '%s' "$normalized_published_at"
+}
+
+# Failed-frame markers already contain their creation epoch. Read that value
+# in Bash rather than launching stat on every poll while an unsupported stream
+# is being throttled. Malformed/legacy markers retain the mtime fallback.
+mpv_attempt_epoch_from_file_into() {
+    local output_var="${1:-}" attempt_path="${2:-}" descriptor timestamp extra
+    [[ "$output_var" =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ && -n "$attempt_path" ]] || return 2
+    [[ -f "$attempt_path" && -r "$attempt_path" ]] || return 1
+    exec {descriptor}< "$attempt_path" || return 1
+    IFS= read -r timestamp <&"$descriptor" || timestamp=''
+    extra=''
+    if IFS= read -r extra <&"$descriptor" || [[ -n "$extra" ]]; then
+        exec {descriptor}<&-
+        return 1
+    fi
+    exec {descriptor}<&-
+    local normalized_timestamp=''
+    mpv_normalize_epoch_into normalized_timestamp "$timestamp" || return 1
+    printf -v "$output_var" '%s' "$normalized_timestamp"
 }
 
 # Caller-variable API for the hot polling path. The stdout-based helper below
@@ -162,7 +227,7 @@ create_mpv_snapshot() {
 
 get_mpv_snapshot() {
     local source_path="${1:-}" position="${2:-}" force="${3:-false}" ttl="${4:-60}"
-    local key latest="" cached_latest="" modified now captured="" attempt_path attempt_modified
+    local key latest="" cached_latest="" modified="" now="" captured="" attempt_path attempt_modified=""
     [[ -n "$source_path" && "$position" =~ ^[0-9]+([.][0-9]+)?$ ]] || return 1
     mpv_snapshot_key_into "$source_path" key || return 1
     mpv_latest_snapshot_for_key_into "$key" cached_latest || cached_latest=""
@@ -171,12 +236,21 @@ get_mpv_snapshot() {
 
     if [[ "$force" != "true" ]]; then
         if [[ -n "$latest" && -s "$latest" ]]; then
-            modified=$(stat -c %Y -- "$latest" 2>/dev/null || printf '0')
-            # Bash's printf time conversion is a builtin. Avoid starting a
-            # separate date process on every Player poll; keep date as a
-            # compatibility fallback for older Bash versions.
-            if ! printf -v now '%(%s)T' -1 2>/dev/null; then
-                now=$(date +%s)
+            # The sidecar timestamp is atomically published with the snapshot
+            # pointer, so a warm Player poll needs no external stat process.
+            # Upgrade older one-line sidecars once using the historical mtime.
+            if ! mpv_latest_snapshot_epoch_for_path_into modified "$key" "$latest"; then
+                modified=$(stat -c %Y -- "$latest" 2>/dev/null || printf '0')
+                if [[ "$modified" =~ ^[0-9]+$ ]]; then
+                    mpv_store_latest_snapshot_for_key "$key" "${latest##*/}" "$modified" || true
+                fi
+            fi
+            # Read the current epoch once and share it between the snapshot
+            # freshness and failed-capture cooldown checks below.
+            if ! [[ "$now" =~ ^[0-9]+$ ]]; then
+                if ! printf -v now '%(%s)T' -1 2>/dev/null; then
+                    now=$(date +%s)
+                fi
             fi
             if [[ "$modified" =~ ^[0-9]+$ ]] && (( now - modified < ttl )); then
                 printf '%s\n' "$latest"
@@ -184,13 +258,16 @@ get_mpv_snapshot() {
             fi
         fi
 
-        # Avoid launching a potentially expensive ffmpeg process on every UI
-        # poll when a source cannot be decoded. A failed attempt is retried
-        # after the same interval as a normal frame refresh.
+        # The marker already stores its attempt epoch. Reading it in Bash
+        # avoids a stat subprocess on every poll for an unsupported stream.
         if [[ -f "$attempt_path" ]]; then
-            attempt_modified=$(stat -c %Y -- "$attempt_path" 2>/dev/null || printf '0')
-            if ! printf -v now '%(%s)T' -1 2>/dev/null; then
-                now=$(date +%s)
+            if ! mpv_attempt_epoch_from_file_into attempt_modified "$attempt_path"; then
+                attempt_modified=$(stat -c %Y -- "$attempt_path" 2>/dev/null || printf '0')
+            fi
+            if ! [[ "$now" =~ ^[0-9]+$ ]]; then
+                if ! printf -v now '%(%s)T' -1 2>/dev/null; then
+                    now=$(date +%s)
+                fi
             fi
             if [[ "$attempt_modified" =~ ^[0-9]+$ ]] && (( now - attempt_modified < ttl )); then
                 if [[ -n "$latest" && -s "$latest" ]]; then

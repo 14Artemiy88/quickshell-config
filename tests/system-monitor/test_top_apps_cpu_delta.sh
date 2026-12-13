@@ -43,7 +43,7 @@ printf '%s\n' "$mem_groups" | grep -q '^ps\>' || fail "memory list should still 
 if grep -Eq 'ps --no-header -eo[^\n]*pcpu' "$source_script"; then
     fail "producer still reads the lifetime-average CPU field from ps"
 fi
-grep -Fq 'utime stime' "$source_script" || fail "producer does not read per-PID CPU ticks"
-grep -Fq 'starttime' "$source_script" || fail "PID reuse protection is missing"
+grep -Fq 'stat_fields[12] + stat_fields[13]' "$source_script" || fail "AWK producer does not read per-PID CPU ticks"
+grep -Fq 'previous_start[pid] == start' "$source_script" || fail "PID reuse protection is missing"
 
 echo "Top Apps CPU delta sampling: OK"

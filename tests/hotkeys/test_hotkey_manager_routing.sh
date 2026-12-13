@@ -21,6 +21,14 @@ for id in "${ids[@]}"; do
         qsw_assert_contains "$MANAGER" 'case "powerWindow.close":' 'Power window close dispatcher remains available'
         continue
     fi
+    if [[ "$id" == "dashboard.backOrClose" ]]; then
+        qsw_assert_contains "$SHELL_QML" 'hotkeyManager.sequenceFor("dashboard.backOrClose")' 'Dashboard close binding is supplied to the Dashboard window'
+        qsw_assert_contains "$MANAGER" 'case "dashboard.backOrClose":' 'Dashboard back/close dispatcher remains centralized'
+        qsw_assert_contains "$DASHBOARD" 'sequence: root.backOrCloseSequence' 'Dashboard window owns the local Escape sequence'
+        qsw_assert_contains "$DASHBOARD" 'context: Qt.WindowShortcut' 'Dashboard Escape is scoped to its focused window'
+        qsw_assert_contains "$DASHBOARD" 'onActivated: root.backOrCloseRequested()' 'Dashboard window forwards Escape to the central dispatcher'
+        continue
+    fi
     accessor=sequenceFor
     [[ "$id" == shell.* ]] && accessor=localSequenceFor
     qsw_assert_contains "$MANAGER" "root.$accessor(\"$id\")" "Shortcut binding accessor for $id"
@@ -46,7 +54,7 @@ grep -Eq '^import "\.\./\.\."$' "$MANAGER" || { echo 'HotkeyManager root module 
 grep -Eq '^import "\.\./\.\./\.\."$' "$HOTKEYS_SECTION" || { echo 'SettingsHotkeysSection root module import missing' >&2; exit 1; }
 grep -Eq '^singleton Config [0-9]+\.[0-9]+ Config\.qml$' "$QMLDIR" || { echo 'Config singleton export missing' >&2; exit 1; }
 if grep -Eq '^[[:space:]]*Shortcut[[:space:]]*\{' "$SETTINGS_WIDGET"; then echo 'SettingsWidget contains duplicate shortcuts' >&2; exit 1; fi
-if grep -Eq '^[[:space:]]*Shortcut[[:space:]]*\{' "$DASHBOARD"; then echo 'Dashboard contains duplicate shortcuts' >&2; exit 1; fi
+qsw_assert_count "$DASHBOARD" 'sequence: root.backOrCloseSequence' 1 'Dashboard owns exactly one window-scoped back/close shortcut'
 for fragment in \
   '!shellHost.settingsMoveMode && !shellHost.layoutEditMode' \
   'shellHost.showDashboard()' 'shellHost.showSettings()' 'shellHost.togglePowerWindow()' \

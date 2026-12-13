@@ -119,7 +119,10 @@ clock_now_ns() {
     CADENCE_NOW_NS=$((10#$stamp))
 }
 
-CACHE_TTL_MS=2000
+network_connections_set_cache_ttl_for_interval "$INTERVAL_MS"
+CACHE_TTL_SECONDS="$NETWORK_CONNECTIONS_CACHE_TTL_SECONDS"
+CACHE_TTL_MS=$((CACHE_TTL_SECONDS * 1000))
+export NETWORK_CONNECTIONS_CACHE_TTL_SECONDS
 INTERVAL_NS=$((INTERVAL_MS * 1000000))
 NEXT_TICK_NS=0
 
@@ -133,7 +136,7 @@ printf 'Desktop: %s | KDE/Plasma: %s | session: %s | Wayland: %s | nmcli: %s | t
     "$(command -v nmcli >/dev/null 2>&1 && printf available || printf unavailable)" \
     "$(command -v timeout >/dev/null 2>&1 && printf available || printf unavailable)"
 printf 'Settings source: %s\n' "$SETTINGS_SOURCE"
-printf 'System Monitor interval: %s ms | measured polls: %s | cache TTL: %s ms (2 s)\n' "$INTERVAL_MS" "$RUNS" "$CACHE_TTL_MS"
+printf 'System Monitor interval: %s ms | measured polls: %s | cache TTL: %s s (derived, 2..5 s)\n' "$INTERVAL_MS" "$RUNS" "$CACHE_TTL_SECONDS"
 if (( INTERVAL_MS >= CACHE_TTL_MS )); then
     printf 'Cadence interpretation: interval >= TTL; each scheduled poll can expire the cache and trigger a refresh.\n'
 else

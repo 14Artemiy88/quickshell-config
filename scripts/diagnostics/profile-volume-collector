@@ -12,10 +12,10 @@ usage() {
 Usage: scripts/diagnostics/profile-volume-collector
 
 Profiles the Volumes sink-input collector. Reports whole-call wall time,
-parsed sink-input counts and collector command launches. Bash 5+ additionally
-reports the combined pactl/AWK/read path and Bash JSON-encoding stages. Older
-Bash uses GNU date only around complete calls to avoid distorting collector
-hot paths.
+parsed sink-input counts and collector command launches. The production direct
+AWK JSON encoder combines parsing and encoding into one stage. Bash 5+
+additionally reports internal timings; older Bash uses GNU date only around
+complete calls to avoid distorting collector hot paths.
 
 The tool reads saved System Monitor module switches and the effective polling
 interval (active profile plus overrides) without changing settings. For an
@@ -26,6 +26,7 @@ Optional environment variables:
   VOLUME_COLLECTOR_PROFILE_RUNS       measured runs (default: 20; range 1..200)
   VOLUME_COLLECTOR_PROFILE_WARMUPS    warm-up runs (default: 3; range 0..100)
   VOLUME_COLLECTOR_PROFILE_FORCE_DATE=1  exercise the GNU date fallback
+  VOLUME_JSON_ENCODER=awk|bash          production AWK encoder or Bash rollback (default: awk)
   SYSTEM_MONITOR_BENCH_SETTINGS_FILE  override the settings.json path to inspect
 USAGE
 }
@@ -193,6 +194,7 @@ printf 'Clock: %s\n' "$CLOCK_SOURCE"
 if (( ! DETAIL_TIMINGS )); then
     printf 'Timing note: internal stage timings are omitted on fallback clock to avoid launching date inside collector hot paths.\n'
 fi
+printf 'JSON encoder: %s\n' "${VOLUME_JSON_ENCODER:-awk}"
 printf 'Desktop: %s | KDE/Plasma: %s | session: %s | Wayland: %s | pactl: %s\n' \
     "${XDG_CURRENT_DESKTOP:-${XDG_SESSION_DESKTOP:-unknown}}" "$KDE_STATUS" \
     "${XDG_SESSION_TYPE:-unknown}" "$WAYLAND_STATUS" \
@@ -214,11 +216,11 @@ function sort_values(a, n,    i, j, t) {
 }
 {
     kind=$2; metric=$3; value=$4+0
-    if (metric ~ /^exec_/ || metric ~ /^volume_(sink_inputs|pactl_unavailable)$/) { totals[metric]+=value; next }
+    if (metric ~ /^exec_/ || metric ~ /^volume_(sink_inputs|pactl_unavailable|json_awk_encode)$/) { totals[metric]+=value; next }
     count[metric]++; samples[metric,count[metric]]=value
 }
 END {
-    split("volume_collector_wall_us volume_parse_and_read_us volume_json_encode_us", primary, " ")
+    split("volume_collector_wall_us volume_parse_and_read_us volume_parse_and_encode_us volume_json_encode_us", primary, " ")
     print "Stage                         Median       p95       Min       Max"
     for (m=1; m<=length(primary); m++) {
         metric=primary[m]; n=count[metric]; if (!n) continue
@@ -232,6 +234,7 @@ END {
     print "\nCollector events and process launches (average per measured poll):"
     split("exec_pactl exec_awk", metrics, " ")
     for (m=1; m<=length(metrics); m++) if (totals[metrics[m]]>0) printf "  %-14s %.2f\n", substr(metrics[m],6), totals[metrics[m]]/runs
+    if (totals["volume_json_awk_encode"]>0) printf "  inline AWK JSON encoder %.2f per poll\n", totals["volume_json_awk_encode"]/runs
     if (totals["volume_pactl_unavailable"]>0) print "  pactl unavailable during collection"
     print "\nParsed sink inputs: " (totals["volume_sink_inputs"]/runs) " average per poll"
     if (detail) print "Internal timings are Bash builtin wall-clock stages; parse/read includes pactl + AWK + NUL-framed Bash read."

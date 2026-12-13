@@ -6,6 +6,13 @@ fail() { printf 'Network connections TTL boundary: FAIL: %s\n' "$1" >&2; exit 1;
 
 command -v jq >/dev/null 2>&1 || fail 'jq is unavailable'
 command -v timeout >/dev/null 2>&1 || fail 'GNU timeout is unavailable'
+network_connections_set_cache_ttl_for_interval 200
+[[ "$NETWORK_CONNECTIONS_CACHE_TTL_SECONDS" == 2 ]] || fail '200ms interval should use 2s cache TTL'
+network_connections_set_cache_ttl_for_interval 2000
+[[ "$NETWORK_CONNECTIONS_CACHE_TTL_SECONDS" == 3 ]] || fail '2000ms interval should use 3s cache TTL'
+network_connections_set_cache_ttl_for_interval 10000
+[[ "$NETWORK_CONNECTIONS_CACHE_TTL_SECONDS" == 5 ]] || fail '10000ms interval should cap cache TTL at 5s'
+NETWORK_CONNECTIONS_CACHE_TTL_SECONDS=2
 
 TMP="$(mktemp -d)"
 trap 'rm -rf -- "$TMP"' EXIT
@@ -49,10 +56,11 @@ EPOCHSECONDS=1002
 third="$(get_network_connections "$cache" "$cache_time")"
 [[ "$third" == "$first" ]] || fail 'refresh at exact TTL boundary changed the payload'
 [[ "$(wc -l < "$CALL_LOG")" -eq 2 ]] || fail 'cache age exactly 2s must expire and refresh once'
-[[ "$(cat "$cache_time")" == 1002 ]] || fail 'refreshed cache timestamp was not atomically updated'
+_network_connections_read_cache "$cache" "$cache_time" || fail 'refreshed cache could not be read'
+[[ "$NETWORK_CONNECTIONS_CACHED_AT" == 1002 ]] || fail 'refreshed cache timestamp was not atomically updated'
 grep -q $'^ttl-boundary\tconnections_ttl_boundary\tconnections_cache_fast_miss\t1$' "$profile" \
     || fail 'expired cache miss was not recorded'
-[[ "$(jq -e 'type == "array" and length == 1 and .[0].name == "Office"' "$cache")" == true ]] \
+jq -e 'type == "array" and length == 1 and .[0].name == "Office"' <<< "$NETWORK_CONNECTIONS_CACHED_PAYLOAD" >/dev/null \
     || fail 'published cache is not valid JSON'
 
 printf 'Network connections TTL boundary: age 1s is fresh; age 2s expires and refreshes exactly once: OK\n'

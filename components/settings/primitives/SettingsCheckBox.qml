@@ -22,10 +22,45 @@ CheckBox {
     property real labelLeftPadding: 5
     property bool labelElide: true
     property string accessibleLabel: ""
+    property var settingsHelpDescription: null
+    property alias settingsHelpMarkerButton: helpMarkerButton
+    readonly property bool settingsHelpMarkerVisible: !Config.settingsShowDescriptions
+        && root.settingsHelpDescription !== null && root.settingsHelpDescription.available
+    readonly property real settingsHelpMarkerSize: Config.settingsUiSize(Math.max(6, Math.min(16, Config.settingsDescriptionIconSize)))
+    objectName: "SettingsCheckBox"
     Accessible.name: SettingsAccessibility.controlName(
         root, root.accessibleLabel || root.settingsSearchLabel || root.text, "")
 
     opacity: root.enabled ? 1 : 0.55
+
+    SettingsButton {
+        id: helpMarkerButton
+        visible: root.settingsHelpMarkerVisible
+        width: root.settingsHelpMarkerSize
+        height: root.settingsHelpMarkerSize
+        x: Math.max(0, Math.min(root.width - width,
+            root.indicator.width + root.labelLeftPadding + checkboxLabel.paintedWidth
+                + Config.settingsUiSize(1) + Config.settingsDescriptionIconX))
+        y: Math.max(0, (root.height - height) / 2 - root.labelFontSize * 0.55
+            + Config.settingsDescriptionIconY)
+        z: 10
+        iconText: Config.settingsDescriptionIcon || ""
+        iconFontFamily: "Symbols Nerd Font Mono"
+        fontSize: Math.max(5, Math.min(16, Config.settingsDescriptionIconSize) - 1)
+        textColor: Config.settingsDescriptionIconColor || Config.textMuted
+        accentColor: Config.accent
+        outlineColor: Config.baseColor
+        backgroundColor: "transparent"
+        borderOnHover: false
+        fillOnHover: false
+        borderEnabled: false
+        tooltip: root.settingsHelpDescription && root.settingsHelpDescription.expanded
+            ? "Скрыть пояснение" : "Показать пояснение"
+        onClicked: {
+            if (root.settingsHelpDescription)
+                root.settingsHelpDescription.expanded = !root.settingsHelpDescription.expanded
+        }
+    }
 
     SettingsSearchHighlight {
         anchors.fill: parent
@@ -78,6 +113,7 @@ CheckBox {
     }
 
     contentItem: SettingsLabel {
+        id: checkboxLabel
         visible: !root.indicatorOnly
         text: root.text
         color: root.enabled ? Config.text : Config.textMuted

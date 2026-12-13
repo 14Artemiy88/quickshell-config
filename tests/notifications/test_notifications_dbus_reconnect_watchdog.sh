@@ -18,6 +18,8 @@ qsw_assert_contains "$WATCHDOG" 'exec -a "$process_argv0" "$process_exe"' 'resta
 
 mock_dir="$(mktemp -d)"
 trap 'cleanup; rm -rf -- "$mock_dir"' EXIT
+real_readlink="$(command -v readlink)"
+real_sed="$(command -v sed)"
 mkdir -p "$mock_dir/bin" "$mock_dir/runtime" "$mock_dir/work"
 printf 'up\n' > "$mock_dir/bus-state"
 printf '0\n' > "$mock_dir/owner-pid"
@@ -26,6 +28,7 @@ printf ':1.700\n' > "$mock_dir/owner-name"
 cat > "$mock_dir/bin/busctl" <<'MOCK'
 #!/usr/bin/env bash
 set -euo pipefail
+printf '%s\n' "$*" >> "$MOCK_BUS_CALL_LOG"
 [[ "$(cat "$MOCK_BUS_STATE")" == up ]] || exit 1
 case " $* " in
     *" GetId "*) printf 's "mock-session-bus-id"\n' ;;
@@ -39,6 +42,22 @@ case " $* " in
 esac
 MOCK
 chmod +x "$mock_dir/bin/busctl"
+
+# Count helpers whose repeated invocation the hot path should avoid.
+cat > "$mock_dir/bin/readlink" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >> "$MOCK_READLINK_LOG"
+exec "$REAL_READLINK" "$@"
+MOCK
+chmod +x "$mock_dir/bin/readlink"
+cat > "$mock_dir/bin/sed" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >> "$MOCK_SED_LOG"
+exec "$REAL_SED" "$@"
+MOCK
+chmod +x "$mock_dir/bin/sed"
 
 cat > "$mock_dir/fake-quickshell.sh" <<'FAKE'
 #!/usr/bin/env bash
@@ -54,8 +73,17 @@ export XDG_RUNTIME_DIR="$mock_dir/runtime"
 export MOCK_BUS_STATE="$mock_dir/bus-state"
 export MOCK_OWNER_PID="$mock_dir/owner-pid"
 export MOCK_OWNER_NAME="$mock_dir/owner-name"
+export MOCK_BUS_CALL_LOG="$mock_dir/bus-calls.log"
+export MOCK_READLINK_LOG="$mock_dir/readlink-calls.log"
+export MOCK_SED_LOG="$mock_dir/sed-calls.log"
+REAL_READLINK="$real_readlink"
+REAL_SED="$real_sed"
+export REAL_READLINK REAL_SED
 export FAKE_START_LOG="$mock_dir/fake-start.log"
 : > "$FAKE_START_LOG"
+: > "$MOCK_BUS_CALL_LOG"
+: > "$MOCK_READLINK_LOG"
+: > "$MOCK_SED_LOG"
 
 cleanup() {
     local pid="${watchdog_pid:-}"
@@ -88,6 +116,16 @@ cleanup() {
         kill "$watcher3" 2>/dev/null || true
         wait "$watcher3" 2>/dev/null || true
     fi
+    local watcher4="${gdbus_watchdog_pid:-}"
+    if [[ -n "$watcher4" ]]; then
+        kill "$watcher4" 2>/dev/null || true
+        wait "$watcher4" 2>/dev/null || true
+    fi
+    local target_gdbus="${target_pid_gdbus:-}"
+    if [[ -n "$target_gdbus" ]]; then
+        kill "$target_gdbus" 2>/dev/null || true
+        wait "$target_gdbus" 2>/dev/null || true
+    fi
 }
 
 start_fake_quickshell() {
@@ -109,6 +147,27 @@ QSW_WATCHDOG_INTERVAL=0.05 QSW_WATCHDOG_STARTUP_ATTEMPTS=20 QSW_WATCHDOG_MISMATC
     "$WATCHDOG" "$target_pid" > "$mock_dir/watchdog.log" 2>&1 &
 watchdog_pid=$!
 sleep 0.15
+grep -Fq 'monitoring D-Bus ownership' "$mock_dir/watchdog.log" || {
+    printf 'watchdog did not enter the ownership-monitoring loop\n' >&2
+    cat "$mock_dir/watchdog.log" >&2 || true
+    exit 1
+}
+readlink_calls="$(wc -l < "$MOCK_READLINK_LOG" | tr -d '[:space:]')"
+[[ "$readlink_calls" == 3 ]] || {
+    printf 'watchdog should resolve exe/cwd once and recheck executable once before monitoring (got %s readlink calls)\n' "$readlink_calls" >&2
+    cat "$MOCK_READLINK_LOG" >&2 || true
+    exit 1
+}
+[[ ! -s "$MOCK_SED_LOG" ]] || {
+    printf 'watchdog unexpectedly launched sed while parsing busctl replies\n' >&2
+    cat "$MOCK_SED_LOG" >&2 || true
+    exit 1
+}
+if grep -Fq 'GetId' "$MOCK_BUS_CALL_LOG"; then
+    printf 'watchdog performed a redundant D-Bus GetId call while owner/PID lookup was successful\n' >&2
+    cat "$MOCK_BUS_CALL_LOG" >&2 || true
+    exit 1
+fi
 
 # A brief D-Bus outage followed by restoration of the same server owner must
 # not restart a healthy Quickshell process.
@@ -117,6 +176,17 @@ sleep 0.18
 printf 'up\n' > "$MOCK_BUS_STATE"
 printf '%s\n' "$target_pid" > "$MOCK_OWNER_PID"
 sleep 0.18
+# The separate GetId probe is retained only for failed owner lookups, allowing
+# a transient bus outage to be distinguished from a healthy bus without name.
+grep -Fq 'GetId' "$MOCK_BUS_CALL_LOG" || {
+    printf 'watchdog did not verify bus reachability after a failed owner lookup\n' >&2
+    exit 1
+}
+[[ "$(wc -l < "$MOCK_READLINK_LOG" | tr -d '[:space:]')" == 3 ]] || {
+    printf 'watchdog repeated readlink during ordinary monitoring instead of checking only process start time\n' >&2
+    cat "$MOCK_READLINK_LOG" >&2 || true
+    exit 1
+}
 [[ "$(wc -l < "$FAKE_START_LOG" | tr -d '[:space:]')" == 1 ]] || {
     printf 'watchdog restarted Quickshell after a transient bus outage with restored ownership\n' >&2
     exit 1
@@ -206,6 +276,65 @@ wait "$intentional_watchdog_pid" 2>/dev/null || true
     printf 'watchdog resurrected Quickshell after an intentional shutdown\n' >&2
     exit 1
 }
+
+# Exercise the gdbus fallback's tuple parsing without busctl in PATH.
+mkdir -p "$mock_dir/gdbus-only-bin" "$mock_dir/runtime-gdbus"
+for utility in bash mkdir flock readlink sleep; do
+    ln -s "$(command -v "$utility")" "$mock_dir/gdbus-only-bin/$utility"
+done
+printf ':1.700\n' > "$MOCK_OWNER_NAME"
+cat > "$mock_dir/gdbus-only-bin/gdbus" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+case "$*" in
+    *GetNameOwner*)
+        IFS= read -r owner < "$MOCK_OWNER_NAME"
+        [[ "$owner" != none ]] || exit 1
+        printf "('%s',)\n" "$owner"
+        ;;
+    *GetConnectionUnixProcessID*)
+        IFS= read -r server_pid < "$MOCK_OWNER_PID"
+        printf '(uint32 %s,)\n' "$server_pid"
+        ;;
+    *GetId*) printf "('mock-session-bus',)\n" ;;
+    *) exit 2 ;;
+esac
+MOCK
+chmod +x "$mock_dir/gdbus-only-bin/gdbus"
+(
+    cd "$mock_dir/work"
+    exec /bin/bash "$mock_dir/fake-quickshell.sh" --config gdbus-fallback-test
+) &
+target_pid_gdbus=$!
+for _ in {1..50}; do
+    grep -Fq "${target_pid_gdbus}|" "$FAKE_START_LOG" && break
+    sleep 0.02
+done
+printf '%s\n' "$target_pid_gdbus" > "$MOCK_OWNER_PID"
+PATH="$mock_dir/gdbus-only-bin" XDG_RUNTIME_DIR="$mock_dir/runtime-gdbus" \
+    QSW_WATCHDOG_INTERVAL=0.03 QSW_WATCHDOG_STARTUP_ATTEMPTS=20 \
+    "$WATCHDOG" "$target_pid_gdbus" > "$mock_dir/gdbus-watchdog.log" 2>&1 &
+gdbus_watchdog_pid=$!
+for _ in {1..100}; do
+    grep -Fq 'monitoring D-Bus ownership' "$mock_dir/gdbus-watchdog.log" && break
+    sleep 0.02
+done
+grep -Fq 'monitoring D-Bus ownership' "$mock_dir/gdbus-watchdog.log" || {
+    printf 'watchdog failed to parse standard gdbus owner/PID replies\n' >&2
+    cat "$mock_dir/gdbus-watchdog.log" >&2 || true
+    exit 1
+}
+kill -TERM "$target_pid_gdbus" 2>/dev/null || true
+wait "$target_pid_gdbus" 2>/dev/null || true
+for _ in {1..50}; do
+    kill -0 "$gdbus_watchdog_pid" 2>/dev/null || break
+    sleep 0.02
+done
+if kill -0 "$gdbus_watchdog_pid" 2>/dev/null; then
+    printf 'gdbus watchdog did not stop after intentional target shutdown\n' >&2
+    exit 1
+fi
+wait "$gdbus_watchdog_pid" 2>/dev/null || true
 
 # A minimal host without any D-Bus query tool must disable monitoring cleanly
 # instead of trying to call an unavailable logger or terminating Quickshell.

@@ -47,9 +47,21 @@ profiled="$(get_volumes)"
 grep -q $'^direct-1\tvolumes\texec_pactl\t1$' "$PROFILE" || fail 'pactl launch was not counted'
 grep -q $'^direct-1\tvolumes\texec_awk\t1$' "$PROFILE" || fail 'AWK launch was not counted'
 grep -q $'^direct-1\tvolumes\tvolume_sink_inputs\t2$' "$PROFILE" || fail 'parsed sink input count is incorrect'
+grep -q $'^direct-1\tvolumes\tvolume_json_awk_encode\t1$' "$PROFILE" || fail 'production AWK encoder event was not counted'
 if [[ "${EPOCHREALTIME:-}" =~ ^[0-9]+\.[0-9]+$ ]]; then
-    grep -Eq $'^direct-1\tvolumes\tvolume_parse_and_read_us\t[0-9]+$' "$PROFILE" || fail 'parse/read timing is missing with EPOCHREALTIME'
-    grep -Eq $'^direct-1\tvolumes\tvolume_json_encode_us\t[0-9]+$' "$PROFILE" || fail 'JSON encoding timing is missing with EPOCHREALTIME'
+    grep -Eq $'^direct-1\tvolumes\tvolume_parse_and_encode_us\t[0-9]+$' "$PROFILE" || fail 'combined production parse/encode timing is missing with EPOCHREALTIME'
+fi
+
+: > "$PROFILE"
+export VOLUME_COLLECTOR_PROFILE_RUN_ID=direct-bash
+bash_profiled="$(VOLUME_JSON_ENCODER=bash get_volumes)"
+[[ "$bash_profiled" == "$plain" ]] || fail 'Bash rollback encoder changed the profiling payload'
+grep -q $'^direct-bash\tvolumes\texec_pactl\t1$' "$PROFILE" || fail 'Bash rollback pactl launch was not counted'
+grep -q $'^direct-bash\tvolumes\texec_awk\t1$' "$PROFILE" || fail 'Bash rollback parser launch was not counted'
+grep -q $'^direct-bash\tvolumes\tvolume_sink_inputs\t2$' "$PROFILE" || fail 'Bash rollback parsed sink input count is incorrect'
+if [[ "${EPOCHREALTIME:-}" =~ ^[0-9]+\.[0-9]+$ ]]; then
+    grep -Eq $'^direct-bash\tvolumes\tvolume_parse_and_read_us\t[0-9]+$' "$PROFILE" || fail 'Bash rollback parse/read timing is missing with EPOCHREALTIME'
+    grep -Eq $'^direct-bash\tvolumes\tvolume_json_encode_us\t[0-9]+$' "$PROFILE" || fail 'Bash rollback JSON encoding timing is missing with EPOCHREALTIME'
 fi
 [[ "$(cat "$PACTL_XDG_LOG")" == "$XDG_RUNTIME_DIR" ]] || fail 'collector changed XDG_RUNTIME_DIR'
 
@@ -90,7 +102,15 @@ grep -q 'Configured polling interval: 750 ms' "$TMP/profile-report.txt" || fail 
 grep -q 'Top Apps CPU=0, Top Apps RAM=0, Network Stat=1, Volumes=0, Networks=1' "$TMP/profile-report.txt" || fail 'effective collector switches were not merged correctly'
 grep -q 'Volumes is disabled in the saved profile; its isolated timing is diagnostic only' "$TMP/profile-report.txt" || fail 'disabled Volumes notice missing'
 grep -q 'Diagnostic clock launches' "$TMP/profile-report.txt" || fail 'fallback date launch count missing'
-grep -q 'awk.*1.00' "$TMP/profile-report.txt" || fail 'collector AWK launch count missing in CLI report'
+grep -q '^JSON encoder: awk$' "$TMP/profile-report.txt" || fail 'production AWK encoder is not reported as default'
+grep -q 'inline AWK JSON encoder 1.00 per poll' "$TMP/profile-report.txt" || fail 'production AWK encoder event missing from default profile report'
+VOLUME_JSON_ENCODER=bash \
+VOLUME_COLLECTOR_PROFILE_RUNS=1 \
+VOLUME_COLLECTOR_PROFILE_WARMUPS=0 \
+SYSTEM_MONITOR_BENCH_SETTINGS_FILE="$TMP/settings.json" \
+    "$ROOT/scripts/diagnostics/profile-volume-collector" > "$TMP/profile-bash-report.txt"
+grep -q '^JSON encoder: bash$' "$TMP/profile-bash-report.txt" || fail 'profile CLI did not report the Bash rollback encoder'
+if grep -q 'inline AWK JSON encoder' "$TMP/profile-bash-report.txt"; then fail 'Bash rollback incorrectly reported the AWK encoder'; fi
 [[ "$(cat "$PACTL_XDG_LOG")" == "$XDG_RUNTIME_DIR" ]] || fail 'profiler changed XDG_RUNTIME_DIR/session runtime'
 cmp -s "$TMP/settings.json" "$TMP/settings.before.json" || fail 'profiler modified saved settings'
 

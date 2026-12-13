@@ -19,6 +19,8 @@ qsw_assert_regex_count "$SHELL_QML" '^[[:space:]]*Process[[:space:]]*\{' 3 'only
 qsw_assert_contains "$SHELL_QML" 'id: notificationSessionBusProbe' 'notification session-bus readiness has one shared probe process'
 qsw_assert_contains "$SHELL_QML" 'command: [Quickshell.shellDir + "/scripts/check_session_bus"]' 'notification probe uses the bounded session-bus check script'
 qsw_assert_contains "$SHELL_QML" 'if (!shell.notificationSessionBusReady && !notificationSessionBusProbe.running)' 'notification probe cannot start concurrently with itself'
+qsw_assert_contains "$SHELL_QML" 'shell.notificationSessionBusMaxRetryDelay' 'session-bus recovery uses bounded backoff instead of a permanent one-second poll'
+qsw_assert_contains "$SHELL_QML" 'repeat: false' 'session-bus retry timer is single-shot'
 qsw_assert_contains "$SHELL_QML" 'active: Settings.loaded && (Settings.weatherNow || Settings.weatherHourly || Settings.weatherDaily)' 'Weather creation waits for loaded settings and an enabled feed'
 qsw_assert_contains "$SHELL_QML" 'running: Settings.loaded && Config.launcherEnabled && launcherLoader.status === Loader.Null' 'launcher warmup is gated and cannot retrigger after loading'
 qsw_assert_contains "$SHELL_QML" 'Component.onCompleted: storageCleanupProcess.running = true' 'storage cleanup has one startup trigger'

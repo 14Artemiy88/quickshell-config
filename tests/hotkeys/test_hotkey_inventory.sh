@@ -16,7 +16,7 @@ expect() {
 }
 
 shortcut_count=$(grep -Ec '^[[:space:]]*Shortcut[[:space:]]*\{' "$MANAGER")
-[[ "$shortcut_count" -eq 24 ]] || fail "expected 24 ShellRoot-scoped Shortcut declarations after moving Power close into its window, found $shortcut_count"
+[[ "$shortcut_count" -eq 23 ]] || fail "expected 23 ShellRoot-scoped Shortcut declarations after moving Power and Dashboard close into their windows, found $shortcut_count"
 shell_shortcut_count=$(grep -Ec '^[[:space:]]*Shortcut[[:space:]]*\{' "$SHELL_QML")
 [[ "$shell_shortcut_count" -eq 2 ]] || fail "expected Settings close and Ctrl+F search Shortcut declarations in shell.qml, found $shell_shortcut_count"
 close_shortcut_count=$(grep -F -c 'sequence: hotkeyManager.sequenceFor("settings.close")' "$SHELL_QML")
@@ -35,9 +35,12 @@ expect "$REGISTRY" 'id: "dashboard.backOrClose"' "stable Dashboard action ID is 
 expect "$REGISTRY" 'id: "dashboard.toggleCardEditMode"' "stable Dashboard card-edit action ID is missing"
 expect "$MANAGER" 'context: Qt.ApplicationShortcut' "local bindings are not scoped to the shell application"
 
-if grep -Eq '^[[:space:]]*Shortcut[[:space:]]*\{' "$SETTINGS" "$DASHBOARD"; then
-    fail "legacy component-local Shortcut declaration remains outside the central manager"
+if grep -Eq '^[[:space:]]*Shortcut[[:space:]]*\{' "$SETTINGS"; then
+    fail "Settings contains a duplicate component-local Shortcut declaration"
 fi
+dashboard_shortcut_count=$(grep -Ec '^[[:space:]]*Shortcut[[:space:]]*\{' "$DASHBOARD")
+[[ "$dashboard_shortcut_count" -eq 1 ]] || fail "expected one Dashboard-owned WindowShortcut declaration, found $dashboard_shortcut_count"
+expect "$DASHBOARD" 'context: Qt.WindowShortcut' "Dashboard Escape is not scoped to the focused Dashboard window"
 
 expect "$MANAGER" 'function activateLauncherTab(index)' "visible-order Launcher tab dispatch disappeared"
 expect "$MANAGER" 'root.inLauncherContext()' "Launcher shortcuts are not scoped to the visible Launcher context"

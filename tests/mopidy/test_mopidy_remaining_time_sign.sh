@@ -18,28 +18,15 @@ qsw_assert_contains "$TRACK" 'controller.formatDuration(controller.trackDisplayD
 qsw_assert_contains "$ALBUM" 'controller.formatDuration(controller.albumDisplayDuration(itemData), controller.albumShowsRemainingTime(itemData))' 'album remaining condition is displayed'
 qsw_assert_contains "$QUEUE" 'controller.formatDuration(controller.queueTotalDuration, false)' 'total queue duration remains unsigned'
 
-# Preserve the original nearest-Timer assertion for the 1s Mopidy position poll.
-# The trigger now also checks for a long post-suspend timer gap before polling.
-awk '
-  index($0, "Timer {") { timer_line = NR; has_interval = 0 }
-  timer_line && NR > timer_line && index($0, "interval: 1000") { has_interval = 1 }
-  timer_line && has_interval && index($0, "root.refreshPlaybackPosition()") {
-    if (!timer_line || !has_interval) {
-      print "FAIL: Mopidy lightweight position poll Timer must use interval: 1000" > "/dev/stderr"
-      exit 1
-    }
-    found = 1
-    exit 0
-  }
-  END {
-    if (!found) {
-      print "FAIL: Mopidy lightweight position poll timer is missing" > "/dev/stderr"
-      exit 1
-    }
-  }
-' "$MAIN" || exit 1
+# Mopidy keeps the 1s poll while playing and relaxes to 2s only when the
+# reported state is paused/stopped. Unknown/offline state retains fast recovery.
+qsw_assert_contains "$MAIN" 'property string mopidyPlaybackState: "unknown"' 'Mopidy starts with an unknown state'
+qsw_assert_contains "$MAIN" '(root.mopidyPlaybackState === "paused" || root.mopidyPlaybackState === "stopped") ? 2000 : 1000' 'Mopidy only slows status polling while paused/stopped'
+qsw_assert_contains "$MAIN" 'interval: root.effectiveStatusPollInterval' 'combined status/position timer uses the state-aware cadence'
+qsw_assert_contains "$MAIN" 'root.refreshMopidyStatus()' 'status refresh remains available for user actions and resume'
 qsw_assert_contains "$CONFIG" 'property int playerUpdateInterval: SettingsDefaults.value("playerUpdateInterval")' 'Player default refresh interval remains 1000ms'
-qsw_assert_contains "$PLAYER" 'interval: Config.playerUpdateInterval' 'Player timer follows configurable update interval'
+qsw_assert_contains "$PLAYER" 'interval: root.effectivePlayerPollInterval' 'Player timer follows active/idle adaptive update interval'
+qsw_assert_contains "$PLAYER" 'var configured = Number(Config.playerUpdateInterval || 1000)' 'active Player cadence remains configurable'
 
 # The mpv backend marks only known remaining-time values; unknown/live streams
 # keep an empty value.

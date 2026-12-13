@@ -28,6 +28,8 @@ qsw_assert_not_contains "$WEATHER" 'height: visible ? 30 : 0'
 qsw_assert_not_contains "$TIMER" 'text: Config.animationTimerMorphProfile === "none"'
 qsw_assert_contains "$TIMER" 'Профиль управляет появлением и удалением строк'
 qsw_assert_contains "$MOPIDY" 'heading: "Появление модуля"'
-for token in 'heading: "Что управляется"' 'Config.settingsShowDescriptions'; do qsw_assert_contains "$PLAYER" "$token"; qsw_assert_contains "$WEATHER" "$token"; done
+for token in 'heading: "Что управляется"' 'SettingsDescription {'; do qsw_assert_contains "$PLAYER" "$token"; qsw_assert_contains "$WEATHER" "$token"; done
+qsw_assert_not_contains "$PLAYER" 'Config.settingsShowDescriptions' 'Player explainer markers remain available when global comments are hidden'
+qsw_assert_not_contains "$WEATHER" 'Config.settingsShowDescriptions' 'Weather explainer markers remain available when global comments are hidden'
 for token in 'heading: "Внутренние переходы таймера"' 'heading: "Иконки окна опций"' 'animationTimerOptionsVisibilityStyle'; do qsw_assert_contains "$TIMER" "$token"; done
 echo 'SettingsAnimationGroup primitive: shared controls, live bindings, custom content slots, module scopes and independent visibility settings: OK'

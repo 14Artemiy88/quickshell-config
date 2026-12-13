@@ -246,7 +246,7 @@ migrate_soft_mute() {
 
 
 diagnose_pulse() {
-    local pactl_path records id muted app binary pid media_name app_l binary_l media_l cmd cmd_l matched count=0 matches=""
+    local pactl_path records id muted app binary pid media_name app_l binary_l media_l matched count=0 matches=""
     pactl_path="$(command -v pactl 2>/dev/null || true)"
     printf 'pactl=%s\n' "${pactl_path:-missing}"
     if [[ -z "$pactl_path" ]]; then
@@ -271,9 +271,7 @@ diagnose_pulse() {
         if [[ "$app_l" == *mopidy* || "$binary_l" == *mopidy* || "$media_l" == *mopidy* ]]; then
             matched=yes
         elif [[ "$pid" =~ ^[0-9]+$ ]]; then
-            cmd="$(ps -p "$pid" -o args= 2>/dev/null || true)"
-            cmd_l="${cmd,,}"
-            [[ "$cmd_l" == *mopidy* ]] && matched=yes
+            mopidy_pulse_process_matches_mopidy "$pid" && matched=yes
         fi
         printf 'sink_input=%s mute=%s app=%q binary=%q pid=%q media_name=%q match=%s\n' \
             "$id" "${muted:-unknown}" "$app" "$binary" "$pid" "$media_name" "$matched"

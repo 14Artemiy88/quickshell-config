@@ -31,6 +31,11 @@ export XDG_DATA_HOME="$TMP_DIR/data"
 export XDG_STATE_HOME="$TMP_DIR/state"
 export XDG_CACHE_HOME="$TMP_DIR/cache"
 export HOME="$TMP_DIR/home"
+export QS_PROJECT_DIR="$ROOT" QS_CONFIG_DIR="$TMP_DIR/config" QS_DATA_DIR="$TMP_DIR/data"
+export QS_STATE_DIR="$TMP_DIR/state" QS_CACHE_DIR="$TMP_DIR/cache"
+# Exclude first-use migration work from the metadata parser's process budget.
+: > "$TMP_DIR/config/.migration-settings-v1"
+: > "$TMP_DIR/data/.migration-calendar-notes-v1"
 export PATH="$TMP_DIR/bin:$PATH"
 fail() { echo "mpv metadata batched parse: FAIL: $*" >&2; exit 1; }
 

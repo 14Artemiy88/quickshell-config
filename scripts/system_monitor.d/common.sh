@@ -1,7 +1,8 @@
 #!/bin/bash
 
-# Format one byte count using Bash arithmetic/printf, with the same binary
-# units and truncation semantics used by the System Monitor display.
+# Format one byte count using Bash arithmetic/printf and decimal units.
+# The divisors are powers of 1000, so the displayed KB/MB/GB/TB labels match
+# the decimal convention used by most transfer clients and network tools.
 # The result is returned in FORMAT_BYTES_RESULT so callers can batch values
 # without command substitutions or external formatter processes.
 _format_bytes_value() {
@@ -15,14 +16,14 @@ _format_bytes_value() {
 
     divisor=1
     unit=''
-    if (( bytes_num >= 1099511627776 )); then
-        divisor=1099511627776; unit=TB
-    elif (( bytes_num >= 1073741824 )); then
-        divisor=1073741824; unit=GB
-    elif (( bytes_num >= 1048576 )); then
-        divisor=1048576; unit=MB
-    elif (( bytes_num >= 1024 )); then
-        divisor=1024; unit=KB
+    if (( bytes_num >= 1000000000000 )); then
+        divisor=1000000000000; unit=TB
+    elif (( bytes_num >= 1000000000 )); then
+        divisor=1000000000; unit=GB
+    elif (( bytes_num >= 1000000 )); then
+        divisor=1000000; unit=MB
+    elif (( bytes_num >= 1000 )); then
+        divisor=1000; unit=KB
     fi
 
     if [[ -z "$unit" ]]; then
@@ -116,3 +117,55 @@ system_monitor_assemble_payload() {
         }
     '
 }
+
+
+# Select where Network Stat cumulative totals live. The session state belongs
+# in XDG_RUNTIME_DIR and therefore disappears at reboot; the persistent state
+# lives in XDG_STATE_HOME only after the user opts in.
+network_stat_select_totals_file() {
+    local session_file="$1" persistent_file="$2" mode_file="$3" persist="${4:-0}" boot_id_file="${5:-/proc/sys/kernel/random/boot_id}"
+    local previous_mode='' current_boot='' stored_version='' stored_down='' stored_up='' stored_boot='' selected_mode='' temp=''
+    if [[ -r "$mode_file" ]]; then IFS= read -r previous_mode < "$mode_file" || true; fi
+    [[ "$persist" == "1" ]] && selected_mode='persistent' || selected_mode='session'
+
+    if [[ "$selected_mode" == 'persistent' ]]; then
+        # First opt-in during this boot: continue the in-memory session total
+        # instead of reseeding it from the interface counters. Do not overwrite
+        # an existing persistent history from earlier boots.
+        if [[ ! -f "$persistent_file" && -r "$session_file" ]]; then
+            if [[ -r "$boot_id_file" ]]; then IFS= read -r current_boot < "$boot_id_file" || true; fi
+            IFS=' ' read -r stored_version stored_down stored_up stored_boot < "$session_file" || true
+            if [[ "$stored_version" == 'v2' && "$stored_boot" == "$current_boot" && "$current_boot" =~ ^[a-fA-F0-9-]+$ ]]; then
+                temp="$(mktemp "${persistent_file}.tmp.XXXXXX" 2>/dev/null)" || temp=''
+                if [[ -n "$temp" ]]; then
+                    if cp -- "$session_file" "$temp" 2>/dev/null && chmod 600 "$temp" 2>/dev/null && mv -f -- "$temp" "$persistent_file"; then
+                        :
+                    else
+                        rm -f -- "$temp"
+                    fi
+                fi
+            fi
+        fi
+        NETWORK_STAT_TOTALS_PATH="$persistent_file"
+    else
+        # Switching back to session-only mode starts from the currently visible
+        # kernel counters. The old persistent total is never copied into the
+        # runtime session file.
+        if [[ "$previous_mode" == 'persistent' ]]; then
+            rm -f -- "$session_file" "${session_file}.lock" 2>/dev/null || true
+        fi
+        NETWORK_STAT_TOTALS_PATH="$session_file"
+    fi
+
+    if [[ "$previous_mode" != "$selected_mode" ]]; then
+        temp="$(mktemp "${mode_file}.tmp.XXXXXX" 2>/dev/null)" || temp=''
+        if [[ -n "$temp" ]]; then
+            if printf '%s\n' "$selected_mode" > "$temp" && chmod 600 "$temp" 2>/dev/null && mv -f -- "$temp" "$mode_file"; then
+                :
+            else
+                rm -f -- "$temp"
+            fi
+        fi
+    fi
+}
+

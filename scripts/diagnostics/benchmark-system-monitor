@@ -24,6 +24,7 @@ Optional environment variables:
   SYSTEM_MONITOR_BENCH_RUNS          measured runs per mode (default: 30)
   SYSTEM_MONITOR_BENCH_WARMUPS       warm-up runs per mode (default: 5)
   SYSTEM_MONITOR_BENCH_SETTINGS_FILE override settings.json path for diagnostics
+  SYSTEM_MONITOR_BENCH_PROC_ROOT      procfs root for pressure-context diagnostics (default: /proc)
 USAGE
 }
 
@@ -174,6 +175,52 @@ export XDG_RUNTIME_DIR="$WORK/runtime"
 trap 'rm -rf -- "$WORK"' EXIT
 
 PROCESS_COUNT="$(ps -e --no-headers 2>/dev/null | awk 'END { print NR + 0 }')"
+PROC_ROOT="${SYSTEM_MONITOR_BENCH_PROC_ROOT:-/proc}"
+
+read_loadavg_summary() {
+    local one five fifteen runnable last_pid
+    if [[ -r "$PROC_ROOT/loadavg" ]] && IFS=' ' read -r one five fifteen runnable last_pid < "$PROC_ROOT/loadavg"; then
+        printf 'loadavg=%s/%s/%s runnable=%s' \
+            "${one:-n/a}" "${five:-n/a}" "${fifteen:-n/a}" "${runnable:-n/a}"
+    else
+        printf 'loadavg=unavailable'
+    fi
+}
+
+read_psi_summary() {
+    local kind="$1" file="$PROC_ROOT/pressure/$1" line scope token some_avg10=unavailable full_avg10=unavailable
+    local -a fields=()
+    if [[ ! -r "$file" ]]; then
+        printf '%s PSI unavailable' "$kind"
+        return 0
+    fi
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        fields=()
+        read -r -a fields <<< "$line"
+        scope="${fields[0]:-}"
+        local avg10=unavailable
+        for token in "${fields[@]:1}"; do
+            case "$token" in
+                avg10=*) avg10="${token#avg10=}" ;;
+            esac
+        done
+        case "$scope" in
+            some) some_avg10="$avg10" ;;
+            full) full_avg10="$avg10" ;;
+        esac
+    done < "$file"
+    printf '%s PSI some=%s%% full=%s%%' "$kind" "$some_avg10" "$full_avg10"
+}
+
+system_pressure_summary() {
+    printf '%s | %s | %s | %s' \
+        "$(read_loadavg_summary)" \
+        "$(read_psi_summary cpu)" \
+        "$(read_psi_summary memory)" \
+        "$(read_psi_summary io)"
+}
+
+PRESSURE_START="$(system_pressure_summary)"
 
 now_us() {
     local destination="$1" seconds fraction timestamp
@@ -259,6 +306,7 @@ else
     printf 'Settings: %s\n' "$SETTINGS_SOURCE"
     printf 'Configured collectors: unavailable\n'
 fi
+printf 'System pressure (start): %s\n' "$PRESSURE_START"
 printf '%-20s %9s %9s %9s %9s\n' 'Collector set' 'Median' 'p95' 'Min' 'Max'
 
 run_mode 'CPU only'       1 0 0 0 1 0 1 'System'
@@ -281,6 +329,9 @@ else
     printf 'Configured enabled     (skipped; saved module switches are unavailable)\n'
 fi
 
-printf '\nState and caches were isolated in a temporary XDG_RUNTIME_DIR and removed on exit.\n'
+PRESSURE_END="$(system_pressure_summary)"
+printf '\nSystem pressure (end): %s\n' "$PRESSURE_END"
+printf 'PSI avg10 values are recent CPU/memory/I/O stall percentages; unavailable means the kernel did not expose that pressure file.\n'
+printf 'State and caches were isolated in a temporary XDG_RUNTIME_DIR and removed on exit.\n'
 printf 'Saved module switches are diagnostic inputs; unsaved in-memory QML changes are not observable by this standalone tool.\n'
 printf 'These numbers are local measurements, not CI thresholds or Plasma-runtime guarantees.\n'

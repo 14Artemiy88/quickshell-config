@@ -273,7 +273,6 @@
         "animationSettingsVisibilityStyle": "slideRight",
         "animationTimerOptionsDuration": 200,
         "volumeStreamsAnimationDuration": 150,
-        "systemMonitorInterval": 2000,
         "weatherManualRefreshCooldownSeconds": 10,
         "timerMinHeight": 73,
         "timerCommentWidth": 70,
@@ -669,6 +668,8 @@
     "hide_NW": {
         "settingsFontSize": 13,
         "settingsShowDescriptions": false,
+        "settingsDescriptionIcon": "󰙎",
+        "settingsDescriptionIconColor": "#009999",
         "settingsSidebarActiveTabStyle": "background",
         "settingsSubTabActiveTabStyle": "background",
         "settingsActiveTabColor": "#006666",
@@ -761,8 +762,6 @@
             "shell.togglePowerWindow": "Alt+P"
         },
         "dashboardVisibleCards": [
-            "system",
-            "network",
             "media",
             "today"
         ],
@@ -774,11 +773,13 @@
             "network"
         ],
         "dashboardCardSizes": {
+            "today": "expanded",
             "network": "expanded",
             "weather": "expanded",
             "media": "expanded"
         },
         "notificationsDefaultTimeout": 3000,
+        "notificationsDoNotDisturb": true,
         "osdIntegrateWithNotifications": true,
         "volumeOsdCompactMode": true,
         "playerOsdCompactMode": true,
@@ -1136,7 +1137,6 @@
         "animationVolumeMorphProfile": "ease-out",
         "animationTimerOptionsDuration": 200,
         "volumeStreamsAnimationDuration": 150,
-        "systemMonitorInterval": 2000,
         "weatherManualRefreshCooldownSeconds": 10,
         "timerMinHeight": 73,
         "timerCommentWidth": 70,
@@ -1156,11 +1156,10 @@
         "timerRemainingNotificationCompact": true,
         "timerFinishedImageEnabled": true,
         "timerFinishedImagePath": "~/Images/D/100-1/100.jpg",
-        "timerFinishedBackgroundUsesTimerColor": true,
         "timerFinishedBackgroundColor": "#99000000",
         "timerFinishedImageWidth": 400,
         "timerFinishedImageMargin": 6,
-        "timerFinishedTitleTextColor": "#333333",
+        "timerFinishedTitleTextColor": "#dddddd",
         "timerFinishedTitleFont": "Pixel LCD7",
         "timerFinishedTitleAlignment": 0,
         "playerSilenceFontSize": 82,
@@ -1314,6 +1313,7 @@
         "cavaBars": 51,
         "cavaBarColor": "#cccccc",
         "cavaBarOutlineColor": "#000000",
+        "cavaBarOutlineWidth": 1,
         "cavaBarWidthRatio": 0.5,
         "cavaHideWhenSilent": true,
         "cavaHideZeroBars": true,
@@ -1379,10 +1379,27 @@
             "mopidy": "HDMI-A-3",
             "cava": "HDMI-A-3",
             "networks": "HDMI-A-3",
-            "notifications": "HDMI-A-2",
-            "dashboard": "HDMI-A-2",
-            "launcher": "HDMI-A-2"
+            "notifications": "HDMI-A-4",
+            "dashboard": "HDMI-A-4",
+            "launcher": "HDMI-A-4"
         },
+        "moduleBottomOrder": [
+            "calendar",
+            "time",
+            "cpu",
+            "cpuGraph",
+            "topAppsCpu",
+            "topAppsRam",
+            "networks",
+            "networkStat",
+            "weatherNow",
+            "weatherHourly",
+            "weatherDaily",
+            "timer",
+            "volumes",
+            "player",
+            "cava"
+        ],
         "geometry": {
             "time": [
                 5,
@@ -1481,31 +1498,31 @@
                 167
             ],
             "notifications": [
-                11,
-                16,
+                5,
+                42,
                 380,
                 0
             ],
             "dashboard": [
-                8,
-                218,
+                9,
+                221,
                 560,
                 666
             ],
             "launcher": [
-                559,
-                218,
+                647,
+                224,
                 720,
                 650
             ]
         },
         "settingsGeometry": [
-            528,
-            120,
+            523.9765625,
+            72.328125,
             750,
-            900
+            950
         ],
-        "settingsMonitorName": "HDMI-A-3",
+        "settingsMonitorName": "DVI-D-1",
         "colors": {
             "baseColor": "#006666",
             "accent": "#00aaaa",

@@ -14,6 +14,10 @@ trap 'rm -rf "$TMP"' EXIT
 REAL_JQ="$(command -v jq)"
 REAL_CAT="$(command -v cat)"
 mkdir -p "$TMP/bin" "$TMP/config" "$TMP/data" "$TMP/state" "$TMP/cache" "$TMP/cache-invalid" "$TMP/home"
+# The jq budget below covers the token and API response only, not legacy
+# settings/calendar migration triggered by the first scripts/env load.
+: > "$TMP/config/.migration-settings-v1"
+: > "$TMP/data/.migration-calendar-notes-v1"
 printf '%s\n' '{"weatherToken":"test-token"}' > "$TMP/config/secrets.json"
 
 export HOME="$TMP/home"

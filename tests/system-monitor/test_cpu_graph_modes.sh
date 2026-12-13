@@ -8,7 +8,7 @@ qsw_assert_contains "$ROOT/Config.qml" 'property string cpuGraphMode: SettingsDe
 qsw_assert_contains "$ROOT/js/settings/SettingsDefaults.js" 'cpuGraphMode: "both"' 'missing default value'
 qsw_assert_contains "$ROOT/js/settings/SettingsPersistence.js" 'cpuGraphMode: config.cpuGraphMode' 'mode not persisted'
 qsw_assert_contains "$ROOT/js/settings/SettingsApplySystemVisual.js" 'Config.cpuGraphMode = ["both", "top", "bottom"].indexOf(cgm) >= 0 ? cgm : "both"' 'mode not loaded/validated'
-qsw_assert_contains "$ROOT/js/settings/SettingsResets.js" '"cpuGraphSegmentSlotWidth", "cpuGraphBarWidth", "cpuGraphMode"' 'module reset missing mode'
+qsw_assert_contains "$ROOT/js/settings/SettingsResets.js" '"cpuGraphSegmentSlotWidth", "cpuGraphBarWidth", "cpuGraphAnimationFps", "cpuGraphMode"' 'module reset missing mode'
 for mode in both top bottom; do
     qsw_assert_contains "$ROOT/components/CpuGraph.qml" "Config.cpuGraphMode === \"$mode\"" "$mode mode renderer missing"
 done
