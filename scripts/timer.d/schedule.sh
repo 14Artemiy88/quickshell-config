@@ -81,13 +81,19 @@ timer_schedule_local_timezone() {
 }
 
 timer_schedule_date_epoch() {
-    local day="${1:-}" clock="${2:-}" normalized epoch
+    local day="${1:-}" clock="${2:-}" normalized epoch round_trip
     [[ "$day" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || return 1
     timer_schedule_valid_time "$clock" || return 1
     normalized=$(date -d "$day" '+%F' 2>/dev/null) || return 1
     [[ "$normalized" == "$day" ]] || return 1
     epoch=$(date -d "$day $clock" '+%s' 2>/dev/null) || return 1
     [[ "$epoch" =~ ^[0-9]+$ ]] || return 1
+    # Some date implementations normalize a nonexistent wall-clock time in a
+    # DST spring-forward gap (for example 02:30 -> 03:30) instead of rejecting
+    # the input. Verify the epoch maps back to the exact requested local minute
+    # so timezone reconciliation never silently moves a one-time occurrence.
+    round_trip=$(date -d "@$epoch" '+%F %H:%M' 2>/dev/null) || return 1
+    [[ "$round_trip" == "$day $clock" ]] || return 1
     printf '%s\n' "$epoch"
 }
 

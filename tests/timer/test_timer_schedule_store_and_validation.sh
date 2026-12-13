@@ -124,9 +124,32 @@ if [[ -e /usr/share/zoneinfo/America/New_York && -e /usr/share/zoneinfo/Europe/B
 
     # A one-time event moved into a time zone where its selected local time
     # does not exist on that date is marked missed instead of fired late.
+    # Simulate date implementations that normalize the nonexistent minute to
+    # the first valid minute after the DST gap instead of rejecting the parse.
+    source "$ROOT/scripts/timer.d/schedule.sh"
+    real_date=$(command -v date)
+    normalized_date_dir="$work/date-normalization-shim"
+    mkdir -p "$normalized_date_dir"
+    cat > "$normalized_date_dir/date" <<EOF
+#!/bin/bash
+if [[ "\${TZ:-}" == America/New_York && "\${1:-}" == -d && "\${2:-}" == '2027-03-14 02:30' && "\${3:-}" == +%s ]]; then
+    exec "$real_date" -d '2027-03-14 03:30' '+%s'
+fi
+exec "$real_date" "\$@"
+EOF
+    chmod +x "$normalized_date_dir/date"
+    normalized_gap_epoch=$(PATH="$normalized_date_dir:$PATH" TZ=America/New_York date -d '2027-03-14 02:30' '+%s') || fail 'date normalization fixture did not produce an epoch'
+    normalized_0330_epoch=$(PATH="$normalized_date_dir:$PATH" TZ=America/New_York date -d '2027-03-14 03:30' '+%s') || fail 'date normalization fixture could not resolve the post-gap time'
+    [[ "$normalized_gap_epoch" == "$normalized_0330_epoch" ]] || fail 'date normalization fixture did not model 02:30 -> 03:30'
+    if PATH="$normalized_date_dir:$PATH" TZ=America/New_York timer_schedule_date_epoch 2027-03-14 02:30 >/dev/null 2>&1; then
+        fail 'DST gap normalization was accepted instead of rejected by wall-clock round-trip'
+    fi
+    normalized_valid=$(PATH="$normalized_date_dir:$PATH" TZ=America/New_York timer_schedule_date_epoch 2027-03-14 03:30) || fail 'valid post-DST wall-clock time was rejected'
+    [[ "$normalized_valid" =~ ^[0-9]+$ ]] || fail 'valid post-DST wall-clock time did not produce an epoch'
+
     dst_gap=$(TZ=UTC "$ROOT/scripts/timer-schedule" add-once 2027-03-14 02:30 10 'DST gap')
     dst_gap_id=$(jq -r '.id' <<< "$dst_gap")
-    TZ=America/New_York "$ROOT/scripts/timer-schedule" tick "$(date '+%s')"
+    PATH="$normalized_date_dir:$PATH" TZ=America/New_York "$ROOT/scripts/timer-schedule" tick "$(date '+%s')"
     dst_gap_state=$("$ROOT/scripts/timer-schedule" list)
     [[ "$(jq -r --arg id "$dst_gap_id" '.events[] | select(.id==$id) | [.enabled,.completed,.missed] | join("|")' <<< "$dst_gap_state")" == 'false|true|true' ]] || fail 'nonexistent local one-time occurrence was not marked missed after a zone change'
     [[ "$(jq -r --arg id "$dst_gap_id" '.events[] | select(.id==$id) | .nextRun == null' <<< "$dst_gap_state")" == true ]] || fail 'nonexistent local one-time occurrence kept a scheduled epoch'
@@ -138,6 +161,29 @@ if [[ -e /usr/share/zoneinfo/America/New_York && -e /usr/share/zoneinfo/Europe/B
         if TZ=America/New_York timer_schedule_date_epoch 2027-03-14 02:30 >/dev/null 2>&1; then
             fail 'nonexistent DST spring-forward time was accepted'
         fi
+
+        # Simulate date implementations that normalize a nonexistent local
+        # minute to the first valid minute after the DST gap instead of failing
+        # the initial parse. The epoch round-trip must still reject the change.
+        real_date=$(command -v date)
+        normalized_date_dir="$work/date-normalization-shim"
+        mkdir -p "$normalized_date_dir"
+        cat > "$normalized_date_dir/date" <<EOF
+#!/bin/bash
+if [[ "\${TZ:-}" == America/New_York && "\${1:-}" == -d && "\${2:-}" == '2027-03-14 02:30' && "\${3:-}" == +%s ]]; then
+    exec "$real_date" -d '2027-03-14 03:30' '+%s'
+fi
+exec "$real_date" "\$@"
+EOF
+        chmod +x "$normalized_date_dir/date"
+        normalized_gap_epoch=$(PATH="$normalized_date_dir:$PATH" TZ=America/New_York date -d '2027-03-14 02:30' '+%s') || fail 'date normalization fixture did not produce an epoch'
+        normalized_0330_epoch=$(PATH="$normalized_date_dir:$PATH" TZ=America/New_York date -d '2027-03-14 03:30' '+%s') || fail 'date normalization fixture could not resolve the post-gap time'
+        [[ "$normalized_gap_epoch" == "$normalized_0330_epoch" ]] || fail 'date normalization fixture did not model 02:30 -> 03:30'
+        if PATH="$normalized_date_dir:$PATH" TZ=America/New_York timer_schedule_date_epoch 2027-03-14 02:30 >/dev/null 2>&1; then
+            fail 'DST gap normalization was accepted instead of rejected by wall-clock round-trip'
+        fi
+        normalized_valid=$(PATH="$normalized_date_dir:$PATH" TZ=America/New_York timer_schedule_date_epoch 2027-03-14 03:30) || fail 'valid post-DST wall-clock time was rejected'
+        [[ "$normalized_valid" =~ ^[0-9]+$ ]] || fail 'valid post-DST wall-clock time did not produce an epoch'
     fi
 else
     printf 'Timer schedule timezone/DST checks: SKIP (zoneinfo database unavailable)\n'
