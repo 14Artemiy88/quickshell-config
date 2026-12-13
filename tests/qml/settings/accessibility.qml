@@ -64,7 +64,8 @@ ShellRoot {
 
         Test.runCase("settings control labels retain useful visual and accessible source", function() {
             Test.check(row.text().indexOf("labelHeight: 30") >= 0, "row label box keeps vertical alignment")
-            Test.check(row.text().indexOf("anchors.verticalCenter: parent.verticalCenter") >= 0, "row label remains vertically centered")
+            Test.check(row.text().indexOf("y: Math.max(0, (root.height - root.labelHeight) / 2)") >= 0,
+                       "row label remains vertically centered with clamped positioning")
             Test.check(input.text().indexOf("Accessible.name") >= 0, "input has an accessible name")
             Test.check(interfaceSection.text().indexOf("SettingsRow {") >= 0, "Interface settings keep shared row primitives")
             Test.check(launcherSection.text().indexOf("accessibleLabel:") >= 0, "section controls may override accessible labels")

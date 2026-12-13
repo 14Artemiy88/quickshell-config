@@ -37,11 +37,12 @@ for file_token in \
     "$SECTION|offsetYProperty: \"settingsDescriptionIconY\"" \
     "$SECTION|text: \"Показывать все пояснения сразу\"" \
     "$PRIMITIVE|Config.settingsShowDescriptions" \
-    "$PRIMITIVE|Qt.callLater(root.attachToPreviousField)" \
-    "$PRIMITIVE|candidate.settingsHelpDescription = root" \
+    "$PRIMITIVE|Component.onCompleted: root.attachToPreviousField()" \
+    "$PRIMITIVE|root.targetItem = candidate" \
     "$PRIMITIVE|root.showText" \
     "$PRIMITIVE|visible: root.showText || root.height > 0.5" \
-    "$PRIMITIVE|if (root.targetItem.settingsHelpDescription !== root)" \
+    "$PRIMITIVE|onTargetItemChanged: root.registerTarget()" \
+    "$PRIMITIVE|if (target && target.settingsHelpDescription !== root)" \
     "$NETWORK|targetItem: systemMonitorIntervalRow" \
     "$ROOT/components/settings/primitives/SettingsRow.qml|settingsHelpMarkerVisible" \
     "$ROOT/components/settings/primitives/SettingsCheckBox.qml|settingsHelpMarkerVisible" \

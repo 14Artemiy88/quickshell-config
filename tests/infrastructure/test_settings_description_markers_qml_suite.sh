@@ -20,7 +20,7 @@ grep -Fq 'Test.finish("settings-description-markers", 5)' "$SUITE" || {
     echo 'Settings description marker suite case count is not finalized' >&2
     exit 1
 }
-grep -Fq 'Qt.callLater(root.attachToPreviousField)' "$DESCRIPTION" || {
+grep -Fq 'Component.onCompleted: root.attachToPreviousField()' "$DESCRIPTION" || {
     echo 'Settings description does not attach to the preceding settings field' >&2
     exit 1
 }
@@ -36,7 +36,8 @@ registered="$(grep -Fxc 'run_test "$ROOT/tests/infrastructure/test_settings_desc
 qsw_assert_delimiter_balance "$SUITE" 'Settings description marker QML suite delimiters'
 qsw_assert_delimiter_balance "$DESCRIPTION" 'Settings description primitive delimiters'
 qsw_assert_delimiter_balance "$ROW" 'Settings row marker delimiters'
-qsw_assert_contains "$DESCRIPTION" 'if (root.targetItem.settingsHelpDescription !== root)' 'explicit help targets are registered on their field'
+qsw_assert_contains "$DESCRIPTION" 'onTargetItemChanged: root.registerTarget()' 'explicit help targets register immediately when assigned'
+qsw_assert_contains "$DESCRIPTION" 'for (var i = 0; i < siblings.length; ++i)' 'adjacent field lookup iterates the QML child list safely'
 qsw_assert_contains "$DESCRIPTION" 'visible: root.showText || root.height > 0.5' 'collapsed help does not leave an orphaned marker'
 qsw_assert_contains "$SUITE" 'groupNote.visible, false' 'unattached group help does not show a misplaced marker'
 qsw_assert_contains "$SUITE" 'marker remains visible while its comment is expanded' 'info marker stays visible while toggling its explanation'

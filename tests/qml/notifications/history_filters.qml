@@ -130,7 +130,8 @@ ShellRoot {
             Test.deepSame(History.pruneEntries(history, now, 3, 200).map(function(x) { return x.id; }), ["recent-1", "recent-2", "recent-3"], "age retention removes expired records")
             Test.deepSame(History.pruneEntries(history, now, 0, 2).map(function(x) { return x.id; }), ["recent-2", "recent-3"], "zero disables age expiry but preserves count limit")
             Test.deepSame(History.pruneEntries(history, now, 365, 1).map(function(x) { return x.id; }), ["recent-3"], "count limit retains newest record")
-            Test.same(notifications.text().indexOf("interval: 60000") >= 0, true, "history retention remains scheduled periodically")
+            Test.check(notifications.text().indexOf("function scheduleNotificationHistoryPrune()") >= 0,
+                       "history retention remains scheduled at the nearest expiry")
         })
 
         // test_notifications_history_search.sh

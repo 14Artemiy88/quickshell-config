@@ -31,26 +31,36 @@ Item {
     implicitHeight: root.showText ? descriptionText.implicitHeight + root.rowSpacing : 0
     height: implicitHeight
 
+    function registerTarget() {
+        var target = root.targetItem
+        if (target && target.settingsHelpDescription !== root)
+            target.settingsHelpDescription = root
+    }
+
     function attachToPreviousField() {
         if (root.targetItem) {
-            if (root.targetItem.settingsHelpDescription !== root)
-                root.targetItem.settingsHelpDescription = root
+            root.registerTarget()
             return
         }
         if (!root.parent || !root.parent.children)
             return
         var siblings = root.parent.children
-        var ownIndex = siblings.indexOf(root)
-        if (ownIndex <= 0)
-            return
-        var candidate = siblings[ownIndex - 1]
+        var candidate = null
+        // Do not use indexOf() on the QML children sequence: it is a list
+        // property, not a JavaScript Array on all supported Qt versions.
+        for (var i = 0; i < siblings.length; ++i) {
+            if (siblings[i] === root) {
+                if (i > 0)
+                    candidate = siblings[i - 1]
+                break
+            }
+        }
         if (!candidate)
             return
         var typeName = String(candidate.objectName || "")
         if (typeName !== "SettingsRow" && typeName !== "SettingsCheckBox")
             return
         root.targetItem = candidate
-        candidate.settingsHelpDescription = root
     }
 
     function detachFromTarget() {
@@ -59,7 +69,11 @@ Item {
         root.targetItem = null
     }
 
-    Component.onCompleted: Qt.callLater(root.attachToPreviousField)
+    onTargetItemChanged: root.registerTarget()
+    // Each description attaches independently during construction. A shared
+    // Qt.callLater method reference can be coalesced when many instances are
+    // created together, leaving most field markers unattached.
+    Component.onCompleted: root.attachToPreviousField()
     Component.onDestruction: root.detachFromTarget()
 
     onAvailableChanged: {

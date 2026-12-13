@@ -29,19 +29,34 @@ printf 'quickshell worker\n' > "$proc/1234/task/1234/comm"
 printf '2345\n' > "$proc/1234/task/1234/children"
 : > "$proc/2345/task/2345/children"
 
+# Simulate Bash builds without EPOCHREALTIME. The profiler must still use
+# the host kernel monotonic clock when the synthetic procfs omits uptime.
+printf 'unset EPOCHREALTIME\n' > "$work/unset-epoch.bash"
 run_profile() {
-    QUICKSHELL_PROFILE_PROC_ROOT="$proc" QUICKSHELL_PROFILE_CLK_TCK=100 \
+    BASH_ENV="$work/unset-epoch.bash" \
+        QUICKSHELL_PROFILE_PROC_ROOT="$proc" QUICKSHELL_PROFILE_CLK_TCK=100 \
         "$TARGET" "$@"
 }
-# Simulate descendant CPU work during the sample window. The root remains
-# idle, so the profiler must keep root CPU separate from attached-process CPU.
-(
-    sleep 0.2
-    printf '2345 (qsw-helper) S 1234 2345 2345 0 -1 4194304 0 0 0 0 20 15 0 0 20 0 1 0 23456 45678 500 0\n' > "$proc/2345/stat"
-) &
-helper_update_pid=$!
-output="$(run_profile --pid 1234 --duration 1 --interval 1 2>"$work/profile.err")" || fail 'explicit-PID profile failed'
-wait "$helper_update_pid"
+# Simulate descendant CPU work after the profiler has emitted its baseline.
+# Waiting for the baseline marker avoids scheduler-dependent races where a
+# delayed profiler starts after the synthetic child counter has already moved.
+profile_output="$work/profile.out"
+run_profile --pid 1234 --duration 1 --interval 1 >"$profile_output" 2>"$work/profile.err" &
+profile_pid=$!
+for _ in {1..200}; do
+    grep -Eq '^0\.00s[[:space:]]' "$profile_output" 2>/dev/null && break
+    kill -0 "$profile_pid" 2>/dev/null || break
+    sleep 0.01
+done
+grep -Eq '^0\.00s[[:space:]]' "$profile_output" || {
+    wait "$profile_pid" 2>/dev/null || true
+    fail "explicit-PID profile did not emit its baseline: $(cat "$work/profile.err")"
+}
+printf '2345 (qsw-helper) S 1234 2345 2345 0 -1 4194304 0 0 0 0 20 15 0 0 20 0 1 0 23456 45678 500 0\n' > "$proc/2345/stat"
+if ! wait "$profile_pid"; then
+    fail "explicit-PID profile failed: $(cat "$work/profile.err")"
+fi
+output="$(cat "$profile_output")"
 [[ ! -s "$work/profile.err" ]] || fail "procfs process-exit races leaked diagnostics: $(cat "$work/profile.err")"
 grep -Fq 'PID: 1234' <<< "$output" || fail 'explicit PID is missing from report'
 grep -Fq '11.71' <<< "$output" || fail 'descendant RSS was not included in the process-tree total'
@@ -49,12 +64,19 @@ grep -Fq 'Peak attached processes: 2 | peak threads: 4' <<< "$output" || \
     fail 'descendant process/thread counts are incorrect'
 grep -Fq 'Quickshell CPU average:' <<< "$output" || fail 'root CPU summary is missing'
 descendant_cpu="$(grep -F 'Attached descendants CPU average (sampled):' <<< "$output" | awk '{print $NF}' | tr -d '%')"
-awk -v cpu="$descendant_cpu" 'BEGIN { exit !(cpu >= 19 && cpu <= 21) }' || fail "descendant CPU contribution is incorrect: ${descendant_cpu}%"
+elapsed_seconds="$(sed -n 's/^Samples: [0-9][0-9]* | elapsed: \([0-9][0-9.]*\)s$/\1/p' <<< "$output")"
+[[ "$elapsed_seconds" =~ ^[0-9]+([.][0-9]+)?$ ]] || fail 'profile summary omitted a valid elapsed duration'
+# The fixture adds exactly 20 CPU ticks (0.20 CPU seconds at CLK_TCK=100).
+# Compare against measured wall time instead of assuming a loaded runner
+# completes the one-second sample at precisely 1.00 seconds.
+awk -v cpu="$descendant_cpu" -v elapsed="$elapsed_seconds" \
+    'BEGIN { expected = 20 / elapsed; delta = cpu - expected; if (delta < 0) delta = -delta; exit !(delta <= 1.5) }' \
+    || fail "descendant CPU contribution is incorrect: ${descendant_cpu}% over ${elapsed_seconds}s"
 grep -Fq 'Estimated process-tree CPU average (sampled):' <<< "$output" || fail 'process-tree CPU total is missing'
 grep -Fq 'qsw-helper' <<< "$output" || fail 'descendant CPU report omits helper process'
 grep -Fq 'qsw-helper' <<< "$output" || fail 'peak process snapshot omits descendant names'
 grep -Fq 'quickshell worker' <<< "$output" || fail 'per-thread CPU report omits Quickshell threads'
-grep -Fq 'kernel monotonic' <<< "$output" && fail 'synthetic procfs unexpectedly selected kernel uptime'
+grep -Fq 'Clock: kernel monotonic (/proc/uptime fallback)' <<< "$output" || fail 'synthetic procfs without uptime did not fall back to the host monotonic clock'
 sample_rows=$(grep -Ec '^[0-9]+\.[0-9]{2}s' <<< "$output")
 [[ "$sample_rows" == 2 ]] || fail "absolute cadence should produce baseline + one interval sample, got $sample_rows rows"
 sample_cpu="$(grep -E '^[0-9]+\.[0-9]{2}s' <<< "$output" | tail -n 1 | awk '{print $2}')"

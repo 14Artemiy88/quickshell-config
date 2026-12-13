@@ -59,6 +59,18 @@ exec "$REAL_SED" "$@"
 MOCK
 chmod +x "$mock_dir/bin/sed"
 
+# Prevent host D-Bus clients from bypassing the simulated bus outage. This
+# phase deliberately exercises busctl; gdbus/qdbus are covered separately.
+for utility in gdbus qdbus qdbus6; do
+    cat > "$mock_dir/bin/$utility" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s %s\n' "${0##*/}" "$*" >> "$MOCK_ALT_BUS_CALL_LOG"
+exit 1
+MOCK
+    chmod +x "$mock_dir/bin/$utility"
+done
+
 cat > "$mock_dir/fake-quickshell.sh" <<'FAKE'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -76,6 +88,7 @@ export MOCK_OWNER_NAME="$mock_dir/owner-name"
 export MOCK_BUS_CALL_LOG="$mock_dir/bus-calls.log"
 export MOCK_READLINK_LOG="$mock_dir/readlink-calls.log"
 export MOCK_SED_LOG="$mock_dir/sed-calls.log"
+export MOCK_ALT_BUS_CALL_LOG="$mock_dir/alternative-bus-calls.log"
 REAL_READLINK="$real_readlink"
 REAL_SED="$real_sed"
 export REAL_READLINK REAL_SED
@@ -84,6 +97,7 @@ export FAKE_START_LOG="$mock_dir/fake-start.log"
 : > "$MOCK_BUS_CALL_LOG"
 : > "$MOCK_READLINK_LOG"
 : > "$MOCK_SED_LOG"
+: > "$MOCK_ALT_BUS_CALL_LOG"
 
 cleanup() {
     local pid="${watchdog_pid:-}"
@@ -172,16 +186,20 @@ fi
 # A brief D-Bus outage followed by restoration of the same server owner must
 # not restart a healthy Quickshell process.
 printf 'down\n' > "$MOCK_BUS_STATE"
-sleep 0.18
+# Synchronize on the failed owner lookup's reachability probe instead of
+# relying on a fixed sleep that may miss the poll under host scheduling load.
+for _ in {1..100}; do
+    grep -Fq 'GetId' "$MOCK_BUS_CALL_LOG" && break
+    sleep 0.02
+done
+grep -Fq 'GetId' "$MOCK_BUS_CALL_LOG" || {
+    printf 'watchdog did not verify bus reachability after a failed owner lookup\n' >&2
+    cat "$MOCK_BUS_CALL_LOG" >&2 || true
+    exit 1
+}
 printf 'up\n' > "$MOCK_BUS_STATE"
 printf '%s\n' "$target_pid" > "$MOCK_OWNER_PID"
 sleep 0.18
-# The separate GetId probe is retained only for failed owner lookups, allowing
-# a transient bus outage to be distinguished from a healthy bus without name.
-grep -Fq 'GetId' "$MOCK_BUS_CALL_LOG" || {
-    printf 'watchdog did not verify bus reachability after a failed owner lookup\n' >&2
-    exit 1
-}
 [[ "$(wc -l < "$MOCK_READLINK_LOG" | tr -d '[:space:]')" == 3 ]] || {
     printf 'watchdog repeated readlink during ordinary monitoring instead of checking only process start time\n' >&2
     cat "$MOCK_READLINK_LOG" >&2 || true

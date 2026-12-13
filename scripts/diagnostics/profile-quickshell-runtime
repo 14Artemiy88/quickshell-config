@@ -125,12 +125,25 @@ read_proc_stat() {
     return 0
 }
 
-# Prefer the kernel monotonic uptime clock. Synthetic procfs fixtures used by
-# tests may omit uptime, so use Bash's high-resolution clock only in that case.
+# Prefer the selected procfs uptime. Tests may supply a synthetic procfs root
+# without an uptime file; in that case use the host kernel's monotonic clock,
+# which still provides a real elapsed-time source for the synthetic process tree.
+CLOCK_FILE=''
+CLOCK_LABEL=''
+if [[ -r "$PROC_ROOT/uptime" ]]; then
+    CLOCK_FILE="$PROC_ROOT/uptime"
+    CLOCK_LABEL='kernel monotonic (selected procfs uptime)'
+elif [[ -r /proc/uptime ]]; then
+    CLOCK_FILE='/proc/uptime'
+    CLOCK_LABEL='kernel monotonic (/proc/uptime fallback)'
+else
+    CLOCK_LABEL='Bash high-resolution fallback'
+fi
+
 read_clock_us() {
     local clock_value whole fraction
-    if [[ -r "$PROC_ROOT/uptime" ]]; then
-        IFS=' ' read -r clock_value _ 2>/dev/null < "$PROC_ROOT/uptime" || return 1
+    if [[ -n "$CLOCK_FILE" ]]; then
+        IFS=' ' read -r clock_value _ 2>/dev/null < "$CLOCK_FILE" || return 1
     else
         clock_value="${EPOCHREALTIME:-}"
     fi
@@ -292,7 +305,7 @@ printf 'Quickshell runtime profile\n'
 printf 'PID: %s%s\n' "$PID" "${ROOT_COMM:+ ($ROOT_COMM)}"
 printf 'Duration: %ss | Interval: %ss | CLK_TCK: %s\n' "$DURATION" "$INTERVAL" "$CLK_TCK"
 printf 'Scope: Quickshell CPU; RSS/process/thread totals include attached descendants\n'
-printf 'Clock: %s\n' "$([[ -r "$PROC_ROOT/uptime" ]] && printf 'kernel monotonic' || printf 'Bash high-resolution fallback')"
+printf 'Clock: %s\n' "$CLOCK_LABEL"
 printf '\n%-10s %-12s %-12s %-10s %-10s\n' 'ELAPSED' 'CPU%' 'TREE_RSS_MiB' 'PROCESSES' 'THREADS'
 
 print_mib() {

@@ -7,8 +7,6 @@ import "../lib/TestAssertions.js" as Test
 
 ShellRoot {
     id: root
-    width: 560
-    height: 300
 
     Column {
         id: helpFields
