@@ -503,6 +503,45 @@ ShellRoot {
             Test.same(malformed.length, 30000, "reconciliation leaves the original queue untouched")
         })
 
+        Test.runCase("handoff waits for the actual hide transition completion", function() {
+            Test.same(OsdPresentationQueue.canAdvanceAfterHide(false, true, true), false,
+                "the next OSD cannot replace content while the old exit animation is running")
+            Test.same(OsdPresentationQueue.canAdvanceAfterHide(true, true, false), false,
+                "a still-visible OSD cannot advance even when no animation is running")
+            Test.same(OsdPresentationQueue.canAdvanceAfterHide(false, false, false), false,
+                "an already inactive PanelWindow does not start a queued event")
+            Test.same(OsdPresentationQueue.canAdvanceAfterHide(false, true, false), true,
+                "a hidden active host can advance after the exit animation settles")
+        })
+
+        Test.runCase("simultaneous DND and Volume events both receive a presentation slot", function() {
+            var queue = []
+            var generations = { volume: 0, media: 0, dnd: 0 }
+            var activeMode = "dnd"
+            var visible = true
+            var active = true
+
+            var action = OsdPresentationQueue.requestAction(visible, active, activeMode, "volume")
+            Test.same(action, "enqueue", "Volume arriving while DND is visible is queued")
+            queue = OsdPresentationQueue.enqueue(queue, "volume", { level: 63 },
+                OsdPresentationQueue.currentGeneration(generations, "volume"))
+
+            visible = false
+            Test.same(OsdPresentationQueue.canAdvanceAfterHide(visible, active, true), false,
+                "queued Volume waits while DND is still animating out")
+            Test.same(queue.length, 1, "the pending Volume event survives the exit animation")
+
+            Test.same(OsdPresentationQueue.canAdvanceAfterHide(visible, active, false), true,
+                "handoff becomes eligible when the DND transition settles")
+            var next = OsdPresentationQueue.dequeue(queue)
+            queue = next.queue
+            activeMode = next.item.mode
+            visible = true
+            Test.same(activeMode, "volume", "Volume becomes the next visible presentation")
+            Test.same(next.item.payload.level, 63, "the requested Volume state is preserved")
+            Test.same(queue.length, 0, "the handoff drains the pending item exactly once")
+        })
+
         Test.runCase("SystemOsd serializes events and advances the queue after the hide transition", function() {
             var runtime = osdRuntime.text()
             Test.includesText(runtime, "OsdPresentationQueue.requestAction(", "SystemOsd routes presentations through the tested queue helper")
@@ -517,8 +556,12 @@ ShellRoot {
             Test.includesText(runtime, "root.presentationMode, mode)", "the active mode is passed to the lifecycle routing helper")
             Test.includesText(runtime, "root.enqueuePresentation(mode, payload)", "different modes are queued rather than overwriting the active OSD")
             Test.includesText(runtime, "function showNextPresentation()", "queued presentations have a single advance path")
-            Test.includesText(runtime, 'interval: Math.max(40, (osdVisibility.running ? osdVisibility.activeTransitionDuration : 0) + 40)', "unload timing follows the frozen in-flight animation duration")
+            Test.includesText(runtime, 'interval: Math.max(40, (osdVisibility.activeAnimationStyle !== \"none\"', "timer fallback uses the frozen transition duration instead of sampling a racing running flag")
             Test.includesText(runtime, 'id: osdVisibility', "SystemOsd reads the visibility component's real transition state")
+            Test.includesText(runtime, 'function completeHideTransition()', "all queue handoffs share one guarded completion function")
+            Test.includesText(runtime, 'function onRunningChanged()', "SystemOsd listens for the actual animation completion")
+            Test.includesText(runtime, 'OsdPresentationQueue.canAdvanceAfterHide(', "handoff rejects a still-running exit animation")
+            Test.includesText(runtime, 'root.completeHideTransition()', "the completion signal advances pending events")
             Test.includesText(runtime, "OsdPresentationQueue.dequeue(root.pendingPresentations)", "the next presentation is selected in FIFO order")
             Test.includesText(runtime, 'root.cancelPresentation("volume")', "disabling Volume cancels only Volume")
             Test.includesText(runtime, 'root.cancelPresentation("media")', "disabling Player cancels only Player")
@@ -530,6 +573,6 @@ ShellRoot {
             Test.includesText(runtime, 'return root.requestPresentation("media", payload)', "Media uses the shared coordinator")
         })
 
-        Test.finish("osd-presentation-queue", 29)
+        Test.finish("osd-presentation-queue", 31)
     }
 }

@@ -38,7 +38,7 @@ qsw_assert_contains "$SCHEMA" 'if (fallbackKey === "topAppsCpuBarColor" && saved
 qsw_assert_contains "$SCHEMA" 'else if (fallbackKey === "topAppsRamBarColor" && savedPalette.ram !== undefined)' 'legacy RAM color fallback'
 qsw_assert_contains "$SCHEMA" 'else if ((fallbackKey === "topAppsCpuBarTrackColor" || fallbackKey === "topAppsRamBarTrackColor")' 'legacy track color fallback'
 for key in topAppsCpuBarColor topAppsRamBarColor topAppsCpuBarTrackColor topAppsRamBarTrackColor; do
-    qsw_assert_count "$THEMES" "$key" 11 "$key appears in all built-in themes"
+    qsw_assert_count "$THEMES" "$key" 13 "$key appears in all built-in themes"
 done
 
 echo 'Top Apps bar colors are independently configurable, persisted and included in built-in themes: OK'

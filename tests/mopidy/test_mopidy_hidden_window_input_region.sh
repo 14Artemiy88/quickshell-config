@@ -7,7 +7,7 @@ SHELL_QML="$ROOT/shell.qml"
 # Keep the transparent layer surface alive while Mopidy is enabled so the
 # compositor cannot override module `none` with its own fade.
 for token in \
-  'visible: Settings.mopidy' \
+  'moduleEnabled: Settings.mopidy' \
   'manageInputMask: true' \
   'inputMaskEnabled: !Config.mopidyToggleWithPlayerRightClick || shell.mopidyVisible || mopidyVisibility.running || shell.layoutEditMode' \
   'backgroundBlurVisible: !Config.mopidyToggleWithPlayerRightClick || shell.mopidyVisible || mopidyVisibility.running' \

@@ -11,6 +11,62 @@ Item {
     property int offsetY: 0
     property int contentWidth: 315
     property int contentHeight: 100
+    // Module roots stay mounted while their content transitions. This keeps
+    // Wayland surfaces stable and lets the input region become click-through
+    // immediately when a module is disabled.
+    property bool moduleEnabled: true
+    property bool moduleMotionReady: false
+    property real moduleVisibilityProgress: 1
+    property real animatedContentWidth: Math.max(1, Number(root.contentWidth) || 1)
+    property real animatedContentHeight: Math.max(1, Number(root.contentHeight) || 1)
+    readonly property real moduleAppearanceScale: 0.975 + 0.025 * Math.max(0, Math.min(1, root.moduleVisibilityProgress))
+
+    function handleModuleEnabledChange() {
+        if (!root.moduleMotionReady) return
+        if (root.moduleEnabled) {
+            contentHost.visible = true
+            contentHost.enabled = true
+            root.moduleVisibilityProgress = 1
+        } else {
+            contentHost.enabled = false
+            root.moduleVisibilityProgress = 0
+        }
+    }
+
+    Component.onCompleted: {
+        root.moduleMotionReady = true
+        root.moduleVisibilityProgress = root.moduleEnabled ? 1 : 0
+        contentHost.visible = root.moduleEnabled
+        contentHost.enabled = root.moduleEnabled
+    }
+    onModuleEnabledChanged: handleModuleEnabledChange()
+
+    Behavior on animatedContentWidth {
+        enabled: root.moduleMotionReady
+        NumberAnimation {
+            duration: Config.animationDuration(190, "size")
+            easing.type: Easing.OutCubic
+        }
+    }
+    Behavior on animatedContentHeight {
+        enabled: root.moduleMotionReady
+        NumberAnimation {
+            duration: Config.animationDuration(190, "size")
+            easing.type: Easing.OutCubic
+        }
+    }
+    Behavior on moduleVisibilityProgress {
+        enabled: root.moduleMotionReady
+        NumberAnimation {
+            id: moduleVisibilityBehaviorAnimation
+            duration: Config.animationDuration(180, "appearance")
+            easing.type: Easing.OutCubic
+            onFinished: {
+                if (!root.moduleEnabled && root.moduleVisibilityProgress <= 0.001)
+                    contentHost.visible = false
+            }
+        }
+    }
     // Directional entry/exit animations may legitimately overshoot their
     // nominal geometry. Expand the transparent layer-shell surface only by
     // the curve's measured overflow, while keeping visible content at the
@@ -19,11 +75,11 @@ Item {
     property string visibilityAnimationProfile: "ease-out"
     readonly property real visibilityOvershootFactor: AnimationCurves.overshootFactor(root.visibilityAnimationProfile)
     readonly property real visibilityOverscanX: (root.visibilityAnimationStyle === "slideLeft" || root.visibilityAnimationStyle === "slideRight")
-        ? Math.ceil(Math.max(0, Number(root.contentWidth) || 0) * root.visibilityOvershootFactor) : 0
+        ? Math.ceil(Math.max(0, Number(root.animatedContentWidth) || 0) * root.visibilityOvershootFactor) : 0
     readonly property real visibilityOverscanY: (root.visibilityAnimationStyle === "slideUp" || root.visibilityAnimationStyle === "slideDown")
-        ? Math.ceil(Math.max(0, Number(root.contentHeight) || 0) * root.visibilityOvershootFactor) : 0
-    readonly property real visualContentWidth: Math.max(1, Math.round(root.contentWidth * root.surfaceScale))
-    readonly property real visualContentHeight: Math.max(1, Math.round(root.contentHeight * root.surfaceScale))
+        ? Math.ceil(Math.max(0, Number(root.animatedContentHeight) || 0) * root.visibilityOvershootFactor) : 0
+    readonly property real visualContentWidth: Math.max(1, Math.round(root.animatedContentWidth * root.surfaceScale))
+    readonly property real visualContentHeight: Math.max(1, Math.round(root.animatedContentHeight * root.surfaceScale))
     readonly property real visibilityOverscanPhysicalX: Math.round(root.visibilityOverscanX * root.surfaceScale)
     readonly property real visibilityOverscanPhysicalY: Math.round(root.visibilityOverscanY * root.surfaceScale)
     property bool keyboardEnabled: false
@@ -49,7 +105,7 @@ Item {
     property int compactWidthBreakpoint: 260
     property int wideWidthBreakpoint: 420
     readonly property string presentationMode: ModulePresentation.resolveMode(
-        root.contentWidth,
+        root.animatedContentWidth,
         root.presentationModeOverride,
         root.compactWidthBreakpoint,
         root.wideWidthBreakpoint
@@ -132,14 +188,14 @@ Item {
     height: Math.max(1, root.visualContentHeight + root.visibilityOverscanPhysicalY * 2)
     z: root.stackOrder
     readonly property Item surfaceInputItem: {
-        if (!root.visible) return null
+        if (!root.moduleEnabled || !contentHost.visible || !contentHost.enabled) return null
         if (!root.manageInputMask) return root
         return root.inputMaskEnabled ? contentHost : null
     }
-    readonly property Item surfaceBlurItem: root.visible && root.backgroundBlurEnabled && root.backgroundBlurVisible
+    readonly property Item surfaceBlurItem: root.moduleEnabled && root.backgroundBlurEnabled && root.backgroundBlurVisible
         ? root.backgroundBlurItem : null
 
-    default property alias contentData: contentHost.data
+    default property alias contentData: moduleVisualHost.data
 
     Item {
         id: contentHost
@@ -147,17 +203,28 @@ Item {
         // `active` follows the owning layer-shell surface; hidden modules can
         // pause view-only work without destroying their persistent state.
         readonly property string presentationMode: root.presentationMode
-        readonly property real widthBudget: root.contentWidth
-        readonly property bool active: root.visible
+        readonly property real widthBudget: root.animatedContentWidth
+        readonly property bool active: root.moduleEnabled
         x: root.visibilityOverscanPhysicalX
         y: root.visibilityOverscanPhysicalY
         // Children keep their stored/logical dimensions; only the rendered
         // subtree and its input coordinates are scaled as one surface.
-        width: root.contentWidth
-        height: root.contentHeight
+        width: root.animatedContentWidth
+        height: root.animatedContentHeight
         scale: root.surfaceScale
         transformOrigin: Item.TopLeft
         z: 0
+
+        Item {
+            id: moduleVisualHost
+            anchors.fill: parent
+            readonly property string presentationMode: contentHost.presentationMode
+            readonly property real widthBudget: contentHost.widthBudget
+            readonly property bool active: contentHost.active
+            opacity: root.moduleVisibilityProgress
+            scale: root.moduleAppearanceScale
+            transformOrigin: Item.Center
+        }
     }
 
     Item {
@@ -169,7 +236,7 @@ Item {
         y: root.offsetY
         width: root.visualContentWidth
         height: root.visualContentHeight
-        visible: root.visible && root.layoutEditMode && root.moduleName !== "" && !root.settingsDragMode
+        visible: root.moduleEnabled && root.layoutEditMode && root.moduleName !== "" && !root.settingsDragMode
         z: 10000 + root.stackOrder
 
         Rectangle {

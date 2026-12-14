@@ -7,6 +7,8 @@ REAL_JQ="$(command -v jq)"
 TMP="$(mktemp -d)"
 trap 'rm -rf -- "$TMP"' EXIT
 mkdir -p "$TMP/bin"
+mkdir -p "$TMP/runtime"
+export XDG_RUNTIME_DIR="$TMP/runtime"
 cat > "$TMP/bin/jq" <<'WRAP'
 #!/usr/bin/env bash
 printf 'jq\n' >> "$TOP_APPS_JQ_LOG"
@@ -59,7 +61,8 @@ out="$(get_top_apps 0 1 0)" || fail 'RAM-only poll failed'
 : > "$TOP_APPS_JQ_LOG"
 out="$(get_top_apps 0 0 0)" || fail 'empty poll failed'
 [[ "$(wc -l < "$TOP_APPS_JQ_LOG")" -eq 1 ]] || fail 'empty poll should use one jq call'
-[[ "$out" == '{"cpu":[],"mem":[]}' || "$out" == '{"mem":[],"cpu":[]}' ]] || fail "empty schema mismatch: $out"
+"$REAL_JQ" -e '.cpu == [] and .mem == [] and .cpu_ready == false and .mem_ready == false' <<< "$out" >/dev/null \
+    || fail "empty schema/readiness mismatch: $out"
 
 # The high-frequency combined poll should call the batched encoder, not the
 # two per-section JSON wrappers followed by a third JSON-assembly jq.

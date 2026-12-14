@@ -14,14 +14,14 @@ Widgets, a dashboard, a launcher, and notifications come together in one shell. 
 |---|---|
 | **Widgets** | Clock and date, CPU and RAM, running apps, network traffic and connections, volume and audio streams, CAVA, weather, calendar notes, timers and alarms, Player, and Mopidy. Timers support one-time and weekly schedules with calendar date selection and editable saved events; each schedule starts a regular countdown with the configured duration and an optional comment, and follows the system time zone. If the scheduler wakes after the event start, the countdown begins with only the remaining time and still ends at the original deadline (scheduled start + duration); events already past that deadline are skipped. The duration field supports mouse-wheel adjustment by one minute (ten with Shift) and middle-click reset to 30 minutes. |
 | **Dashboard** | Today, System, Network, Weather, and Media cards. Change their visibility, order, and size; the grid adapts to the available space. DND controls and notification history are built in. |
-
-Dashboard cards are informational: clicking a card surface does not open another view. Use the shared settings button in the top-right corner to configure the Dashboard. The panel can also be toggled over IPC: `qs -c <config-path> ipc call dashboard toggle`.
 | **Launcher** | Launch apps and commands, switch windows, browse the clipboard, control power and network, explore packages and projects, use Pass, or calculate. Includes custom actions, favorites, search, a command palette, and emoji/Unicode pickers. |
-
-Custom Launcher actions are stored in the user-action catalog: the bare `:` lists all complete records, while the palette stays dedicated to built-in navigation. Optional Vim navigation (`Ctrl+J/N` and `Ctrl+K/P`) is disabled by default and can be enabled in Settings. Navigation hints are shown by default and can be changed with the “Show navigation hints” setting.
 | **Notifications** | Popup cards, session-only recent notification history, per-app Do Not Disturb rules, and on-screen indicators for volume, media, and DND. |
 | **Settings** | Searchable settings, keyboard shortcuts, named profiles, and color themes. Configure typography, colors, sizes, positions, scaling, and animations — including per-module options. |
 | **Interaction** | Drag and drop to reorder items in Settings, Launcher, Dashboard, Player, Timer, and Mopidy queues. |
+
+Dashboard cards are informational: clicking a card surface does not open another view. Use the shared settings button in the top-right corner to configure the Dashboard. The panel can also be toggled over IPC: `qs -c <config-path> ipc call dashboard toggle`.
+
+Custom Launcher actions are stored in the user-action catalog: the bare `:` lists all complete records, while the palette stays dedicated to built-in navigation. Optional Vim navigation (`Ctrl+J/N` and `Ctrl+K/P`) is disabled by default and can be enabled in Settings. Navigation hints are shown by default and can be changed with the “Show navigation hints” setting.
 
 ## Requirements
 
@@ -80,6 +80,10 @@ The DND application catalog is built from Quickshell notification events and rem
 ### NotificationServer and D-Bus lifecycle
 
 `NotificationServer` owns `org.freedesktop.Notifications` for the lifetime of the Quickshell process. At startup, the shell checks the user session bus immediately. If the bus is unavailable, retries use exponential backoff at 1, 2, 4, 8, 16 seconds and then at most once every 30 seconds; the timer stops after success. The `scripts/notification-server-watchdog` monitors the server and, after a lost connection, restarts that exact process: an already-owned D-Bus name cannot be handed to another daemon at runtime.
+ 
+Only one notification server can own this name on the user session bus. Quickshell does not displace the current owner: if Dunst or Plasma registered first, Quickshell cannot receive external notifications. To use Quickshell notification cards in KDE Plasma, disable the built-in **Notifications** entry in **System Tray Settings → Entries → System Services**, then log out and back in; also disable Dunst autostart if it is installed. After login, verify the owner with `busctl --user status org.freedesktop.Notifications`; the `Comm` field should identify `quickshell`. Do not terminate the entire `plasmashell` process as a normal setup step.
+
+Discover's “Updates available” banner is an external freedesktop.org notification, not a separate System OSD mode. When Quickshell owns the D-Bus name and Discover sends the event through this interface, it is rendered as a regular notification card and uses the Notifications settings; there is no separate entry for it under System OSD settings.
 
 A QML reload keeps tracked notifications in memory. A full process restart destroys the D-Bus notification objects; they are not restored from disk. Notification history is also limited to the current session. `replacesId` updates an existing notification instead of creating a duplicate. DND preferences — the main switch and per-app rules — are saved in the profile, while the observed sender catalog remains temporary.
 

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import "primitives" as Primitives
 import "../js/timer/AlarmTime.js" as AlarmTime
+import "../js/timer/TimerOptionsSelection.js" as TimerOptionsSelection
 import "../js/timer/TimerFinishedNotification.js" as TimerFinishedNotification
 import "../js/timer/TimerRemainingNotification.js" as TimerRemainingNotification
 import "../js/timer/TimerDaemonLifecycle.js" as TimerDaemonLifecycle
@@ -17,6 +18,13 @@ Primitives.ModuleFrame {
     property var timers: []
     property int controlsMode: 0 // 0 = icons, 1 = timer presets, 2 = alarm presets
     property string selectedFile: ""
+    property string pendingOptionsFile: ""
+    property bool optionsClosing: false
+    // Freeze the outgoing card's row anchor before selectedFile is cleared.
+    // Otherwise selectedIndex becomes -1 and the popup jumps to its fallback
+    // position while its exit animation is still visible.
+    property real optionsClosingRowCenterY: 0
+    property bool optionsClosingRowCenterYValid: false
     property var dingState: ({})
     // A per-lifetime token rejects callbacks left behind by an older widget
     // instance; the sequence orders detached updates within this lifetime.
@@ -32,6 +40,66 @@ Primitives.ModuleFrame {
     property bool timerDaemonRestartScheduled: false
     property int timerDaemonRestartAttempt: 0
     signal timerFinished(string file, string comment, string color, string timerText)
+    function captureOptionsClosingAnchor() {
+        if (root.optionsClosingRowCenterYValid || root.selectedFile === "")
+            return root.optionsClosingRowCenterYValid
+        const centerY = Number(root.selectedTimerRowCenterY)
+        if (!isFinite(centerY))
+            return false
+        root.optionsClosingRowCenterY = centerY
+        root.optionsClosingRowCenterYValid = true
+        return true
+    }
+
+    function clearOptionsClosingAnchor() {
+        root.optionsClosingRowCenterYValid = false
+        root.optionsClosingRowCenterY = 0
+    }
+
+    readonly property real optionsAnchorRowCenterY: TimerOptionsSelection.resolveAnchorRowCenterY(
+        root.optionsClosingRowCenterYValid,
+        root.optionsClosingRowCenterY,
+        root.selectedTimerRowCenterY
+    )
+
+    function requestOptionsForFile(file) {
+        // Capture before requestSelection can clear selectedFile for a toggle
+        // close or close-before-switch transition.
+        if (root.selectedFile !== "" && !root.optionsClosing)
+            root.captureOptionsClosingAnchor()
+        const state = TimerOptionsSelection.requestSelection(
+            root.selectedFile, root.pendingOptionsFile, root.optionsClosing, file)
+        root.pendingOptionsFile = state.pendingFile
+        if (root.selectedFile !== state.selectedFile)
+            root.selectedFile = state.selectedFile
+    }
+
+    function takePendingOptionsFile() {
+        const file = TimerOptionsSelection.takePendingFile(root.pendingOptionsFile)
+        root.pendingOptionsFile = ""
+        root.optionsClosing = false
+        // Keep the frozen anchor valid until shell.qml either selects the next
+        // timer or hides the completed popup. This avoids a one-frame fallback
+        // jump between close completion and the next open.
+        return file
+    }
+
+    function timerFileAtPoint(localX, localY) {
+        const x = Number(localX)
+        const y = Number(localY)
+        if (!isFinite(x) || !isFinite(y) || x < 0 || x >= root.width || y < 0 || y >= root.height)
+            return ""
+        for (let i = 0; i < timerRowsRepeater.count; ++i) {
+            const row = timerRowsRepeater.itemAt(i)
+            if (!row || row.removing || row.height <= 0)
+                continue
+            const top = timerList.y + timerRowsColumn.y + row.y
+            if (y >= top && y < top + row.height && x >= row.x && x < row.x + row.width)
+                return String(row.file || "")
+        }
+        return ""
+    }
+
     readonly property int selectedIndex: {
         if (!selectedFile) return -1
         for (let i = 0; i < timerModel.count; ++i) {
@@ -426,8 +494,11 @@ Primitives.ModuleFrame {
         for (let i = timerModel.count - 1; i >= 0; --i) {
             const item = timerModel.get(i)
             if (item.file === file && item.removing) {
+                if (root.selectedFile === file)
+                    root.captureOptionsClosingAnchor()
                 timerModel.remove(i)
                 if (root.selectedFile === file) root.selectedFile = ""
+                root.pendingOptionsFile = TimerOptionsSelection.discardPendingFile(root.pendingOptionsFile, file)
                 return
             }
         }
@@ -1033,10 +1104,14 @@ Primitives.ModuleFrame {
                                 hoverEnabled: false
                                 onClicked: mouse => {
                                     if (mouse.button === Qt.LeftButton) {
-                                        root.selectedFile = root.selectedFile === timerData.file ? "" : timerData.file
+                                        root.requestOptionsForFile(timerData.file)
                                     } else if (mouse.button === Qt.MiddleButton) {
                                         Quickshell.execDetached([Quickshell.shellDir + "/scripts/timer", "delete", timerData.file])
-                                        if (root.selectedFile === timerData.file) root.selectedFile = ""
+                                        root.pendingOptionsFile = TimerOptionsSelection.discardPendingFile(root.pendingOptionsFile, timerData.file)
+                                        if (root.selectedFile === timerData.file) {
+                                            root.captureOptionsClosingAnchor()
+                                            root.selectedFile = ""
+                                        }
                                     } else if (mouse.button === Qt.RightButton) {
                                         Quickshell.execDetached([Quickshell.shellDir + "/scripts/timer", "update_color", timerData.file, Config.timerRandomColorMode, String(Config.timerRandomColorMin), String(Config.timerRandomColorMax)])
                                     }

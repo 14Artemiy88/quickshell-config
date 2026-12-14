@@ -68,6 +68,7 @@ Column {
     }
 
     SettingsGroup {
+        hideWhenDescriptionsHidden: true
         visible: root.visible
         width: parent.width
         showFrame: true

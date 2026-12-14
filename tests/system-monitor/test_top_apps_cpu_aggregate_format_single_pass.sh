@@ -6,6 +6,8 @@ fail() { printf 'Top Apps CPU aggregate/format single pass: FAIL: %s\n' "$1" >&2
 TMP="$(mktemp -d)"
 trap 'rm -rf -- "$TMP"' EXIT
 mkdir -p "$TMP/bin"
+mkdir -p "$TMP/runtime"
+export XDG_RUNTIME_DIR="$TMP/runtime"
 cat > "$TMP/bin/awk" <<'WRAPPER'
 #!/usr/bin/env bash
 printf 'awk\n' >> "$AWK_CALL_LOG"

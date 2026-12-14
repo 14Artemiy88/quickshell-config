@@ -23,8 +23,8 @@ for transition in show hide; do
   done
 done
 for pair in \
-  'id: calendarWindow|visible: Settings.calendar' \
-  'id: mopidyWindow|visible: Settings.mopidy' \
+  'id: calendarWindow|moduleEnabled: Settings.calendar' \
+  'id: mopidyWindow|moduleEnabled: Settings.mopidy' \
   'id: settingsWindow|visible: true'; do
   marker=${pair%%|*}; expected=${pair#*|}
   qsw_assert_window_contains "$SHELL_QML" "$marker" 3000 "$expected" "$marker visibility remains connected"

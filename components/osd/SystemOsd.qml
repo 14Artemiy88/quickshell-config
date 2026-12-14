@@ -366,6 +366,19 @@ PanelWindow {
         return false
     }
 
+    function completeHideTransition() {
+        if (!OsdPresentationQueue.canAdvanceAfterHide(
+                    root.osdVisible, root.windowActive, osdVisibility.running))
+            return false
+
+        // The animation completion signal is authoritative. The timer below
+        // remains a fallback for zero-duration/disabled animations, but cannot
+        // advance early if the compositor or Qt event loop starts the exit
+        // transition later than the visibility property notification.
+        unloadTimer.stop()
+        return root.showNextPresentation()
+    }
+
     function cancelPresentation(mode) {
         root.advancePresentationGeneration(mode)
         if (mode === "volume") {
@@ -700,18 +713,24 @@ PanelWindow {
 
     Timer {
         id: unloadTimer
-        // Wait for the actual frozen exit transition, not the live settings
-        // duration. Editing animation duration mid-exit must not shorten the
-        // wait and let the next OSD overlap an animation already in progress.
-        interval: Math.max(40, (osdVisibility.running ? osdVisibility.activeTransitionDuration : 0) + 40)
+        // Fallback for immediate transitions. Use the frozen transition
+        // duration rather than sampling `running`: that notify can lag behind
+        // the shown binding in the same event-loop turn. The completion signal
+        // below normally advances the queue as soon as the exit really ends.
+        interval: Math.max(40, (osdVisibility.activeAnimationStyle !== "none"
+            && osdVisibility.activeDuration > 0
+                ? osdVisibility.activeTransitionDuration : 0) + 40)
         repeat: false
-        onTriggered: {
-            if (!root.osdVisible) {
-                if (root.pendingPresentations.length > 0)
-                    root.showNextPresentation()
-                else
-                    root.windowActive = false
-            }
+        onTriggered: root.completeHideTransition()
+    }
+
+    Connections {
+        target: osdVisibility
+        function onRunningChanged() {
+            if (osdVisibility.running) return
+            // Let AnimatedVisibility finish its onFinished handler (which
+            // disables the outgoing content) before advancing the shared host.
+            Qt.callLater(function() { root.completeHideTransition() })
         }
     }
 

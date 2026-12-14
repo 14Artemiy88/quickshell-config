@@ -12,8 +12,8 @@ SHELL_QML="$ROOT/shell.qml"
 for token in \
     'property bool manageInputMask: false' \
     'property bool inputMaskEnabled: true' \
-    'mask: root.manageInputMask ? managedInputMask : null' \
-    'item: root.inputMaskEnabled ? contentHost : null' \
+    'mask: (root.manageInputMask || root.moduleName !== "") ? managedInputMask : null' \
+    'item: root.inputMaskEnabled && root.moduleEnabled && contentHost.visible && contentHost.enabled ? contentHost : null' \
     'property Item backgroundBlurItem: contentHost' \
     'property bool backgroundBlurVisible: true'; do
     qsw_assert_contains "$WIDGET" "$token" "WidgetWindow stable surface contract: $token"
@@ -49,11 +49,11 @@ done
 
 # Each surface has its own content visibility, input mask and moving blur region.
 for entry in \
-    'id: calendarWindow|visible: Settings.calendar|backgroundBlurItem: calendarVisibility.blurRegionItem|inputMaskEnabled: shell.calendarVisible || Config.calendarAlwaysVisible || calendarVisibility.running || shell.layoutEditMode' \
-    'id: mopidyWindow|visible: Settings.mopidy|backgroundBlurItem: mopidyVisibility.blurRegionItem|inputMaskEnabled: !Config.mopidyToggleWithPlayerRightClick || shell.mopidyVisible || mopidyVisibility.running || shell.layoutEditMode' \
+    'id: calendarWindow|moduleEnabled: Settings.calendar|backgroundBlurItem: calendarVisibility.blurRegionItem|inputMaskEnabled: shell.calendarVisible || Config.calendarAlwaysVisible || calendarVisibility.running || shell.layoutEditMode' \
+    'id: mopidyWindow|moduleEnabled: Settings.mopidy|backgroundBlurItem: mopidyVisibility.blurRegionItem|inputMaskEnabled: !Config.mopidyToggleWithPlayerRightClick || shell.mopidyVisible || mopidyVisibility.running || shell.layoutEditMode' \
     'id: settingsWindow|visible: true|backgroundBlurItem: settingsVisibility.blurRegionItem|inputMaskEnabled: shell.settingsVisible || settingsVisibility.running'; do
-    IFS='|' read -r marker visible blur mask <<<"$entry"
-    qsw_assert_window_contains "$SHELL_QML" "$marker" 3200 "$visible" "${marker}: stable surface visibility"
+    IFS='|' read -r marker module_state blur mask <<<"$entry"
+    qsw_assert_window_contains "$SHELL_QML" "$marker" 3200 "$module_state" "${marker}: stable surface activation"
     qsw_assert_window_contains "$SHELL_QML" "$marker" 3200 'manageInputMask: true' "${marker}: managed click-through mask"
     qsw_assert_window_contains "$SHELL_QML" "$marker" 3200 "$mask" "${marker}: content-driven input mask"
     qsw_assert_window_contains "$SHELL_QML" "$marker" 3200 "$blur" "${marker}: animated blur region"

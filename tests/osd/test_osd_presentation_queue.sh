@@ -27,6 +27,8 @@ qsw_assert_contains "$QUEUE" 'Object.prototype.hasOwnProperty.call(positions, ke
 qsw_assert_contains "$QUEUE" 'if (!isSupportedMode(key) || enabled[key] !== true) continue' 'reconciliation rejects unknown and disabled modes'
 qsw_assert_contains "$QUEUE" 'next[matchingIndex] = {' 'repeated events replace the payload at the first FIFO slot'
 qsw_assert_contains "$QUEUE" 'if (existingGeneration !== itemGeneration)' 'stale generations are removed before fresh events are placed'
+qsw_assert_contains "$QUEUE" 'function canAdvanceAfterHide(osdVisible, windowActive, transitionRunning)' 'queue advancement requires a fully settled hidden transition'
+qsw_assert_contains "$QUEUE" 'transitionRunning !== true' 'a running exit transition cannot be interrupted by the next presentation'
 qsw_assert_contains "$QUEUE" 'function dequeue(queue)' 'queue exposes FIFO dequeue'
 qsw_assert_contains "$QUEUE" 'function removeMode(queue, mode)' 'disabled modes can be removed without dropping others'
 qsw_assert_contains "$QUEUE" 'function cancelMode(queue, activeMode, requestedMode, osdVisible, windowActive)' 'cancellation reports active and closing lifecycle effects'
@@ -40,6 +42,11 @@ qsw_assert_contains "$OSD" 'root.advancePresentationGeneration(mode)' 'cancellat
 qsw_assert_contains "$OSD" 'function requestPresentation(mode, payload)' 'all presentations share one coordinator'
 qsw_assert_contains "$OSD" 'OsdPresentationQueue.requestAction(' 'request lifecycle is decided by the tested queue helper'
 qsw_assert_contains "$OSD" 'function showNextPresentation()' 'SystemOsd advances pending presentations'
+qsw_assert_contains "$OSD" 'function completeHideTransition()' 'SystemOsd has one guarded exit-completion path'
+qsw_assert_contains "$OSD" 'OsdPresentationQueue.canAdvanceAfterHide(' 'queue advance checks the real animation state'
+qsw_assert_contains "$OSD" 'function onRunningChanged()' 'visibility completion is observed directly'
+qsw_assert_contains "$OSD" 'Qt.callLater(function() { root.completeHideTransition() })' 'the next card starts after the animation finished callback'
+qsw_assert_contains "$OSD" 'interval: Math.max(40, (osdVisibility.activeAnimationStyle !== "none"' 'timer is only a fallback for disabled/immediate transitions'
 qsw_assert_contains "$OSD" 'function cancelPresentation(mode)' 'presentation settings cancel only their own mode'
 qsw_assert_contains "$OSD" 'OsdPresentationQueue.cancelMode(' 'SystemOsd uses the tested per-mode cancellation contract'
 qsw_assert_contains "$OSD" 'if (!cancellation.hideActive)' 'closing cards do not restart their existing hide transition'
@@ -49,16 +56,16 @@ qsw_assert_contains "$OSD" 'function onPlayerOsdEnabledChanged()' 'Player disabl
 qsw_assert_contains "$OSD" 'function onNotificationsDndOsdEnabledChanged()' 'DND disable events cancel only DND OSD'
 qsw_assert_contains "$OSD" 'id: hideTimer' 'the presentation hide timer is independently controlled'
 qsw_assert_contains "$OSD" 'id: unloadTimer' 'the animation unload timer gates the next queued presentation'
-qsw_assert_contains "$OSD" 'interval: Math.max(40, (osdVisibility.running ? osdVisibility.activeTransitionDuration : 0) + 40)' 'queue advancement waits for the frozen in-flight exit duration, not mutable settings'
+
 qsw_assert_contains "$OSD" 'id: osdVisibility' 'SystemOsd exposes its actual visibility transition state to the unload timer'
 qsw_assert_delimiter_balance "$QUEUE" 'OSD queue JavaScript delimiters'
 qsw_assert_delimiter_balance "$OSD" 'SystemOsd QML delimiters'
 qsw_assert_delimiter_balance "$SUITE" 'OSD presentation queue QML suite delimiters'
-[[ "$(grep -c 'Test\.runCase(' "$SUITE" || true)" -eq 29 ]] || {
-    echo 'OSD presentation queue suite must contain twenty-nine cases' >&2
+[[ "$(grep -c 'Test\.runCase(' "$SUITE" || true)" -eq 31 ]] || {
+    echo 'OSD presentation queue suite must contain thirty-one cases' >&2
     exit 1
 }
-qsw_assert_contains "$SUITE" 'Test.finish("osd-presentation-queue", 29)' 'OSD queue suite result marker is correct'
+qsw_assert_contains "$SUITE" 'Test.finish("osd-presentation-queue", 31)' 'OSD queue suite result marker is correct'
 [[ "$(grep -Fxc 'run_test "$ROOT/tests/osd/test_osd_presentation_queue.sh"' "$CHECK" || true)" -eq 1 ]] || {
     echo 'OSD presentation queue test must be registered exactly once' >&2
     exit 1

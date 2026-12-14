@@ -147,6 +147,88 @@ ShellRoot {
                           independent[k] + " excluded from stored global palette")
         })
 
-        Test.finish("appearance-theme-profile-colors", 6)
+        Test.runCase("Breeze built-in palette matches the KDE light color scheme", function() {
+            Test.same(SettingsThemes.builtinThemeNames.indexOf("Breeze") >= 0, true, "Breeze is listed as a built-in theme")
+            Test.same(SettingsThemes.description("Breeze"), "Светлая палитра KDE Plasma Breeze", "Breeze has a localized description")
+            var breeze = SettingsThemes.palette("Breeze", {})
+            Test.same(breeze.baseColor, "#bdc3c7", "Breeze uses the KDE neutral border gray")
+            Test.same(breeze.accent, "#3daee9", "Breeze uses the Plasma blue accent")
+            Test.same(breeze.text, "#232629", "Breeze uses the KDE charcoal foreground")
+            Test.same(breeze.textDim, "#626c75", "Breeze keeps secondary text readable on light surfaces")
+            Test.same(breeze.background, "#e6eff0f1", "Breeze adapts the light Window surface for translucent widgets")
+            var managed = SettingsMetadata.themeManagedColorNames
+            var breezeKeys = Object.keys(breeze)
+            Test.same(breezeKeys.length, 51, "Breeze supplies the complete 51-color palette schema")
+            for (var c = 0; c < breezeKeys.length; ++c) {
+                var key = breezeKeys[c]
+                Test.check(typeof breeze[key] === "string" && /^#[0-9a-f]{6}([0-9a-f]{2})?$/.test(breeze[key]),
+                           "Breeze supplies a canonical color for " + key)
+            }
+            for (var m = 0; m < managed.length; ++m) {
+                if (managed[m] === "settingsSubheading") continue // Compatibility color supplied by Config.
+                Test.check(typeof breeze[managed[m]] === "string", "managed Breeze color exists: " + managed[m])
+            }
+            var owner = makeThemeOwner({}, "14 Theme")
+            var breezePreview = SettingsThemeManager.preview(owner, SettingsThemes, "Breeze")
+            Test.same(breezePreview.length, 6, "Breeze participates in the common theme preview")
+            Test.same(breezePreview[0], "#bdc3c7", "theme card previews the Breeze neutral border color")
+            Test.same(breezePreview[1], "#3daee9", "theme card previews the Plasma blue accent")
+            var config = clone(SettingsThemes.palette("14 Theme", {}))
+            var independent = SettingsMetadata.independentThemeColorNames
+            for (var i = 0; i < independent.length; ++i) config[independent[i]] = "#123456"
+            Test.same(SettingsThemeManager.applyTheme(owner, SettingsThemes, config, "Breeze"), true, "Breeze applies through the normal theme manager")
+            Test.same(config.accent, "#3daee9", "Breeze accent reaches Config")
+            for (var j = 0; j < independent.length; ++j)
+                Test.same(config[independent[j]], "#123456", independent[j] + " remains profile-scoped")
+            Test.same(SettingsThemeManager.isCurrentThemeModified(owner, SettingsThemes, SettingsMetadata.colorNames, config),
+                      false, "a freshly applied Breeze palette is not modified")
+
+            Test.same(SettingsThemes.builtinThemeNames.indexOf("Breeze Dark") >= 0, true,
+                      "Breeze Dark is listed as a separate built-in theme")
+            Test.same(SettingsThemes.description("Breeze Dark"), "Тёмная палитра KDE Plasma Breeze",
+                      "Breeze Dark has a localized description")
+            var breezeDark = SettingsThemes.palette("Breeze Dark", {})
+            Test.same(breezeDark.baseColor, "#393e43", "Breeze Dark uses the KDE QPalette Light shade for general outlines")
+            Test.same(breezeDark.accent, "#3daee9", "Breeze Dark uses KDE DecorationFocus / Selection blue")
+            Test.same(breezeDark.text, "#fcfcfc", "Breeze Dark uses KDE ForegroundNormal")
+            Test.same(breezeDark.textMuted, "#a1a9b1", "Breeze Dark uses KDE ForegroundInactive")
+            Test.same(breezeDark.textDim, "#a1a9b1", "Breeze Dark uses KDE inactive foreground for dim text")
+            Test.same(breezeDark.textDisabled, "#606263", "Breeze Dark uses the KDE disabled QPalette Text role")
+            Test.same(breezeDark.black, "#141618", "Breeze Dark uses the upstream View background as its dark ink")
+            Test.same(breezeDark.background, "#e6202326", "Breeze Dark adapts the official Window background")
+            Test.same(breezeDark.calendarBackground, "#f2141618", "Breeze Dark uses the official View background for calendar content")
+            Test.same(breezeDark.settingsBackground, "#f2202326", "Breeze Dark uses the official Window background for Settings")
+            Test.same(breezeDark.settingsBorder, "#2e3337", "Breeze Dark Settings border uses the KDE QPalette Midlight shade")
+            Test.same(breezeDark.playerProgressTrack, "#661d1f22", "Breeze Dark progress track adapts KDE AlternateBase")
+            Test.same(breezeDark.volumeTrack, "#991d1f22", "Breeze Dark volume track adapts KDE AlternateBase")
+            Test.same(breezeDark.networkUpload, "#27ae60", "Breeze Dark maps upload to KDE ForegroundPositive")
+            Test.same(breezeDark.networkDownload, "#1d99f3", "Breeze Dark maps download to KDE ForegroundLink")
+            var breezeDarkKeys = Object.keys(breezeDark)
+            Test.same(breezeDarkKeys.length, 51, "Breeze Dark supplies the complete 51-color palette schema")
+            for (var d = 0; d < breezeDarkKeys.length; ++d) {
+                var darkKey = breezeDarkKeys[d]
+                Test.check(typeof breezeDark[darkKey] === "string" && /^#[0-9a-f]{6}([0-9a-f]{2})?$/.test(breezeDark[darkKey]),
+                           "Breeze Dark supplies a canonical color for " + darkKey)
+            }
+            for (var dm = 0; dm < managed.length; ++dm) {
+                if (managed[dm] === "settingsSubheading") continue
+                Test.check(typeof breezeDark[managed[dm]] === "string", "managed Breeze Dark color exists: " + managed[dm])
+            }
+            var breezeDarkPreview = SettingsThemeManager.preview(owner, SettingsThemes, "Breeze Dark")
+            Test.same(breezeDarkPreview.length, 6, "Breeze Dark participates in the common theme preview")
+            Test.same(breezeDarkPreview[0], "#393e43", "theme card previews the Breeze Dark KDE QPalette Light shade")
+            Test.same(breezeDarkPreview[1], "#3daee9", "theme card previews the Breeze Dark Plasma blue accent")
+            var darkConfig = clone(SettingsThemes.palette("14 Theme", {}))
+            for (var di = 0; di < independent.length; ++di) darkConfig[independent[di]] = "#123456"
+            Test.same(SettingsThemeManager.applyTheme(owner, SettingsThemes, darkConfig, "Breeze Dark"), true,
+                      "Breeze Dark applies through the normal theme manager")
+            Test.same(darkConfig.accent, "#3daee9", "Breeze Dark accent reaches Config")
+            for (var dj = 0; dj < independent.length; ++dj)
+                Test.same(darkConfig[independent[dj]], "#123456", independent[dj] + " remains profile-scoped with Breeze Dark")
+            Test.same(SettingsThemeManager.isCurrentThemeModified(owner, SettingsThemes, SettingsMetadata.colorNames, darkConfig),
+                      false, "a freshly applied Breeze Dark palette is not modified")
+        })
+
+        Test.finish("appearance-theme-profile-colors", 7)
     }
 }

@@ -1197,12 +1197,13 @@ aggregate_process_rows() {
 # invocation. CPU and RAM retain their intentionally different IDE grouping
 # rules, but share input parsing, parent maps and the process inventory. The
 # eighth argument enables an opt-in lazy/cached IDE-cgroup resolution experiment;
-# ninth argument emits the final combined JSON directly from this AWK pass.
-# Direct JSON remains opt-in until fixed-snapshot KDE A/B confirms the saving.
+# ninth argument emits the final combined JSON directly from this AWK pass;
+# arguments ten through twelve optionally add per-section readiness metadata.
 aggregate_process_payload_rows() {
     local cpu_row_limit="${1:-4}" cpu_capacity="${2:-0}"
     local cpu_remainder_load="${3:-}" cpu_remainder_label="${4:-Система/прочее}"
     local total_memory_kib="${5:-0}" reuse_maps="${6:-0}" single_pass="${7:-0}" lazy_ide_cgroup="${8:-0}" direct_json="${9:-0}"
+    local cpu_ready="${10:-0}" mem_ready="${11:-0}" include_ready="${12:-0}"
     [[ "$reuse_maps" == "1" ]] || reuse_maps=0
     [[ "$single_pass" == "1" ]] || single_pass=0
     [[ "$lazy_ide_cgroup" == "1" ]] || lazy_ide_cgroup=0
@@ -1220,7 +1221,8 @@ aggregate_process_payload_rows() {
         -v cpu_capacity="$cpu_capacity" -v cpu_remainder_load="$cpu_remainder_load" \
         -v cpu_remainder_label="$cpu_remainder_label" -v total_memory_kib="$total_memory_kib" \
         -v reuse_maps="$reuse_maps" -v single_pass="$single_pass" -v lazy_ide_cgroup="$lazy_ide_cgroup" \
-        -v direct_json="$direct_json" '
+        -v direct_json="$direct_json" -v cpu_ready="$cpu_ready" \
+        -v mem_ready="$mem_ready" -v include_ready="$include_ready" '
         function is_browser_root(name) {
             return name == "zen" || name == "zen-bin" || \
                    name == "firefox" || name == "firefox-bin" || name == "firefox-esr" || \
@@ -1496,7 +1498,7 @@ aggregate_process_payload_rows() {
             # places; preserve that lexical representation to match jq output.
             return sprintf("%.4f", value + 0)
         }
-        function encode_combined_json(rows,    n, i, fields_count, fields, row, cpu_json, mem_json, separator) {
+        function encode_combined_json(rows, cpu_ready, mem_ready, include_ready,    n, i, fields_count, fields, row, cpu_json, mem_json, separator, suffix) {
             cpu_json = "["
             mem_json = "["
             separator["C"] = ""
@@ -1524,7 +1526,11 @@ aggregate_process_payload_rows() {
                     separator["M"] = ","
                 }
             }
-            return "{\"cpu\":" cpu_json "],\"mem\":" mem_json "]}"
+            suffix = ""
+            if (include_ready)
+                suffix = ",\"cpu_ready\":" (cpu_ready ? "true" : "false") \
+                         ",\"mem_ready\":" (mem_ready ? "true" : "false")
+            return "{\"cpu\":" cpu_json "],\"mem\":" mem_json "]" suffix "}"
         }
 
         # Production combined path: build shared identity/IDE maps once and
@@ -1746,7 +1752,7 @@ aggregate_process_payload_rows() {
         }
         END {
             if (direct_json) {
-                printf "%s\n", encode_combined_json(aggregate_both_single_pass())
+                printf "%s\n", encode_combined_json(aggregate_both_single_pass(), cpu_ready, mem_ready, include_ready)
             } else if (row_count > 0) {
                 if (single_pass)
                     printf "%s", aggregate_both_single_pass()
@@ -1897,8 +1903,13 @@ format_top_apps_rows_json() {
 # empty arrays, exactly as before.
 format_top_apps_payload_json() {
     local cpu_rows="${1:-}" mem_rows="${2:-}"
+    local include_ready=0 cpu_ready="${3:-0}" mem_ready="${4:-0}"
+    (( $# >= 3 )) && include_ready=1
+    [[ "$cpu_ready" == "1" ]] || cpu_ready=0
+    [[ "$mem_ready" == "1" ]] || mem_ready=0
     if _top_apps_profile_enabled; then _top_apps_profile_exec jq; fi
-    jq -cn --arg cpu_rows "$cpu_rows" --arg mem_rows "$mem_rows" '
+    jq -cn --arg cpu_rows "$cpu_rows" --arg mem_rows "$mem_rows" \
+        --argjson include_ready "$include_ready" --argjson cpu_ready "$cpu_ready" --argjson mem_ready "$mem_ready" '
         def parse_rows($raw):
             if $raw == "" then []
             else
@@ -1908,6 +1919,7 @@ format_top_apps_payload_json() {
                     {name:.[0], value:.[1], pid:.[2], processCount:(.[3]|tonumber), ratio:(.[4]|tonumber)})
             end;
         {cpu: parse_rows($cpu_rows), mem: parse_rows($mem_rows)}
+        + (if $include_ready == 1 then {cpu_ready:($cpu_ready == 1), mem_ready:($mem_ready == 1)} else {} end)
     '
 }
 
@@ -2053,6 +2065,22 @@ format_top_apps_cpu_rows_with_remainder_tsv() {
     '
 }
 
+# A CPU Top Apps sample is presentation-ready only after two aggregate CPU
+# counter snapshots have been compared. The first poll establishes the baseline
+# and intentionally produces no CPU ranking; the persisted L record marks a
+# completed interval without changing the process-row API.
+top_apps_cpu_sample_ready() {
+    local runtime_dir="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}"
+    local uid="${UID:-$(id -u)}" state_file marker
+    [[ -d "$runtime_dir" && -w "$runtime_dir" ]] || runtime_dir="/tmp"
+    state_file="$runtime_dir/quickshell-top-apps-cpu-${uid}.tsv"
+    [[ -r "$state_file" ]] || return 1
+    while IFS=$'\t' read -r marker _; do
+        [[ "$marker" == "L" ]] && return 0
+    done < "$state_file"
+    return 1
+}
+
 # CPU can either show the four heaviest named groups plus an aggregate system
 # remainder, or the traditional five application groups. RAM always shows its
 # five largest application groups. Bars and CPU labels use total system capacity.
@@ -2065,7 +2093,7 @@ get_top_apps() {
     [[ "$want_mem" == "1" ]] || want_mem=0
     [[ "$show_remainder" == "1" ]] || show_remainder=0
 
-    local snapshot=''
+    local snapshot='' snapshot_succeeded=0 cpu_ready=0 mem_ready=0
     local cpu_capacity='' total_memory_kib='' system_cpu_load_pct='0.0000'
     local cpu_formatted_rows='' mem_formatted_rows=''
     local profile_total_start=0 profile_total_end=0 profile_snapshot_start=0 profile_snapshot_end=0
@@ -2085,7 +2113,12 @@ get_top_apps() {
     if (( profile_enabled )); then _top_apps_profile_clock profile_total_start; fi
     if [[ "$want_cpu" == "1" || "$want_mem" == "1" ]]; then
         if (( profile_enabled )); then _top_apps_profile_clock profile_snapshot_start; fi
-        snapshot="$(get_process_snapshot "$want_cpu")"
+        if snapshot="$(get_process_snapshot "$want_cpu")"; then
+            if [[ "$want_mem" == "1" ]]; then mem_ready=1; fi
+            if [[ "$want_cpu" == "1" ]] && top_apps_cpu_sample_ready; then cpu_ready=1; fi
+        else
+            snapshot=''
+        fi
         if (( profile_enabled )); then _top_apps_profile_clock profile_snapshot_end; fi
         if (( profile_enabled && profile_snapshot_end >= profile_snapshot_start && profile_snapshot_start > 0 )); then
             _top_apps_profile_record snapshot_total_us "$((profile_snapshot_end - profile_snapshot_start))"
@@ -2115,7 +2148,8 @@ get_top_apps() {
             fi
             if (( profile_enabled )); then _top_apps_profile_clock profile_combined_aggregate_start; fi
             combined_rows="$(printf '%s\n' "$snapshot" | aggregate_process_payload_rows \
-                "$cpu_row_limit" "$cpu_capacity" "$cpu_remainder_load" "$remainder_label" "$total_memory_kib" 0 1 0 1)"
+                "$cpu_row_limit" "$cpu_capacity" "$cpu_remainder_load" "$remainder_label" "$total_memory_kib" 0 1 0 1 \
+                "$cpu_ready" "$mem_ready" 1)"
             if (( profile_enabled )); then _top_apps_profile_clock profile_combined_aggregate_end; fi
             if (( profile_enabled && profile_combined_aggregate_end >= profile_combined_aggregate_start && profile_combined_aggregate_start > 0 )); then
                 _top_apps_profile_record combined_json_awk_us "$((profile_combined_aggregate_end - profile_combined_aggregate_start))"
@@ -2202,7 +2236,7 @@ get_top_apps() {
 
     fi
     if (( profile_enabled )); then _top_apps_profile_clock profile_json_start; fi
-    format_top_apps_payload_json "$cpu_formatted_rows" "$mem_formatted_rows"
+    format_top_apps_payload_json "$cpu_formatted_rows" "$mem_formatted_rows" "$cpu_ready" "$mem_ready"
     if (( profile_enabled )); then _top_apps_profile_clock profile_json_end; fi
     if (( profile_enabled && profile_json_end >= profile_json_start && profile_json_start > 0 )); then
         _top_apps_profile_record json_jq_us "$((profile_json_end - profile_json_start))"

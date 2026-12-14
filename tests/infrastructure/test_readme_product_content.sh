@@ -25,4 +25,31 @@ grep -Fq '[Русский](README.md)' "$EN" || fail "English README must link t
 ! grep -Fq '## English' "$RU" || fail "English content must stay in README.en.md"
 ! grep -Fq '## Русский' "$EN" || fail "Russian content must stay in README.md"
 
-printf 'Bilingual product READMEs contain no version history or development-doc links: OK\n'
+check_features_table() {
+  local file="$1" heading="$2" expected_rows="$3"
+  awk -v heading="$heading" -v expected="$expected_rows" '
+    $0 == heading { in_section = 1; next }
+    in_section && /^##[[:space:]]/ { in_section = 0 }
+    in_section {
+      if ($0 ~ /^\|/) {
+        if (table_ended) {
+          printf "Markdown table row appears after prose in %s:%d\n", FILENAME, FNR > "/dev/stderr"
+          exit 1
+        }
+        rows++
+        next
+      }
+      if (rows > 0 && $0 ~ /[^[:space:]]/) table_ended = 1
+    }
+    END {
+      if (rows != expected) {
+        printf "Expected %d contiguous feature rows in %s, found %d\n", expected, FILENAME, rows > "/dev/stderr"
+        exit 1
+      }
+    }
+  ' "$file" || fail "Features table must be contiguous in ${file##*/}"
+}
+check_features_table "$RU" '## Возможности' 8
+check_features_table "$EN" '## Features' 8
+
+printf 'Bilingual product READMEs contain contiguous feature tables, no version history or development-doc links: OK\n'

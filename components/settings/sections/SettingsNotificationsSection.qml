@@ -66,8 +66,45 @@ Column {
     }
 
     SettingsGroup {
-                visible: root.pageId === "notifications" && root.host && root.host.currentPageId === "notifications" && root.host.currentPageSubTabIndex === 0
-settingsSearchSubTabIndex: 0
+        visible: root.pageId === "notifications" && root.host && root.host.currentPageId === "notifications" && root.host.currentPageSubTabIndex === 0
+        width: parent.width
+        showFrame: true
+        hideWhenDescriptionsHidden: true
+        settings: root.settings
+        heading: "Сервер уведомлений"
+        padding: 8
+        contentSpacing: 6
+
+        SettingsDescription {
+            width: parent.width
+            text: "Quickshell принимает внешние уведомления через org.freedesktop.Notifications. Это имя пользовательской D-Bus-шины может одновременно принадлежать только одному серверу. Quickshell занимает его при запуске и не вытесняет уже работающий сервер. Поэтому Dunst или KDE Plasma могут оказаться владельцем, если запустились раньше. Выключение модуля «Уведомления» скрывает карточки, но не освобождает D-Bus-имя; чтобы передать его другому серверу, необходимо полностью завершить Quickshell."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(10)
+            wrapMode: Text.WordWrap
+        }
+
+        SettingsDescription {
+            width: parent.width
+            text: "Чтобы использовать карточки Quickshell вместо уведомлений Plasma: откройте настройки системного лотка KDE → Элементы → Системные службы → Уведомления и установите Disabled. Затем выйдите из сеанса и войдите снова, чтобы Plasma не заняла имя раньше Quickshell. Также отключите автозапуск Dunst, если он установлен."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(10)
+            wrapMode: Text.WordWrap
+        }
+
+        SettingsDescription {
+            width: parent.width
+            text: "Проверьте владельца командой busctl --user status org.freedesktop.Notifications: поле Comm должно указывать quickshell. Уведомление Discover «Доступны обновления» — обычное внешнее уведомление, а не отдельный тип System OSD. Когда Quickshell владеет D-Bus-именем и Discover отправляет событие через этот интерфейс, оно отображается обычной карточкой и использует настройки раздела «Уведомления»."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(10)
+            wrapMode: Text.WordWrap
+        }
+    }
+
+    SettingsGroup {
+        visible: root.pageId === "notifications" && root.host && root.host.currentPageId === "notifications" && root.host.currentPageSubTabIndex === 0
         width: parent.width
         showFrame: true
         settings: root.settings
@@ -75,15 +112,6 @@ settingsSearchSubTabIndex: 0
         heading: "Тайм-ауты"
         padding: 8
         contentSpacing: 6
-
-        SettingsDescription {
-            width: parent.width
-            text: "Модуль управляет приёмом и показом карточек. Перед созданием NotificationServer оболочка проверяет доступность пользовательской D-Bus-шины для службы org.freedesktop.Notifications и ждёт её готовности. Выключение модуля скрывает карточки и отклоняет новые уведомления, но не освобождает D-Bus-имя. Чтобы передать его другому серверу уведомлений, нужно завершить Quickshell."
-            color: Config.textMuted
-            font.family: Config.settingsFontFamily
-            font.pixelSize: Config.settingsUiSize(10)
-            wrapMode: Text.WordWrap
-        }
 
         SettingsDescription {
             width: parent.width

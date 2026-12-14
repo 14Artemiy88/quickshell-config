@@ -1,6 +1,6 @@
 .pragma library
 
-var builtinThemeNames = ["14 Theme", "Catppuccin Mocha", "Tokyo Night", "Dracula", "Nord", "Gruvbox Dark", "One Dark", "Amber", "Purple", "Ice", "Mono"]
+var builtinThemeNames = ["14 Theme", "Breeze", "Breeze Dark", "Catppuccin Mocha", "Tokyo Night", "Dracula", "Nord", "Gruvbox Dark", "One Dark", "Amber", "Purple", "Ice", "Mono"]
 
 var palettes = {
             "14 Theme": {
@@ -11,6 +11,34 @@ var palettes = {
                 volumeTrack: "#99006666", volumeFill: "#006666", networkUpload: "#baffc9", networkDownload: "#ffb4bb",
                 cpu1: "#ffb4bb", cpu2: "#ffe0ba", cpu3: "#fffebb", cpu4: "#baffc9", cpu5: "#bae1ff", cpu6: "#aedfdb", cpu7: "#75c8cc", cpu8: "#ead1f5", ram: "#3daee9", metricTrack: "#4d006666", cpu1Track: "#4d006666", cpu2Track: "#4d006666", cpu3Track: "#4d006666", cpu4Track: "#4d006666", cpu5Track: "#4d006666", cpu6Track: "#4d006666", cpu7Track: "#4d006666", cpu8Track: "#4d006666", ramTrack: "#4d3daee9",
                 tempHot: "#ff8989", tempWarm: "#ffb4bb", tempMild: "#ffe0ba", tempCool: "#fce3c4", tempZero: "#ffffff", tempCold: "#bae1ff", tempVeryCold: "#0ad1f3", tempFreezing: "#3c82e2", topAppsCpuBarTrackColor: "#4d006666", topAppsRamBarTrackColor: "#4d006666", topAppsCpuBarColor: "#00cccc", topAppsRamBarColor: "#3daee9"
+            },
+            "Breeze": {
+                // KDE Plasma Breeze light palette with neutral surfaces, charcoal text,
+                // and the standard Plasma blue highlight. Alpha is adapted for widgets.
+                baseColor: "#bdc3c7", accent: "#3daee9", currentWeather: "#1d99f3", background: "#e6eff0f1",
+                text: "#232629", textMuted: "#4d4d4d", textDim: "#626c75", textDisabled: "#afb0b3", black: "#232629",
+                calendarBackground: "#f2eff0f1", settingsBackground: "#f2eff0f1", settingsBorder: "#bdc3c7",
+                playerOverlay: "#b3eff0f1", playerProgressTrack: "#66bdc3c7", playerProgressFill: "#3daee9", activeNetworkBackground: "#1a3daee9",
+                volumeTrack: "#99bdc3c7", volumeFill: "#3daee9", networkUpload: "#27ae60", networkDownload: "#1d99f3",
+                cpu1: "#da4453", cpu2: "#f47750", cpu3: "#fdbc4b", cpu4: "#27ae60", cpu5: "#1d99f3", cpu6: "#3daee9", cpu7: "#1abc9c", cpu8: "#9b59b6",
+                ram: "#3daee9", metricTrack: "#4dbdc3c7", cpu1Track: "#4dbdc3c7", cpu2Track: "#4dbdc3c7", cpu3Track: "#4dbdc3c7", cpu4Track: "#4dbdc3c7", cpu5Track: "#4dbdc3c7", cpu6Track: "#4dbdc3c7", cpu7Track: "#4dbdc3c7", cpu8Track: "#4dbdc3c7", ramTrack: "#4d3daee9",
+                tempHot: "#da4453", tempWarm: "#f47750", tempMild: "#fdbc4b", tempCool: "#3daee9", tempZero: "#232629", tempCold: "#1d99f3", tempVeryCold: "#2980b9", tempFreezing: "#1e6091",
+                topAppsCpuBarTrackColor: "#4dbdc3c7", topAppsRamBarTrackColor: "#4dbdc3c7", topAppsCpuBarColor: "#3daee9", topAppsRamBarColor: "#1d99f3"
+            },
+            "Breeze Dark": {
+                // Values follow KDE's upstream BreezeDark.colors roles and the QPalette
+                // derived from that scheme: Light, Midlight, AlternateBase, Text, etc.
+                // Only the alpha channel is adapted for translucent widget surfaces.
+                // Source: https://github.com/KDE/breeze/blob/master/colors/BreezeDark.colors
+                baseColor: "#393e43", accent: "#3daee9", currentWeather: "#1d99f3", background: "#e6202326",
+                text: "#fcfcfc", textMuted: "#a1a9b1", textDim: "#a1a9b1", textDisabled: "#606263", black: "#141618",
+                calendarBackground: "#f2141618", settingsBackground: "#f2202326", settingsBorder: "#2e3337",
+                playerOverlay: "#b3141618", playerProgressTrack: "#661d1f22", playerProgressFill: "#3daee9", activeNetworkBackground: "#1a3daee9",
+                volumeTrack: "#991d1f22", volumeFill: "#3daee9", networkUpload: "#27ae60", networkDownload: "#1d99f3",
+                cpu1: "#da4453", cpu2: "#f67400", cpu3: "#fdbc4b", cpu4: "#27ae60", cpu5: "#1d99f3", cpu6: "#3daee9", cpu7: "#1abc9c", cpu8: "#9b59b6",
+                ram: "#3daee9", metricTrack: "#661d1f22", cpu1Track: "#661d1f22", cpu2Track: "#661d1f22", cpu3Track: "#661d1f22", cpu4Track: "#661d1f22", cpu5Track: "#661d1f22", cpu6Track: "#661d1f22", cpu7Track: "#661d1f22", cpu8Track: "#661d1f22", ramTrack: "#663daee9",
+                tempHot: "#da4453", tempWarm: "#f67400", tempMild: "#fdbc4b", tempCool: "#3daee9", tempZero: "#fcfcfc", tempCold: "#1d99f3", tempVeryCold: "#2980b9", tempFreezing: "#1e5774",
+                topAppsCpuBarTrackColor: "#661d1f22", topAppsRamBarTrackColor: "#661d1f22", topAppsCpuBarColor: "#3daee9", topAppsRamBarColor: "#1d99f3"
             },
             "Catppuccin Mocha": {
                 baseColor: "#585b70", accent: "#89b4fa", currentWeather: "#74c7ec", background: "#4d1e1e2e", text: "#cdd6f4", textMuted: "#bac2de", textDim: "#a6adc8", textDisabled: "#6c7086", black: "#11111b",
@@ -82,6 +110,8 @@ var palettes = {
 
 var descriptions = {
     "14 Theme": "Основная бирюзовая тема",
+    Breeze: "Светлая палитра KDE Plasma Breeze",
+    "Breeze Dark": "Тёмная палитра KDE Plasma Breeze",
     "Catppuccin Mocha": "Catppuccin Mocha",
     "Tokyo Night": "Tokyo Night",
     "Dracula": "Dracula",

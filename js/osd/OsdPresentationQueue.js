@@ -157,6 +157,13 @@ function retainCurrent(queue, generations, enabledModes) {
     return next
 }
 
+// The next presentation may start only after the shared visibility host has
+// completed its exit transition. This predicate is shared by the animation
+// completion signal and the timer fallback used when animations are disabled.
+function canAdvanceAfterHide(osdVisible, windowActive, transitionRunning) {
+    return osdVisible !== true && windowActive === true && transitionRunning !== true
+}
+
 function dequeue(queue) {
     var next = Array.isArray(queue) ? queue.slice() : []
     if (next.length === 0)

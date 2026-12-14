@@ -63,7 +63,7 @@ empty_single_pass="$(printf '\n' | aggregate_process_payload_rows 4 800 '' 'Syst
 # Exercise the actual combined get_top_apps() branch with deterministic inputs.
 # The old per-metric aggregator is made fatal after the expected values are built,
 # proving that both sections are produced by one combined AWK invocation.
-expected_json="$(format_top_apps_payload_json "$cpu_expected" "$mem_expected")"
+expected_json="$(format_top_apps_payload_json "$cpu_expected" "$mem_expected" 1 1)"
 get_process_snapshot() { printf '%s\n' "$fixture"; }
 get_cpu_capacity_percent() { printf -v "$1" '%s' 800.0000; }
 get_total_memory_kib() { printf -v "$1" '%s' 64000; }
@@ -84,6 +84,8 @@ aggregate_process_payload_rows() {
 }
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+export XDG_RUNTIME_DIR="$work"
+printf 'T\t2000\nC\t100\nS\t18\t30\nL\t40.0000\n' > "$work/quickshell-top-apps-cpu-${UID}.tsv"
 export TOP_APPS_PROFILE_FILE="$work/profile.tsv"
 export TOP_APPS_PROFILE_RUN_ID=combined-test
 unset TOP_APPS_COMBINED_SINGLE_PASS || true

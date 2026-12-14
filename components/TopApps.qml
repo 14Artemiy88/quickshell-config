@@ -13,6 +13,58 @@ Item {
     readonly property var cpuEntries: root.monitor?.data?.top_apps?.cpu ?? []
     readonly property var memoryEntries: root.monitor?.data?.top_apps?.mem ?? []
     readonly property var sectionEntries: sectionType === "ram" ? memoryEntries : cpuEntries
+    readonly property bool sectionDataReady: sectionType === "ram"
+        ? root.monitor?.data?.top_apps?.mem_ready === true
+        : root.monitor?.data?.top_apps?.cpu_ready === true
+    // Cache the most recent successful section snapshot while the module is
+    // active. Disabling RAM also stops its collector, so the live payload can
+    // become not-ready before the host's 180 ms exit animation has finished.
+    // Freeze the last rendered rows for that short transition to avoid a
+    // one-frame collapse/flicker while the parent fades the module out.
+    property var lastReadySectionEntries: []
+    property bool hasLastReadySectionSnapshot: false
+    property var exitSectionEntries: []
+    property bool exitSectionReady: false
+    property bool exitSnapshotLocked: false
+    readonly property var displayedSectionEntries: root.exitSnapshotLocked
+        ? root.exitSectionEntries : root.sectionEntries
+    readonly property bool displayedSectionDataReady: root.exitSnapshotLocked
+        ? root.exitSectionReady : root.sectionDataReady
+    // BottomWidget/WidgetWindow expose their enabled state through the visual
+    // host. Keep the loading label out of the module's exit transition.
+    readonly property bool sectionActive: root.parent && root.parent.active !== undefined
+        ? root.parent.active === true : true
+
+    function rememberReadySectionSnapshot() {
+        if (!root.sectionActive || !root.sectionDataReady)
+            return
+        const entries = root.sectionEntries
+        root.lastReadySectionEntries = Array.isArray(entries) ? entries.slice(0) : []
+        root.hasLastReadySectionSnapshot = true
+    }
+
+    function handleSectionActiveChanged() {
+        if (!root.sectionActive) {
+            // The collector may invalidate its live payload in response to the
+            // same setting change. Use the last good snapshot captured while
+            // active rather than whichever update happens to arrive first.
+            root.exitSectionEntries = root.hasLastReadySectionSnapshot
+                ? root.lastReadySectionEntries.slice(0) : []
+            root.exitSectionReady = root.hasLastReadySectionSnapshot
+            root.exitSnapshotLocked = true
+            return
+        }
+
+        root.exitSnapshotLocked = false
+        root.exitSectionEntries = []
+        root.exitSectionReady = false
+        root.rememberReadySectionSnapshot()
+    }
+
+    onSectionEntriesChanged: rememberReadySectionSnapshot()
+    onSectionDataReadyChanged: rememberReadySectionSnapshot()
+    onSectionActiveChanged: handleSectionActiveChanged()
+    Component.onCompleted: rememberReadySectionSnapshot()
     readonly property string sectionTitle: sectionType === "ram" ? Config.topAppsRamHeaderTitle : Config.topAppsCpuHeaderTitle
     readonly property string sectionSubtitle: sectionType === "ram" ? Config.topAppsRamHeaderSubtitle : Config.topAppsCpuHeaderSubtitle
     readonly property color sectionFillColor: sectionType === "ram" ? Config.topAppsRamBarColor : Config.topAppsCpuBarColor
@@ -50,7 +102,7 @@ Item {
         root.layoutRowWidth - root.effectiveValueColumnWidth - root.effectiveHorizontalGap - root.effectiveBarStartX))
     // Calculate the widest value once per data/font update, not once per row.
     // The old per-delegate scan made each refresh O(rows²) for no visual benefit.
-    readonly property int sectionValueColumnWidth: root.valueColumnWidth(root.sectionEntries)
+    readonly property int sectionValueColumnWidth: root.valueColumnWidth(root.displayedSectionEntries)
 
     // Reserve enough width for the longest value so larger RAM values
     // (for example "1001.1 Mb") remain fully readable.
@@ -131,7 +183,7 @@ Item {
                     spacing: Config.topAppsRowSpacing
 
                     Repeater {
-                        model: root.sectionEntries
+                        model: root.displayedSectionDataReady ? root.displayedSectionEntries : []
 
                         delegate: Item {
                             id: appRow
@@ -204,6 +256,22 @@ Item {
                     }
                 }
             }
+        }
+
+        // Center the loading state over the complete module block, not as an
+        // extra row below the optional heading. This keeps CPU and RAM aligned.
+        Primitives.StyledText {
+            z: 2
+            anchors.centerIn: parent
+            width: Math.max(1, parent.width - 20)
+            height: root.displayRowHeight
+            visible: root.sectionActive && !root.sectionDataReady
+            text: "Сбор данных"
+            color: Config.textMuted
+            font.family: root.processNameFontFamily
+            font.pixelSize: root.effectiveProcessNameFontSize
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
         }
     }
 }

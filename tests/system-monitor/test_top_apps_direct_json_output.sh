@@ -7,6 +7,8 @@ REAL_JQ="$(command -v jq)"
 TMP="$(mktemp -d)"
 trap 'rm -rf -- "$TMP"' EXIT
 mkdir -p "$TMP/bin"
+mkdir -p "$TMP/runtime"
+export XDG_RUNTIME_DIR="$TMP/runtime"
 cat > "$TMP/bin/jq" <<'WRAP'
 #!/usr/bin/env bash
 printf 'jq\n' >> "$TOP_APPS_JQ_LOG"
@@ -80,7 +82,7 @@ get_process_snapshot() { :; }
 : > "$TOP_APPS_JQ_LOG"
 unset TOP_APPS_DIRECT_JSON
 empty_direct="$(get_top_apps 1 1 1)" || fail 'empty default direct poll failed'
-[[ "$empty_direct" == '{"cpu":[],"mem":[]}' ]] || fail 'empty default direct payload invalid'
+[[ "$empty_direct" == '{"cpu":[],"mem":[],"cpu_ready":false,"mem_ready":true}' ]] || fail 'empty default direct payload/readiness invalid'
 [[ ! -s "$TOP_APPS_JQ_LOG" ]] || fail 'empty default direct path unexpectedly launched jq'
 : > "$TOP_APPS_JQ_LOG"
 TOP_APPS_DIRECT_JSON=0 empty_legacy="$(get_top_apps 1 1 1)" || fail 'empty legacy poll failed'

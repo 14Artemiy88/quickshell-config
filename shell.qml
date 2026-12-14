@@ -545,7 +545,7 @@ ShellRoot {
         return null
     }
 
-    BottomWidget { id: timeWindow; surfaceHost: shell.bottomSurfaceContentForScreen(timeWindow.screen); visible: Settings.time; moduleName: "time"; layoutEditMode: shell.layoutEditMode; layoutEditor: moduleLayoutEditorWindow; offsetX: Settings.geometryForLayout("time")[0]; offsetY: Settings.geometryForLayout("time")[1]; contentWidth: Settings.geometry.time[2]; contentHeight: Settings.geometry.time[3]
+    BottomWidget { id: timeWindow; surfaceHost: shell.bottomSurfaceContentForScreen(timeWindow.screen); moduleEnabled: Settings.time; moduleName: "time"; layoutEditMode: shell.layoutEditMode; layoutEditor: moduleLayoutEditorWindow; offsetX: Settings.geometryForLayout("time")[0]; offsetY: Settings.geometryForLayout("time")[1]; contentWidth: Settings.geometry.time[2]; contentHeight: Settings.geometry.time[3]
         TimeWidget { anchors.fill: parent; clock: clock; onCalendarRequested: shell.calendarVisible = !shell.calendarVisible; onSettingsToggleRequested: shell.toggleSettings() }
 }
     BottomWidget {
@@ -554,7 +554,7 @@ ShellRoot {
         moduleName: "cpu"
         surfaceHost: shell.bottomSurfaceContentForScreen(cpuWindow.screen)
         layoutEditMode: shell.layoutEditMode
-        visible: Settings.cpu
+        moduleEnabled: Settings.cpu
         offsetX: Settings.geometryForLayout("cpu")[0]
         offsetY: Settings.geometryForLayout("cpu")[1]
         contentWidth: Settings.geometry.cpu[2]
@@ -567,7 +567,7 @@ ShellRoot {
         moduleName: "cpuGraph"
         surfaceHost: shell.bottomSurfaceContentForScreen(cpuGraphWindow.screen)
         layoutEditMode: shell.layoutEditMode
-        visible: Settings.cpuGraph
+        moduleEnabled: Settings.cpuGraph
         offsetX: Settings.geometryForLayout("cpuGraph")[0]
         offsetY: Settings.geometryForLayout("cpuGraph")[1]
         contentWidth: Settings.geometry.cpuGraph[2]
@@ -580,7 +580,7 @@ ShellRoot {
         moduleName: "topAppsCpu"
         surfaceHost: shell.bottomSurfaceContentForScreen(topAppsCpuWindow.screen)
         layoutEditMode: shell.layoutEditMode
-        visible: Settings.topAppsCpu
+        moduleEnabled: Settings.topAppsCpu
         offsetX: Settings.geometryForLayout("topAppsCpu")[0]
         offsetY: Settings.geometryForLayout("topAppsCpu")[1]
         contentWidth: Settings.geometry.topAppsCpu[2]
@@ -593,7 +593,7 @@ ShellRoot {
         moduleName: "topAppsRam"
         surfaceHost: shell.bottomSurfaceContentForScreen(topAppsRamWindow.screen)
         layoutEditMode: shell.layoutEditMode
-        visible: Settings.topAppsRam
+        moduleEnabled: Settings.topAppsRam
         offsetX: Settings.geometryForLayout("topAppsRam")[0]
         offsetY: Settings.geometryForLayout("topAppsRam")[1]
         contentWidth: Settings.geometry.topAppsRam[2]
@@ -606,7 +606,7 @@ ShellRoot {
         moduleName: "networkStat"
         surfaceHost: shell.bottomSurfaceContentForScreen(networkStatWindow.screen)
         layoutEditMode: shell.layoutEditMode
-        visible: Settings.networkStat
+        moduleEnabled: Settings.networkStat
         offsetX: Settings.geometryForLayout("networkStat")[0]
         offsetY: Settings.geometryForLayout("networkStat")[1]
         contentWidth: Settings.geometry.networkStat[2]
@@ -626,7 +626,7 @@ ShellRoot {
         moduleName: "weatherNow"
         surfaceHost: shell.bottomSurfaceContentForScreen(weatherNowWindow.screen)
         layoutEditMode: shell.layoutEditMode
-        visible: Settings.weatherNow
+        moduleEnabled: Settings.weatherNow
         // Weather surfaces stay below normal application windows; layout editing raises them temporarily.
         offsetX: Settings.geometryForLayout("weatherNow")[0]
         offsetY: Settings.geometryForLayout("weatherNow")[1]
@@ -648,7 +648,7 @@ ShellRoot {
         moduleName: "weatherHourly"
         surfaceHost: shell.bottomSurfaceContentForScreen(weatherHourlyWindow.screen)
         layoutEditMode: shell.layoutEditMode
-        visible: Settings.weatherHourly
+        moduleEnabled: Settings.weatherHourly
         // Weather surfaces stay below normal application windows; layout editing raises them temporarily.
         offsetX: Settings.geometryForLayout("weatherHourly")[0]
         offsetY: Settings.geometryForLayout("weatherHourly")[1]
@@ -667,7 +667,7 @@ ShellRoot {
         moduleName: "weatherDaily"
         surfaceHost: shell.bottomSurfaceContentForScreen(weatherDailyWindow.screen)
         layoutEditMode: shell.layoutEditMode
-        visible: Settings.weatherDaily
+        moduleEnabled: Settings.weatherDaily
         // Weather surfaces stay below normal application windows; layout editing raises them temporarily.
         offsetX: Settings.geometryForLayout("weatherDaily")[0]
         offsetY: Settings.geometryForLayout("weatherDaily")[1]
@@ -686,7 +686,7 @@ ShellRoot {
         moduleName: "timer"
         surfaceHost: shell.bottomSurfaceContentForScreen(timerWindow.screen)
         layoutEditMode: shell.layoutEditMode
-        visible: Settings.timer
+        moduleEnabled: Settings.timer
         offsetX: Settings.geometryForLayout("timer")[0]
         offsetY: Settings.geometryForLayout("timer")[1]
         contentWidth: Settings.geometry.timer[2]
@@ -724,11 +724,33 @@ ShellRoot {
                 enabled: shell.timerOptionsVisible && !timerOptionsPopup.closing
                 acceptedButtons: Qt.AllButtons
                 z: 0
-                onClicked: timerOptionsOverlay.closeForOptions()
+                onClicked: mouse => {
+                    // This full-screen catcher normally dismisses the options
+                    // card. Timer rows live on the lower shared Bottom surface,
+                    // so route clicks landing on a row back to TimerWidget
+                    // instead of swallowing them as outside clicks.
+                    var timerFile = timerOptionsOverlay.timerFileAtOverlayPoint(mouse.x, mouse.y)
+                    if (timerFile !== "" && mouse.button === Qt.LeftButton) {
+                        timerWidget.requestOptionsForFile(timerFile)
+                        return
+                    }
+                    timerOptionsOverlay.closeForOptions()
+                }
+            }
+
+            function timerFileAtOverlayPoint(x, y) {
+                var scale = Math.max(0.1, Number(timerWindow.surfaceScale) || 1)
+                var localX = (Number(x) - (Number(timerWindow.offsetX) || 0)) / scale
+                var localY = (Number(y) - (Number(timerWindow.offsetY) || 0)) / scale
+                return timerWidget.timerFileAtPoint(localX, localY)
             }
 
             function closeForOptions() {
                 if (timerOptionsPopup.closing || !shell.timerOptionsVisible) return
+                // Outside-click dismissal still has the selected row available;
+                // same-row toggle and row-switch requests captured it earlier.
+                timerWidget.captureOptionsClosingAnchor()
+                timerWidget.optionsClosing = true
                 shell.timerOptionsVisible = false
                 timerOptionsPopup.commentMode = false
                 timerOptionsPopup.closeDurationEditor()
@@ -738,6 +760,9 @@ ShellRoot {
 
             function hideAfterClose() {
                 shell.timerOptionsVisible = false
+                timerWidget.optionsClosing = false
+                timerWidget.pendingOptionsFile = ""
+                timerWidget.clearOptionsClosingAnchor()
                 timerOptionsPopup.commentMode = false
                 timerOptionsPopup.closeDurationEditor()
                 timerOptionsPopup.closeColorEditor()
@@ -749,13 +774,14 @@ ShellRoot {
             // derived from the live delegate geometry and clamped to this
             // monitor so a timer near an edge cannot push the popup off-screen.
             function timerOptionsAnchoredY() {
-                if (!timerWidget.selectedFile || timerWidget.selectedIndex < 0)
+                var hasFrozenAnchor = timerWidget.optionsClosingRowCenterYValid
+                if (!hasFrozenAnchor && (!timerWidget.selectedFile || timerWidget.selectedIndex < 0))
                     return Number(Settings.geometry.timerOptions[1]) || 0
 
                 var scale = Math.max(0.1, Number(timerWindow.surfaceScale) || 1)
                 var popupScale = Math.max(0.1, Number(timerOptionsScaleHost.scale) || 1)
                 var timerTop = Number(timerWindow.offsetY) || 0
-                var rowCenter = Number(timerWidget.selectedTimerRowCenterY) || 0
+                var rowCenter = Number(timerWidget.optionsAnchorRowCenterY) || 0
                 var popupHeight = Math.max(0, Number(timerOptionsScaleHost.height) || 95) * popupScale
                 var targetY = timerTop + rowCenter * scale - popupHeight / 2
                 var availableHeight = Number(timerOptionsOverlay.screen && timerOptionsOverlay.screen.height) || 0
@@ -789,8 +815,19 @@ ShellRoot {
                         timerOptionsPopup.focusCommentInput()
                     }
                     onCloseFinished: {
-                        timerWidget.selectedFile = ""
-                        timerOptionsOverlay.hideAfterClose()
+                        var nextFile = timerWidget.takePendingOptionsFile()
+                        if (nextFile !== "") {
+                            // The old card has completed its exit. Re-enable
+                            // the stable overlay before binding the next file,
+                            // so the following card gets a clean entry transition.
+                            timerOptionsPopup.closing = false
+                            shell.timerOptionsVisible = true
+                            timerWidget.selectedFile = nextFile
+                            timerWidget.clearOptionsClosingAnchor()
+                        } else {
+                            timerWidget.selectedFile = ""
+                            timerOptionsOverlay.hideAfterClose()
+                        }
                     }
                 }
             }
@@ -957,7 +994,6 @@ ShellRoot {
             if (timerWidget.selectedFile !== "") {
                 shell.timerOptionsVisible = true
                 timerOptionsPopup.closing = false
-                timerOptionsPopup.syncVisualState()
             } else if (shell.timerOptionsVisible && !timerOptionsPopup.closing) {
                 timerOptionsOverlay.closeForOptions()
             }
@@ -969,6 +1005,9 @@ ShellRoot {
         function onTimerChanged() {
             if (!Settings.timer) {
                 shell.timerOptionsVisible = false
+                timerWidget.pendingOptionsFile = ""
+                timerWidget.optionsClosing = false
+                timerWidget.clearOptionsClosingAnchor()
                 timerOptionsPopup.popupHasBeenShown = false
                 timerOptionsPopup.closing = false
                 timerOptionsPopup.commentMode = false
@@ -988,7 +1027,7 @@ ShellRoot {
         // Keep this transparent surface alive while the module is enabled.
         // Otherwise the compositor can animate the layer-shell window itself,
         // making the module's explicit "none" style look like a fade.
-        visible: Settings.calendar
+        moduleEnabled: Settings.calendar
         manageInputMask: true
         inputMaskEnabled: shell.calendarVisible || Config.calendarAlwaysVisible || calendarVisibility.running || shell.layoutEditMode
         backgroundBlurVisible: shell.calendarVisible || Config.calendarAlwaysVisible || calendarVisibility.running
@@ -1020,7 +1059,7 @@ ShellRoot {
         moduleName: "volumes"
         surfaceHost: shell.bottomSurfaceContentForScreen(volumesWindow.screen)
         layoutEditMode: shell.layoutEditMode
-        visible: Settings.volumes
+        moduleEnabled: Settings.volumes
         offsetX: Settings.geometryForLayout("volumes")[0]
         offsetY: Settings.geometryForLayout("volumes")[1]
         contentWidth: Settings.geometry.volumes[2]
@@ -1033,7 +1072,7 @@ ShellRoot {
         moduleName: "player"
         surfaceHost: shell.bottomSurfaceContentForScreen(playerWindow.screen)
         layoutEditMode: shell.layoutEditMode
-        visible: Settings.player
+        moduleEnabled: Settings.player
         offsetX: Settings.geometryForLayout("player")[0]
         offsetY: Settings.geometryForLayout("player")[1]
         contentWidth: Settings.geometry.player[2]
@@ -1064,7 +1103,7 @@ ShellRoot {
         layoutEditMode: shell.layoutEditMode
         // Keep the transparent surface alive while Mopidy is enabled; only
         // its input and blur regions follow the module's visible/animated item.
-        visible: Settings.mopidy
+        moduleEnabled: Settings.mopidy
         manageInputMask: true
         inputMaskEnabled: !Config.mopidyToggleWithPlayerRightClick || shell.mopidyVisible || mopidyVisibility.running || shell.layoutEditMode
         backgroundBlurVisible: !Config.mopidyToggleWithPlayerRightClick || shell.mopidyVisible || mopidyVisibility.running
@@ -1122,7 +1161,7 @@ ShellRoot {
         moduleName: "cava"
         surfaceHost: shell.bottomSurfaceContentForScreen(cavaWindow.screen)
         layoutEditMode: shell.layoutEditMode
-        visible: Settings.cava
+        moduleEnabled: Settings.cava
         offsetX: Settings.geometryForLayout("cava")[0]
         offsetY: Settings.geometryForLayout("cava")[1]
         contentWidth: Settings.geometry.cava[2]
@@ -1153,7 +1192,7 @@ ShellRoot {
         visibilityAnimationStyle: Config.animationNetworkVisibilityStyle
         visibilityAnimationProfile: Config.animationNetworkVisibilityProfile
         layoutEditMode: shell.layoutEditMode
-        visible: Settings.networks
+        moduleEnabled: Settings.networks
         manageInputMask: true
         inputMaskEnabled: Config.networksAlwaysVisible || shell.networksVisible || networksVisibility.running || shell.layoutEditMode
         backgroundBlurVisible: Config.networksAlwaysVisible || shell.networksVisible || networksVisibility.running

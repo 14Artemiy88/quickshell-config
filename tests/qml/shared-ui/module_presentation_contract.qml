@@ -6,6 +6,7 @@ import "../lib/TestAssertions.js" as Test
 
 
 ShellRoot {
+    FileView { id: bottomWidget; path: Qt.resolvedUrl("../../../components/BottomWidget.qml"); blockLoading: true; printErrors: false }
     FileView { id: widgetWindow; path: Qt.resolvedUrl("../../../components/WidgetWindow.qml"); blockLoading: true; printErrors: false }
     FileView { id: moduleFrame; path: Qt.resolvedUrl("../../../components/primitives/ModuleFrame.qml"); blockLoading: true; printErrors: false }
     Component.onCompleted: {
@@ -51,19 +52,29 @@ ShellRoot {
         })
 
         Test.runCase("WidgetWindow and ModuleFrame forward host mode and retain local fallback", function() {
+            var bottom = bottomWidget.text()
             var host = widgetWindow.text()
             var frame = moduleFrame.text()
             var hostTokens = [
                 'property string presentationModeOverride: "auto"',
                 'property int compactWidthBreakpoint: 260',
                 'property int wideWidthBreakpoint: 420',
-                'root.contentWidth,',
+                'root.animatedContentWidth,',
                 'readonly property string presentationMode: root.presentationMode',
-                'readonly property real widthBudget: root.contentWidth',
-                'readonly property bool active: root.visible'
+                'readonly property real widthBudget: root.animatedContentWidth',
+                'readonly property bool active: root.moduleEnabled',
+                'readonly property string presentationMode: contentHost.presentationMode',
+                'readonly property real widthBudget: contentHost.widthBudget',
+                'readonly property bool active: contentHost.active'
             ]
-            for (var i = 0; i < hostTokens.length; ++i)
+            for (var i = 0; i < hostTokens.length; ++i) {
+                Test.check(bottom.indexOf(hostTokens[i]) >= 0, "BottomWidget host token: " + hostTokens[i])
                 Test.check(host.indexOf(hostTokens[i]) >= 0, "WidgetWindow host token: " + hostTokens[i])
+            }
+            Test.check(bottom.indexOf('default property alias contentData: moduleVisualHost.data') >= 0,
+                       "BottomWidget child content attaches to the animated visual host")
+            Test.check(host.indexOf('default property alias contentData: moduleVisualHost.data') >= 0,
+                       "WidgetWindow child content attaches to the animated visual host")
             var frameTokens = [
                 'root.hostPresentationMode !== ""',
                 'ModulePresentation.normalizeMode(root.hostPresentationMode, "regular")',

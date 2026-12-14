@@ -4,6 +4,17 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$ROOT/tests/lib/assertions.sh"
 FILE="$ROOT/components/settings/primitives/SettingsGroup.qml"
 
+qsw_assert_contains "$FILE" 'property bool hideWhenDescriptionsHidden: false' 'description-only groups can opt into collapsing with the global descriptions setting'
+qsw_assert_contains "$FILE" 'root.hideWhenDescriptionsHidden && !Config.settingsShowDescriptions' 'the empty-group state follows the global descriptions preference'
+qsw_assert_contains "$FILE" 'implicitHeight: root.hiddenByDescriptionPreference ? 0 :' 'hidden description-only groups reserve no vertical space'
+qsw_assert_contains "$FILE" 'visible: root.showFrame && !root.hiddenByDescriptionPreference' 'empty description-only groups hide their frame'
+qsw_assert_contains "$FILE" 'visible: root.hasHeading && !root.hiddenByDescriptionPreference' 'empty description-only groups hide their heading'
+qsw_assert_contains "$FILE" 'highlighted: root.settingsSearchHighlighted && !root.hiddenByDescriptionPreference' 'search highlight remains conditional while description-only group is hidden'
+highlightBlock=$(awk '/SettingsSearchHighlight \{/ { capture=1 } capture { print } capture && /^[[:space:]]*}/ { exit }' "$FILE")
+if grep -Fq 'visible:' <<<"$highlightBlock"; then
+    printf 'FAIL: SettingsGroup overrides the reusable highlight visibility binding\n' >&2
+    exit 1
+fi
 qsw_assert_contains "$FILE" 'var candidate = items[0]' 'first direct Text is the reactive title source'
 qsw_assert_contains "$FILE" 'candidate.text === undefined' 'candidate must be a Text-like item'
 qsw_assert_contains "$FILE" 'candidate.parent = root' 'title source is detached from layout'

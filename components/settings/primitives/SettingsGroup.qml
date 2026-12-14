@@ -6,6 +6,9 @@ Item {
     id: root
 
     property bool showFrame: false
+    // Description-only groups can disappear completely when the global help text is hidden.
+    property bool hideWhenDescriptionsHidden: false
+    readonly property bool hiddenByDescriptionPreference: root.hideWhenDescriptionsHidden && !Config.settingsShowDescriptions
     property bool settingsSearchHighlighted: false
     property string settingsSearchMatchHint: ""
     property int settingsSearchSubTabIndex: -1
@@ -53,7 +56,7 @@ Item {
         && (root.heading.trim().length > 0
             || (root.headingSource !== null && root.headingSource.visible))
 
-    implicitHeight: contentColumn.implicitHeight + root.padding * 2 + (root.hasHeading ? root.headingContentGap : 0)
+    implicitHeight: root.hiddenByDescriptionPreference ? 0 : contentColumn.implicitHeight + root.padding * 2 + (root.hasHeading ? root.headingContentGap : 0)
     height: implicitHeight
 
     function adoptHeading() {
@@ -95,7 +98,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         anchors.topMargin: root.hasHeading ? 8 : 0
-        visible: root.showFrame
+        visible: root.showFrame && !root.hiddenByDescriptionPreference
         color: root.backgroundColor
         border.color: root.borderColor
         border.width: (Config.cardBordersEnabled || root.forceFrameBorder) ? root.borderWidth : 0
@@ -106,7 +109,9 @@ Item {
     SettingsSearchHighlight {
         anchors.fill: parent
         overlayZ: 4
-        highlighted: root.settingsSearchHighlighted
+        // Keep SettingsSearchHighlight's own visibility binding intact; hiding
+        // the group must suppress only its highlight state.
+        highlighted: root.settingsSearchHighlighted && !root.hiddenByDescriptionPreference
         cornerRadius: Config.scaledCornerRadius(root.radius)
     }
 
@@ -114,7 +119,7 @@ Item {
         id: headingActionsLoader
         y: 0
         z: 5
-        sourceComponent: root.headingActions
+        sourceComponent: root.hiddenByDescriptionPreference ? null : root.headingActions
         anchors.right: parent.right
         anchors.rightMargin: root.padding
     }
@@ -129,7 +134,7 @@ Item {
 
     Rectangle {
         id: headingBorderCutout
-        visible: root.hasHeading && Config.cardBordersEnabled
+        visible: root.hasHeading && Config.cardBordersEnabled && !root.hiddenByDescriptionPreference
         x: headingLabel.x - 5
         y: 8 - root.borderWidth
         width: headingLabel.width + 10 + (root.modified ? 10 : 0)
@@ -141,7 +146,7 @@ Item {
 
     Text {
         id: headingLabel
-        visible: root.hasHeading
+        visible: root.hasHeading && !root.hiddenByDescriptionPreference
         x: root.padding + 8
         // Center the caption on the top edge of the frame, like a fieldset legend.
         y: 2
@@ -186,7 +191,7 @@ Item {
     // Frames without an adoptable legend still need a visible dirty marker.
     // Some older groups start with a Row/Column instead of a Text heading.
     Rectangle {
-        visible: root.showFrame && root.modified && !root.hasHeading
+        visible: root.showFrame && root.modified && !root.hasHeading && !root.hiddenByDescriptionPreference
         width: 6
         height: 6
         radius: width / 2
@@ -200,6 +205,7 @@ Item {
 
     Column {
         id: contentColumn
+        visible: !root.hiddenByDescriptionPreference
         x: root.padding
         y: root.padding + (root.hasHeading ? root.headingContentGap : 0)
         width: Math.max(0, root.width - root.padding * 2)

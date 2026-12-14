@@ -522,6 +522,7 @@ settingsSearchSubTabIndex: 1
         }
 
         SettingsGroup {
+            hideWhenDescriptionsHidden: true
             width: parent.width
             showFrame: true
             heading: "Что управляется"
