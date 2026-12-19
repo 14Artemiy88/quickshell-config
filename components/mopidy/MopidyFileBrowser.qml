@@ -2,9 +2,11 @@ import QtQuick
 import QtQuick.Controls
 import "../.."
 import "../primitives" as Primitives
+import "../settings/primitives" as SettingsPrimitives
 import "../../js/player/PlayerImage.js" as PlayerImage
 import "../../js/mopidy/BrowseCoverMode.js" as BrowseCoverMode
 import Quickshell
+import "../../js/mouse/MouseActions.js" as MouseActions
 
 Item {
     id: fileBrowser
@@ -47,6 +49,7 @@ Item {
         spacing: 0
 
         Row {
+            id: browseFolderHeaderRow
             width: parent.width
             height: controller.browseFolderCover ? 38 : 22
             spacing: controller.browseFolderCover ? 8 : 0
@@ -66,6 +69,7 @@ Item {
 
             Primitives.StyledText {
                        styleId: "mopidyAlbumFont"
+                id: browseFolderTitle
                 width: Math.max(0, parent.width - folderCoverImage.width - parent.spacing)
                 height: parent.height
                 text: controller.browseBusy ? "Загрузка…" : controller.browseTitle
@@ -76,6 +80,17 @@ Item {
                 font.bold: Config.mopidyAlbumBold
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
+
+                HoverHandler {
+                    id: browseFolderTitleHover
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                }
+                SettingsPrimitives.SettingsToolTip {
+                    parent: browseFolderHeaderRow
+                    visible: browseFolderTitleHover.hovered
+                    text: controller.browseTitle || ""
+                    delay: 450
+                }
             }
         }
 
@@ -239,6 +254,7 @@ Item {
 
                 Primitives.StyledText {
                        styleId: (modelData.type === "parent" || modelData.type === "directory") ? "mopidyAlbumFont" : "mopidyTrackFont"
+                    id: browseEntryTitle
                     x: modelData.type === "parent" ? 66 : (addButtonVisible ? 66 : 38)
                     z: 1
                     width: Math.max(0, parent.width - x - 5)
@@ -256,6 +272,25 @@ Item {
                     font.bold: false
                     elide: Text.ElideRight
                     verticalAlignment: Text.AlignVCenter
+
+                    SettingsPrimitives.SettingsToolTip {
+                        id: browseEntryTooltip
+                        parent: browseRow
+                        visible: browseMouse.containsMouse && modelData.type !== "parent"
+                        text: modelData.name || "Без названия"
+                        delay: 450
+                    }
+
+                    // The first Files entry sits at the very top of the browse
+                    // viewport. Its normal above-row tooltip is collision-flipped
+                    // below the row with a larger gap; keep only this first-row
+                    // case close to its anchor without changing other tooltips.
+                    Binding {
+                        target: browseEntryTooltip
+                        property: "y"
+                        value: browseRow.height + Config.settingsUiSize(3)
+                        when: index === 0 && browseListView.atYBeginning
+                    }
                 }
 
                 Rectangle {
@@ -309,19 +344,18 @@ Item {
                     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                     onPressed: fileBrowser.forceActiveFocus()
                     onClicked: function(mouse) {
+                        var action = MouseActions.actionForButton(mouse.button,
+                            Config.mopidyBrowseItemMouseLeftAction, Config.mopidyBrowseItemMouseMiddleAction, Config.mopidyBrowseItemMouseRightAction)
                         if (modelData.type === "parent") {
-                            if (mouse.button === Qt.LeftButton)
-                                controller.browseBack()
+                            if (action === "navigate") controller.browseBack()
                             return
                         }
                         if (modelData.type === "directory") {
-                            if (mouse.button === Qt.LeftButton)
-                                controller.browseUriAt(modelData.uri, modelData.name)
-                            else if (mouse.button === Qt.RightButton)
-                                controller.addBrowseFolder(modelData.uri, modelData.name)
+                            if (action === "navigate") controller.browseUriAt(modelData.uri, modelData.name)
+                            else if (action === "add_item") controller.addBrowseFolder(modelData.uri, modelData.name)
                             return
                         }
-                        if (modelData.type === "track" && (mouse.button === Qt.LeftButton || mouse.button === Qt.RightButton))
+                        if (modelData.type === "track" && action === "add_item")
                             controller.addSearchResult(modelData.uri, modelData.name)
                     }
                 }

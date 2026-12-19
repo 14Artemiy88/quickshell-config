@@ -1,6 +1,8 @@
 import QtQuick
 import "../.."
 import "../primitives" as Primitives
+import "../settings/primitives" as SettingsPrimitives
+import "../../js/mouse/MouseActions.js" as MouseActions
 
 // Album grouping header shared by normal queue rows and the sticky overlay.
 // State and actions are delegated to the owning Mopidy controller.
@@ -11,7 +13,9 @@ Rectangle {
     width: parent ? parent.width : 0
     height: controller.effectiveAlbumHeaderHeight
     property bool albumHovered: albumMouse.containsMouse
-    color: stickyHeader ? Config.mopidyBackground : controller.hoverBackgroundColor(albumHovered)
+    // Keep the sticky album title visually transparent instead of drawing an
+    // opaque panel behind it while it overlays the scrolling queue.
+    color: stickyHeader ? Config.transparent : controller.hoverBackgroundColor(albumHovered)
     border.width: Config.mopidyAlbumSeparator === "frame" ? 1 : controller.hoverBorderWidth(albumHovered)
     border.color: albumHovered && Config.mopidyHoverMode === "frame" ? Config.mopidyHoverColor : Config.accent
     radius: Config.mopidyAlbumSeparator === "frame" || controller.hoverBorderWidth(albumHovered) > 0
@@ -30,6 +34,13 @@ Rectangle {
         font.pixelSize: Config.uiFontSize(controller.mopidyFontSize(Config.mopidyAlbumFontSize))
         font.bold: Config.mopidyAlbumBold
         elide: Text.ElideRight
+
+        SettingsPrimitives.SettingsToolTip {
+            parent: albumTitleText
+            visible: albumHovered
+            text: albumTitleText.text
+            delay: 450
+        }
     }
 
     Rectangle {
@@ -74,7 +85,9 @@ Rectangle {
         acceptedButtons: Qt.RightButton | Qt.MiddleButton
         cursorShape: Qt.PointingHandCursor
         onClicked: function(mouse) {
-            if (mouse.button === Qt.MiddleButton)
+            var action = MouseActions.actionForButton(mouse.button,
+                Config.mopidyAlbumMouseLeftAction, Config.mopidyAlbumMouseMiddleAction, Config.mopidyAlbumMouseRightAction)
+            if (action === "remove_album")
                 controller.removeAlbum(itemData.tlids)
         }
     }

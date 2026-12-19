@@ -16,30 +16,13 @@ Column {
         visible: host && host.currentPageId === "mopidy"
         width: parent.width
         showFrame: true
-        changeKeys: ({ keys: ["mopidyHoverColor", "mopidyHoverMode", "mopidyToggleWithPlayerRightClick"] })
+        changeKeys: ({ keys: ["mopidyHoverColor", "mopidyHoverMode"] })
         heading: "Поведение"
         padding: 8
         contentSpacing: 6
 
 
 
-            SettingsCheckBox {
-                id: toggleWithPlayerCheckBox
-                width: parent.width
-                height: 30
-                text: "Переключать Mopidy по ПКМ на Player"
-                checked: Config.mopidyToggleWithPlayerRightClick
-                onClicked: {
-                    Config.mopidyToggleWithPlayerRightClick = checked
-                    settings.save()
-                }
-                Connections {
-                    target: Config
-                    function onMopidyToggleWithPlayerRightClickChanged() {
-                        toggleWithPlayerCheckBox.checked = Config.mopidyToggleWithPlayerRightClick
-                    }
-                }
-            }
 
             SettingsRow {
                 label: "Наведение"

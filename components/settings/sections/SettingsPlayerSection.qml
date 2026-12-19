@@ -18,6 +18,18 @@ Column {
         { id: "org.telegram.desktop", label: "Telegram" }
     ]
     spacing: 10
+
+    SettingsMouseActionsGroup {
+        host: root.host
+        settings: root.settings
+        pageId: "player"
+        subTabIndex: 0
+        configPrefix: "player"
+        heading: "Действия мыши"
+        actionIds: ["none", "playback_toggle", "mopidy_toggle"]
+        actionLabels: ["Ничего", "Воспроизведение / пауза", "Открыть / закрыть Mopidy"]
+        defaultActions: ["playback_toggle", "none", "mopidy_toggle"]
+    }
     width: parent ? parent.width : 0
 
     ListModel {
@@ -48,7 +60,8 @@ Column {
             playerPriorityModel.append({
                 backendId: backendId,
                 label: root.backendLabel(backendId),
-                enabled: typeof item === "string" ? true : item.enabled !== false
+                enabled: typeof item === "string" ? true : item.enabled !== false,
+                showCover: typeof item === "string" ? true : item.showCover !== false
             })
         }
 
@@ -59,7 +72,8 @@ Column {
             playerPriorityModel.append({
                 backendId: def.id,
                 label: def.label,
-                enabled: true
+                enabled: true,
+                showCover: true
             })
         }
     }
@@ -70,7 +84,8 @@ Column {
             var item = playerPriorityModel.get(i)
             value.push({
                 id: String(item.backendId),
-                enabled: !!item.enabled
+                enabled: !!item.enabled,
+                showCover: item.showCover !== false
             })
         }
         Config.playerPriority = value
@@ -81,6 +96,13 @@ Column {
         if (index < 0 || index >= playerPriorityModel.count)
             return
         playerPriorityModel.setProperty(index, "enabled", !!enabled)
+        root.savePlayerPriority()
+    }
+
+    function togglePlayerCover(index, enabled) {
+        if (index < 0 || index >= playerPriorityModel.count)
+            return
+        playerPriorityModel.setProperty(index, "showCover", !!enabled)
         root.savePlayerPriority()
     }
 
@@ -319,7 +341,7 @@ settingsSearchSubTabIndex: 0
             }
             SettingsDescription {
                 descriptionConditionVisible: host.currentPageId === "player" && host.currentPageSubTabIndex === 0
-                text: "Первый включённый backend в списке, который сейчас доступен, используется плеером. Отключённые backend пропускаются."
+                text: "Первый включённый backend в списке, который сейчас доступен, используется плеером. Отключённые backend пропускаются. В каждой строке: первая галочка включает источник, вторая показывает или скрывает его обложку в Player, Dashboard и OSD."
                 color: Config.textMuted
                 font.family: Config.settingsFontFamily
                 font.pixelSize: Config.settingsUiSize(9)
@@ -366,7 +388,7 @@ settingsSearchSubTabIndex: 0
                         }
 
                         Text {
-                            width: 170
+                            width: 150
                             height: 30
                             text: model.label
                             color: model.enabled ? Config.text : Config.textDisabled
@@ -376,7 +398,25 @@ settingsSearchSubTabIndex: 0
                             elide: Text.ElideRight
                         }
 
-                        Item { width: Math.max(0, parent.width - 24 - 28 - 170 - 24 - 26); height: 30 }
+                        SettingsCheckBox {
+                            id: playerCoverCheckBox
+                            width: 28
+                            height: 30
+                            indicatorOnly: true
+                            accessibleLabel: "Показывать обложку — " + String(model.label)
+                            settingsSearchId: "player.backend." + String(model.backendId) + ".show-cover"
+                            settingsSearchLabel: "Плеер — " + String(model.label) + " — показывать обложку"
+                            settingsSearchKeywords: "обложка artwork cover album art изображение"
+                            checked: model.showCover
+                            SettingsToolTip {
+                                parent: playerCoverCheckBox
+                                visible: playerCoverCheckBox.pointerHovered
+                                text: "Показывать обложку этого плеера"
+                            }
+                            onToggled: root.togglePlayerCover(index, checked)
+                        }
+
+                        Item { width: Math.max(0, parent.width - 24 - 28 - 150 - 28 - 24 - 26); height: 30 }
 
                         DragReorderHandle {
                             width: 26

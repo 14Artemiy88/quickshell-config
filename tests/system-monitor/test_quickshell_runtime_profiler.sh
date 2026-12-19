@@ -86,7 +86,35 @@ grep -Fq 'may miss short-lived children' <<< "$output" || fail 'descendant sampl
 grep -Fq 'shared pages may be counted more than once' <<< "$output" || fail 'RSS shared-page caveat is missing'
 grep -Fq 'Largest processes at peak process-count sample' <<< "$output" || fail 'peak process details are missing'
 grep -Fq 'Top Quickshell threads by average CPU' <<< "$output" || fail 'thread CPU details are missing'
+! grep -Fq 'Final process-tree memory detail' <<< "$output" || fail 'optional smaps_rollup scan ran without --memory-detail'
 grep -Fq 'done 2>/dev/null < "$status_file" || true' "$TARGET" || fail 'vanishing status-file race is not guarded'
+
+# Optional final PSS detail: totals cover the root and its attached helper,
+# while remaining outside the normal/default sampling report.
+cat > "$proc/1234/smaps_rollup" <<'SMAPS_ROOT'
+Pss:                6000 kB
+Private_Clean:      1000 kB
+Private_Dirty:      3000 kB
+Shared_Clean:       1000 kB
+Shared_Dirty:       1000 kB
+SwapPss:               5 kB
+SMAPS_ROOT
+cat > "$proc/2345/smaps_rollup" <<'SMAPS_HELPER'
+Pss:                 500 kB
+Private_Clean:       100 kB
+Private_Dirty:       200 kB
+Shared_Clean:        100 kB
+Shared_Dirty:        100 kB
+SwapPss:               2 kB
+SMAPS_HELPER
+output="$(run_profile --pid 1234 --duration 1 --interval 1 --memory-detail)" || fail 'profile with final memory detail failed'
+grep -Fq 'PSS: 6.34 MiB | private: 4.19 MiB | shared: 2.14 MiB | SwapPss: 0.00 MiB | readable processes: 2/2' <<< "$output" \
+    || fail 'process-tree PSS/private/shared/SwapPss totals are incorrect'
+grep -Fq 'outside CPU timing' <<< "$output" || fail 'smaps_rollup collection is not documented as outside CPU timing'
+rm -f "$proc/2345/smaps_rollup"
+output="$(run_profile --pid 1234 --duration 1 --interval 1 --memory-detail)" || fail 'partial memory detail profile failed'
+grep -Fq 'readable processes: 1/2' <<< "$output" || fail 'unreadable process smaps_rollup was not counted'
+grep -Fq 'totals are partial' <<< "$output" || fail 'partial smaps_rollup totals were not marked'
 
 # Automatic discovery must resolve a single process named quickshell.
 output="$(run_profile --duration 1 --interval 1)" || fail 'automatic process discovery failed'
@@ -111,4 +139,4 @@ if run_profile --pid 1234 --duration 1 --interval 2 >/dev/null 2>&1; then
     fail 'sampling interval longer than duration was accepted'
 fi
 
-printf 'Quickshell runtime profiling: read-only process discovery, descendants, metrics and argument validation: OK\n'
+printf 'Quickshell runtime profiling: read-only process discovery, descendants, CPU/RSS metrics, optional PSS detail and argument validation: OK\n'

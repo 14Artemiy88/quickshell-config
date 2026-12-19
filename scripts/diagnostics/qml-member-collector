@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+WALKER="$SCRIPT_DIR/qml-scope-walker"
+COLLECTOR="$SCRIPT_DIR/qml-member-collector.awk"
+usage() {
+    cat <<'USAGE'
+Usage: scripts/diagnostics/qml-member-collector FILE.qml
+
+Collects direct QML member declarations (properties, signals, functions,
+unqualified onX handlers and qualified attached-property handlers) from QML
+object, inline-component and Behavior scopes. Output is versioned TSV with
+scope IDs; attached handlers retain names such as Component.onCompleted.
+Each record includes declaration kind/name/type/modifiers and 1-based byte
+source coordinates, anchored at the attached type qualifier for attached handlers. JavaScript bodies/object literals and
+QML group-property contents are not treated as member declaration scopes.
+
+This tool does not detect/report duplicates or modify source files.
+USAGE
+}
+if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then usage; exit 0; fi
+if (($# != 1)); then usage >&2; exit 2; fi
+file="$1"
+[[ -f "$file" && -r "$file" ]] || { printf 'qml-member-collector: readable file required: %s\n' "$file" >&2; exit 2; }
+[[ -x "$WALKER" && -f "$COLLECTOR" ]] || { echo 'qml-member-collector: scope walker or collector implementation is missing' >&2; exit 2; }
+"$WALKER" "$file" | LC_ALL=C awk -v input_file="$file" -f "$COLLECTOR"

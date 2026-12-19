@@ -5,6 +5,7 @@ import "../../.."
 import "../primitives"
 import "../../../js/NotificationsGeometry.js" as NotificationsGeometry
 import "../../../js/dashboard/DashboardCards.js" as DashboardCards
+import "../../../js/power/PowerWindowActions.js" as PowerWindowActions
 
 Item {
     id: modulesSection
@@ -46,6 +47,8 @@ Item {
     }
 
 
+    // Column headers already identify ordinary geometry fields. Only retain
+    // hover text when a special module-specific behavior needs explanation.
     function geometryTooltip(moduleName, index) {
         if (moduleName === "notifications" && index === 1)
             return "Y — отступ от " + (Config.notificationsVerticalAnchor === "bottom" ? "нижнего" : "верхнего") + " края"
@@ -55,7 +58,11 @@ Item {
         if (moduleName === "dashboard" && index === 1) return "Y — отступ сверху; по умолчанию по центру"
         if (moduleName === "dashboard" && index === 2) return "Ширина панели Dashboard"
         if (moduleName === "dashboard" && index === 3) return "Высота панели; 0 — автоматически"
-        return ["X", "Y", "Width", "Height"][index]
+        if (moduleName === "powerWindow" && index === 0) return "X — положение окна питания от левого края выбранного экрана"
+        if (moduleName === "powerWindow" && index === 1) return "Y — положение окна питания от верхнего края выбранного экрана"
+        if (moduleName === "powerWindow" && index === 2) return "Ширина окна питания"
+        if (moduleName === "powerWindow" && index === 3) return "Высота окна питания; 0 — автоматически по числу действий"
+        return ""
     }
 
     function dashboardTargetScreen() {
@@ -106,6 +113,72 @@ Item {
             a[3] = next
         }
         geometry.dashboard = a
+        settings.geometry = geometry
+        settings.save()
+    }
+
+    function powerWindowTargetScreen() {
+        var wanted = String((settings.moduleMonitors || {}).powerWindow || Config.monitorName || "").trim().toLowerCase()
+        for (var i = 0; i < Quickshell.screens.length; ++i) {
+            var screen = Quickshell.screens[i]
+            if (!screen) continue
+            if (wanted && (String(screen.name || "").trim().toLowerCase() === wanted
+                    || String(screen.model || "").trim().toLowerCase() === wanted
+                    || String(screen).trim().toLowerCase() === wanted))
+                return screen
+        }
+        return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    }
+
+    function powerWindowAutoHeight() {
+        var count = PowerWindowActions.normalizeEnabledActions(Config.powerWindowEnabledActions).length
+        return PowerWindowActions.panelHeight(count, false)
+    }
+
+    function powerWindowGeometryValue(index) {
+        var geometry = settings.geometry || ({})
+        var a = geometry.powerWindow || [-999999, -999999, 560, 0]
+        var screen = powerWindowTargetScreen()
+        var screenWidth = screen ? Number(screen.width) : 1920
+        var screenHeight = screen ? Number(screen.height) : 1080
+        if (!isFinite(screenWidth) || screenWidth <= 0) screenWidth = 1920
+        if (!isFinite(screenHeight) || screenHeight <= 0) screenHeight = 1080
+        var width = Math.max(320, Math.min(1000, Number(a[2]) > 0 ? Number(a[2]) : 560))
+        var configuredHeight = Number(a[3])
+        var hasConfiguredHeight = isFinite(configuredHeight) && configuredHeight > 0
+        var height = hasConfiguredHeight
+            ? Math.max(240, Math.min(1200, configuredHeight)) : powerWindowAutoHeight()
+        if (index === 0)
+            return Number(a[0]) > -10000 ? Number(a[0]) : Math.max(0, Math.round((screenWidth - width) / 2))
+        if (index === 1)
+            return Number(a[1]) > -10000 ? Number(a[1]) : Math.max(0, Math.round((screenHeight - height) / 2))
+        if (index === 2) return Math.round(width)
+        // Match other auto-sized surfaces: zero is the explicit automatic-height value.
+        return hasConfiguredHeight ? Math.round(height) : 0
+    }
+
+    function writePowerWindowGeometry(index, value) {
+        var next = Number(value)
+        if (!isFinite(next)) return
+        var current = powerWindowGeometryValue(index)
+        var geometry = Object.assign({}, settings.geometry || ({}))
+        var a = (geometry.powerWindow || [-999999, -999999, 560, 0]).slice()
+        if (index < 2) {
+            if (Math.round(next) === Math.round(current)) return
+            if (!isFinite(Number(a[0])) || Number(a[0]) < -10000) a[0] = powerWindowGeometryValue(0)
+            if (!isFinite(Number(a[1])) || Number(a[1]) < -10000) a[1] = powerWindowGeometryValue(1)
+            a[index] = Math.round(next)
+        } else if (index === 2) {
+            next = Math.max(320, Math.min(1000, Math.round(next)))
+            if (next === current) return
+            a[2] = next
+        } else {
+            next = Math.max(0, Math.min(1200, Math.round(next)))
+            if (next > 0) next = Math.max(240, next)
+            if (next === current && (next === 0 ? !(Number(a[3]) > 0) : Number(a[3]) > 0)) return
+            a[3] = next
+        }
+        geometry.powerWindow = a
         settings.geometry = geometry
         settings.save()
     }
@@ -304,6 +377,9 @@ Item {
                             height: 30
                             spacing: 6
                             property string moduleName: modelData
+                            // Keep the enable toggle usable, but visually mute every
+                            // setting that only affects a disabled module.
+                            property bool moduleEnabled: settings[moduleName] !== false
 
                             SettingsCheckBox {
                                 id: enabledBox
@@ -311,6 +387,7 @@ Item {
                                 height: 30
                                 text: settings.moduleLabels[moduleRow.moduleName]
                                 checked: settings[moduleRow.moduleName]
+                                opacity: moduleRow.moduleEnabled ? 1 : 0.76
                                 onToggled: {
                                     settings[moduleRow.moduleName] = checked
                                     settings.save()
@@ -324,19 +401,28 @@ Item {
                                     id: geometryField
                                     width: 48
                                     height: 30
+                                    opacity: moduleRow.moduleEnabled ? 1 : 0.42
                                     value: moduleRow.moduleName === "notifications"
                                         ? modulesSection.notificationsGeometryValue(index)
                                         : (moduleRow.moduleName === "dashboard"
                                             ? modulesSection.dashboardGeometryValue(index)
-                                            : Number(settings.geometry[moduleRow.moduleName][index]))
+                                            : (moduleRow.moduleName === "powerWindow"
+                                                ? modulesSection.powerWindowGeometryValue(index)
+                                                : Number(settings.geometry[moduleRow.moduleName][index])))
                                     minimum: moduleRow.moduleName === "notifications"
                                         ? (index === 2 ? 280 : (index === 3 ? 0 : -10000))
                                         : (moduleRow.moduleName === "dashboard"
                                             ? (index === 2 ? 320 : (index === 3 ? 0 : -10000))
-                                            : (index >= 2 ? 1 : -Infinity))
+                                            : (moduleRow.moduleName === "powerWindow"
+                                                ? (index === 2 ? 320 : (index === 3 ? 0 : -10000))
+                                                : (index >= 2 ? 1 : -Infinity)))
                                     maximum: moduleRow.moduleName === "notifications"
                                         ? (index === 2 ? 600 : (index === 3 ? 10000 : 10000))
-                                        : (moduleRow.moduleName === "dashboard" ? (index >= 2 ? 1600 : 10000) : Infinity)
+                                        : (moduleRow.moduleName === "dashboard"
+                                            ? (index >= 2 ? 1600 : 10000)
+                                            : (moduleRow.moduleName === "powerWindow"
+                                                ? (index === 2 ? 1000 : (index === 3 ? 1200 : 10000))
+                                                : Infinity))
                                     step: 1
                                     wheelStep: 1
                                     compact: true
@@ -355,6 +441,10 @@ Item {
                                             modulesSection.writeDashboardGeometry(index, n)
                                             return
                                         }
+                                        if (moduleRow.moduleName === "powerWindow") {
+                                            modulesSection.writePowerWindowGeometry(index, n)
+                                            return
+                                        }
                                         var g = Object.assign({}, settings.geometry)
                                         var a = (g[moduleRow.moduleName] || [0, 0, 100, 100]).slice()
                                         a[index] = n
@@ -362,9 +452,13 @@ Item {
                                         settings.geometry = g
                                         settings.save()
                                     }
-                                    ToolTip.visible: geometryField.pointerHovered
-                                    ToolTip.text: modulesSection.geometryTooltip(moduleRow.moduleName, index)
-                                    ToolTip.delay: 500
+                                    SettingsToolTip {
+                                        parent: geometryField
+                                        visible: modulesSection.geometryTooltip(moduleRow.moduleName, index).length > 0
+                                            && geometryField.pointerHovered
+                                        text: modulesSection.geometryTooltip(moduleRow.moduleName, index)
+                                        delay: 500
+                                    }
                                 }
                             }
 
@@ -374,6 +468,7 @@ Item {
                                 height: 30
                                 text: ""
                                 indicatorOnly: true
+                                opacity: moduleRow.moduleEnabled ? 1 : 0.42
                                 settingsSearchId: "module." + moduleRow.moduleName + ".frame"
                                 settingsSearchLabel: "Рамка " + (settings.moduleLabels[moduleRow.moduleName] || moduleRow.moduleName)
                                 settingsSearchKeywords: "обводка граница оформление"
@@ -392,6 +487,7 @@ Item {
                                 height: 30
                                 text: ""
                                 indicatorOnly: true
+                                opacity: moduleRow.moduleEnabled ? 1 : 0.42
                                 settingsSearchId: "module." + moduleRow.moduleName + ".background"
                                 settingsSearchLabel: "Фон " + (settings.moduleLabels[moduleRow.moduleName] || moduleRow.moduleName)
                                 settingsSearchKeywords: "подложка задний цвет"
@@ -410,17 +506,16 @@ Item {
                                 height: 30
                                 text: ""
                                 indicatorOnly: true
+                                opacity: moduleRow.moduleEnabled ? 1 : 0.42
                                 settingsSearchId: "module." + moduleRow.moduleName + ".blur"
                                 settingsSearchLabel: "Блюр " + (settings.moduleLabels[moduleRow.moduleName] || moduleRow.moduleName)
                                 settingsSearchKeywords: "размытие прозрачность"
                                 checked: settings.moduleBlurEnabled[moduleRow.moduleName] === true
-                                ToolTip.visible: moduleBlurBox.pointerHovered
-                                ToolTip.text: "Блюр: " + settings.moduleLabels[moduleRow.moduleName]
-                                ToolTip.delay: 500
                                 onToggled: settings.setModuleBlurEnabled(moduleRow.moduleName, checked)
                             }
 
                             SettingsSaveButton {
+                                opacity: moduleRow.moduleEnabled ? 1 : 0.42
                                 actionAvailable: host && host.profileController.canSaveScope("moduleRow", moduleRow.moduleName)
                                 tooltip: "Сохранить параметры строки: " + (settings.moduleLabels[moduleRow.moduleName] || moduleRow.moduleName)
                                 onClicked: host.profileController.saveScope("moduleRow", moduleRow.moduleName)
@@ -428,6 +523,7 @@ Item {
                             SettingsResetButton {
                                 width: 30
                                 height: 30
+                                opacity: moduleRow.moduleEnabled ? 1 : 0.42
                                 enabled: host && host.profileController.hasActiveProfile
                                 actionAvailable: host.profileController.canResetScope("moduleRow", moduleRow.moduleName)
                                 tooltip: "Сбросить параметры строки модуля"
@@ -444,6 +540,7 @@ Item {
                         width: parent.width
                         height: 30
                         spacing: 6
+                        property bool moduleEnabled: Config.launcherEnabled !== false
 
                         SettingsCheckBox {
                             id: launcherEnabledBox
@@ -451,6 +548,7 @@ Item {
                             height: 30
                             text: "Лаунчер"
                             checked: Config.launcherEnabled
+                            opacity: launcherModuleRow.moduleEnabled ? 1 : 0.76
                             onToggled: {
                                 Config.launcherEnabled = checked
                                 settings.save()
@@ -469,6 +567,7 @@ Item {
                                 id: launcherCoordinateField
                                 width: 48
                                 height: 30
+                                opacity: launcherModuleRow.moduleEnabled ? 1 : 0.42
                                 compact: true
                                 fieldWidth: 48
                                 fieldFontSize: 10
@@ -482,9 +581,6 @@ Item {
                                 settingsSearchLabel: "Лаунчер · " + ["X", "Y"][index]
                                 settingsSearchKeywords: "координаты положение расположение геометрия экран"
                                 valueWriter: function(n) { modulesSection.writeLauncherCoordinate(index, n) }
-                                ToolTip.visible: launcherCoordinateField.pointerHovered
-                                ToolTip.text: ["X", "Y"][index]
-                                ToolTip.delay: 500
                             }
                         }
 
@@ -495,6 +591,7 @@ Item {
                             settingsSearchLabel: "Ширина лаунчера"
                             settingsSearchKeywords: "ширина размер окна"
                             height: 30
+                            opacity: launcherModuleRow.moduleEnabled ? 1 : 0.42
                             compact: true
                             fieldWidth: 48
                             fieldFontSize: 10
@@ -516,6 +613,7 @@ Item {
                             settingsSearchLabel: "Высота лаунчера"
                             settingsSearchKeywords: "высота размер окна"
                             height: 30
+                            opacity: launcherModuleRow.moduleEnabled ? 1 : 0.42
                             compact: true
                             fieldWidth: 48
                             fieldFontSize: 10
@@ -539,10 +637,8 @@ Item {
                             height: 30
                             text: ""
                             indicatorOnly: true
+                            opacity: launcherModuleRow.moduleEnabled ? 1 : 0.42
                             checked: settings.moduleFrames.launcher !== false
-                            ToolTip.visible: launcherFrameBox.pointerHovered
-                            ToolTip.text: "Рамка лаунчера"
-                            ToolTip.delay: 500
                             onToggled: {
                                 var values = Object.assign({}, settings.moduleFrames)
                                 values.launcher = checked
@@ -560,10 +656,8 @@ Item {
                             height: 30
                             text: ""
                             indicatorOnly: true
+                            opacity: launcherModuleRow.moduleEnabled ? 1 : 0.42
                             checked: settings.moduleBackgrounds.launcher !== false
-                            ToolTip.visible: launcherBackgroundBox.pointerHovered
-                            ToolTip.text: "Фон лаунчера"
-                            ToolTip.delay: 500
                             onToggled: {
                                 var values = Object.assign({}, settings.moduleBackgrounds)
                                 values.launcher = checked
@@ -581,14 +675,13 @@ Item {
                             height: 30
                             text: ""
                             indicatorOnly: true
+                            opacity: launcherModuleRow.moduleEnabled ? 1 : 0.42
                             checked: settings.moduleBlurEnabled.launcher === true
-                            ToolTip.visible: launcherBlurBox.pointerHovered
-                            ToolTip.text: "Блюр лаунчера"
-                            ToolTip.delay: 500
                             onToggled: settings.setModuleBlurEnabled("launcher", checked)
                         }
 
                         SettingsSaveButton {
+                            opacity: launcherModuleRow.moduleEnabled ? 1 : 0.42
                             actionAvailable: host && host.profileController.canSaveScope("moduleRow", "launcher")
                             tooltip: "Сохранить параметры строки Лаунчер"
                             onClicked: host.profileController.saveScope("moduleRow", "launcher")
@@ -596,6 +689,7 @@ Item {
                         SettingsResetButton {
                             width: 30
                             height: 30
+                            opacity: launcherModuleRow.moduleEnabled ? 1 : 0.42
                             enabled: host && host.profileController.hasActiveProfile
                             actionAvailable: host.profileController.canResetScope("moduleRow", "launcher")
                             tooltip: "Сбросить параметры строки лаунчера"
@@ -619,14 +713,18 @@ Item {
 
         SettingsDescription {
             width: parent.width
-            text: "Порядок сверху вниз: первый модуль отображается поверх остальных. Перетащи модуль выше, чтобы поднять его над соседними. Все эти модули остаются ниже окон приложений. Mopidy, окно настроек, Dashboard, Launcher и уведомления используют отдельные поверхности и здесь не участвуют."
+            text: "Порядок сверху вниз: первый модуль отображается поверх остальных. Перетащи модуль выше, чтобы поднять его над соседними. Выключенные модули показаны серым, но остаются в списке и могут переставляться; их положение начнёт влиять на отображение после включения. Все эти модули остаются ниже окон приложений. Mopidy, Networks, окно настроек, Dashboard, Launcher, Окно питания и уведомления используют отдельные поверхности и здесь не участвуют."
         }
 
         SettingsSortOrder {
             width: parent.width
             dropIndicatorHost: bottomModuleOrderGroup
             items: settings.defaultModuleBottomOrder.map(function(moduleId) {
-                return { id: moduleId, label: settings.moduleLabels[moduleId] || moduleId }
+                return {
+                    id: moduleId,
+                    label: settings.moduleLabels[moduleId] || moduleId,
+                    enabled: settings[moduleId] !== false
+                }
             })
             orderIds: settings.moduleBottomOrder
             settingsSearchId: "bottom-module-z-order"
@@ -644,12 +742,13 @@ Item {
         visible: host && host.currentPageId === "modules" && host.currentPageSubTabIndex === 0
         width: parent.width
         showFrame: false
-        padding: 8
+        padding: 4
         contentSpacing: 6
         settingsSearchSubTabIndex: 0
 
                     Row {
-                        width: parent.width
+                        x: 4
+                        width: parent.width - 8
                         height: Math.max(46, layoutEditHelp.implicitHeight)
                         spacing: 10
 
@@ -676,7 +775,7 @@ Item {
                         SettingsDescription {
                             id: layoutEditHelp
                             width: parent.width - 280
-                            text: "Скрывает окно настроек и позволяет перетаскивать видимые модули, включая Dashboard, мышью.\nEsc — завершить редактирование и вернуться сюда."
+                            text: "Скрывает окно настроек и позволяет перетаскивать видимые модули, включая Dashboard, Launcher и Окно питания, мышью.\nEsc — завершить редактирование и вернуться сюда."
                             color: Config.textMuted
                             font.family: Config.settingsFontFamily
                             font.pixelSize: Config.settingsUiSize(10)

@@ -3,6 +3,7 @@ import QtQuick.Controls
 import "primitives" as Primitives
 import "../js/timer/AlarmTime.js" as AlarmTime
 import "../js/timer/TimerOptionsSelection.js" as TimerOptionsSelection
+import "../js/timer/TimerMouseActions.js" as TimerMouseActions
 import "../js/timer/TimerFinishedNotification.js" as TimerFinishedNotification
 import "../js/timer/TimerRemainingNotification.js" as TimerRemainingNotification
 import "../js/timer/TimerDaemonLifecycle.js" as TimerDaemonLifecycle
@@ -477,6 +478,84 @@ Primitives.ModuleFrame {
                 }
                 if (source >= 0) timerModel.move(source, target, 1)
             }
+        }
+    }
+
+    function removeTimerFromMiddleClick(file) {
+        const targetFile = String(file || "")
+        if (targetFile === "")
+            return false
+
+        Quickshell.execDetached([Quickshell.shellDir + "/scripts/timer", "delete", targetFile])
+        root.pendingOptionsFile = TimerOptionsSelection.discardPendingFile(root.pendingOptionsFile, targetFile)
+
+        if (TimerOptionsSelection.shouldCloseOptionsForMiddleClick(root.selectedFile, targetFile)) {
+            root.captureOptionsClosingAnchor()
+            root.selectedFile = ""
+            return true
+        }
+        return false
+    }
+
+    function updateTimerColorFromRightClick(file) {
+        const targetFile = String(file || "")
+        if (targetFile === "")
+            return false
+
+        Quickshell.execDetached([
+            Quickshell.shellDir + "/scripts/timer",
+            "update_color",
+            targetFile,
+            Config.timerRandomColorMode,
+            String(Config.timerRandomColorMin),
+            String(Config.timerRandomColorMax)
+        ])
+
+        // Right-click is only a color action. Keep the options card open even
+        // when the clicked timer is the one currently being edited.
+        return true
+    }
+
+    function performTimerMouseAction(button, file) {
+        const targetFile = String(file || "")
+        if (targetFile === "")
+            return false
+
+        const buttonName = button === Qt.LeftButton ? "left"
+            : button === Qt.MiddleButton ? "middle"
+            : button === Qt.RightButton ? "right" : ""
+        const action = TimerMouseActions.actionForButton(
+            buttonName,
+            Config.timerMouseLeftAction,
+            Config.timerMouseMiddleAction,
+            Config.timerMouseRightAction
+        )
+        const timerScript = Quickshell.shellDir + "/scripts/timer"
+
+        switch (action) {
+        case "none":
+            return true
+        case "options":
+            root.requestOptionsForFile(targetFile)
+            return true
+        case "delete":
+            return root.removeTimerFromMiddleClick(targetFile)
+        case "toggle_pause":
+            Quickshell.execDetached([timerScript, "toggle_pause", targetFile])
+            return true
+        case "random_color":
+            return root.updateTimerColorFromRightClick(targetFile)
+        case "restart":
+            Quickshell.execDetached([timerScript, "refresh", targetFile])
+            return true
+        case "increase_time":
+            Quickshell.execDetached([timerScript, "up", targetFile, String(TimerMouseActions.normalizeAdjustStep(Config.timerMouseAdjustStep))])
+            return true
+        case "decrease_time":
+            Quickshell.execDetached([timerScript, "down", targetFile, String(TimerMouseActions.normalizeAdjustStep(Config.timerMouseAdjustStep))])
+            return true
+        default:
+            return true
         }
     }
 
@@ -1102,20 +1181,7 @@ Primitives.ModuleFrame {
                                 enabled: !timerRowSlot.removing
                                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                                 hoverEnabled: false
-                                onClicked: mouse => {
-                                    if (mouse.button === Qt.LeftButton) {
-                                        root.requestOptionsForFile(timerData.file)
-                                    } else if (mouse.button === Qt.MiddleButton) {
-                                        Quickshell.execDetached([Quickshell.shellDir + "/scripts/timer", "delete", timerData.file])
-                                        root.pendingOptionsFile = TimerOptionsSelection.discardPendingFile(root.pendingOptionsFile, timerData.file)
-                                        if (root.selectedFile === timerData.file) {
-                                            root.captureOptionsClosingAnchor()
-                                            root.selectedFile = ""
-                                        }
-                                    } else if (mouse.button === Qt.RightButton) {
-                                        Quickshell.execDetached([Quickshell.shellDir + "/scripts/timer", "update_color", timerData.file, Config.timerRandomColorMode, String(Config.timerRandomColorMin), String(Config.timerRandomColorMax)])
-                                    }
-                                }
+                                onClicked: mouse => root.performTimerMouseAction(mouse.button, timerData.file)
                                 onWheel: wheel => {
                                     const step = (wheel.modifiers & Qt.ShiftModifier) ? 10 : 1
                                     Quickshell.execDetached([

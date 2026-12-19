@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import "../../.."
 import "../primitives"
+import "../groups"
 import "../../primitives"
 
 Column {
@@ -13,6 +14,18 @@ Column {
     visible: host && host.currentPageId === "cava"
     width: parent ? parent.width : 0
     spacing: 10
+
+    SettingsMouseActionsGroup {
+        host: root.host
+        settings: root.settings
+        pageId: "cava"
+        subTabIndex: 0
+        configPrefix: "cava"
+        heading: "Действия мыши"
+        actionIds: ["none", "playback_toggle", "mopidy_toggle"]
+        actionLabels: ["Ничего", "Переключить воспроизведение", "Открыть / закрыть Mopidy"]
+        defaultActions: ["playback_toggle", "none", "mopidy_toggle"]
+    }
     SettingsGroup {
                 visible: host && host.currentPageId === "cava" && host.currentPageSubTabIndex === 0
 settingsSearchSubTabIndex: 0

@@ -2,6 +2,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 WEATHER="$ROOT/components/WeatherNow.qml"
+STYLED_TEXT="$ROOT/components/primitives/StyledText.qml"
 SECTION="$ROOT/components/settings/sections/SettingsWeatherSection.qml"
 EDITOR="$ROOT/components/settings/groups/SettingsIconStyleEditor.qml"
 VARIANT_ROW="$ROOT/components/settings/groups/SettingsIconVariantRow.qml"
@@ -11,7 +12,8 @@ APPLY="$ROOT/js/settings/SettingsApplyWeather.js"
 PERSIST="$ROOT/js/settings/SettingsPersistence.js"
 RESETS="$ROOT/js/settings/SettingsResets.js"
 SCOPES="$ROOT/js/settings/SettingsSubTabScopes.js"
-for file in "$WEATHER" "$SECTION" "$EDITOR" "$VARIANT_ROW" "$DEFAULTS" "$CONFIG" "$APPLY" "$PERSIST" "$RESETS" "$SCOPES"; do test -f "$file"; done
+SCHEMA="$ROOT/js/settings/SettingsSchema.js"
+for file in "$WEATHER" "$SECTION" "$EDITOR" "$VARIANT_ROW" "$DEFAULTS" "$CONFIG" "$APPLY" "$PERSIST" "$RESETS" "$SCOPES" "$SCHEMA"; do test -f "$file"; done
 [[ ! -e "$ROOT/components/settings/sections/WeatherWindDirectionSettingsRow.qml" ]] || { echo 'Legacy per-direction row component should be removed' >&2; exit 1; }
 
 source "$ROOT/tests/lib/assertions.sh"
@@ -47,8 +49,15 @@ qsw_assert_not_contains "$SECTION" 'windDirectionEditorIndex' 'one-direction sel
 qsw_assert_not_contains "$SECTION" 'windDirectionVariantCombo' 'single selected-direction ComboBox is removed'
 qsw_assert_contains "$SECTION" 'sizeProperty: "weatherArrowSize"' 'wind arrow size uses the shared icon primitive'
 qsw_assert_contains "$SECTION" 'colorProperty: "weatherArrowColor"' 'wind arrow color uses the shared icon primitive'
-qsw_assert_contains "$SECTION" 'offsetXProperty: "weatherWindArrowGap"' 'legacy horizontal gap remains the X offset'
+qsw_assert_contains "$SECTION" 'offsetXProperty: "weatherArrowOffsetX"' 'wind arrow X offset uses its explicit position property'
 qsw_assert_contains "$SECTION" 'offsetYProperty: "weatherArrowYOffset"' 'legacy vertical position remains the Y offset'
+qsw_assert_contains "$SECTION" 'offsetMinimum: -40' 'wind arrow X can be moved left from the visible speed edge'
+qsw_assert_contains "$SECTION" 'offsetMaximum: 2' 'wind arrow X keeps a small non-overlap gap at its right limit'
+qsw_assert_contains "$APPLY" '["weatherArrowOffsetX", -40, 2]' 'profile normalization uses the same wind-arrow X range'
+qsw_assert_contains "$SCHEMA" 'delete p.weatherWindArrowGap' 'broken legacy wind-arrow gap is removed during profile normalization'
+qsw_assert_contains "$SCHEMA" 'p.weatherArrowOffsetX = 2' 'legacy profiles receive the safe two-pixel arrow X baseline'
+qsw_assert_contains "$DEFAULTS" 'weatherArrowOffsetX: 2' 'new arrow X offset starts at the safe two-pixel baseline'
+
 qsw_assert_contains "$SECTION" 'enabledProperty: "weatherArrowEnabled"' 'wind arrow visibility uses the shared icon primitive'
 qsw_assert_contains "$EDITOR" 'text: "Glyph"' 'direction Glyph column heading are displayed'
 qsw_assert_contains "$EDITOR" 'text: "Размер"' 'size heading is displayed'
@@ -62,7 +71,7 @@ qsw_assert_contains "$WEATHER" 'Config.weatherArrowColor' 'shared color controls
 qsw_assert_not_contains "$WEATHER" 'rotation:' 'wind glyphs are not rotated'
 
 qsw_assert_contains "$SCOPES" 'prefixes: ["weatherIcon", "weatherWind", "weatherArrow"' 'weather wind icon style keys are included in the Weather profile-save scope'
-for key in weatherArrowSize weatherArrowColor weatherArrowYOffset weatherWindArrowGap weatherArrowEnabled; do
+for key in weatherArrowSize weatherArrowColor weatherArrowYOffset weatherArrowOffsetX weatherArrowEnabled; do
     grep -Fq " $key:" "$CONFIG" || { echo "FAIL: Config defines shared $key" >&2; exit 1; }
     qsw_assert_contains "$DEFAULTS" "$key:" "defaults define shared $key"
     qsw_assert_contains "$PERSIST" "$key: config.$key" "persistence stores shared $key"
@@ -76,14 +85,38 @@ const vm = require('node:vm');
 const source = fs.readFileSync(process.argv[2], 'utf8').replace(/^\.pragma library\s*/m, '');
 const api = {};
 vm.runInNewContext(source, api, { filename: 'SettingsApplyWeather.js' });
-const config = { weatherArrowColor: '', weatherArrowEnabled: true };
-api.apply(config, { weatherArrowColor: '#12345678', weatherArrowEnabled: false });
-if (config.weatherArrowColor !== '#12345678' || config.weatherArrowEnabled !== false)
-  throw new Error('Weather wind-arrow color/visibility profile values were not applied');
+const config = { weatherArrowColor: '', weatherArrowEnabled: true, weatherArrowOffsetX: 0 };
+api.apply(config, { weatherArrowColor: '#12345678', weatherArrowEnabled: false, weatherArrowOffsetX: 2 });
+if (config.weatherArrowColor !== '#12345678' || config.weatherArrowEnabled !== false || config.weatherArrowOffsetX !== 2)
+  throw new Error('Weather wind-arrow color/visibility/offset profile values were not applied');
+api.apply(config, { weatherArrowOffsetX: -60 });
+if (config.weatherArrowOffsetX !== -40) throw new Error('Weather wind-arrow X lower bound was not clamped');
+api.apply(config, { weatherArrowOffsetX: 50 });
+if (config.weatherArrowOffsetX !== 2) throw new Error('Weather wind-arrow X upper bound was not clamped');
 api.apply(config, { weatherArrowColor: 'not-a-color', weatherArrowEnabled: 'false' });
 if (config.weatherArrowColor !== '#12345678' || config.weatherArrowEnabled !== false)
   throw new Error('Weather wind-arrow validation accepted an invalid color or non-boolean visibility');
-console.log('Weather wind-arrow profile apply validation: OK');
+console.log('Weather wind-arrow profile apply validation: color/visibility, X persistence and bounds: OK');
+NODE
+
+node - "$SCHEMA" <<'NODE'
+const fs = require('node:fs');
+const vm = require('node:vm');
+const source = fs.readFileSync(process.argv[2], 'utf8')
+  .replace(/^\.pragma library\s*/m, '')
+  .replace(/^\.import .*$/gm, '');
+const api = { SettingsDefaults: { value: () => 0 } };
+vm.runInNewContext(source, api, { filename: 'SettingsSchema.js' });
+const legacy = api.normalizeProfile({ weatherWindArrowGap: 40 }, false);
+if (legacy.weatherArrowOffsetX !== 2 || Object.prototype.hasOwnProperty.call(legacy, 'weatherWindArrowGap'))
+  throw new Error('Legacy wind-arrow profile was not migrated to the safe X baseline');
+const custom = api.normalizeProfile({ weatherArrowOffsetX: -17 }, false);
+if (custom.weatherArrowOffsetX !== -17 || Object.prototype.hasOwnProperty.call(custom, 'weatherWindArrowGap'))
+  throw new Error('Explicit wind-arrow X offset was not preserved');
+const sparse = api.normalizeProfile({ weatherWindArrowGap: -20 }, true);
+if (Object.prototype.hasOwnProperty.call(sparse, 'weatherWindArrowGap') || sparse.weatherArrowOffsetX !== undefined)
+  throw new Error('Sparse legacy profile did not inherit the active arrow X setting');
+console.log('Weather wind-arrow profile migration: legacy gap reset, explicit X preserved, sparse inheritance: PASS');
 NODE
 
 node - "$WEATHER" <<'NODE'
@@ -129,5 +162,8 @@ NODE
 
 for file in "$WEATHER" "$SECTION" "$EDITOR" "$VARIANT_ROW" "$DEFAULTS" "$CONFIG" "$APPLY" "$PERSIST" "$RESETS" "$SCOPES"; do
     qsw_assert_delimiter_balance "$file" 'Weather wind direction source delimiter balance'
+done
+for qml_file in "$WEATHER" "$STYLED_TEXT" "$SECTION"; do
+    qsw_assert_delimiter_balance "$qml_file" "Wind arrow QML delimiter balance: $(basename "$qml_file")"
 done
 printf 'Weather wind arrow shared six-parameter style, nine directional glyph/font variants, persistence and profile/reset: OK\n'

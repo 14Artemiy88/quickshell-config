@@ -134,6 +134,11 @@ Primitives.ModuleFrame {
     ScrollView {
         id: networkScroll
         anchors.fill: parent
+        // ScrollView inherits Pane and may draw a style-provided opaque
+        // background over the translucent ModuleFrame, hiding its blur.
+        // Keep the scrolling viewport visually transparent so the parent
+        // module surface can reveal the compositor blur behind it.
+        background: null
         leftPadding: root.effectiveHorizontalPadding
         rightPadding: root.effectiveHorizontalPadding
         topPadding: root.effectiveVerticalPadding

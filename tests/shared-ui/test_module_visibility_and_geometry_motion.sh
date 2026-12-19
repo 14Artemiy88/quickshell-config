@@ -36,7 +36,7 @@ modules=(time cpu cpuGraph topAppsCpu topAppsRam networkStat weatherNow weatherH
 for module in "${modules[@]}"; do
     qsw_assert_contains "$SHELL_QML" "moduleEnabled: Settings.$module" "$module uses animated enable/disable state"
 done
-qsw_assert_contains "$SHELL_QML" 'visible: Settings.timer' 'Timer options overlay keeps its independent parent lifecycle'
+qsw_assert_contains "$SHELL_QML" 'visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(timerWindow.screen) && Settings.timer' 'Timer options overlay keeps its independent parent lifecycle while respecting screen recovery'
 qsw_assert_not_contains "$BOTTOM" 'Behavior on offsetX' 'position animation is not enabled before visual review'
 qsw_assert_not_contains "$BOTTOM" 'Behavior on offsetY' 'position animation is not enabled before visual review'
 qsw_assert_not_contains "$WINDOW" 'Behavior on offsetX' 'dedicated-window position animation remains deferred'

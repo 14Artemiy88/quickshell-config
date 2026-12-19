@@ -207,6 +207,21 @@ mopidy_local_track_path() {
     printf '%s\n' "$decoded"
 }
 
+# A missing album tag on a local file is commonly caused by poorly tagged
+# folders of music. Use the containing directory as the album label instead
+# of leaving Player's second line empty.
+mopidy_track_folder_name() {
+    local path="" parent="" folder=""
+    path=$(mopidy_local_track_path "${1:-}")
+    [[ -n "$path" ]] || return 0
+    path="${path%/}"
+    [[ "$path" == */* ]] || return 0
+    parent="${path%/*}"
+    [[ -n "$parent" ]] || return 0
+    folder="${parent##*/}"
+    [[ -n "$folder" ]] && printf '%s\n' "$folder"
+}
+
 # Set a named variable in the caller to the current epoch second without
 # launching `date` on supported Bash versions. The older-Bash fallback remains
 # for systems where EPOCHSECONDS is not available.
@@ -581,12 +596,18 @@ get_mopidy_player_metadata() {
     current_title="${metadata_fields[8]}"
     current_track_uri="${metadata_fields[9]}"
     current_album_uri="${metadata_fields[10]}"
+    if [[ -z "${current_album//[[:space:]]/}" ]]; then
+        current_album=$(mopidy_track_folder_name "$current_track_uri")
+    fi
     if [[ -z "${current_artist//[[:space:]]/}" ]]; then
         current_artist=$(mopidy_lookup_artist_fallback "$current_track_uri" "$current_tlid")
     fi
 
     format_album="$current_album_date"
-    [[ -n "$current_album" ]] && format_album+=" - $current_album"
+    if [[ -n "$current_album" ]]; then
+        [[ -n "$format_album" ]] && format_album+=" - "
+        format_album+="$current_album"
+    fi
     [[ -z "$format_album" ]] && format_album=""
     [[ -z "$current_artist" ]] && current_artist="music"
 
@@ -606,6 +627,14 @@ get_mopidy_player_metadata() {
 
     local status_icon="${icons[paused]}"
     [[ "$state" == "playing" ]] && status_icon="${icons[playing]}"
+
+    # Mopidy confirms an active playback state and a current track object even
+    # when the provider omits its title. Preserve that backend as the final
+    # fallback while letting later configured sources supply a real title.
+    if [[ -z "${current_title//[[:space:]]/}" || "$current_title" == "null" ]]; then
+        player_remember_empty_metadata_fallback "mopidy" "$status_icon"
+        return
+    fi
 
     cover_image=$(mopidy_cover_for_track "$current_track_uri" "$current_album_uri")
     [[ -s "$cover_image" ]] || cover_image="$DEFAULT_IMG"

@@ -22,7 +22,7 @@ qsw_assert_section_contains "$QML" 'function animationAllowed()' 'function apply
 qsw_assert_section_contains "$QML" 'function animationAllowed()' 'function applyImmediate(' 'root.activeDuration > 0' 'animationAllowed duration gate'
 qsw_assert_not_contains "$QML" 'Config.animationsEnabled' 'AnimatedVisibility must not use a global animation gate'
 qsw_assert_not_contains "$QML" 'animationAppearanceEnabled' 'obsolete appearance animation gate removed'
-qsw_assert_section_contains "$QML" 'function handleAnimationStyleChange()' 'function handleDurationChange()' 'if (root.animationStyle === "none")' 'none style handler'
+qsw_assert_section_contains "$QML" 'function handleAnimationStyleChange()' 'function handleDurationChange()' 'if (root.animationStyle === "none" && !root.showAnimationStyle && !root.hideAnimationStyle)' 'none style handler'
 qsw_assert_section_contains "$QML" 'function handleAnimationStyleChange()' 'function handleDurationChange()' 'applyImmediate(root.shown)' 'immediate visibility update'
 qsw_assert_not_contains "$QML" 'handleAnimationAvailabilityChange' 'obsolete availability handler removed'
 

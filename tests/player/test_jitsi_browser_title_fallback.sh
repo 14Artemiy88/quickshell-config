@@ -19,10 +19,16 @@ if [[ "${1:-}" == "-l" ]]; then
     exit 0
 fi
 if [[ "${1:-}" == "-p" && "${2:-}" == "plasma-browser-integration" && "${3:-}" == "metadata" ]]; then
-    if [[ "${5:-}" == '{{ mpris:artUrl }}' ]]; then
+    format="${5:-}"
+    if [[ "$format" == '{{ mpris:artUrl }}' ]]; then
         printf '%s' "${MPRIS_ART:-}"
-    else
+    elif [[ "$format" == *'{{xesam:title}}'* ]]; then
         printf '%s\n' "${MPRIS_BROWSER:-}"
+    else
+        # The real Plasma Browser Integration publishes the title as the
+        # explicit xesam:title metadata key. Do not let an unsupported alias
+        # silently pass this fixture with synthetic metadata.
+        exit 2
     fi
     exit 0
 fi
@@ -90,6 +96,15 @@ export MPRIS_BROWSER=$'Playing\x1fJitsi Meet\x1f\x1f1000000\x1f0\x1f\x1f\x1fhttp
 output="$("$ROOT/scripts/player" --priority plasma-browser-integration)"
 jq -e '.first_line == "teamf" and .text == "teamf"' <<< "$output" >/dev/null || {
     printf 'Jitsi URL room fallback was not applied. JSON: %s\n' "$output" >&2
+    exit 1
+}
+
+# Live Jitsi calls have no position or duration. NULL operands must not make
+# playerctl's format operation fail before the room title and URL are returned.
+export MPRIS_BROWSER=$'Playing\x1fTeamf | Jitsi Meet\x1f\x1fnull\x1fnull\x1f\x1f\x1fhttps://talk.sima-team.ru/teamf'
+output="$($ROOT/scripts/player --priority plasma-browser-integration)"
+jq -e '.player == "plasma-browser-integration" and .first_line == "Teamf" and .text == "Teamf" and .duration == ""' <<< "$output" >/dev/null || {
+    printf 'Live Jitsi metadata with NULL duration/position was rejected. JSON: %s\n' "$output" >&2
     exit 1
 }
 

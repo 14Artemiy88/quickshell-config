@@ -10,8 +10,8 @@ PanelWindow {
     property var targetScreen: null
     readonly property real proxyUiScale: Config.moduleUiScale()
 
-    visible: Boolean(editor && editor.proxyActive && editor.proxyModuleName !== "settings" && targetScreen && root.intersectsProxy)
-    screen: targetScreen
+    visible: ScreenTopology.surfacesReady && Boolean(editor && editor.proxyActive && editor.proxyModuleName !== "settings" && ScreenTopology.isCurrentScreen(targetScreen) && root.intersectsProxy)
+    screen: ScreenTopology.isCurrentScreen(targetScreen) ? targetScreen : null
     color: Config.transparent
     focusable: false
     exclusionMode: ExclusionMode.Ignore

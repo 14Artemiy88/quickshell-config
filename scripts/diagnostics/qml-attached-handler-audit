@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+WALKER="$SCRIPT_DIR/qml-scope-walker"
+AUDIT_AWK="$SCRIPT_DIR/qml-attached-handler-audit.awk"
+
+usage() {
+    cat <<'USAGE'
+Usage: scripts/diagnostics/qml-attached-handler-audit [PROJECT_ROOT]
+
+Read-only independent audit of qualified attached-property handler bindings
+such as Component.onCompleted, Keys.onPressed and Accessible.onPressAction.
+The main QML member collector also emits these as fully qualified member names;
+this tool remains a separate coverage oracle for path, scope and source position.
+It is not a duplicate verdict and it never edits source files.
+USAGE
+}
+
+if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then usage; exit 0; fi
+if (($# > 1)); then usage >&2; exit 2; fi
+if (($# == 1)); then
+    [[ -d "$1" ]] || { printf 'qml-attached-handler-audit: project directory required: %s\n' "$1" >&2; exit 2; }
+    ROOT="$(cd -- "$1" && pwd)"
+fi
+[[ -x "$WALKER" && -f "$AUDIT_AWK" ]] || {
+    echo 'qml-attached-handler-audit: scope walker or AWK implementation is missing' >&2
+    exit 2
+}
+
+TMP="$(mktemp -d)"
+trap 'rm -rf -- "$TMP"' EXIT
+: > "$TMP/handlers.tsv"
+file_count=0
+while IFS= read -r file; do
+    [[ -n "$file" ]] || continue
+    file_count=$((file_count + 1))
+    if ! "$WALKER" "$ROOT/$file" | LC_ALL=C awk -v input_file="./$file" -f "$AUDIT_AWK" >> "$TMP/handlers.raw"; then
+        printf 'qml-attached-handler-audit: failed to inspect %s\n' "$file" >&2
+        exit 2
+    fi
+done < <(cd "$ROOT" && find . -type f -name '*.qml' ! -path './tests/*' -print | LC_ALL=C sort | sed 's#^./##')
+
+[[ "$file_count" -gt 0 ]] || { echo 'qml-attached-handler-audit: no production QML files found' >&2; exit 2; }
+awk -F '\t' '$1 == "ATTACHED_HANDLER"' "$TMP/handlers.raw" | \
+    LC_ALL=C sort -t "$(printf '\t')" -k2,2 -k7,7n -k8,8n -k5,5 > "$TMP/handlers.tsv"
+handler_count="$(awk 'END { print NR + 0 }' "$TMP/handlers.tsv")"
+duplicate_groups="$(awk -F '\t' '$1 == "ATTACHED_HANDLER" { key = $2 SUBSEP $3 SUBSEP $5; if (++n[key] == 2) groups++ } END { print groups + 0 }' "$TMP/handlers.tsv")"
+printf '# qml-attached-handler-audit-tsv-v1; audit coverage only, not a duplicate verdict\n'
+printf '# files_scanned=%d attached_handlers=%d same_scope_qualified_name_groups=%d\n' \
+    "$file_count" "$handler_count" "$duplicate_groups"
+printf '# fields: ATTACHED_HANDLER, file, scope_id, scope_kind, qualified_name, handler_name, line, byte_column\n'
+cat "$TMP/handlers.tsv"

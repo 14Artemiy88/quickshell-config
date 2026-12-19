@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+LEXER="$SCRIPT_DIR/qml-tokenizer.awk"
+
+usage() {
+    cat <<'USAGE'
+Usage: scripts/diagnostics/qml-tokenizer FILE.qml
+
+Lexically tokenizes QML and embedded JavaScript source. Whitespace and comments
+are omitted. Strings, template literals, regular expressions, identifiers,
+numbers, operators and punctuation are emitted as TSV records with 1-based
+byte coordinates. End coordinates are exclusive. This tool does not parse QML
+object scopes or report duplicate members.
+
+The tokenizer uses the system awk implementation and has no runtime impact.
+USAGE
+}
+
+if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then usage; exit 0; fi
+if (($# != 1)); then usage >&2; exit 2; fi
+file="$1"
+[[ -f "$file" && -r "$file" ]] || { printf 'qml-tokenizer: readable file required: %s\n' "$file" >&2; exit 2; }
+[[ -f "$LEXER" ]] || { printf 'qml-tokenizer: lexer not found: %s\n' "$LEXER" >&2; exit 2; }
+LC_ALL=C awk -v input_file="$file" -f "$LEXER"

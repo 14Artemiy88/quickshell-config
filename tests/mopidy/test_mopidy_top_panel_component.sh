@@ -10,6 +10,7 @@ grep -Fq 'property var controller' "$ROOT/components/mopidy/MopidyTopPanel.qml"
 grep -Fq 'onClicked: controller.stopPlayback()' "$ROOT/components/mopidy/MopidyTopPanel.qml"
 grep -Fq 'onClicked: controller.refreshQueue()' "$ROOT/components/mopidy/MopidyTopPanel.qml"
 grep -Fq 'onClicked: controller.clearQueue()' "$ROOT/components/mopidy/MopidyTopPanel.qml"
+grep -Fq 'hoveredIconColor: "#ff5555"' "$ROOT/components/mopidy/MopidyTopPanel.qml"
 # The extracted component must not depend on the former parent-local `root` id.
 if grep -Eq '\broot\.' "$ROOT/components/mopidy/MopidyTopPanel.qml"; then
     echo 'Unexpected reference to former Mopidy root id in MopidyTopPanel.qml' >&2

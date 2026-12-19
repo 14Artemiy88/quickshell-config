@@ -161,7 +161,7 @@ weather_cache_write() {
         rm -f -- "$tmp_file"
         return 1
     fi
-    # The caller passes a payload already validated by weather_gismeteo_fetch.
+    # The caller passes a payload already validated by the selected provider parser.
     # Avoid starting `cat` and another `jq` merely to re-parse the same bytes;
     # the checked printf plus atomic rename are sufficient for safe publication.
     if [[ ! -s "$tmp_file" ]]; then

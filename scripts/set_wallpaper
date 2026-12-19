@@ -3,7 +3,7 @@ set -euo pipefail
 
 image="${1-}"
 output_name="${2-}"
-screen_index="${3-}"
+legacy_screen_index="${3-}"
 
 if [[ -z "$image" || ! -f "$image" || ! -r "$image" ]]; then
     printf 'set_wallpaper: image file not found or unreadable\n' >&2
@@ -13,8 +13,12 @@ if [[ -z "$output_name" ]]; then
     printf 'set_wallpaper: target monitor is required\n' >&2
     exit 2
 fi
-if [[ ! "$screen_index" =~ ^[0-9]+$ ]]; then
-    printf 'set_wallpaper: invalid target screen index\n' >&2
+# The third argument is retained for older internal callers, but is only a
+# legacy hint. Plasma screen IDs must be resolved from the stable connector
+# name because Quickshell.screens and Plasma ScreenPool can use different
+# orderings.
+if [[ -n "$legacy_screen_index" && ! "$legacy_screen_index" =~ ^[0-9]+$ ]]; then
+    printf 'set_wallpaper: invalid legacy screen hint\n' >&2
     exit 2
 fi
 
@@ -49,7 +53,7 @@ js_quote() {
 }
 
 apply_plasma_to_screen() {
-    local dbus_command="" image_path_js="" script="" output=""
+    local dbus_command="" image_path_js="" output_connector_js="" script="" output=""
     if command -v qdbus6 >/dev/null 2>&1; then
         dbus_command="$(command -v qdbus6)"
     elif command -v qdbus >/dev/null 2>&1; then
@@ -60,16 +64,23 @@ apply_plasma_to_screen() {
     fi
 
     image_path_js="$(js_quote "$image")"
-    script="var targetScreenIndex = ${screen_index};
-var targetDesktop = desktopForScreen(targetScreenIndex);
-if (!targetDesktop || Number(targetDesktop.screen) !== targetScreenIndex) {
-    print('WALLPAPER_SET_ERROR: target screen was not found');
+    output_connector_js="$(js_quote "$output_name")"
+    script="var outputConnector = '${output_connector_js}';
+var targetScreenIndex = (typeof screenForConnector === 'function')
+    ? Number(screenForConnector(outputConnector)) : -1;
+if (!isFinite(targetScreenIndex) || targetScreenIndex < 0 || targetScreenIndex >= Number(screenCount)) {
+    print('WALLPAPER_SET_ERROR: target output connector was not found: ' + outputConnector);
 } else {
-    var encodedPath = '${image_path_js}'.split('/').map(function(part) { return encodeURIComponent(part); }).join('/');
-    targetDesktop.wallpaperPlugin = 'org.kde.image';
-    targetDesktop.currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General'];
-    targetDesktop.writeConfig('Image', 'file://' + encodedPath);
-    print('WALLPAPER_SET_OK');
+    var targetDesktop = desktopForScreen(targetScreenIndex);
+    if (!targetDesktop || Number(targetDesktop.screen) !== targetScreenIndex) {
+        print('WALLPAPER_SET_ERROR: target desktop does not match connector: ' + outputConnector);
+    } else {
+        var encodedPath = '${image_path_js}'.split('/').map(function(part) { return encodeURIComponent(part); }).join('/');
+        targetDesktop.wallpaperPlugin = 'org.kde.image';
+        targetDesktop.currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General'];
+        targetDesktop.writeConfig('Image', 'file://' + encodedPath);
+        print('WALLPAPER_SET_OK');
+    }
 }"
 
     if ! output="$("$dbus_command" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$script" 2>&1)"; then

@@ -34,4 +34,23 @@ jq -e '.player == "plasma-browser-integration" and .first_line == "Teamf" and .t
     printf 'Active Jitsi call was masked by a paused higher-priority player. JSON: %s\n' "$output" >&2
     exit 1
 }
+
+# The Talk hostname is authoritative: strip all content after the first pipe,
+# not only the two suffixes currently used by known browser builds. Host parsing
+# must be case-insensitive and must ignore an optional port.
+export MPRIS_BROWSER=$'Playing\x1f  Teamf  | Custom browser label\x1f\x1f1000000\x1f0\x1f\x1f\x1fhttps://TALK.SIMA-TEAM.RU:443/teamf?source=test'
+output="$($ROOT/scripts/player --priority spotify plasma-browser-integration)"
+jq -e '.player == "plasma-browser-integration" and .first_line == "Teamf" and .text == "Teamf"' <<< "$output" >/dev/null || {
+    printf 'Talk hostname did not reduce the title to the trimmed text before the first pipe. JSON: %s\n' "$output" >&2
+    exit 1
+}
+
+# A hostname that merely contains the Talk domain as a prefix/suffix is not
+# the Talk site and must not pre-empt the earlier configured MPRIS source.
+export MPRIS_BROWSER=$'Playing\x1fTeamf | Custom browser label\x1f\x1f1000000\x1f0\x1f\x1f\x1fhttps://talk.sima-team.ru.attacker.example/teamf'
+output="$($ROOT/scripts/player --priority spotify plasma-browser-integration)"
+jq -e '.player == "spotify" and .first_line == "Spotify track"' <<< "$output" >/dev/null || {
+    printf 'A non-Talk hostname was incorrectly treated as the Talk site. JSON: %s\n' "$output" >&2
+    exit 1
+}
 printf 'Jitsi active-call priority over paused MPRIS source: OK\n'

@@ -14,7 +14,7 @@ done
 for token in 'popupHasBeenShown = false' 'closeFinished()'; do
     qsw_assert_section_contains "$options" 'function finishCloseOnce()' 'function startClose()' "$token" 'TimerOptions finish close state'
 done
-for token in 'visible: Settings.timer' 'function closeForOptions()' 'timerOptionsPopup.startClose()' 'timerOptionsOverlay.hideAfterClose()' 'TimerOptions {' 'z: 1'; do
+for token in 'visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(timerWindow.screen) && Settings.timer' 'function closeForOptions()' 'timerOptionsPopup.startClose()' 'timerOptionsOverlay.hideAfterClose()' 'TimerOptions {' 'z: 1'; do
     qsw_assert_section_contains "$shell" $'PanelWindow {\n            id: timerOptionsOverlay' $'\n        PanelWindow {' "$token" 'TimerOptions persistent shell surface'
 done
 qsw_assert_not_contains "$shell" 'PopupWindow' 'TimerOptions must not use PopupWindow'

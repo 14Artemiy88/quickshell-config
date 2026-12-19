@@ -36,9 +36,9 @@ done
 qsw_assert_section_contains "$QML" 'function rememberRunCommand(' 'function buildAppsUnifiedResults(applicationEntries, fuzzyActionsEnabled, availableCategories, fuzzySchemesEnabled, fuzzyWallpapersEnabled)' 'root.persistRunHistory()' 'rememberRunCommand persists history'
 qsw_assert_section_not_contains "$QML" 'function rememberRunCommand(' 'function buildAppsUnifiedResults(applicationEntries, fuzzyActionsEnabled, availableCategories, fuzzySchemesEnabled, fuzzyWallpapersEnabled)' 'Quickshell.execDetached' 'rememberRunCommand avoids detached writes'
 qsw_assert_section_not_contains "$QML" 'function rememberRunCommand(' 'function buildAppsUnifiedResults(applicationEntries, fuzzyActionsEnabled, availableCategories, fuzzySchemesEnabled, fuzzyWallpapersEnabled)' 'tail -n 100' 'rememberRunCommand avoids shell tail'
-qsw_assert_section_contains "$QML" 'function acceptRunHistory(' 'function rebuildRunHistoryModel()' 'const shouldPersistMergedHistory = mutations.length > 0 || root.runHistoryPersistAfterLoad' 'merge persistence condition exists'
-qsw_assert_section_before "$QML" 'function acceptRunHistory(' 'function rebuildRunHistoryModel()' 'root.runHistoryLoadPending = false' 'root.persistRunHistory()' 'load flag clears before persistence'
-qsw_assert_section_contains "$QML" 'function acceptRunHistory(' 'function rebuildRunHistoryModel()' 'root.runHistoryPersistAfterLoad = false' 'deferred persistence flag resets'
+qsw_assert_section_contains "$QML" 'function acceptRunHistory(' 'function rebuildRunHistoryModel(' 'const shouldPersistMergedHistory = mutations.length > 0 || root.runHistoryPersistAfterLoad' 'merge persistence condition exists'
+qsw_assert_section_before "$QML" 'function acceptRunHistory(' 'function rebuildRunHistoryModel(' 'root.runHistoryLoadPending = false' 'root.persistRunHistory()' 'load flag clears before persistence'
+qsw_assert_section_contains "$QML" 'function acceptRunHistory(' 'function rebuildRunHistoryModel(' 'root.runHistoryPersistAfterLoad = false' 'deferred persistence flag resets'
 
 # Last-write-wins queue model: the final clear snapshot must supersede older queued writes.
 active='old-a

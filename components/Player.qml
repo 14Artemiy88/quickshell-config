@@ -1,4 +1,5 @@
 import QtQuick
+import "../js/mouse/MouseActions.js" as MouseActions
 import "primitives" as Primitives
 import "../js/player/PlayerImage.js" as PlayerImage
 import ".."
@@ -94,7 +95,7 @@ Primitives.ModuleFrame {
         if (wasInitialized && nextSignature !== previousSignature)
             root.mediaTrackChanged(data)
     }
-    property string imagePath: root.player.image || ""
+    property string imagePath: PlayerImage.isCoverEnabled(root.player.player, Config.playerPriority) ? (root.player.image || "") : ""
 
     // Preserve the configured 315 px regular composition. Compact surfaces
     // scale the visual metrics down to fit; wide surfaces use spare width for
@@ -643,7 +644,7 @@ Primitives.ModuleFrame {
         lineHeightMode: Text.ProportionalHeight
         // A stale/unreadable path used to suppress the fallback text even when
         // QtQuick could not load the cover. Use the actual Image status too.
-        text: (!root.player.image || root.player.image.endsWith("/assets/1px.png") || root.player.image.endsWith("/album_cover.png") || coverImage.status === Image.Error || coverImage.status === Image.Null)
+        text: (!root.imagePath || root.imagePath.endsWith("/assets/1px.png") || root.imagePath.endsWith("/album_cover.png") || coverImage.status === Image.Error || coverImage.status === Image.Null)
               ? (root.player.player ? (root.player.text || Config.playerSilenceText) : Config.playerSilenceText) : ""
         color: String(Config.playerSilenceColor || "").trim().length > 0 ? Config.playerSilenceColor : Config.text
         font.family: Config.playerFont
@@ -788,12 +789,17 @@ Primitives.ModuleFrame {
     MouseArea {
         id: playbackToggleMouse
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         // Keep this as the background click target: the Next button and progress
-        // slider are later/higher interactive children, while plain metadata and
-        // cover areas still toggle play/pause.
-        onClicked: {
-            root.togglePlayback()
+        // slider remain independent while plain metadata and cover areas are configurable.
+        onClicked: function(mouse) {
+            var button = mouse.button === Qt.LeftButton ? "left"
+                : mouse.button === Qt.MiddleButton ? "middle" : "right"
+            var action = MouseActions.actionForButton(button,
+                Config.playerMouseLeftAction, Config.playerMouseMiddleAction, Config.playerMouseRightAction)
+            if (action === "playback_toggle") root.togglePlayback()
+            else if (action === "mopidy_toggle") root.mopidyToggleRequested()
+            else mouse.accepted = false
         }
     }
     readonly property bool playerNextSupported: ["deadbeef", "mopidy", "spotify"].indexOf(String(root.player.player || "").toLowerCase()) !== -1
@@ -987,9 +993,5 @@ Primitives.ModuleFrame {
         }
     }
 
-    MouseArea {
-        anchors.fill: parent
-        acceptedButtons: Qt.RightButton
-        onClicked: root.mopidyToggleRequested()
-    }
+
 }

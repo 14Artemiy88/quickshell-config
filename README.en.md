@@ -83,7 +83,7 @@ The DND application catalog is built from Quickshell notification events and rem
  
 Only one notification server can own this name on the user session bus. Quickshell does not displace the current owner: if Dunst or Plasma registered first, Quickshell cannot receive external notifications. To use Quickshell notification cards in KDE Plasma, disable the built-in **Notifications** entry in **System Tray Settings → Entries → System Services**, then log out and back in; also disable Dunst autostart if it is installed. After login, verify the owner with `busctl --user status org.freedesktop.Notifications`; the `Comm` field should identify `quickshell`. Do not terminate the entire `plasmashell` process as a normal setup step.
 
-Discover's “Updates available” banner is an external freedesktop.org notification, not a separate System OSD mode. When Quickshell owns the D-Bus name and Discover sends the event through this interface, it is rendered as a regular notification card and uses the Notifications settings; there is no separate entry for it under System OSD settings.
+Discover's “Updates available” banner is an external freedesktop.org notification, not a separate System OSD mode. When Quickshell owns the D-Bus name and Discover sends the event through this interface, it is rendered as a regular notification card and uses the Notifications settings; there is no separate entry for it under System OSD settings. Clicking a card first invokes the sender-provided `default` action, which messaging apps can use to open the originating chat or conversation. If no default action exists, the shell executes the sender’s resolved `DesktopEntry`; matching by `appName` is allowed only for a unique observed sender or exact installed application name. Ambiguous names never launch an arbitrary application.
 
 A QML reload keeps tracked notifications in memory. A full process restart destroys the D-Bus notification objects; they are not restored from disk. Notification history is also limited to the current session. `replacesId` updates an existing notification instead of creating a duplicate. DND preferences — the main switch and per-app rules — are saved in the profile, while the observed sender catalog remains temporary.
 
@@ -100,10 +100,12 @@ Some QML checks require Quickshell. When the runtime is unavailable, the relevan
 To profile a running shell in an active KDE/Wayland session:
 
 ```sh
-scripts/diagnostics/profile-quickshell-runtime --duration 60
+scripts/diagnostics/profile-quickshell-runtime --duration 60 --memory-detail
 ```
 
 The script only reads `/proc`: it reports Quickshell process CPU usage, combined RSS and process/thread counts for still-attached descendants, the largest processes in the peak-count snapshot, and the busiest Quickshell threads. Main-process CPU is calculated from counter deltas between consecutive samples; collecting per-thread statistics cannot alter that calculation. It uses the kernel monotonic clock so profiler work does not accumulate sampling drift. Summed RSS may count shared memory pages more than once. It does not change settings or signal the shell. When several instances are running, pass `--pid PID`.
+
+The optional `--memory-detail` flag reads `/proc/PID/smaps_rollup` once after CPU timing ends and reports final process-tree PSS, private/shared memory, and SwapPss. This map walk is excluded from the measured CPU interval; unavailable `smaps_rollup` files are counted separately.
 
 ## License
 

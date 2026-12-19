@@ -9,7 +9,17 @@ Item {
     property var weatherService: null
     property bool active: true
     property bool retryLocked: !!(weatherService && weatherService.manualRefreshCoolingDown)
-    property bool tokenMissing: !String(Settings.weatherToken || "").trim()
+    readonly property string providerMode: ["gismeteo", "openmeteo", "auto"].indexOf(String(Config.weatherProvider || "gismeteo").trim().toLowerCase()) >= 0
+        ? String(Config.weatherProvider || "gismeteo").trim().toLowerCase() : "gismeteo"
+    readonly property bool openMeteoCoordinatesValid: Number.isFinite(Number(Config.weatherFallbackLatitude))
+        && Number(Config.weatherFallbackLatitude) >= -90
+        && Number(Config.weatherFallbackLatitude) <= 90
+        && Number.isFinite(Number(Config.weatherFallbackLongitude))
+        && Number(Config.weatherFallbackLongitude) >= -180
+        && Number(Config.weatherFallbackLongitude) <= 180
+        && !(Number(Config.weatherFallbackLatitude) === 0 && Number(Config.weatherFallbackLongitude) === 0)
+    readonly property bool providerConfigurationMissing: providerMode === "gismeteo"
+        ? !String(Settings.weatherToken || "").trim() : !openMeteoCoordinatesValid
     signal settingsRequested()
 
     // Keep the placeholder alive through its exit transition. Its parent remains
@@ -53,8 +63,8 @@ Item {
                     id: refreshButton
                     textStyleId: "weatherPlaceholderButtonFont"
                     anchors.horizontalCenter: parent.horizontalCenter
-                    enabled: root.tokenMissing || (root.weatherService !== null && !root.retryLocked)
-                    text: root.tokenMissing ? "⚙  Настроить погоду" : (root.retryLocked ? ("↻  Подожди " + (root.weatherService ? root.weatherService.manualCooldownRemaining : 0) + "с") : "↻  Обновить")
+                    enabled: root.providerConfigurationMissing || (root.weatherService !== null && !root.retryLocked)
+                    text: root.providerConfigurationMissing ? "⚙  Настроить источник" : (root.retryLocked ? ("↻  Подожди " + (root.weatherService ? root.weatherService.manualCooldownRemaining : 0) + "с") : "↻  Обновить")
                     textFontFamily: Config.weatherPlaceholderButtonFont || Config.font
                     textFontPixelSize: Config.weatherPlaceholderButtonFontSize
                     textColor: String(Config.weatherPlaceholderButtonColor || "").trim() !== ""
@@ -66,7 +76,7 @@ Item {
                     outlineColor: Config.baseColor
                     cornerRadius: Config.radius
                     onClicked: {
-                        if (root.tokenMissing) {
+                        if (root.providerConfigurationMissing) {
                             root.settingsRequested()
                         } else if (root.weatherService) {
                             root.weatherService.manualRefresh()

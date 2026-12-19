@@ -3,6 +3,7 @@ import QtQuick.Controls
 import ".."
 import "../.."
 import "../../js/utils/DragReorder.js" as DragReorder
+import "../settings/primitives" as SettingsPrimitives
 
 Item {
     id: root
@@ -14,6 +15,8 @@ Item {
     property var reorderAdapter: null
     property int itemIndex: -1
     property string accessibleLabel: "элемент"
+    // Allows compact contexts (e.g. Mopidy lists) to suppress the generic drag hint.
+    property bool toolTipEnabled: true
     property bool interactionEnabled: true
     // Some cross-list editors must let a singleton page leave its current
     // group, even though there is no second row for an in-list reorder.
@@ -511,9 +514,12 @@ Item {
 
     HoverHandler { id: hoverHandler }
 
-    ToolTip.visible: hoverHandler.hovered && !dragHandler.active
-    ToolTip.text: "Перетащить · Alt + ↑/↓"
-    ToolTip.delay: 500
+    SettingsPrimitives.SettingsToolTip {
+        parent: root
+        visible: root.toolTipEnabled && hoverHandler.hovered && !dragHandler.active
+        text: "Перетащить · Alt + ↑/↓"
+        delay: 500
+    }
 
     DragHandler {
         id: dragHandler

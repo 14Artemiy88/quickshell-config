@@ -10,6 +10,7 @@ Item {
     property int iconX: 0
     property int iconY: 0
     property color baseColor: Config.mopidyControlIconColor
+    property color hoveredIconColor: "transparent"
     property bool enabledState: true
     property bool activeState: false
     property string toolTipText: ""
@@ -25,6 +26,7 @@ Item {
         iconX: root.iconX
         iconY: root.iconY
         baseColor: root.baseColor
+        hoveredIconColor: root.hoveredIconColor
         hoverMode: Config.mopidyHoverMode
         hoverColor: Config.mopidyHoverColor
         toolTipText: root.toolTipText

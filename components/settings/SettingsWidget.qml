@@ -153,12 +153,14 @@ Item {
     function openWeatherSettings() {
         root.expandSettingsNavigationGroupForPage("weather")
         root.currentPageId = "weather"
+        // Provider and coordinate controls live in the General weather subtab.
+        // Select that exact subtab even when Settings was already open elsewhere.
         root.currentPageSubTabIndex = 0
-        // This shortcut may originate in page content rather than the sidebar.
-        // Move focus to the newly selected navigation item after it is visible.
         Qt.callLater(function() {
-            if (root.currentPageId === "weather")
-                root.focusSettingsNavigationPage("weather")
+            if (root.currentPageId !== "weather" || root.currentPageSubTabIndex !== 0)
+                return
+            root.resetSettingsPageScroll()
+            root.focusSettingsNavigationPage("weather")
         })
     }
 

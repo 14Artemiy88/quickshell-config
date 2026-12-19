@@ -30,7 +30,7 @@ for fragment in \
     'id: wideMediaSeekTrack'; do
     qsw_assert_section_contains "$DASH" "$EXPANDED_START" "$EXPANDED_END" "$fragment" "Expanded Media: $fragment"
 done
-qsw_assert_section_count "$DASH" "$EXPANDED_START" "$EXPANDED_END" 'Layout.minimumWidth: 0' 7
+qsw_assert_section_count "$DASH" "$EXPANDED_START" "$EXPANDED_END" 'Layout.minimumWidth: 0' 8
 qsw_assert_section_count "$DASH" "$EXPANDED_START" "$EXPANDED_END" 'wrapMode: Text.WrapAtWordBoundaryOrAnywhere' 3
 
 qsw_assert_contains "$SUITE" 'Dashboard Media progress remains bounded beside long track metadata' 'layout geometry suite covers long track titles'

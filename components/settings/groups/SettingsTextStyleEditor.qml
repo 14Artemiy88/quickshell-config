@@ -65,6 +65,9 @@ Item {
     property int columnSpacing: 8
     property int fieldFontSize: 11
     property bool colorAllowAlpha: false
+    // Optional consumer hook for color fields whose mode has legacy aliases.
+    // It runs after the target property is updated and before saveOnEdit.
+    property var colorValueEditedHandler: null
     // An empty configured color means "follow the current theme color".
     property color colorFallback: Config.text
     property string searchPrefix: ""
@@ -350,6 +353,10 @@ Item {
                     settingsSearchId: root.searchId("color")
                     settingsSearchLabel: root.colorLabel
                     settingsSearchKeywords: root.searchKeywords + " color цвет текста"
+                    onValueEdited: function(value) {
+                        if (typeof root.colorValueEditedHandler === "function")
+                            root.colorValueEditedHandler(value)
+                    }
                 }
             }
             Item { width: root.showOffsetXColumn ? root.offsetColumnWidth : 0; height: 30; visible: root.showOffsetXColumn

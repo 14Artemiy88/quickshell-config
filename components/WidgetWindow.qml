@@ -17,6 +17,7 @@ PanelWindow {
     property bool moduleEnabled: true
     property bool moduleMotionReady: false
     property real moduleVisibilityProgress: 1
+    property bool animateContentHeight: true
     property real animatedContentWidth: Math.max(1, Number(root.contentWidth) || 1)
     property real animatedContentHeight: Math.max(1, Number(root.contentHeight) || 1)
     readonly property real moduleAppearanceScale: 0.975 + 0.025 * Math.max(0, Math.min(1, root.moduleVisibilityProgress))
@@ -49,7 +50,7 @@ PanelWindow {
         }
     }
     Behavior on animatedContentHeight {
-        enabled: root.moduleMotionReady
+        enabled: root.moduleMotionReady && root.animateContentHeight
         NumberAnimation {
             duration: Config.animationDuration(190, "size")
             easing.type: Easing.OutCubic
@@ -146,6 +147,8 @@ PanelWindow {
     }
 
     function findScreenForGlobalPoint(globalX, globalY) {
+        if (!ScreenTopology.surfacesReady)
+            return null
         var nearest = null
         var nearestDistance = Number.POSITIVE_INFINITY
         for (var i = 0; i < Quickshell.screens.length; ++i) {
@@ -167,19 +170,35 @@ PanelWindow {
                 nearest = s
             }
         }
-        return nearest || root.screen || Quickshell.screens[0] || null
+        return nearest || ScreenTopology.firstScreen()
     }
 
     function resolveScreen(name) {
-        var wanted = String(name || "").trim()
-        for (var i = 0; i < Quickshell.screens.length; ++i) {
-            if (screenMatchesName(Quickshell.screens[i], wanted))
-                return Quickshell.screens[i]
-        }
-        return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+        return ScreenTopology.resolveScreen(name, Config.monitorName)
     }
 
-    screen: root.resolveScreen(root.screenName || Config.monitorName)
+    // Resolve once from configuration/topology. Reading root.screen from this
+    // PanelWindow's visible binding can create a screen/visibility feedback loop.
+    readonly property var resolvedWindowScreen: ScreenTopology.surfacesReady
+        ? ScreenTopology.resolveScreen(root.screenName || Config.monitorName, Config.monitorName) : null
+    visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(root.resolvedWindowScreen)
+    screen: root.resolvedWindowScreen
+
+    Connections {
+        target: ScreenTopology
+        function onSurfacesReadyChanged() {
+            if (ScreenTopology.surfacesReady || !root.liveDragging)
+                return
+            if (root.layoutEditor)
+                root.layoutEditor.endProxyDrag()
+            if (!root.settingsDragMode)
+                Settings.cancelGeometryDrag(root.moduleName)
+            root.layoutDragCanceled()
+            root.liveDragging = false
+            contentHost.opacity = 1
+        }
+    }
+
     implicitWidth: Math.max(1, root.visualContentWidth + root.visibilityOverscanPhysicalX * 2)
     implicitHeight: Math.max(1, root.visualContentHeight + root.visibilityOverscanPhysicalY * 2)
     color: Config.transparent

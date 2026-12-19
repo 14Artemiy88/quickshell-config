@@ -8,7 +8,8 @@ for token in 'property real noteOverlayOpacityProgress: noteOverlayMode !== "" ?
 start='Primitives.MorphGeometry {
         id: noteOverlayMorph'; end=$'\n    function shiftMonth'
 for token in 'opacity: root.noteOverlayOpacityProgress' 'scale: 0.90 + 0.10 * noteOverlayMorph.animatedProgress' 'animationEasing: Config.animationEasingType(Config.animationCalendarMorphProfile' 'animationBezierCurve: Config.animationBezierCurve(Config.animationCalendarMorphProfile' 'transformOrigin: Item.Center' 'MouseArea {' 'acceptedButtons: Qt.AllButtons' 'color: "#e6000000"' 'radius: noteOverlayMorph.geometryRadius' 'TextArea {' 'readOnly: root.noteOverlayMode === "view"'; do qsw_assert_section_contains "$QML" "$start" "$end" "$token" 'calendar note overlay geometry/editor'; done
-for id in noteSaveButton noteDeleteButton noteCancelButton noteEditButton noteCloseButton calendarMarkButton; do qsw_assert_section_contains "$QML" "$start" "$end" "id: $id" "overlay action $id"; done
+for id in noteOverlayCloseButton noteSaveButton noteDeleteButton calendarMarkButton; do qsw_assert_section_contains "$QML" "$start" "$end" "id: $id" "overlay action $id"; done
+qsw_assert_section_contains "$QML" "$start" "$end" 'visible: root.noteOverlayMode === "edit"' 'edit-only calendar actions stay out of the read-only viewer'
 qsw_assert_section_not_contains "$QML" "$start" "$end" 'clip: true' 'overlay remains unclipped for morph geometry'
 qsw_assert_section_count "$QML" "$start" "$end" 'fromGeometry: Qt.rect(0, 0, root.width, root.height)' 1
 qsw_assert_section_count "$QML" "$start" "$end" 'toGeometry: Qt.rect(0, 0, root.width, root.height)' 1

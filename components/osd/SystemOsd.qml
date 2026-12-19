@@ -8,18 +8,17 @@ import "../../js/player/PlayerImage.js" as PlayerImage
 import "../../js/NotificationsGeometry.js" as NotificationsGeometry
 import "../../js/notifications/NotificationAnimation.js" as NotificationAnimation
 import "../../js/notifications/NotificationTimeout.js" as NotificationTimeout
-import "../../js/osd/OsdPresentationQueue.js" as OsdPresentationQueue
 import "../../js/osd/AudioOsdEvents.js" as AudioOsdEvents
+import "../../js/osd/OsdPresentationLayout.js" as OsdPresentationLayout
 import "../../js/osd/OsdTimeoutIndicator.js" as OsdTimeoutIndicator
 import "../.."
 
-// Shared click-through shell OSD for PipeWire volume, media and DND state changes.
-// Volume follows PipeWire default-sink and level events; media reuses the selected Player snapshot.
-// DND observes the persisted Config property and primes its state after Settings loads.
+// One click-through OSD surface per mode. Instances have independent visibility,
+// timeouts and transitions so simultaneous Volume, Media and DND events coexist.
 PanelWindow {
     id: root
 
-    property var sink: Pipewire.defaultAudioSink
+    property var sink: root.presentationMode === "volume" ? Pipewire.defaultAudioSink : null
     property bool audioStateReady: false
     property int trackedSinkId: -1
     property string trackedSinkIdentity: ""
@@ -44,21 +43,19 @@ PanelWindow {
     property string volumeOutputPresentationName: ""
     property bool osdVisible: false
     property bool windowActive: false
+    // Fixed by the instance in shell.qml: volume, media or dnd.
     property string presentationMode: "volume"
     property bool dndStateInitialized: false
     property bool dndEnabled: false
     property string mediaTitle: ""
     property string mediaArtist: ""
     property string mediaBackend: ""
+    property string mediaBackendId: ""
     property string mediaImagePath: ""
+    readonly property bool mediaCoverEnabled: PlayerImage.isCoverEnabled(root.mediaBackendId, Config.playerPriority)
     property real timeoutElapsed: 0
     property real timeoutLastTick: 0
     property real timeoutRemainingFraction: 1
-    // A single PanelWindow hosts all three OSD presentations. Serialize events
-    // of different types so one mode cannot overwrite another mid-countdown.
-    property var pendingPresentations: []
-    // A per-mode generation invalidates events from an earlier enabled period.
-    property var presentationGenerations: ({ volume: 0, media: 0, dnd: 0 })
     // Use explicit Config references here. Dynamic property access through
     // Config[key] does not reliably register QML notify dependencies, so live
     // edits could leave compact mode stale until the next presentation switch.
@@ -86,7 +83,8 @@ PanelWindow {
                 : String(Config.volumeOsdTimeoutIndicatorColor || "").trim())
         return configured.length > 0 ? configured : Config.accent
     }
-    readonly property bool notificationIntegrationEnabled: Config.osdIntegrateWithNotifications === true
+    readonly property bool notificationIntegrationEnabled: root.presentationMode === "media" ? Config.playerOsdIntegrateWithNotifications
+        : (root.presentationMode === "dnd" ? Config.notificationsDndOsdIntegrateWithNotifications : Config.volumeOsdIntegrateWithNotifications)
     readonly property bool volumeIconMuted: root.muted || root.volume <= 0
     readonly property int volumeIconSize: root.volumeIconMuted ? Config.volumeMutedIconSize : Config.volumeIconSize
     readonly property color volumeIconColor: {
@@ -101,25 +99,17 @@ PanelWindow {
     readonly property int volumeOsdIconPixelSize: Config.uiFontSize(root.volumeIconSize * root.volumeOsdIconScale * (root.compactMode ? 0.86 : 1))
     readonly property color playerOsdFallbackIconColor: {
         var configured = String(Config.playerOsdFallbackIconColor || "").trim()
-        return configured.length > 0 ? configured : (root.notificationIntegrationEnabled ? Config.text : Config.textMuted)
+        return configured.length > 0 ? configured : (Config.playerOsdIntegrateWithNotifications ? Config.text : Config.textMuted)
     }
     // Preserve the legacy 23px integrated-card Glyph and 28px standalone OSD Glyph
     // while exposing a single size setting for both presentations.
-    readonly property real playerOsdFallbackIconScale: root.notificationIntegrationEnabled ? 23 / 28 : 1
+    readonly property real playerOsdFallbackIconScale: Config.playerOsdIntegrateWithNotifications ? 23 / 28 : 1
     readonly property int playerOsdFallbackIconPixelSize: Config.uiFontSize(root.playerOsdFallbackIconSize * root.playerOsdFallbackIconScale * (root.compactMode ? 0.86 : 1))
     readonly property real notificationUiScale: Config.moduleUiScale()
-    readonly property var notificationTargetScreen: {
-        var wanted = String((Settings.moduleMonitors || {}).notifications || Config.monitorName || "").trim().toLowerCase()
-        for (var i = 0; i < Quickshell.screens.length; ++i) {
-            var candidate = Quickshell.screens[i]
-            if (!candidate) continue
-            if (wanted && (String(candidate.name || "").trim().toLowerCase() === wanted
-                    || String(candidate.model || "").trim().toLowerCase() === wanted
-                    || String(candidate).trim().toLowerCase() === wanted))
-                return candidate
-        }
-        return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
-    }
+    readonly property var notificationTargetScreen: ScreenTopology.resolveScreen(
+        (Settings.moduleMonitors || {}).notifications || Config.monitorName,
+        Config.monitorName
+    )
     readonly property var notificationGeometry: Settings.geometryForLayout
         ? Settings.geometryForLayout("notifications")
         : ((Settings.geometry || {}).notifications || [-999999, 16, Config.notificationsCardWidth, 0])
@@ -136,6 +126,20 @@ PanelWindow {
         ? Math.max(1, Math.round(Config.frameBorderWidth * root.notificationUiScale)) : 0
     readonly property int notificationStackHeight: Math.max(0, Number(Settings.notificationsWindowHeight) || 0)
     readonly property int notificationStackGap: Math.round(12 * root.notificationUiScale)
+    readonly property int osdStackGap: Math.round(10 * root.notificationUiScale)
+    readonly property int precedingOsdStackHeight: OsdPresentationLayout.precedingStackHeight(
+        root.presentationMode,
+        root.notificationIntegrationEnabled,
+        ({
+            volume: OsdPresentationLayout.surfaceState(Config.volumeOsdSurfaceActive,
+                Config.volumeOsdIntegrateWithNotifications, Config.volumeOsdSurfaceHeight),
+            media: OsdPresentationLayout.surfaceState(Config.playerOsdSurfaceActive,
+                Config.playerOsdIntegrateWithNotifications, Config.playerOsdSurfaceHeight),
+            dnd: OsdPresentationLayout.surfaceState(Config.notificationsDndOsdSurfaceActive,
+                Config.notificationsDndOsdIntegrateWithNotifications, Config.notificationsDndOsdSurfaceHeight)
+        }),
+        root.osdStackGap
+    )
     readonly property int integratedTextGap: Math.round((root.compactMode ? 2 : 3) * root.notificationUiScale)
     readonly property int integratedAppNameLineHeight: Config.uiFontSize(Math.max(8, Math.min(24, Number(Config.notificationsAppNameFontSize) || 11))) + Math.round(2 * root.notificationUiScale)
     readonly property int integratedSummaryLineHeight: Config.uiFontSize(Math.max(8, Math.min(32, Number(Config.notificationsSummaryFontSize) || 14)) * (root.compactMode ? 0.9 : 1)) + Math.round(2 * root.notificationUiScale)
@@ -176,20 +180,28 @@ PanelWindow {
             : (root.volumeOutputChanged ? (root.muted ? "Без звука" : "Громкость " + String(Math.round(root.volume)) + "%")
                 : (root.muted ? "Без звука" : "Уровень системного выхода")))
 
-    readonly property string activeAnimationProfile: root.notificationIntegrationEnabled
-        ? Config.animationNotificationsVisibilityProfile
-        : (root.presentationMode === "media" ? Config.animationPlayerOsdMorphProfile
-            : (root.presentationMode === "dnd" ? Config.animationNotificationsDndOsdMorphProfile : Config.animationVolumeOsdMorphProfile))
-    readonly property int animationDuration: root.notificationIntegrationEnabled
-        ? Config.animationDuration(Config.animationNotificationsMorphDuration, "appearance")
-        : Config.animationDurationForProfile(
-            true, root.activeAnimationProfile,
-            root.presentationMode === "media" ? Config.playerOsdAnimationDuration
-                : (root.presentationMode === "dnd" ? Config.notificationsDndOsdAnimationDuration : Config.volumeOsdAnimationDuration),
-            "appearance")
+    // Integration changes the card layout, not the OSD's own animation controls.
+    // Keep each presentation tied to its own profile and duration in both modes.
+    readonly property string activeAnimationProfile: root.presentationMode === "media" ? Config.animationPlayerOsdMorphProfile
+        : (root.presentationMode === "dnd" ? Config.animationNotificationsDndOsdMorphProfile : Config.animationVolumeOsdMorphProfile)
+    readonly property int animationDuration: Config.animationDurationForProfile(
+        true, root.activeAnimationProfile,
+        root.presentationMode === "media" ? Config.playerOsdAnimationDuration
+            : (root.presentationMode === "dnd" ? Config.notificationsDndOsdAnimationDuration : Config.volumeOsdAnimationDuration),
+        "appearance")
 
-    visible: root.windowActive
-    screen: root.notificationIntegrationEnabled ? root.notificationTargetScreen : Quickshell.screens[0]
+    readonly property var resolvedOsdScreen: ScreenTopology.surfacesReady
+        ? (root.notificationIntegrationEnabled ? root.notificationTargetScreen : ScreenTopology.firstScreen())
+        : null
+    // Keep the transparent layer surface mapped while idle. Mapping/unmapping
+    // triggers KWin's own window fade, which overrides the selected slide/none
+    // transition. Collapse the inactive surface to 1x1 like Notifications does.
+    visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(root.resolvedOsdScreen)
+    screen: root.resolvedOsdScreen
+    // Keep the mapped surface at its final geometry even while idle. The
+    // AnimatedVisibility child needs the real travel distance when a slide
+    // starts; collapsing this layer to 1x1 makes the entrance appear instant.
+    // Its empty mask and hidden content keep the idle surface click-through.
     implicitWidth: root.notificationIntegrationEnabled ? root.notificationCardWidth : 1
     implicitHeight: root.notificationIntegrationEnabled
         ? root.integratedCardHeight
@@ -206,14 +218,55 @@ PanelWindow {
     margins.left: root.notificationIntegrationEnabled ? root.notificationLeft : 0
     margins.top: root.notificationIntegrationEnabled
         ? (root.notificationBottomAnchored ? 0 : root.notificationVerticalOffset
-            + (root.notificationStackHeight > 0 ? root.notificationStackHeight + root.notificationStackGap : 0))
-        : (screen ? Math.round(screen.height * 0.10) : 64)
+            + (root.notificationStackHeight > 0 ? root.notificationStackHeight + root.notificationStackGap : 0)
+            + root.precedingOsdStackHeight)
+        : (screen ? Math.round(screen.height * 0.10) : 64) + root.precedingOsdStackHeight
     margins.bottom: root.notificationIntegrationEnabled && root.notificationBottomAnchored
         ? root.notificationVerticalOffset
             + (root.notificationStackHeight > 0 ? root.notificationStackHeight + root.notificationStackGap : 0)
+            + root.precedingOsdStackHeight
         : 0
     WlrLayershell.layer: WlrLayer.Overlay
     mask: Region {}
+
+    function integrationEnabledForMode(mode) {
+        if (mode === "volume") return Config.volumeOsdIntegrateWithNotifications === true
+        if (mode === "media") return Config.playerOsdIntegrateWithNotifications === true
+        if (mode === "dnd") return Config.notificationsDndOsdIntegrateWithNotifications === true
+        return false
+    }
+
+    function syncSharedSurfaceState() {
+        var active = root.windowActive === true
+        var height = active ? Math.max(0, Number(root.implicitHeight) || 0) : 0
+        if (root.presentationMode === "volume") {
+            Config.volumeOsdSurfaceActive = active
+            Config.volumeOsdSurfaceHeight = height
+        } else if (root.presentationMode === "media") {
+            Config.playerOsdSurfaceActive = active
+            Config.playerOsdSurfaceHeight = height
+        } else if (root.presentationMode === "dnd") {
+            Config.notificationsDndOsdSurfaceActive = active
+            Config.notificationsDndOsdSurfaceHeight = height
+        }
+    }
+
+    Component.onCompleted: {
+        root.syncSharedSurfaceState()
+        if (root.presentationMode === "dnd")
+            root.syncDndState()
+        if (root.presentationMode === "volume")
+            root.scheduleAudioSync()
+        // Recheck DND after the component has completed and startup bindings
+        // have settled. Keep both startup paths in this single QML handler.
+        Qt.callLater(root.syncDndState)
+    }
+    Component.onDestruction: {
+        root.windowActive = false
+        root.syncSharedSurfaceState()
+    }
+    onWindowActiveChanged: root.syncSharedSurfaceState()
+    onImplicitHeightChanged: root.syncSharedSurfaceState()
 
     function backendLabel(backend) {
         var id = String(backend || "").trim().toLowerCase()
@@ -267,7 +320,7 @@ PanelWindow {
     }
 
     function applyPresentationNow(mode, payload) {
-        if (!root.presentationEnabled(mode))
+        if (mode !== root.presentationMode || !root.presentationEnabled(mode))
             return false
 
         if (mode === "volume") {
@@ -288,6 +341,7 @@ PanelWindow {
             root.mediaTitle = title
             root.mediaArtist = root.extractMediaArtist(data)
             root.mediaBackend = root.backendLabel(data.player)
+            root.mediaBackendId = String(data.player || "")
             var rawImage = String(data.image || "")
             if (rawImage.endsWith("/assets/1px.png") || rawImage.endsWith("/album_cover.png"))
                 rawImage = ""
@@ -296,7 +350,6 @@ PanelWindow {
             root.dndEnabled = payload === true
         }
 
-        root.presentationMode = mode
         root.windowActive = true
         root.osdVisible = true
         root.restartTimeoutCountdown()
@@ -304,116 +357,41 @@ PanelWindow {
         return true
     }
 
-    function presentationAvailability() {
-        return {
-            volume: root.presentationEnabled("volume"),
-            media: root.presentationEnabled("media"),
-            dnd: root.presentationEnabled("dnd")
-        }
-    }
-
-    function advancePresentationGeneration(mode) {
-        var next = OsdPresentationQueue.advanceGeneration(root.presentationGenerations, mode)
-        root.presentationGenerations = next.generations
-        return next.generation
-    }
-
-    function enqueuePresentation(mode, payload) {
-        var generation = OsdPresentationQueue.currentGeneration(root.presentationGenerations, mode)
-        root.pendingPresentations = OsdPresentationQueue.enqueue(
-            root.pendingPresentations, mode, payload, generation)
-    }
-
     function requestPresentation(mode, payload) {
-        if (!root.presentationEnabled(mode))
+        // Each SystemOsd instance owns exactly one mode. No mode can replace,
+        // queue behind or reset the countdown/animation of another instance.
+        if (mode !== root.presentationMode || !root.presentationEnabled(mode))
             return false
-
-        // Keep the active card responsive while it is actually visible. Once
-        // its hide animation has started, however, every new event waits until
-        // unloadTimer finishes; switching content during that transition can
-        // reverse the animation and flash/morph two presentations together.
-        var action = OsdPresentationQueue.requestAction(
-            root.osdVisible, root.windowActive, root.presentationMode, mode)
-        if (action === "update")
-            return root.applyPresentationNow(mode, payload)
-        if (action === "enqueue") {
-            root.enqueuePresentation(mode, payload)
-            return true
-        }
-
         return root.applyPresentationNow(mode, payload)
     }
 
-    function showNextPresentation() {
-        // Reconcile against the current settings immediately before advancing.
-        // This prevents a stale queued item from resurfacing after quick toggles.
-        root.pendingPresentations = OsdPresentationQueue.retainCurrent(
-            root.pendingPresentations,
-            root.presentationGenerations,
-            root.presentationAvailability()
-        )
-        while (root.pendingPresentations.length > 0) {
-            var result = OsdPresentationQueue.dequeue(root.pendingPresentations)
-            root.pendingPresentations = result.queue
-            var item = result.item
-            if (!item || !root.presentationEnabled(item.mode))
-                continue
-            if (root.applyPresentationNow(item.mode, item.payload))
-                return true
-        }
-
-        root.windowActive = false
-        return false
-    }
-
     function completeHideTransition() {
-        if (!OsdPresentationQueue.canAdvanceAfterHide(
-                    root.osdVisible, root.windowActive, osdVisibility.running))
+        if (root.osdVisible || !root.windowActive || osdVisibility.running)
             return false
-
-        // The animation completion signal is authoritative. The timer below
-        // remains a fallback for zero-duration/disabled animations, but cannot
-        // advance early if the compositor or Qt event loop starts the exit
-        // transition later than the visibility property notification.
         unloadTimer.stop()
-        return root.showNextPresentation()
+        root.windowActive = false
+        return true
     }
 
     function cancelPresentation(mode) {
-        root.advancePresentationGeneration(mode)
-        if (mode === "volume") {
-            root.volumeOutputChanged = false
-            root.volumeOutputPresentationName = ""
-        }
-        var cancellation = OsdPresentationQueue.cancelMode(
-            root.pendingPresentations,
-            root.presentationMode,
-            mode,
-            root.osdVisible,
-            root.windowActive
-        )
-        root.pendingPresentations = cancellation.queue
-        if (!cancellation.hideActive)
-            return
-
-        // A visible active card is hidden immediately. If it was already
-        // animating out, cancelMode reports preserveHideTransition and this
-        // function leaves the current unload deadline untouched. Pending
-        // events for the disabled mode are removed in either case.
+        if (mode !== root.presentationMode)
+            return false
         hideTimer.stop()
         root.timeoutRemainingFraction = 0
         root.timeoutLastTick = 0
         root.osdVisible = false
-        unloadTimer.restart()
+        if (root.windowActive)
+            unloadTimer.restart()
+        return true
     }
 
     function showMediaOsd(snapshot) {
+        if (root.presentationMode !== "media") return false
         var data = snapshot && typeof snapshot === "object" ? snapshot : ({})
         var title = root.extractMediaTitle(data)
         if (!title || !Config.playerOsdEnabled)
             return false
-        // Copy primitive fields: the caller may reuse or mutate its snapshot
-        // while this event waits behind another OSD presentation.
+        // Copy primitive fields so the card owns a stable snapshot while visible.
         var payload = {
             player: String(data.player || ""),
             first_line: String(data.first_line || ""),
@@ -426,29 +404,27 @@ PanelWindow {
     }
 
     function showVolumeOsd(outputDeviceChanged) {
-        var preserveDeviceChange = outputDeviceChanged === true
-        if (!preserveDeviceChange && root.windowActive && root.presentationMode === "volume" && root.volumeOutputChanged)
-            preserveDeviceChange = true
-        if (!preserveDeviceChange) {
-            for (var i = 0; i < root.pendingPresentations.length; ++i) {
-                var pending = root.pendingPresentations[i]
-                if (pending && pending.mode === "volume" && pending.payload && pending.payload.outputDeviceChanged === true) {
-                    preserveDeviceChange = true
-                    break
-                }
-            }
+        if (root.presentationMode !== "volume") return false
+        var previousPayload = {
+            outputDeviceChanged: root.windowActive && root.volumeOutputChanged,
+            outputDeviceName: root.volumeOutputPresentationName
         }
-        return root.requestPresentation("volume", {
-            outputDeviceChanged: preserveDeviceChange,
-            outputDeviceName: preserveDeviceChange ? root.audioOutputName : ""
-        })
+        var currentState = {
+            deviceName: root.audioOutputName,
+            volume: root.volume,
+            muted: root.muted
+        }
+        return root.requestPresentation("volume", AudioOsdEvents.volumePresentationPayload(
+            previousPayload, currentState, outputDeviceChanged === true))
     }
 
     function showDndOsd(enabled) {
+        if (root.presentationMode !== "dnd") return false
         return root.requestPresentation("dnd", enabled === true)
     }
 
     function syncDndState() {
+        if (root.presentationMode !== "dnd") return
         var nextEnabled = Config.notificationsDoNotDisturb === true
         // Profile restoration and initial settings migration must not look like
         // user actions. Only compare DND after Settings reports that loading ended.
@@ -469,6 +445,7 @@ PanelWindow {
     }
 
     function markAudioSnapshotStale() {
+        if (root.presentationMode !== "volume") return
         // A queued callback may belong to the node that has just disappeared.
         // Release its scheduling slot and make the callback a no-op; a newer
         // ready/default-node event may now schedule a fresh generation.
@@ -493,6 +470,7 @@ PanelWindow {
     }
 
     function scheduleAudioSync() {
+        if (root.presentationMode !== "volume") return false
         // PipeWire can emit ready/default-sink/node/audio notifications in one
         // event-loop turn. Keep only one deferred read; it resolves root.sink
         // when it runs, so intermediate nodes cannot overwrite the final state.
@@ -515,6 +493,7 @@ PanelWindow {
     }
 
     function requestAudioResync() {
+        if (root.presentationMode !== "volume") return false
         var now = Date.now()
         // Qt's application-state notification and the timer-gap fallback can
         // report the same wake. Coalesce them into one snapshot refresh.
@@ -528,6 +507,7 @@ PanelWindow {
     }
 
     function syncAudioState() {
+        if (root.presentationMode !== "volume") return
         // Pipewire.ready is the service-wide synchronization barrier. A stale
         // PwNode can briefly remain readable while the service reconnects.
         if (!Pipewire.ready) {
@@ -579,11 +559,11 @@ PanelWindow {
         // Do not bind nodes while PipeWire is synchronizing or tearing down.
         // PwNode.audio.volume/muted require a bound node; Pipewire.ready is the
         // service-wide barrier before we re-enter the tracker on reconnect.
-        objects: Pipewire.ready && root.sink ? [root.sink] : []
+        objects: root.presentationMode === "volume" && Pipewire.ready && root.sink ? [root.sink] : []
     }
 
     Connections {
-        target: Pipewire
+        target: root.presentationMode === "volume" ? Pipewire : null
         function onReadyChanged() {
             // Every ready transition starts a distinct service epoch. A queued
             // Qt.callLater from before a rapid restart must not touch the new one.
@@ -602,7 +582,7 @@ PanelWindow {
     }
 
     Connections {
-        target: root.sink
+        target: root.presentationMode === "volume" ? root.sink : null
         function onReadyChanged() {
             if (!root.sink || !root.sink.ready)
                 root.markAudioSnapshotStale()
@@ -613,12 +593,13 @@ PanelWindow {
 
     // PwNode has no audioChanged signal; PwNodeAudio.volume notifies through volumesChanged.
     Connections {
-        target: root.sink ? root.sink.audio : null
+        target: root.presentationMode === "volume" && root.sink ? root.sink.audio : null
         function onVolumesChanged() { root.scheduleAudioSync() }
         function onMutedChanged() { root.scheduleAudioSync() }
     }
 
     onSinkChanged: {
+        if (root.presentationMode !== "volume") return
         root.markAudioSnapshotStale()
         // Preserve trackedSinkId across PipeWire's transient null default sink.
         if (Pipewire.ready)
@@ -628,6 +609,7 @@ PanelWindow {
     Connections {
         target: Qt.application
         function onStateChanged() {
+            if (root.presentationMode !== "volume") return
             if (Qt.application.state === Qt.ApplicationSuspended) {
                 root.applicationWasSuspended = true
                 root.markAudioSnapshotStale()
@@ -643,7 +625,7 @@ PanelWindow {
     Timer {
         id: audioHealthTimer
         interval: 1000
-        running: true
+        running: root.presentationMode === "volume"
         repeat: true
         onTriggered: {
             var now = Date.now()
@@ -666,24 +648,24 @@ PanelWindow {
     Connections {
         target: Config
         function onVolumeOsdEnabledChanged() {
-            if (!Config.volumeOsdEnabled) root.cancelPresentation("volume")
+            if (root.presentationMode === "volume" && !Config.volumeOsdEnabled) root.cancelPresentation("volume")
         }
         function onPlayerOsdEnabledChanged() {
-            if (!Config.playerOsdEnabled) root.cancelPresentation("media")
+            if (root.presentationMode === "media" && !Config.playerOsdEnabled) root.cancelPresentation("media")
         }
         function onNotificationsDndOsdEnabledChanged() {
-            if (!Config.notificationsDndOsdEnabled) root.cancelPresentation("dnd")
+            if (root.presentationMode === "dnd" && !Config.notificationsDndOsdEnabled) root.cancelPresentation("dnd")
         }
-        function onNotificationsDoNotDisturbChanged() { root.syncDndState() }
+        function onNotificationsDoNotDisturbChanged() { if (root.presentationMode === "dnd") root.syncDndState() }
     }
 
     Connections {
         target: Settings
         function onLoadedChanged() {
-            if (Settings.loaded) root.syncDndState()
+            if (Settings.loaded && root.presentationMode === "dnd") root.syncDndState()
         }
         function onNotificationsChanged() {
-            if (!Settings.notifications) root.cancelPresentation("dnd")
+            if (root.presentationMode === "dnd" && !Settings.notifications) root.cancelPresentation("dnd")
         }
     }
 
@@ -713,10 +695,8 @@ PanelWindow {
 
     Timer {
         id: unloadTimer
-        // Fallback for immediate transitions. Use the frozen transition
-        // duration rather than sampling `running`: that notify can lag behind
-        // the shown binding in the same event-loop turn. The completion signal
-        // below normally advances the queue as soon as the exit really ends.
+        // Fallback for immediate/disabled transitions. Keep this surface mapped
+        // until its own exit animation finishes, independent of other OSDs.
         interval: Math.max(40, (osdVisibility.activeAnimationStyle !== "none"
             && osdVisibility.activeDuration > 0
                 ? osdVisibility.activeTransitionDuration : 0) + 40)
@@ -728,8 +708,8 @@ PanelWindow {
         target: osdVisibility
         function onRunningChanged() {
             if (osdVisibility.running) return
-            // Let AnimatedVisibility finish its onFinished handler (which
-            // disables the outgoing content) before advancing the shared host.
+            // Let AnimatedVisibility finish its onFinished handler before
+            // unmapping this mode's independent surface.
             Qt.callLater(function() { root.completeHideTransition() })
         }
     }
@@ -738,9 +718,13 @@ PanelWindow {
         id: osdVisibility
         anchors.fill: parent
         shown: root.osdVisible
-        animationStyle: root.notificationIntegrationEnabled
-            ? NotificationAnimation.effectiveStyle(Config.animationNotificationsVisibilityProfile, Config.animationNotificationsVisibilityStyle)
-            : "fade"
+        // OSD transitions remain independent from the Notifications animation,
+        // even when their visual card is integrated into the notification stack.
+        animationStyle: "fade"
+        showAnimationStyle: root.presentationMode === "media" ? Config.playerOsdShowAnimationStyle
+            : (root.presentationMode === "dnd" ? Config.notificationsDndOsdShowAnimationStyle : Config.volumeOsdShowAnimationStyle)
+        hideAnimationStyle: root.presentationMode === "media" ? Config.playerOsdHideAnimationStyle
+            : (root.presentationMode === "dnd" ? Config.notificationsDndOsdHideAnimationStyle : Config.volumeOsdHideAnimationStyle)
         animationProfile: root.activeAnimationProfile
         duration: root.animationDuration
 
@@ -804,7 +788,7 @@ PanelWindow {
                     Image {
                         id: integratedMediaCover
                         anchors.fill: parent
-                        source: root.presentationMode === "media" ? root.mediaImagePath : ""
+                        source: root.presentationMode === "media" && root.mediaCoverEnabled ? root.mediaImagePath : ""
                         visible: root.presentationMode === "media" && status === Image.Ready
                         asynchronous: true
                         cache: true
@@ -924,7 +908,7 @@ PanelWindow {
                         id: mediaCover
                         anchors.fill: parent
                         visible: status === Image.Ready
-                        source: root.mediaImagePath
+                        source: root.mediaCoverEnabled ? root.mediaImagePath : ""
                         asynchronous: true
                         cache: true
                         fillMode: Image.PreserveAspectCrop
@@ -1178,8 +1162,4 @@ PanelWindow {
         }
     }
 
-    Component.onCompleted: {
-        root.scheduleAudioSync()
-        Qt.callLater(root.syncDndState)
-    }
 }

@@ -20,7 +20,7 @@ done
 # Hidden hover strip must disappear when Mopidy is disabled, but keep the
 # hover reveal feature while the module itself remains available.
 for token in \
-  'visible: Settings.mopidy && (!Config.mopidyToggleWithPlayerRightClick || shell.mopidyVisible) && Config.mopidyHideTopPanel && !shell.mopidyTopReveal' \
+  'visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(mopidyWindow.screen) && Settings.mopidy && (!Config.mopidyToggleWithPlayerRightClick || shell.mopidyVisible) && Config.mopidyHideTopPanel && !shell.mopidyTopReveal' \
   'onEntered: shell.mopidyTopReveal = true'; do
   qsw_assert_ancestor_object_contains "$SHELL_QML" 'PanelWindow {' 'id: mopidyTopHoverWindow' "$token" "Mopidy hover window: $token"
 done

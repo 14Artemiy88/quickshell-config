@@ -13,7 +13,7 @@ for needle in \
  'activeHiddenY = hiddenY()' \
  'var wasRunning = root.running' \
  'if (!wasRunning)' \
- 'activeAnimationStyle = root.animationStyle'; do
+ 'activeAnimationStyle = root.effectiveStyle(root.shown)'; do
  qsw_assert_contains "$QML" "$needle" "AnimatedVisibility frozen-geometry contract: $needle"
 done
 qsw_assert_section_before "$QML" 'var wasRunning = root.running' 'showTransition.stop()' 'if (!wasRunning)' 'captureTransitionGeometry()' 'geometry refresh occurs only when not reversing an active transition'

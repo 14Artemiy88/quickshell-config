@@ -57,6 +57,10 @@ Item {
     property alias renderType: fillText.renderType
     property alias smooth: fillText.smooth
 
+    // Expose the actual rendered text width to geometry consumers. The outer
+    // StyledText item can be wider than its glyphs when aligned inside a fixed
+    // column; using only its x coordinate misplaces adjacent icons.
+    readonly property real contentWidth: fillText.contentWidth
     implicitWidth: fillText.implicitWidth
     implicitHeight: fillText.implicitHeight
     width: implicitWidth

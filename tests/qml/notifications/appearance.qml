@@ -244,6 +244,21 @@ ShellRoot {
             Test.check(Markup.formatTag(root, "<span font_family='Nerd Font'>", "").indexOf("font-family") < 0, "arbitrary sender family is never emitted")
         })
 
-        Test.finish("notifications-appearance", 5)
+        Test.runCase("summary-only notifications center their title instead of leaving an empty body gap", function() {
+            var source = runtime.text()
+            Test.includesText(source, "readonly property bool summaryOnly:", "summary-only cards are recognized independently from body notifications")
+            Test.includesText(source, "anchors.bottom: card.summaryOnly ? parent.bottom : undefined", "summary-only summary fills the remaining text column")
+            Test.includesText(source, "horizontalAlignment: card.summaryOnly ? TextEdit.AlignHCenter : TextEdit.AlignLeft", "summary-only titles are centered horizontally")
+            Test.includesText(source, "verticalAlignment: card.summaryOnly ? TextEdit.AlignVCenter : TextEdit.AlignTop", "summary-only titles are centered vertically")
+            Test.includesText(source, "height: card.summaryOnly ? summaryText.height : summaryText.contentHeight", "summary outline follows the centered text geometry")
+            var outlineStart = source.indexOf("id: summaryTextOutline")
+            var outlineEnd = source.indexOf("id: summaryText\n", outlineStart)
+            var outline = outlineStart >= 0 && outlineEnd > outlineStart ? source.slice(outlineStart, outlineEnd) : ""
+            Test.same((outline.match(/horizontalAlignment:/g) || []).length, 1, "summary outline has one authoritative horizontal alignment")
+            Test.same((outline.match(/verticalAlignment:/g) || []).length, 1, "summary outline has one authoritative vertical alignment")
+            Test.includesText(source, "visible: root.notificationHasBody(card.notification)", "empty body text remains hidden")
+        })
+
+        Test.finish("notifications-appearance", 6)
     }
 }

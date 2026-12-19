@@ -20,10 +20,12 @@ Item {
         enabled: root.highlighted && root.matchHint.length > 0
     }
 
-    ToolTip.visible: matchHover.hovered
-        && root.highlighted && root.matchHint.length > 0
-    ToolTip.text: root.matchHint
-    ToolTip.delay: 450
+    SettingsToolTip {
+        parent: root
+        visible: matchHover.hovered && root.highlighted && root.matchHint.length > 0
+        text: root.matchHint
+        delay: 450
+    }
 
     Rectangle {
         anchors.fill: parent

@@ -179,17 +179,20 @@ Item {
                 enabled: true
             }
 
-            ToolTip.visible: folderHover.hovered
-                && (root.searchMatchHint.length > 0
-                    || groupLabelText.implicitWidth > groupLabelText.width + 1
-                    || (currentPageHint.visible && currentPageHint.implicitWidth > currentPageHint.width + 1))
-            ToolTip.text: {
-                if (root.searchMatchHint.length > 0) return root.searchMatchHint
-                if (currentPageHint.visible)
-                    return root.groupLabel + "\nАктивная страница: " + root.currentPageLabel
-                return root.groupLabel
+            SettingsToolTip {
+                parent: folderHeader
+                visible: folderHover.hovered
+                    && (root.searchMatchHint.length > 0
+                        || groupLabelText.implicitWidth > groupLabelText.width + 1
+                        || (currentPageHint.visible && currentPageHint.implicitWidth > currentPageHint.width + 1))
+                text: {
+                    if (root.searchMatchHint.length > 0) return root.searchMatchHint
+                    if (currentPageHint.visible)
+                        return root.groupLabel + "\nАктивная страница: " + root.currentPageLabel
+                    return root.groupLabel
+                }
+                delay: 450
             }
-            ToolTip.delay: 450
 
             Keys.onPressed: function(event) {
                 if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {

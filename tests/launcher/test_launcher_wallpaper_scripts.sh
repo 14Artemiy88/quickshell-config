@@ -33,6 +33,51 @@ echo 'Wallpaper catalogue $HOME path expansion: OK'
 jq -e '.generation == 43 and .error == "directory-not-found" and .items == []' "$TMP/missing.json" >/dev/null
 echo 'Wallpaper missing-directory response: OK'
 
+# Two monitor overrides must produce independent catalogues. Repeated basenames
+# are expected to remain distinct because favorites and usage are keyed by the
+# full image path, not by the directory-local filename.
+monitor_root="$TMP/monitor-wallpapers"
+dp_dir="$monitor_root/DP-2"
+hdmi_dir="$monitor_root/HDMI-A-1"
+global_dir="$monitor_root/global-fallback"
+mkdir -p "$dp_dir" "$hdmi_dir" "$global_dir"
+touch \
+    "$dp_dir/shared-name.jpg" "$dp_dir/dp-only.png" \
+    "$hdmi_dir/shared-name.jpg" "$hdmi_dir/hdmi-only.webp" \
+    "$global_dir/should-not-leak.jpg"
+
+"$LIST" "$dp_dir" 101 > "$TMP/dp-catalog.json"
+jq -e --arg dir "$dp_dir" --arg shared "$dp_dir/shared-name.jpg" --arg only "$dp_dir/dp-only.png" '
+  .generation == 101 and .directory == $dir and .error == "" and
+  (.items | length) == 2 and
+  ([.items[].path] | sort) == ([$shared, $only] | sort) and
+  all(.items[]; (.path | startswith($dir + "/")))
+' "$TMP/dp-catalog.json" >/dev/null
+
+"$LIST" "$hdmi_dir" 102 > "$TMP/hdmi-catalog.json"
+jq -e --arg dir "$hdmi_dir" --arg shared "$hdmi_dir/shared-name.jpg" --arg only "$hdmi_dir/hdmi-only.webp" '
+  .generation == 102 and .directory == $dir and .error == "" and
+  (.items | length) == 2 and
+  ([.items[].path] | sort) == ([$shared, $only] | sort) and
+  all(.items[]; (.path | startswith($dir + "/")))
+' "$TMP/hdmi-catalog.json" >/dev/null
+
+# A broken monitor override is reported as an error. It must not silently
+# display the global fallback catalogue, which would mislead the user.
+"$LIST" "$monitor_root/missing-override" 103 > "$TMP/missing-monitor-override.json"
+jq -e --arg expected "$monitor_root/missing-override" '
+  .generation == 103 and .directory == $expected and
+  .error == "directory-not-found" and (.items | length) == 0
+' "$TMP/missing-monitor-override.json" >/dev/null
+if jq -e --arg fallback "$global_dir/should-not-leak.jpg" \
+      'any(.items[]; .path == $fallback)' \
+      "$TMP/missing-monitor-override.json" >/dev/null; then
+    echo 'A missing per-monitor override must not leak the global fallback catalogue' >&2
+    exit 1
+fi
+
+echo 'Per-monitor wallpaper catalogues: connector directories stay isolated, preserve generation tags, and never silently fall back from a broken override: OK'
+
 mkdir -p "$TMP/bin" "$TMP/empty-bin"
 cat > "$TMP/bin/plasma-apply-wallpaperimage" <<'SH'
 #!/usr/bin/env bash
@@ -50,15 +95,54 @@ SH
 chmod +x "$TMP/bin/plasma-apply-wallpaperimage" "$TMP/bin/qdbus6" "$TMP/bin/swww"
 touch "$TMP/image with spaces.jpg"
 
-# KDE uses Plasma's per-desktop scripting API. The selected monitor index is
-# explicit; plasma-apply-wallpaperimage must never be used because it changes all outputs.
+# KDE uses Plasma's connector-to-ScreenPool mapping. Deliberately pass a
+# mismatching legacy positional hint: the generated Plasma script must target
+# DP-2 by connector name, never by Quickshell's array index.
 WALLPAPER_TEST_LOG="$TMP/backend.log" XDG_CURRENT_DESKTOP=KDE PATH="$TMP/bin:/usr/bin:/bin" \
-    bash "$SET" "$TMP/image with spaces.jpg" DP-2 1 > "$TMP/plasma.out"
+    bash "$SET" "$TMP/image with spaces.jpg" DP-2 0 > "$TMP/plasma.out"
 grep -Fq "qdbus|org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript" "$TMP/backend.log"
-grep -Fq "var targetScreenIndex = 1" "$TMP/backend.log"
+grep -Fq "var outputConnector = 'DP-2'" "$TMP/backend.log"
+grep -Fq "Number(screenForConnector(outputConnector))" "$TMP/backend.log"
 grep -Fq "desktopForScreen(targetScreenIndex)" "$TMP/backend.log"
 grep -Fq "targetDesktop.writeConfig('Image'" "$TMP/backend.log"
 grep -Fq "print('WALLPAPER_SET_OK')" "$TMP/backend.log"
+if grep -Fq 'var targetScreenIndex = 0' "$TMP/backend.log"; then
+    echo 'Plasma wallpaper targeting must not trust the positional Qt screen index' >&2
+    exit 1
+fi
+
+# A second output with the opposite decoy index must still be resolved by its
+# own stable connector, even when screen enumeration order is reversed.
+: > "$TMP/backend.log"
+WALLPAPER_TEST_LOG="$TMP/backend.log" XDG_CURRENT_DESKTOP=KDE PATH="$TMP/bin:/usr/bin:/bin" \
+    bash "$SET" "$TMP/image with spaces.jpg" HDMI-A-3 1 > "$TMP/plasma-second.out"
+grep -Fq "var outputConnector = 'HDMI-A-3'" "$TMP/backend.log"
+grep -Fq "Number(screenForConnector(outputConnector))" "$TMP/backend.log"
+
+# If an output disappears after selection but before Plasma processes the
+# request, the backend must report a target-resolution error. It must never
+# guess another screen or fall back to the all-screen helper.
+mkdir -p "$TMP/missing-output-bin"
+cat > "$TMP/missing-output-bin/qdbus6" <<'SH'
+#!/usr/bin/env bash
+printf 'WALLPAPER_SET_ERROR: target output connector was not found: %s\n' 'HDMI-A-3'
+SH
+chmod +x "$TMP/missing-output-bin/qdbus6"
+: > "$TMP/backend.log"
+set +e
+WALLPAPER_TEST_LOG="$TMP/backend.log" XDG_CURRENT_DESKTOP=KDE \
+    PATH="$TMP/missing-output-bin:$TMP/bin:/usr/bin:/bin" \
+    bash "$SET" "$TMP/image with spaces.jpg" HDMI-A-3 0 > "$TMP/missing-output.out" 2> "$TMP/missing-output.err"
+status=$?
+set -e
+[[ "$status" -eq 1 ]]
+grep -Fq 'target output connector was not found: HDMI-A-3' "$TMP/missing-output.err"
+grep -Fq 'Plasma did not confirm the selected monitor update' "$TMP/missing-output.err"
+if grep -Fq 'plasma-all|' "$TMP/backend.log"; then
+    echo 'A disconnected Plasma connector must not fall back to all-screen wallpaper application' >&2
+    exit 1
+fi
+echo 'Wallpaper disconnect race: unavailable Plasma connector is rejected without positional or all-screen fallback: OK'
 
 # Quotes and URL-reserved characters in filenames must remain inside the
 # JavaScript string and be encoded by Plasma's script before config is written.

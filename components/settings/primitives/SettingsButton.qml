@@ -125,7 +125,10 @@ Item {
         }
     }
 
-    ToolTip.visible: root.tooltip.length > 0 && mouse.containsMouse
-    ToolTip.text: root.tooltip
-    ToolTip.delay: root.tooltipDelay
+    SettingsToolTip {
+        parent: root
+        visible: root.tooltip.length > 0 && mouse.containsMouse
+        text: root.tooltip
+        delay: root.tooltipDelay
+    }
 }

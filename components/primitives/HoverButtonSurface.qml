@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import ".."
 import "../.."
+import "../settings/primitives" as SettingsPrimitives
 
 Item {
     id: root
@@ -21,6 +22,7 @@ Item {
     property int cursorShape: Qt.PointingHandCursor
     property bool wheelEnabled: false
     property string toolTipText: ""
+    property int toolTipDelay: 450
 
     default property alias contentData: contentHost.data
     readonly property bool hovered: mouseArea.containsMouse
@@ -75,6 +77,10 @@ Item {
         }
     ]
 
-    ToolTip.visible: root.toolTipText.length > 0 && (root.hovered || root.keyboardFocused)
-    ToolTip.text: root.toolTipText
+    SettingsPrimitives.SettingsToolTip {
+        parent: root
+        visible: root.toolTipText.length > 0 && (root.hovered || root.keyboardFocused)
+        text: root.toolTipText
+        delay: root.toolTipDelay
+    }
 }

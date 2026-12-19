@@ -27,10 +27,13 @@ ComboBox {
 
     opacity: root.enabled ? 1 : 0.55
 
-    ToolTip.visible: root.settingsSearchHighlighted
-        && root.settingsSearchMatchHint.length > 0 && root.pointerHovered
-    ToolTip.text: root.settingsSearchMatchHint
-    ToolTip.delay: 450
+    SettingsToolTip {
+        parent: root
+        visible: root.settingsSearchHighlighted
+            && root.settingsSearchMatchHint.length > 0 && root.pointerHovered
+        text: root.settingsSearchMatchHint
+        delay: 450
+    }
 
     MouseArea {
         id: comboHoverArea

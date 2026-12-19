@@ -34,6 +34,25 @@ mpris_player_is_active() {
     return 1
 }
 
+# Return the hostname from an absolute URI without spawning an external
+# parser. MPRIS xesam:url values are normally HTTP(S), but accept any URI
+# scheme so the site-specific handling remains robust if the browser changes
+# how it exposes the URL. Userinfo and an optional port are not part of host.
+mpris_url_host() {
+    local url="${1:-}" authority host
+    [[ "$url" =~ ^[A-Za-z][A-Za-z0-9+.-]*://([^/?#]+) ]] || return 1
+    authority="${BASH_REMATCH[1]}"
+    authority="${authority##*@}"
+    if [[ "$authority" == \[* ]]; then
+        host="${authority#\[}"
+        host="${host%%\]*}"
+    else
+        host="${authority%%:*}"
+    fi
+    [[ -n "$host" ]] || return 1
+    printf '%s' "${host,,}"
+}
+
 # Normalize track identity fields from two MPRIS services before considering
 # artwork from Plasma Browser Integration as a fallback for the native Spotify
 # service. Bash word splitting deliberately collapses runs of whitespace while
@@ -64,7 +83,7 @@ mpris_spotify_browser_artwork_url() {
     local metadata remaining status browser_title browser_artist browser_image browser_url
     local expected_title expected_artist actual_title actual_artist expected_id actual_id
     local s=$'\x1f'
-    local params='{{status}}'"${s}"'{{title}}'"${s}"'{{artist}}'"${s}"'{{mpris:artUrl}}'"${s}"'{{xesam:url}}'
+    local params='{{status}}'"${s}"'{{xesam:title}}'"${s}"'{{artist}}'"${s}"'{{mpris:artUrl}}'"${s}"'{{xesam:url}}'
     local -a fields=()
 
     [[ -n "$spotify_title" && -n "$spotify_artist" ]] || return 1
@@ -111,7 +130,7 @@ get_mpris_player_metadata() {
     # Use a single-byte delimiter: Bash splits IFS bytewise, so a multi-byte
     # Unicode separator can collide with UTF-8 bytes inside titles/artists.
     local s=$'\x1f'
-    local params='{{status}}'"${s}"'{{title}}'"${s}"'{{artist}}'"${s}"'{{position}}'"${s}"'{{mpris:length}}'"${s}"'-{{duration(mpris:length - position)}}'"${s}"'{{mpris:artUrl}}'"${s}"'{{xesam:url}}'
+    local params='{{status}}'"${s}"'{{xesam:title}}'"${s}"'{{artist}}'"${s}"'{{position}}'"${s}"'{{mpris:length}}'"${s}${s}"'{{mpris:artUrl}}'"${s}"'{{xesam:url}}'
     local metadata status title artist position len timeleft img url
 
     [[ -n "$player" ]] || return
@@ -158,12 +177,18 @@ get_mpris_player_metadata() {
     # title; let the site-specific fallback below recover the room name rather
     # than abandoning this backend and emitting the global "silence" payload.
     local is_talk_url=false
-    if [[ "$player" == "plasma-browser-integration" && "$url" == *"talk.sima-team.ru"* ]]; then
+    local url_host=""
+    url_host="$(mpris_url_host "$url" 2>/dev/null || true)"
+    if [[ "$player" == "plasma-browser-integration" && "$url_host" == "talk.sima-team.ru" ]]; then
         is_talk_url=true
     fi
+    local title_missing=false
     if [[ -z "${title//[[:space:]]/}" || "$title" == "null" ]]; then
-        [[ "$is_talk_url" == true ]] || return
-        title=""
+        if [[ "$is_talk_url" == true ]]; then
+            title=""
+        else
+            title_missing=true
+        fi
     fi
 
     local numeric_re='^[0-9]+([.][0-9]+)?$'
@@ -173,8 +198,30 @@ get_mpris_player_metadata() {
     if [[ "$position" == "null" ]]; then position=""; fi
     if [[ "$len" == "null" ]]; then len=""; fi
     if [[ -n "$len" && ! "$len" =~ $numeric_re ]]; then return; fi
+    # Live browser calls (for example Jitsi) have no MPRIS duration or
+    # position. Keep the derived time-left field optional and calculate it
+    # locally for ordinary integer microsecond values; never ask playerctl to
+    # subtract NULL metadata, which aborts its entire format operation.
+    timeleft=""
+    if [[ "$position" =~ ^[0-9]+$ && "$len" =~ ^[0-9]+$ ]]; then
+        local remaining_seconds=$(((len - position) / 1000000))
+        (( remaining_seconds < 0 )) && remaining_seconds=0
+        if (( remaining_seconds >= 3600 )); then
+            printf -v timeleft -- '-%d:%02d:%02d' "$((remaining_seconds / 3600))" "$(((remaining_seconds / 60) % 60))" "$((remaining_seconds % 60))"
+        else
+            printf -v timeleft -- '-%02d:%02d' "$((remaining_seconds / 60))" "$((remaining_seconds % 60))"
+        fi
+    fi
 
     [[ "$player" == "org.telegram.desktop" && "$status" != "Playing" ]] && return
+
+    # An otherwise valid active MPRIS response with an empty title is a useful
+    # final fallback, not a complete track. Remember it and allow the
+    # dispatcher to continue through the configured backend priority first.
+    if [[ "$title_missing" == true ]]; then
+        player_remember_empty_metadata_fallback "$player" "${icons[$status]:-}"
+        return
+    fi
 
     # KDE's browser MPRIS integration reports Talk/Jitsi rooms with a generic
     # suffix (for example "Teamf | Talk" or "Teamf | Jitsi Meet"). The Player's
@@ -183,11 +230,19 @@ get_mpris_player_metadata() {
     # Restrict the override to the Talk host or an explicit Talk/Jitsi suffix
     # so ordinary browser media keeps its existing display behavior.
     if [[ "$player" == "plasma-browser-integration" ]] && \
-       { [[ "$url" == *"talk.sima-team.ru"* ]] || [[ "$title" == *" | Talk" ]] || [[ "$title" == *" | Jitsi Meet" ]]; }; then
+       { [[ "$is_talk_url" == true ]] || [[ "$title" == *" | Talk" ]] || [[ "$title" == *" | Jitsi Meet" ]]; }; then
         # Support both suffixes because different browser builds report the
         # same Talk room as either "Room | Talk" or "Room | Jitsi Meet".
-        title="${title% | Talk}"
-        title="${title% | Jitsi Meet}"
+        # For the exact Talk hostname, take everything before the first pipe:
+        # browser builds have used more than these two suffix labels.
+        if [[ "$is_talk_url" == true ]]; then
+            title="${title%%|*}"
+            title="${title#"${title%%[![:space:]]*}"}"
+            title="${title%"${title##*[![:space:]]}"}"
+        else
+            title="${title% | Talk}"
+            title="${title% | Jitsi Meet}"
+        fi
         # Browser metadata may expose a generic label rather than the room
         # name. In that case, recover the room from the URL path.
         if [[ -z "${title//[[:space:]]/}" || "${title,,}" == "null" || "${title,,}" == "talk" || "${title,,}" == "jitsi meet" || "${title,,}" == "silence" || "${title,,}" == "no image" ]]; then

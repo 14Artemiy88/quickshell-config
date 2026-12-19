@@ -29,10 +29,14 @@ cat > "$TMP_DIR/bin/deadbeef" <<'STUB'
 #!/bin/bash
 printf '%s\n' "$*" >> "$DEADBEEF_CALL_LOG"
 if [[ "${1:-}" == "--nowplaying-tf" ]]; then
-    [[ "${2:-}" == '$if(%ispaused%,1,0)|'*'%title%' ]] || exit 41
+    [[ "${2:-}" == '$if(%isplaying%,1,0)|$if(%ispaused%,1,0)|'*'%title%' ]] || exit 41
+    if [[ "${EXPECTED_DB_STOPPED_RESPONSE:-0}" == "1" ]]; then
+        printf 'nothing\n'
+        exit 0
+    fi
     printf 'starting deadbeef...\n'
-    printf '%s|Test Artist|2025|Test Album|300|12.5|-00:42|%s|%s\n' \
-        "${EXPECTED_DB_STATUS:-0}" "$DB_PATH" "${EXPECTED_DB_TITLE:-Regression Test Track}"
+    printf '%s|%s|Test Artist|2025|Test Album|300|12.5|-00:42|%s|%s\n' \
+        "${EXPECTED_DB_PLAYING:-1}" "${EXPECTED_DB_PAUSED:-0}" "$DB_PATH" "${EXPECTED_DB_TITLE:-Regression Test Track}"
     exit 0
 fi
 exit 1
@@ -42,7 +46,12 @@ chmod +x "$TMP_DIR/bin/pgrep" "$TMP_DIR/bin/deadbeef"
 run_backend_case() {
     local process_comm="$1" playback_status="$2" expected_icon output
     EXPECTED_DEADBEEF_COMM="$process_comm"; export EXPECTED_DEADBEEF_COMM
-    EXPECTED_DB_STATUS="$playback_status"; export EXPECTED_DB_STATUS
+    if [[ "$playback_status" == "1" ]]; then
+        EXPECTED_DB_PLAYING=0; EXPECTED_DB_PAUSED=1
+    else
+        EXPECTED_DB_PLAYING=1; EXPECTED_DB_PAUSED=0
+    fi
+    export EXPECTED_DB_PLAYING EXPECTED_DB_PAUSED
     EXPECTED_DB_TITLE='Regression Test Track'; export EXPECTED_DB_TITLE
     : > "$DEADBEEF_CALL_LOG"
     : > "$PGREP_CALL_LOG"
@@ -91,7 +100,7 @@ EXPECTED_DEADBEEF_COMM=deadbeef-main; export EXPECTED_DEADBEEF_COMM
 # Pipes and embedded newlines in the final title should be preserved intact.
 : > "$DEADBEEF_CALL_LOG"
 EXPECTED_DEADBEEF_COMM=deadbeef-main; export EXPECTED_DEADBEEF_COMM
-EXPECTED_DB_STATUS=0; export EXPECTED_DB_STATUS
+EXPECTED_DB_PLAYING=1; EXPECTED_DB_PAUSED=0; export EXPECTED_DB_PLAYING EXPECTED_DB_PAUSED
 EXPECTED_DB_TITLE=$'Regression |\nPipe Track'; export EXPECTED_DB_TITLE
 output="$(bash -c 'source "$1"; source "$2"; get_deadbeef_player_metadata' \
     _ "$ROOT/scripts/player.d/common.sh" "$ROOT/scripts/player.d/backend_deadbeef.sh")"
@@ -102,7 +111,7 @@ mapfile -t calls < "$DEADBEEF_CALL_LOG"
 
 # An empty/stopped response should emit no synthetic payload, also with one call.
 : > "$DEADBEEF_CALL_LOG"
-EXPECTED_DB_TITLE='nothing'; export EXPECTED_DB_TITLE
+EXPECTED_DB_STOPPED_RESPONSE=1; export EXPECTED_DB_STOPPED_RESPONSE
 if output="$(bash -c 'source "$1"; source "$2"; get_deadbeef_player_metadata' \
     _ "$ROOT/scripts/player.d/common.sh" "$ROOT/scripts/player.d/backend_deadbeef.sh")"; then
     :

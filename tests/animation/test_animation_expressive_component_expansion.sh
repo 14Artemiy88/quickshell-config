@@ -29,10 +29,10 @@ qsw_assert_count "$MOPIDY" 'animationProfile: Config.animationMopidyMorphProfile
 qsw_assert_count "$MOPIDY" 'animationPhase: controller.playlistDialogVisible ? "enter" : "exit"' 1 'Mopidy dialog phase'
 qsw_assert_count "$MOPIDY" 'animationDuration: Config.animationDurationForProfile(Config.animationMopidyMorphEnabled, Config.animationMopidyMorphProfile, Config.animationMopidyMorphDuration, "appearance")' 1 'Mopidy dialog duration'
 
-# Forecast icons must retain the direct Image path: wrapping it in MorphGeometry
-# previously made the icons disappear in live QML.
-qsw_assert_contains "$FORECAST" $'Image {\n        id: forecastIconImage\n        x:' 'forecast icon remains a direct Image with explicit x geometry'
-qsw_assert_contains "$FORECAST" 'Keep forecast icons on the original direct Image path' 'forecast icon regression rationale remains documented'
+# Keep the shared SVG/effect component outside MorphGeometry: wrapping it in
+# the geometry proxy previously made live weather icons disappear.
+qsw_assert_contains "$FORECAST" $'WeatherIcon {\n        x:' 'forecast icon remains a direct shared monochrome component with explicit x geometry'
+qsw_assert_contains "$FORECAST" 'WeatherIcon {' 'forecast uses the shared SVG/effect component'
 
 # Existing pilot components remain opt-in; there is no blanket conversion.
 qsw_assert_count "$NETWORK" 'animationProfile: Config.animationNetworkMorphProfile' 2 'NetworkStat morph profiles'

@@ -72,7 +72,7 @@ prefer_active_jitsi_browser_call() {
     local status="" title="" url="" field
     local -a metadata_fields=()
     local browser_enabled=false
-    local params='{{status}}'"${s}"'{{title}}'"${s}"'{{artist}}'"${s}"'{{position}}'"${s}"'{{mpris:length}}'"${s}"'-{{duration(mpris:length - position)}}'"${s}"'{{mpris:artUrl}}'"${s}"'{{xesam:url}}'
+    local params='{{status}}'"${s}"'{{xesam:title}}'"${s}"'{{artist}}'"${s}"'{{position}}'"${s}"'{{mpris:length}}'"${s}${s}"'{{mpris:artUrl}}'"${s}"'{{xesam:url}}'
     for configured_backend in "${player_priority[@]}"; do
         [[ "$configured_backend" == "$player" ]] && browser_enabled=true && break
     done
@@ -98,7 +98,9 @@ prefer_active_jitsi_browser_call() {
     PLAYERCTL_PREFETCHED_METADATA="$metadata"
 
     [[ "$status" == "Playing" ]] || return 1
-    if [[ "$url" == *"talk.sima-team.ru" || "$title" == *" | Jitsi Meet" || "$title" == *" | Talk" ]]; then
+    local url_host=""
+    url_host="$(mpris_url_host "$url" 2>/dev/null || true)"
+    if [[ "$url_host" == "talk.sima-team.ru" || "$title" == *" | Jitsi Meet" || "$title" == *" | Talk" ]]; then
         run_player_backend "$player"
     fi
     return 1
@@ -109,6 +111,19 @@ for backend in "${player_priority[@]}"; do
     [[ -n "$backend" ]] || continue
     run_player_backend "$backend"
 done
+
+# An active backend with a missing title is still preferable to the global
+# silence state, but only after every later configured backend had a chance to
+# return complete metadata. Keep the fallback centered like the normal
+# no-cover presentation instead of inventing a track title in the metadata row.
+if [[ -n "${PLAYER_EMPTY_METADATA_PLAYER:-}" ]]; then
+    fallback_player_label="$(player_backend_display_name "$PLAYER_EMPTY_METADATA_PLAYER")"
+    get_json \
+        --image "$DEFAULT_IMG" \
+        --artist "$fallback_player_label" \
+        --status "$PLAYER_EMPTY_METADATA_STATUS" \
+        --player "$PLAYER_EMPTY_METADATA_PLAYER"
+fi
 
 # Если ничего не играет
 get_json --image "$DEFAULT_IMG" --artist "silence"

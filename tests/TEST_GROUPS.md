@@ -7,25 +7,26 @@ Shell regression tests are grouped by the subsystem or shared area they exercise
 | `animation/` | Animation lifecycle, transitions, geometry, and motion behavior |
 | `appearance/` | Global appearance, borders, fonts, color, and scale behavior |
 | `audio/` | Audio/volume, CAVA, and shared media-control contracts |
-| `calendar/` | Calendar presentation, navigation, notes, and date state |
+| `calendar/` | Calendar presentation, navigation, read-only note viewing, right-click note editing, marked dates, and date state |
 | `dashboard/` | Dashboard cards, adaptive layouts, history, and media integration |
 | `hotkeys/` | Hotkey routing, KDE lifecycle, and keyboard interaction |
 | `infrastructure/` | CI, CHECK runner, test inventory, and shared QML runtime/staging contracts |
-| `launcher/` | Launcher search, navigation, actions, projects, and wallpaper behavior |
+| `launcher/` | Launcher search, navigation, actions, projects, wallpaper behavior, monitor identity, and display hotplug |
 | `mopidy/` | Mopidy backend, queue, library, mixer, browsing, and presentation |
-| `notifications/` | Notification rendering, markup, queue, history, DND behavior, KDE NotificationServer ownership guidance, and cross-layer Timer/Background recovery |
-| `osd/` | System OSD presentations, FIFO handoff across simultaneous events, PipeWire/KDE output-device integration and recovery, suspend/resume handling, timeout indicators, and presentation-specific timing |
+| `mouse/` | Configurable left/middle/right mouse actions and shared button dispatch |
+| `notifications/` | Notification rendering, markup, queue, history, DND behavior, KDE NotificationServer ownership guidance, sender-application activation, and cross-layer Timer/Background recovery |
+| `osd/` | System OSD presentations, independent concurrent surfaces across simultaneous events, independent notification-card integration per Volume/Player/DND presentation, PipeWire/KDE output-device integration and recovery, suspend/resume handling, timeout indicators, and presentation-specific timing |
 | `player/` | Player, MPRIS, MPV, DeaDBeeF, Jitsi/browser metadata, and artwork |
 | `runtime/` | Shared script/environment entry points and runtime path behavior |
-| `settings/` | Settings pages, profiles, persistence, controls, and configuration behavior |
+| `settings/` | Settings pages, profiles, persistence, controls, configuration behavior, and visual presentation (including disabled modules, redundant field-tooltip cleanup, and shared tooltip presentation) |
 | `shared-ui/` | Shared UI primitives, cross-module widget contracts, and the per-monitor Bottom stacking surface |
 | `storage/` | Storage paths, migrations, cleanup, file relocation, and write-frequency contracts |
 | `system-monitor/` | CPU, Top Apps, network, system-monitor collectors, benchmarking, and live Quickshell runtime profiling |
 | `time/` | Clock module presentation and interaction tests |
 | `timer/` | Timer presentation, controls, options-popup selection/switching, state, daemon, presets, and persistent schedule |
-| `weather/` | Weather providers, cache, validation, presentation, and settings |
+| `weather/` | Weather providers, cache, validation, presentation, monochrome accent/custom-tinted SVG icon mapping, settings navigation from provider placeholders, compact attribution links, and settings |
 
-QML functional suites are grouped independently under `qml/<subsystem>/`. OSD suites live in `qml/osd/`; Mopidy QML suites live in `qml/mopidy/`, separate from the volume/audio suites in `qml/audio/`. The `qml/lib/` directory contains shared assertion helpers and text utilities (`includesText`, `countLiteral`). Every suite imports the helper through `../lib/TestAssertions.js`, resets its counters with one `Test.begin()`, and reports a stable result from `Test.finish()`. Keep scenario-specific fixtures local; share a fixture only when its data shape and semantics are genuinely identical. QML suites are named after the behavior they cover; release versions and temporary migration batch names are not part of test paths or result markers. Shell test filenames follow the same behavior-first naming rule.
+QML functional suites are grouped independently under `qml/<subsystem>/`. OSD suites live in `qml/osd/`; Mopidy QML suites live in `qml/mopidy/`, separate from the volume/audio suites in `qml/audio/`; Launcher wallpaper preference/session restore, monitor-resolution/hotplug, and live-screen focus migration coverage lives in `qml/launcher/`; Player per-backend cover visibility and legacy-profile normalization coverage lives in `qml/player/`. The `qml/lib/` directory contains shared assertion helpers and text utilities (`includesText`, `countLiteral`). Every suite imports the helper through `../lib/TestAssertions.js`, resets its counters with one `Test.begin()`, and reports a stable result from `Test.finish()`. Keep scenario-specific fixtures local; share a fixture only when its data shape and semantics are genuinely identical. QML suites are named after the behavior they cover; release versions and temporary migration batch names are not part of test paths or result markers. Shell test filenames follow the same behavior-first naming rule.
 
 Run the complete registered suite with:
 

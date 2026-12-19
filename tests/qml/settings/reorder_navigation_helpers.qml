@@ -114,8 +114,8 @@ ShellRoot {
                        "CAVA geometry, fill and outline properties exist in Config")
             var cavaMainScope = SettingsSubTabScopes.changeSpec("cava", 0)
             var cavaBarsScope = SettingsSubTabScopes.changeSpec("cava", 1)
-            Test.deepSame(cavaMainScope.keys, ["cavaMode", "cavaFramerate", "cavaHideWhenSilent", "cavaHideZeroBars"],
-                          "CAVA main selector owns its four controls")
+            Test.deepSame(cavaMainScope.keys, ["cavaMouseLeftAction", "cavaMouseMiddleAction", "cavaMouseRightAction", "cavaMode", "cavaFramerate", "cavaHideWhenSilent", "cavaHideZeroBars"],
+                          "CAVA main selector owns its mode, display and mouse controls")
             Test.deepSame(cavaBarsScope.keys, ["cavaBars", "cavaRowSpacing", "cavaBarWidthRatio", "cavaBarColor", "cavaBarOutlineColor", "cavaBarOutlineWidth"],
                           "CAVA bars selector owns geometry and appearance controls")
         })

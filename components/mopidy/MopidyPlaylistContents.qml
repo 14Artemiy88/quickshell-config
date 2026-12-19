@@ -2,7 +2,9 @@ import QtQuick
 import QtQuick.Controls
 import "../.."
 import "../primitives" as Primitives
+import "../settings/primitives" as SettingsPrimitives
 import "." as MopidyWidgets
+import "../../js/mouse/MouseActions.js" as MouseActions
 
 // Playlist detail view. All state and mutations remain owned by Mopidy.qml.
 Column {
@@ -55,6 +57,7 @@ Column {
 
         Primitives.StyledText {
                        styleId: "mopidyAlbumFont"
+            id: playlistContentHeaderTitle
             width: Math.max(0, parent.width - 56)
             height: parent.height
             text: controller.playlistsBusy ? "Загрузка…"
@@ -66,6 +69,17 @@ Column {
             font.bold: Config.mopidyAlbumBold
             elide: Text.ElideRight
             verticalAlignment: Text.AlignVCenter
+
+            HoverHandler {
+                id: playlistContentHeaderHover
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            }
+            SettingsPrimitives.SettingsToolTip {
+                parent: playlistContentHeaderTitle
+                visible: playlistContentHeaderHover.hovered && !controller.playlistContentMoveBusy
+                text: controller.playlistTitle || ""
+                delay: 450
+            }
         }
 
         MopidyWidgets.MopidyHoverIcon {
@@ -152,6 +166,7 @@ Column {
 
             Primitives.StyledText {
                        styleId: "mopidyTrackFont"
+                id: playlistTrackTitle
                 x: 5
                 width: Math.max(0, parent.width - 5 - playlistMoveWidth - playlistDeleteWidth - 43)
                 height: parent.height
@@ -162,6 +177,13 @@ Column {
                 font.pixelSize: Config.uiFontSize(controller.mopidyFontSize(Config.mopidyTrackFontSize))
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
+
+                SettingsPrimitives.SettingsToolTip {
+                    parent: playlistTrackTitle
+                    visible: playlistItemMouse.containsMouse && !controller.playlistContentReorderDragging
+                    text: modelData.name || "Без названия"
+                    delay: 450
+                }
             }
 
             Primitives.StyledText {
@@ -201,6 +223,7 @@ Column {
                 itemIndex: index
                 dropIndicatorHost: playlistItemsView
                 accessibleLabel: modelData.name || "элемент плейлиста"
+                toolTipEnabled: false
                 interactionEnabled: controller.playlistItems.length > 1
                     && !controller.playlistsBusy && !controller.playlistContentMoveBusy
                     && !controller.playlistContentActionBusy
@@ -260,14 +283,15 @@ Column {
                 enabled: !controller.playlistContentMoveBusy && !controller.playlistContentActionBusy
                     && !controller.playlistContentReorderDragging && !controller.playlistsBusy
                 onClicked: function(mouse) {
-                    if (mouse.button === Qt.MiddleButton) {
+                    var action = MouseActions.actionForButton(mouse.button,
+                        Config.mopidyPlaylistItemMouseLeftAction, Config.mopidyPlaylistItemMouseMiddleAction, Config.mopidyPlaylistItemMouseRightAction)
+                    if (action === "remove_track") {
                         if (!controller.playlistContentMoveBusy && !controller.playlistContentActionBusy
                                 && !controller.playlistContentReorderDragging)
                             controller.removePlaylistItem(index, modelData.name)
-                        return
-                    }
-                    if (mouse.button === Qt.RightButton || mouse.button === Qt.LeftButton)
+                    } else if (action === "add_track") {
                         controller.addPlaylistItem(modelData.uri, modelData.name)
+                    }
                 }
             }
         }

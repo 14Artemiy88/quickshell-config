@@ -151,6 +151,22 @@ function migrateLegacyOsdTimeoutIndicatorSettings(target) {
     return changed
 }
 
+// v6 migration: split the shared System OSD notification-card setting into
+// independent Volume, Player and DND values, preserving explicit new choices.
+function migrateLegacyOsdIntegrationSettings(target) {
+    if (!isObject(target) || !Object.prototype.hasOwnProperty.call(target, "osdIntegrateWithNotifications"))
+        return false
+    var legacyValue = typeof target.osdIntegrateWithNotifications === "boolean"
+        ? target.osdIntegrateWithNotifications : false
+    var prefixes = ["volumeOsd", "playerOsd", "notificationsDndOsd"]
+    for (var i = 0; i < prefixes.length; ++i) {
+        var key = prefixes[i] + "IntegrateWithNotifications"
+        if (typeof target[key] !== "boolean") target[key] = legacyValue
+    }
+    delete target.osdIntegrateWithNotifications
+    return true
+}
+
 // Profile catalogs are dictionaries keyed by user-controlled names. Define
 // keys explicitly so names such as "__proto__" remain ordinary JSON keys
 // instead of invoking Object.prototype setters.
@@ -447,6 +463,17 @@ function expandStoredSettings(owner, stored) {
         var legacySnapshot = clone(stored)
         var legacySnapshotMigrated = migrateLegacyCalendarArrowY(legacySnapshot)
         if (migrateLegacyNetworkIconStyle(legacySnapshot)) legacySnapshotMigrated = true
+        if (migrateLegacyOsdIntegrationSettings(legacySnapshot)) legacySnapshotMigrated = true
+        if (isObject(legacySnapshot.profileOverrides)
+                && migrateLegacyOsdIntegrationSettings(legacySnapshot.profileOverrides))
+            legacySnapshotMigrated = true
+        if (isObject(legacySnapshot.profiles)) {
+            for (var legacyOsdProfileName in legacySnapshot.profiles) {
+                if (!Object.prototype.hasOwnProperty.call(legacySnapshot.profiles, legacyOsdProfileName)) continue
+                if (migrateLegacyOsdIntegrationSettings(legacySnapshot.profiles[legacyOsdProfileName]))
+                    legacySnapshotMigrated = true
+            }
+        }
         if (Number(stored.settingsSchemaVersion || 0) < 5) {
             if (migratePowerWindowVisibilityFromDashboard(legacySnapshot)) legacySnapshotMigrated = true
             if (isObject(legacySnapshot.profileOverrides)
@@ -511,6 +538,8 @@ function expandStoredSettings(owner, stored) {
         if (!Object.prototype.hasOwnProperty.call(profiles, osdProfileName)) continue
         if (migrateLegacyOsdTimeoutIndicatorSettings(profiles[osdProfileName]))
             osdProfileMigrationPending = true
+        if (migrateLegacyOsdIntegrationSettings(profiles[osdProfileName]))
+            osdProfileMigrationPending = true
     }
     var sparse = String(stored.profileStorageFormat || "") === SPARSE_FORMAT
     var invalidProfileOverridesMigrationPending = stored.profileOverrides !== undefined
@@ -540,6 +569,7 @@ function expandStoredSettings(owner, stored) {
         }
     }
     var osdOverrideMigrationPending = migrateLegacyOsdTimeoutIndicatorSettings(legacyOverrides)
+    var osdIntegrationOverrideMigrationPending = migrateLegacyOsdIntegrationSettings(legacyOverrides)
     var calendarOverrideMigrationPending = migrateLegacyCalendarArrowY(legacyOverrides)
     var networkOverrideMigrationPending = migrateLegacyNetworkIconStyle(legacyOverrides)
     var rootPlayerTimeMigrationPending = false
@@ -592,6 +622,7 @@ function expandStoredSettings(owner, stored) {
     if ((invalidProfileEntriesMigrationPending || invalidProfileOverridesMigrationPending
             || hasLegacyNavigationState || navigationOrderMigrationPending
             || osdOverrideMigrationPending || osdProfileMigrationPending
+            || osdIntegrationOverrideMigrationPending
             || playerTimeProfileMigrationPending || playerTimeOverrideMigrationPending || rootPlayerTimeMigrationPending
             || calendarProfileMigrationPending || calendarOverrideMigrationPending
             || networkProfileMigrationPending || networkOverrideMigrationPending) && owner)
@@ -830,6 +861,28 @@ function expandStoredSettings(owner, stored) {
         rootOsdMigrationPending = true
     }
     if (rootOsdMigrationPending && owner) {
+        owner.profileMigrationPending = true
+        owner.resetOverrides = clone(overrides)
+    }
+
+    // The former shared integration value could be stored as a root passthrough.
+    // Migrate it only into modes without an explicit profile or override value,
+    // so a new per-mode setting can never be overwritten on restart.
+    var rootOsdIntegrationMigrationPending = false
+    if (Object.prototype.hasOwnProperty.call(extras, "osdIntegrateWithNotifications")) {
+        var legacyIntegrationValue = extras.osdIntegrateWithNotifications === true
+        var integrationPrefixes = ["volumeOsd", "playerOsd", "notificationsDndOsd"]
+        for (var integrationIndex = 0; integrationIndex < integrationPrefixes.length; ++integrationIndex) {
+            var integrationKey = integrationPrefixes[integrationIndex] + "IntegrateWithNotifications"
+            var explicitInProfile = typeof activeProfileData[integrationKey] === "boolean"
+            var explicitInOverrides = typeof overrides[integrationKey] === "boolean"
+            if (!explicitInProfile && !explicitInOverrides)
+                overrides[integrationKey] = legacyIntegrationValue
+        }
+        delete extras.osdIntegrateWithNotifications
+        rootOsdIntegrationMigrationPending = true
+    }
+    if (rootOsdIntegrationMigrationPending && owner) {
         owner.profileMigrationPending = true
         owner.resetOverrides = clone(overrides)
     }

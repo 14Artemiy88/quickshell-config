@@ -67,6 +67,22 @@ function normalizeDashboardCardSizes(values) {
     return result
 }
 
+function isPlainObject(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return false
+    var prototype = Object.getPrototypeOf(value)
+    return prototype === Object.prototype || prototype === null
+}
+
+function cloneLauncherWallpaperDirectoryOverrides(value) {
+    if (!isPlainObject(value)) return ({})
+    try {
+        var cloned = JSON.parse(JSON.stringify(value))
+        return isPlainObject(cloned) ? cloned : ({})
+    } catch (error) {
+        return ({})
+    }
+}
+
 function apply(Config, o) {
         if (o.dashboardVisibleCards !== undefined)
             Config.dashboardVisibleCards = normalizeDashboardCards(o.dashboardVisibleCards, o.dashboardCardOrder)
@@ -242,6 +258,8 @@ function apply(Config, o) {
             Config.launcherDynamicSchemeVariant = LauncherSchemeVariantPicker.normalizeVariant(o.launcherDynamicSchemeVariant) || LauncherSchemeVariantPicker.DEFAULT_VARIANT
         if (o.launcherWallpaperDirectory !== undefined)
             Config.launcherWallpaperDirectory = String(o.launcherWallpaperDirectory || "")
+        if (o.launcherWallpaperDirectoryOverrides !== undefined)
+            Config.launcherWallpaperDirectoryOverrides = cloneLauncherWallpaperDirectoryOverrides(o.launcherWallpaperDirectoryOverrides)
         if (o.launcherCrossSearchProjects !== undefined)
             Config.launcherCrossSearchProjects = !!o.launcherCrossSearchProjects
         if (o.launcherCrossSearchRunHistory !== undefined)

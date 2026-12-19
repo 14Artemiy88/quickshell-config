@@ -4,6 +4,7 @@ import "." as Widgets
 import "../.."
 import "../primitives" as Primitives
 import "../../js/mopidy/QueueDurationGeometry.js" as QueueDurationGeometry
+import "../../js/mouse/MouseActions.js" as MouseActions
 
 Item {
     id: topPanelWrapper
@@ -51,7 +52,7 @@ Item {
             readonly property var normalizedTopIconOrder: controller.normalizedTopIconOrder()
 
             function iconIsVisible(id) {
-                if (id === "stop") return Config.mopidyShowStopIcon && controller.queueAvailable && controller.tracks.length > 0
+                if (id === "stop") return Config.mopidyShowStopIcon && controller.queueAvailable && controller.tracks.length > 0 && controller.playbackCanStop
                 if (id === "shuffle") return Config.mopidyShowShuffleIcon && controller.queueAvailable && controller.tracks.length > 0
                 if (id === "repeat") return Config.mopidyShowRepeatIcon && controller.queueAvailable && controller.tracks.length > 0
                 if (id === "volume") return Config.mopidyShowVolumeIcon && controller.queueAvailable && controller.tracks.length > 0
@@ -181,7 +182,7 @@ Item {
                 width: 22; height: parent.height
                 accessibleName: "Остановить воспроизведение"
                 iconText: Config.mopidyStopIcon; iconSize: Config.mopidyStopIconSize; iconX: Config.mopidyStopIconX; iconY: Config.mopidyStopIconY
-                visible: Config.mopidyShowStopIcon && controller.queueAvailable && controller.tracks.length > 0
+                visible: Config.mopidyShowStopIcon && controller.queueAvailable && controller.tracks.length > 0 && controller.playbackCanStop
                 baseColor: controller.queueAvailable && !controller.queueBusy ? (Config.mopidyStopIconColor || Config.mopidyControlIconColor) : Config.textDisabled
                 enabledState: controller.queueAvailable && !controller.queueBusy
                 onClicked: controller.stopPlayback()
@@ -272,7 +273,9 @@ Item {
                     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                     hoverEnabled: true
                     onClicked: function(mouse) {
-                        if (mouse.button === Qt.LeftButton)
+                        var action = MouseActions.actionForButton(mouse.button,
+                            Config.mopidyVolumeMouseLeftAction, Config.mopidyVolumeMouseMiddleAction, Config.mopidyVolumeMouseRightAction)
+                        if (action === "toggle_mute")
                             controller.toggleMixerMute()
                     }
                     onWheel: function(wheel) {
@@ -311,6 +314,7 @@ Item {
                 iconText: Config.mopidyClearIcon; iconSize: Config.mopidyClearIconSize; iconX: Config.mopidyClearIconX; iconY: Config.mopidyClearIconY
                 visible: Config.mopidyShowClearIcon && controller.queueAvailable && controller.tracks.length > 0
                 baseColor: controller.tracks.length && !controller.queueBusy ? (Config.mopidyClearIconColor || Config.mopidyControlIconColor) : Config.textDisabled
+                hoveredIconColor: "#ff5555"
                 enabledState: controller.tracks.length > 0 && !controller.queueBusy
                 onClicked: controller.clearQueue()
             }

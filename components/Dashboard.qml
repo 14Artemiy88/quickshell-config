@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Wayland
 import ".."
 import "./primitives" as Primitives
+import "./settings/primitives" as SettingsPrimitives
 import "../js/dashboard/DashboardCards.js" as DashboardCards
 import "../js/dashboard/DashboardAnimation.js" as DashboardAnimation
 import "../js/notifications/NotificationHistory.js" as NotificationHistory
@@ -97,17 +98,14 @@ PanelWindow {
     }
 
     function resolveDashboardScreen() {
-        var wanted = String(root.configuredMonitorName || "").trim().toLowerCase()
-        for (var i = 0; i < Quickshell.screens.length; ++i) {
-            var candidate = Quickshell.screens[i]
-            if (!candidate) continue
-            if (wanted && (String(candidate.name || "").trim().toLowerCase() === wanted
-                    || String(candidate.model || "").trim().toLowerCase() === wanted
-                    || String(candidate).trim().toLowerCase() === wanted))
-                return candidate
-        }
-        return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+        return ScreenTopology.resolveScreen(root.configuredMonitorName, Config.monitorName)
     }
+
+    // Resolve the target independently from PanelWindow.screen. Reading the
+    // effective screen from visible can form a binding cycle while the
+    // compositor maps/unmaps the layer surface.
+    readonly property var dashboardTargetScreen: ScreenTopology.surfacesReady
+        ? root.resolveDashboardScreen() : null
 
     function screenStorageName(screen) {
         if (!screen) return ""
@@ -117,6 +115,8 @@ PanelWindow {
     }
 
     function findScreenForGlobalPoint(globalX, globalY) {
+        if (!ScreenTopology.surfacesReady)
+            return null
         var nearest = null
         var nearestDistance = Number.POSITIVE_INFINITY
         for (var i = 0; i < Quickshell.screens.length; ++i) {
@@ -138,7 +138,7 @@ PanelWindow {
                 nearest = candidate
             }
         }
-        return nearest || root.screen || Quickshell.screens[0] || null
+        return nearest || ScreenTopology.firstScreen()
     }
 
     function beginDashboardLayoutDrag(mouse) {
@@ -177,8 +177,12 @@ PanelWindow {
         var targetScreen = root.findScreenForGlobalPoint(
             globalX + drawer.width * root.drawerUiScale / 2, globalY + drawer.height * root.drawerUiScale / 2
         )
-        var localX = globalX - Number(targetScreen && targetScreen.x || 0)
-        var localY = globalY - Number(targetScreen && targetScreen.y || 0)
+        if (!targetScreen || !ScreenTopology.isCurrentScreen(targetScreen)) {
+            root.cancelDashboardLayoutDrag()
+            return
+        }
+        var localX = globalX - Number(targetScreen.x || 0)
+        var localY = globalY - Number(targetScreen.y || 0)
         if (root.layoutEditor) root.layoutEditor.endProxyDrag()
         Settings.endGeometryDrag("dashboard", root.screenStorageName(targetScreen), localX, localY)
         root.layoutDragging = false
@@ -198,7 +202,17 @@ PanelWindow {
             root.cancelDashboardLayoutDrag()
     }
 
-    screen: root.resolveDashboardScreen()
+    Connections {
+        target: ScreenTopology
+        function onSurfacesReadyChanged() {
+            if (!ScreenTopology.surfacesReady)
+                root.cancelDashboardLayoutDrag()
+            else
+                root.invalidateVisibilityGeometryCache()
+        }
+    }
+
+    screen: root.dashboardTargetScreen
 
     readonly property real drawerUiScale: Config.moduleUiScale()
     readonly property bool dashboardFrameVisible: !Settings.loaded || Settings.moduleFrames.dashboard !== false
@@ -878,12 +892,9 @@ PanelWindow {
     // omitted rather than announced as if they were a valid countdown.
     readonly property string mediaRemainingTime: DashboardCards.normalizeRemainingTime(root.playerData.timeleft)
     readonly property string mediaImageSource: Settings.player
+        && PlayerImage.isCoverEnabled(root.playerData.player, Config.playerPriority)
         && !PlayerImage.isPlaceholderImage(root.playerData.image, Quickshell.shellDir)
         ? PlayerImage.imageSourceForPath(root.playerData.image, Quickshell.shellDir) : ""
-    readonly property string weatherIconSource: {
-        var iconCode = DashboardCards.normalizeWeatherIconCode(root.weatherData && root.weatherData.icon)
-        return iconCode !== "" ? Quickshell.shellDir + "/assets/gismeteo/new_png/" + iconCode + ".png" : ""
-    }
     readonly property string weatherComfortTemperature: {
         var temperature = root.weatherData && root.weatherData.temperature
                           ? root.weatherData.temperature : null
@@ -1851,7 +1862,7 @@ PanelWindow {
         return ""
     }
 
-    visible: Settings.loaded && Settings.dashboard && (root.open || root.keepWindowDuringClose || root.layoutEditMode)
+    visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(root.dashboardTargetScreen) && Settings.loaded && Settings.dashboard && (root.open || root.keepWindowDuringClose || root.layoutEditMode)
     onOpenChanged: {
         if (root.open) {
             closeWindowTimer.stop()
@@ -2127,11 +2138,14 @@ PanelWindow {
                         ? "Переключает показ всплывающих уведомлений"
                         : "Сначала включите модуль Уведомления в настройках"
                     Accessible.onPressAction: root.toggleNotificationsDoNotDisturb()
-                    ToolTip.visible: dndMouse.containsMouse
-                    ToolTip.text: Settings.notifications
-                        ? (Config.notificationsDoNotDisturb ? "Не беспокоить включён" : "Не беспокоить выключен")
-                        : "Модуль уведомлений выключен"
-                    ToolTip.delay: 400
+                    SettingsPrimitives.SettingsToolTip {
+                        parent: notificationsDndButton
+                        visible: dndMouse.containsMouse
+                        text: Settings.notifications
+                            ? (Config.notificationsDoNotDisturb ? "Не беспокоить включён" : "Не беспокоить выключен")
+                            : "Модуль уведомлений выключен"
+                        delay: 400
+                    }
                     Component.onCompleted: root.registerNavigationTarget(notificationsDndButton)
                     Component.onDestruction: root.unregisterNavigationTarget(notificationsDndButton)
                     onActiveFocusChanged: {
@@ -2203,9 +2217,14 @@ PanelWindow {
                     Accessible.name: "Открыть историю уведомлений"
                     Accessible.description: "Показывает последние уведомления, сохранённые в памяти"
                     Accessible.onPressAction: root.historyRequested()
-                    ToolTip.visible: historyButtonMouse.containsMouse
-                    ToolTip.text: enabled ? ("Непрочитанных: " + root.notificationHistoryUnreadCount + " · Всего: " + root.notificationHistoryModel.length) : "Модуль уведомлений выключен"
-                    ToolTip.delay: 400
+                    SettingsPrimitives.SettingsToolTip {
+                        parent: notificationsHistoryButton
+                        visible: historyButtonMouse.containsMouse
+                        text: notificationsHistoryButton.enabled
+                            ? ("Непрочитанных: " + root.notificationHistoryUnreadCount + " · Всего: " + root.notificationHistoryModel.length)
+                            : "Модуль уведомлений выключен"
+                        delay: 400
+                    }
                     Component.onCompleted: root.registerNavigationTarget(notificationsHistoryButton)
                     Component.onDestruction: root.unregisterNavigationTarget(notificationsHistoryButton)
                     onActiveFocusChanged: {
@@ -2494,7 +2513,9 @@ PanelWindow {
                                         tertiaryLabel: horizontalLeadSlot.modelData.id === "media" && Settings.player && root.mediaDetail !== "" ? root.mediaDetailLabel : ""
                                         mediaProgressPercent: horizontalLeadSlot.modelData.id === "media" && Settings.player ? root.mediaProgressPercent : -1
                                         mediaRemainingTime: horizontalLeadSlot.modelData.id === "media" && Settings.player ? root.mediaRemainingTime : ""
-                                        iconSource: horizontalLeadSlot.modelData.id === "weather" && Settings.weatherNow ? root.weatherIconSource : ""
+                                        weatherIconCode: horizontalLeadSlot.modelData.id === "weather" && Settings.weatherNow ? String(root.weatherData && root.weatherData.icon || "") : ""
+                                        weatherIconDescription: horizontalLeadSlot.modelData.id === "weather" && Settings.weatherNow ? String(root.weatherData && root.weatherData.description && root.weatherData.description.full || "") : ""
+                                        weatherDataSource: horizontalLeadSlot.modelData.id === "weather" && Settings.weatherNow ? String(root.weatherData && root.weatherData.source || "") : ""
                                         comfortText: horizontalLeadSlot.modelData.id === "weather" && Settings.weatherNow ? root.weatherComfortTemperature : ""
                                         windText: horizontalLeadSlot.modelData.id === "weather" && Settings.weatherNow ? root.weatherWindSpeed : ""
                                         windDirection: horizontalLeadSlot.modelData.id === "weather" && Settings.weatherNow ? root.weatherWindDirection : ""
@@ -2563,7 +2584,9 @@ PanelWindow {
                                             tertiaryLabel: modelData.id === "media" && Settings.player && root.mediaDetail !== "" ? root.mediaDetailLabel : ""
                                             mediaProgressPercent: modelData.id === "media" && Settings.player ? root.mediaProgressPercent : -1
                                             mediaRemainingTime: modelData.id === "media" && Settings.player ? root.mediaRemainingTime : ""
-                                            iconSource: modelData.id === "weather" && Settings.weatherNow ? root.weatherIconSource : ""
+                                            weatherIconCode: modelData.id === "weather" && Settings.weatherNow ? String(root.weatherData && root.weatherData.icon || "") : ""
+                                            weatherIconDescription: modelData.id === "weather" && Settings.weatherNow ? String(root.weatherData && root.weatherData.description && root.weatherData.description.full || "") : ""
+                                            weatherDataSource: modelData.id === "weather" && Settings.weatherNow ? String(root.weatherData && root.weatherData.source || "") : ""
                                             comfortText: modelData.id === "weather" && Settings.weatherNow ? root.weatherComfortTemperature : ""
                                             windText: modelData.id === "weather" && Settings.weatherNow ? root.weatherWindSpeed : ""
                                             windDirection: modelData.id === "weather" && Settings.weatherNow ? root.weatherWindDirection : ""
@@ -2634,7 +2657,9 @@ PanelWindow {
                                     tertiaryLabel: modelData.id === "media" && Settings.player && root.mediaDetail !== "" ? root.mediaDetailLabel : ""
                                     mediaProgressPercent: modelData.id === "media" && Settings.player ? root.mediaProgressPercent : -1
                                     mediaRemainingTime: modelData.id === "media" && Settings.player ? root.mediaRemainingTime : ""
-                                    iconSource: modelData.id === "weather" && Settings.weatherNow ? root.weatherIconSource : ""
+                                    weatherIconCode: modelData.id === "weather" && Settings.weatherNow ? String(root.weatherData && root.weatherData.icon || "") : ""
+                                    weatherIconDescription: modelData.id === "weather" && Settings.weatherNow ? String(root.weatherData && root.weatherData.description && root.weatherData.description.full || "") : ""
+                                    weatherDataSource: modelData.id === "weather" && Settings.weatherNow ? String(root.weatherData && root.weatherData.source || "") : ""
                                     comfortText: modelData.id === "weather" && Settings.weatherNow ? root.weatherComfortTemperature : ""
                                     windText: modelData.id === "weather" && Settings.weatherNow ? root.weatherWindSpeed : ""
                                     windDirection: modelData.id === "weather" && Settings.weatherNow ? root.weatherWindDirection : ""
@@ -2697,7 +2722,9 @@ PanelWindow {
                                     tertiaryLabel: modelData.id === "media" && Settings.player && root.mediaDetail !== "" ? root.mediaDetailLabel : ""
                                     mediaProgressPercent: modelData.id === "media" && Settings.player ? root.mediaProgressPercent : -1
                                     mediaRemainingTime: modelData.id === "media" && Settings.player ? root.mediaRemainingTime : ""
-                                    iconSource: modelData.id === "weather" && Settings.weatherNow ? root.weatherIconSource : ""
+                                    weatherIconCode: modelData.id === "weather" && Settings.weatherNow ? String(root.weatherData && root.weatherData.icon || "") : ""
+                                    weatherIconDescription: modelData.id === "weather" && Settings.weatherNow ? String(root.weatherData && root.weatherData.description && root.weatherData.description.full || "") : ""
+                                    weatherDataSource: modelData.id === "weather" && Settings.weatherNow ? String(root.weatherData && root.weatherData.source || "") : ""
                                     comfortText: modelData.id === "weather" && Settings.weatherNow ? root.weatherComfortTemperature : ""
                                     windText: modelData.id === "weather" && Settings.weatherNow ? root.weatherWindSpeed : ""
                                     windDirection: modelData.id === "weather" && Settings.weatherNow ? root.weatherWindDirection : ""
@@ -2938,10 +2965,13 @@ PanelWindow {
                         else historyAppFilterPopup.open()
                     }
                 }
-                ToolTip.visible: historyAppFilterMouse.containsMouse || activeFocus
-                ToolTip.text: root.notificationHistorySelectedApps.length > 0
-                    ? "История от выбранных приложений: " + root.notificationHistorySelectedApps.join(", ")
-                    : "Показать историю выбранных приложений"
+                SettingsPrimitives.SettingsToolTip {
+                    parent: historyAppFilterButton
+                    visible: historyAppFilterMouse.containsMouse || historyAppFilterButton.activeFocus
+                    text: root.notificationHistorySelectedApps.length > 0
+                        ? "История от выбранных приложений: " + root.notificationHistorySelectedApps.join(", ")
+                        : "Показать историю выбранных приложений"
+                }
             }
             Popup {
                 id: historyAppFilterPopup
@@ -3168,8 +3198,11 @@ PanelWindow {
                             root.toggleNotificationHistoryGroup(String(section))
                         }
                     }
-                    ToolTip.visible: historyGroupToggleMouse.containsMouse || activeFocus
-                    ToolTip.text: root.isNotificationHistoryGroupCollapsed(String(section)) ? "Развернуть группу" : "Свернуть группу"
+                    SettingsPrimitives.SettingsToolTip {
+                        parent: historyGroupToggleButton
+                        visible: historyGroupToggleMouse.containsMouse || historyGroupToggleButton.activeFocus
+                        text: root.isNotificationHistoryGroupCollapsed(String(section)) ? "Развернуть группу" : "Свернуть группу"
+                    }
                 }
                 Rectangle {
                     id: historyGroupDeleteButton
@@ -3235,12 +3268,15 @@ PanelWindow {
                         }
                         if (event.key === Qt.Key_Escape) root.historyGroupDeleteConfirmationPending = ""
                     }
-                    ToolTip.visible: historyGroupDeleteMouse.containsMouse || activeFocus
-                    ToolTip.text: root.historyGroupDeleteConfirmationPending === String(section)
-                        ? "Удалить всю историю этой группы? Нажмите ещё раз для подтверждения"
-                        : (root.notificationHistorySearchText.trim().length > 0 || root.notificationHistorySelectedApps.length > 0
-                            ? "Удалить всю историю приложения, включая записи вне текущих фильтров"
-                            : "Удалить всю историю этого приложения")
+                    SettingsPrimitives.SettingsToolTip {
+                        parent: historyGroupDeleteButton
+                        visible: historyGroupDeleteMouse.containsMouse || historyGroupDeleteButton.activeFocus
+                        text: root.historyGroupDeleteConfirmationPending === String(section)
+                            ? "Удалить всю историю этой группы? Нажмите ещё раз для подтверждения"
+                            : (root.notificationHistorySearchText.trim().length > 0 || root.notificationHistorySelectedApps.length > 0
+                                ? "Удалить всю историю приложения, включая записи вне текущих фильтров"
+                                : "Удалить всю историю этого приложения")
+                    }
                 }
             }
             WheelHandler {
@@ -3336,8 +3372,11 @@ PanelWindow {
                                     root.historyEntryDeleteRequested(String(modelData.id || ""))
                                 }
                             }
-                            ToolTip.visible: historyEntryDeleteMouse.containsMouse || activeFocus
-                            ToolTip.text: "Удалить уведомление"
+                            SettingsPrimitives.SettingsToolTip {
+                                parent: historyEntryDeleteButton
+                                visible: historyEntryDeleteMouse.containsMouse || historyEntryDeleteButton.activeFocus
+                                text: "Удалить уведомление"
+                            }
                         }
                     }
                     Text {
@@ -3417,9 +3456,12 @@ PanelWindow {
                 root.closeRequested()
                 root.settingsRequested()
             }
-            ToolTip.visible: settingsMouse.containsMouse
-            ToolTip.text: "Настройки"
-            ToolTip.delay: 400
+            SettingsPrimitives.SettingsToolTip {
+                parent: settingsButton
+                visible: settingsMouse.containsMouse
+                text: "Настройки"
+                delay: 400
+            }
             Component.onCompleted: root.registerNavigationTarget(settingsButton)
             Component.onDestruction: root.unregisterNavigationTarget(settingsButton)
             onActiveFocusChanged: {
@@ -3492,9 +3534,12 @@ PanelWindow {
                 root.historyClearConfirmationPending = false
                 root.historyGroupDeleteConfirmationPending = ""
             }
-            ToolTip.visible: historyBackMouse.containsMouse
-            ToolTip.text: "Назад"
-            ToolTip.delay: 400
+            SettingsPrimitives.SettingsToolTip {
+                parent: historyBackButton
+                visible: historyBackMouse.containsMouse
+                text: "Назад"
+                delay: 400
+            }
             Component.onCompleted: root.registerNavigationTarget(historyBackButton)
             Component.onDestruction: root.unregisterNavigationTarget(historyBackButton)
             onActiveFocusChanged: {
@@ -3861,7 +3906,9 @@ PanelWindow {
         property string mediaPlaybackState: "unknown"
         property int mediaProgressPercent: -1
         property string mediaRemainingTime: ""
-        property string iconSource: ""
+        property string weatherIconCode: ""
+        property string weatherIconDescription: ""
+        property string weatherDataSource: ""
         property string comfortText: ""
         property string windText: ""
         property string windDirection: ""
@@ -4016,7 +4063,7 @@ PanelWindow {
                 }
             }
 
-            var footer = String(infoCard.footerText || "").trim()
+            var footer = String(infoCard.footerText || "").replace(/<[^>]*>/g, "").trim()
             var announceFooter = (infoCard.cardId === "system" && Settings.cpu
                                   && infoCard.systemUptimeAccessibleText === "")
                 || (infoCard.cardId === "network" && Settings.networkStat)
@@ -4169,7 +4216,7 @@ PanelWindow {
                         ? "Переключает на единственный другой активный плеер"
                         : "Показывает компактный список других активных плееров"
                     Accessible.onPressAction: root.activateDashboardMediaSourceControl()
-                    ToolTip.delay: 400
+                    toolTipDelay: 400
                     Component.onCompleted: root.registerNavigationTarget(mediaSourceButton)
                     Component.onDestruction: root.unregisterNavigationTarget(mediaSourceButton)
                     onActiveFocusChanged: {
@@ -4250,7 +4297,7 @@ PanelWindow {
                            ? "Приостанавливает текущий трек"
                            : "Возобновляет текущий трек")
                     Accessible.onPressAction: root.toggleDashboardMediaPlayback()
-                    ToolTip.delay: 400
+                    toolTipDelay: 400
                     Component.onCompleted: root.registerNavigationTarget(mediaPlaybackButton)
                     Component.onDestruction: root.unregisterNavigationTarget(mediaPlaybackButton)
                     onActiveFocusChanged: {
@@ -5001,7 +5048,7 @@ PanelWindow {
                     spacing: 8
 
                     Item {
-                        visible: infoCard.iconSource !== ""
+                        visible: infoCard.weatherIconCode !== ""
                         Layout.preferredWidth: visible ? 38 : 0
                         Layout.minimumWidth: visible ? 38 : 0
                         Layout.maximumWidth: visible ? 38 : 0
@@ -5009,26 +5056,11 @@ PanelWindow {
                         Layout.minimumHeight: visible ? 38 : 0
                         Layout.maximumHeight: visible ? 38 : 0
 
-                        Image {
-                            id: compactWeatherIconImage
+                        WeatherIcon {
                             anchors.fill: parent
-                            source: infoCard.iconSource
-                            fillMode: Image.PreserveAspectFit
-                            asynchronous: true
-                            cache: true
-                            smooth: true
-                            sourceSize.width: 96
-                            sourceSize.height: 96
-                        }
-
-                        Text {
-                            anchors.centerIn: parent
-                            visible: compactWeatherIconImage.status !== Image.Ready
-                            text: "☁"
-                            color: Config.accent
-                            font.family: Config.settingsFontFamily
-                            font.pixelSize: Config.uiFontSize(26)
-                        }
+                            iconCode: infoCard.weatherIconCode
+                            weatherDescription: infoCard.weatherIconDescription
+                                }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -5844,30 +5876,15 @@ PanelWindow {
                         Layout.fillWidth: true
                         spacing: 9
                         Item {
-                            visible: infoCard.iconSource !== ""
+                            visible: infoCard.weatherIconCode !== ""
                             Layout.preferredWidth: visible ? (infoCard.narrow ? 36 : 42) : 0
                             Layout.preferredHeight: visible ? (infoCard.narrow ? 36 : 42) : 0
 
-                            // The same expanded delegate serves ordinary and wide cards,
-                            // so keep the placeholder available in both compositions.
-                            Image {
-                                id: expandedWeatherIcon
+                            WeatherIcon {
                                 anchors.fill: parent
-                                source: infoCard.iconSource
-                                fillMode: Image.PreserveAspectFit
-                                asynchronous: true
-                                cache: true
-                                smooth: true
-                            }
-
-                            Text {
-                                anchors.centerIn: parent
-                                visible: expandedWeatherIcon.status !== Image.Ready
-                                text: "☁"
-                                color: Config.accent
-                                font.family: Config.settingsFontFamily
-                                font.pixelSize: Config.uiFontSize(infoCard.narrow ? 24 : 26)
-                            }
+                                iconCode: infoCard.weatherIconCode
+                                weatherDescription: infoCard.weatherIconDescription
+                                        }
                         }
                         Primitives.StyledText {
                        styleId: "dashboardCardMetricFont"
@@ -6157,12 +6174,21 @@ PanelWindow {
                 Text {
                     Layout.fillWidth: true
                     text: infoCard.footerText
+                    textFormat: Text.RichText
+                    linkColor: Config.textMuted
+                    onLinkActivated: function(link) { Qt.openUrlExternally(link) }
                     color: Config.textMuted
                     font.family: Config.settingsFontFamily
                     font.pixelSize: Config.uiFontSize(infoCard.narrow ? DashboardCards.CARD_FOOTER_TEXT_NARROW_SIZE : DashboardCards.CARD_FOOTER_TEXT_SIZE)
                     elide: Text.ElideRight
                 }
 
+                WeatherAttributionLink {
+                    available: infoCard.cardId === "weather" && infoCard.weatherDataSource === "Open-Meteo"
+                    Layout.preferredWidth: available ? 12 : 0
+                    Layout.minimumWidth: 0
+                    Layout.preferredHeight: 12
+                }
             }
         }
 

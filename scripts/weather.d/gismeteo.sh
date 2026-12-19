@@ -31,10 +31,22 @@ weather_gismeteo_fetch_into() {
     # sensitive header from a separate FIFO and writes the response directly
     # into jq; both are direct children whose PIDs the worker's EXIT trap owns.
     jq -cs --arg expected_type "$expected_type" \
-        'if length != 1 then empty
+        'def normalize_icon:
+             if type == "object" then (.icon // "") else . end
+             | if type == "number" and floor == . then tostring
+               elif type == "string" then .
+               else "" end;
+         def normalize_item:
+             if type != "object" then error("invalid Gismeteo weather item")
+             else . + {source: "Gismeteo"}
+                  | .icon = (if has("icon") then (.icon | normalize_icon) else "" end)
+             end;
+         if length != 1 then empty
          elif (.[0] | type) != "object" then empty
          else .[0].response
               | if type == $expected_type then select(length > 0) else empty end
+              | if $expected_type == "object" then normalize_item
+                else map(normalize_item) end
          end' \
         < "$WEATHER_FETCH_BODY_FIFO" > "$WEATHER_FETCH_PAYLOAD_FILE" &
     WEATHER_FETCH_JQ_PID=$!

@@ -291,6 +291,7 @@ function apply(owner, Config, o) {
         // HotkeyRegistry performs action/sequence validation whenever bindings are read.
         Config.hotkeyBindings = o.hotkeyBindings && typeof o.hotkeyBindings === "object"
             && !Array.isArray(o.hotkeyBindings) ? o.hotkeyBindings : ({})
+        Config.powerWindowBackdropEnabled = o.powerWindowBackdropEnabled !== false
         Config.powerWindowEnabledActions = PowerWindowActions.normalizeEnabledActions(o.powerWindowEnabledActions)
         Config.powerWindowActionOrder = PowerWindowActions.normalizeActionOrder(o.powerWindowActionOrder)
         var powerWindowStyle = String(o.animationPowerWindowVisibilityStyle || Config.animationPowerWindowVisibilityStyle)
@@ -592,9 +593,17 @@ function apply(owner, Config, o) {
         }
         if (o.timerFinishedTitleUsesTimerColor !== undefined) Config.timerFinishedTitleUsesTimerColor = !!o.timerFinishedTitleUsesTimerColor
         if (o.timerFinishedTitleColor !== undefined) Config.timerFinishedTitleColor = Schema.normalizeSavedColor(o.timerFinishedTitleColor, "#ffffff")
-        if (o.timerFinishedTitleTextColor !== undefined) Config.timerFinishedTitleTextColor = Schema.normalizeSavedColor(o.timerFinishedTitleTextColor, "")
-        else if (o.timerFinishedTitleUsesTimerColor !== undefined || o.timerFinishedTitleColor !== undefined)
+        if (o.timerFinishedTitleTextColor !== undefined) {
+            Config.timerFinishedTitleTextColor = Schema.normalizeSavedColor(o.timerFinishedTitleTextColor, "")
+            if (String(Config.timerFinishedTitleTextColor || "").trim().length === 0
+                    && o.timerFinishedTitleUsesTimerColor === false)
+                Config.timerFinishedTitleTextColor = Schema.normalizeSavedColor(o.timerFinishedTitleColor, "#ffffff")
+            Config.timerFinishedTitleUsesTimerColor = String(Config.timerFinishedTitleTextColor || "").trim().length === 0
+            if (!Config.timerFinishedTitleUsesTimerColor)
+                Config.timerFinishedTitleColor = String(Config.timerFinishedTitleTextColor)
+        } else if (o.timerFinishedTitleUsesTimerColor !== undefined || o.timerFinishedTitleColor !== undefined) {
             Config.timerFinishedTitleTextColor = Config.timerFinishedTitleUsesTimerColor ? "" : String(Config.timerFinishedTitleColor)
+        }
         var timerTitleOffsetX = Number(o.timerFinishedTitleTextX)
         if (o.timerFinishedTitleTextX !== undefined && isFinite(timerTitleOffsetX)) Config.timerFinishedTitleTextX = Math.max(-100, Math.min(100, Math.round(timerTitleOffsetX)))
         var timerTitleOffsetY = Number(o.timerFinishedTitleTextY)

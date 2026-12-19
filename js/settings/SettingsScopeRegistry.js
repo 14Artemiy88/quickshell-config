@@ -143,8 +143,7 @@ function profileSavePathMatches(owner, scope, argument, path) {
     }
     if (scope === "module") return modulePathMatches(path, argument)
     if (scope === "clock") return startsWithAny(root, ["clock"])
-    if (scope === "osd") return root === "osdIntegrateWithNotifications"
-        || startsWithAny(root, ["volumeOsd", "animationVolumeOsd", "playerOsd", "animationPlayerOsd", "notificationsDndOsd", "animationNotificationsDndOsd"])
+    if (scope === "osd") return startsWithAny(root, ["volumeOsd", "animationVolumeOsd", "playerOsd", "animationPlayerOsd", "notificationsDndOsd", "animationNotificationsDndOsd"])
     if (scope === "dashboard") return startsWithAny(root, ["dashboard"]) || root === "animationDashboardVisibilityStyle" || root === "animationDashboardVisibilityProfile" || root === "animationDashboardVisibilityDuration"
     if (scope === "dashboardModule") {
         if (root === "modules" || root === "moduleFrames" || root === "moduleBackgrounds"

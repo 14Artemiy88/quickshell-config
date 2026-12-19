@@ -39,7 +39,8 @@ for token in \
   'fileFilterField.forceActiveFocus()' \
   'controller.addBrowseFolder(modelData.uri, modelData.name)' \
   'controller.browseUriAt(modelData.uri, modelData.name)' \
-  'modelData.type === "track" && (mouse.button === Qt.LeftButton || mouse.button === Qt.RightButton)' \
+  'Config.mopidyBrowseItemMouseLeftAction' \
+  'action === "add_item"' \
   'controller.addSearchResult(modelData.uri, modelData.name)'; do
   qsw_assert_contains "$BROWSER" "$token" "Mopidy browser filter contract: $token"
 done

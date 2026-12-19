@@ -165,13 +165,17 @@ Item {
         z: 2
 
         MouseArea {
+            id: settingsGroupHeadingHover
             anchors.fill: parent
             hoverEnabled: true
             acceptedButtons: Qt.NoButton
-            ToolTip.visible: root.settingsSearchHighlighted
-                && root.settingsSearchMatchHint.length > 0 && containsMouse
-            ToolTip.text: root.settingsSearchMatchHint
-            ToolTip.delay: 450
+            SettingsToolTip {
+                parent: headingLabel
+                visible: root.settingsSearchHighlighted
+                    && root.settingsSearchMatchHint.length > 0 && settingsGroupHeadingHover.containsMouse
+                text: root.settingsSearchMatchHint
+                delay: 450
+            }
         }
     }
 

@@ -21,6 +21,18 @@ Item {
         width: parent.width
         spacing: 10
 
+        SettingsMouseActionsGroup {
+            host: root.host
+            settings: root.settings
+            pageId: "time"
+            subTabIndex: 0
+            configPrefix: "clock"
+            heading: "Действия мыши"
+            actionIds: ["none", "calendar", "settings"]
+            actionLabels: ["Ничего", "Открыть / закрыть календарь", "Открыть / закрыть настройки"]
+            defaultActions: ["calendar", "none", "settings"]
+        }
+
         SettingsTextGroup {
             visible: host && host.currentPageId === "time"
             width: parent.width

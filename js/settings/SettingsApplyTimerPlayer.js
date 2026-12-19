@@ -1,6 +1,72 @@
 .pragma library
 
+.import "../player/PlayerImage.js" as PlayerImage
+
+.import "../timer/TimerMouseActions.js" as TimerMouseActions
+
 function apply(Config, o, legacyTimerIconOrder) {
+        // Configurable mouse actions use stable action IDs so profiles remain
+        // independent from translated labels shown in Settings.
+        var timerMouseActionFields = [
+            ["timerMouseLeftAction", "options"],
+            ["timerMouseMiddleAction", "delete"],
+            ["timerMouseRightAction", "random_color"]
+        ]
+        for (var tmai = 0; tmai < timerMouseActionFields.length; ++tmai) {
+            var actionKey = timerMouseActionFields[tmai][0]
+            if (o[actionKey] !== undefined)
+                Config[actionKey] = TimerMouseActions.normalizeAction(o[actionKey], timerMouseActionFields[tmai][1])
+        }
+        if (o.timerMouseAdjustStep !== undefined)
+            Config.timerMouseAdjustStep = TimerMouseActions.normalizeAdjustStep(o.timerMouseAdjustStep)
+        var moduleMouseActions = {
+            cava: { left: "playback_toggle", middle: "none", right: "mopidy_toggle" },
+            volume: { left: "none", middle: "none", right: "streams_toggle" },
+            weather: { left: "none", middle: "none", right: "manual_refresh" },
+            clock: { left: "calendar", middle: "none", right: "settings" },
+            player: { left: "playback_toggle", middle: "none", right: "mopidy_toggle" },
+            mopidyQueue: { left: "play_track", middle: "remove_track", right: "none" },
+            mopidyAlbum: { left: "none", middle: "remove_album", right: "none" },
+            mopidyPlaylistItem: { left: "add_track", middle: "remove_track", right: "add_track" },
+            mopidyBrowseItem: { left: "navigate", middle: "none", right: "add_item" },
+            mopidyPlaylist: { left: "open_playlist", middle: "delete_playlist", right: "add_playlist" },
+            mopidySearchResult: { left: "add_track", middle: "none", right: "add_track" },
+            mopidyVolume: { left: "toggle_mute", middle: "none", right: "none" },
+            mopidyUnavailable: { left: "start_mopidy", middle: "start_mopidy", right: "start_mopidy" }
+        }
+        var moduleMouseValid = {
+            cava: ["none", "playback_toggle", "mopidy_toggle"],
+            volume: ["none", "streams_toggle"],
+            weather: ["none", "manual_refresh"],
+            clock: ["none", "calendar", "settings"],
+            player: ["none", "playback_toggle", "mopidy_toggle"],
+            mopidyQueue: ["none", "play_track", "remove_track"],
+            mopidyAlbum: ["none", "remove_album"],
+            mopidyPlaylistItem: ["none", "add_track", "remove_track"],
+            mopidyBrowseItem: ["none", "navigate", "add_item"],
+            mopidyPlaylist: ["none", "open_playlist", "add_playlist", "delete_playlist"],
+            mopidySearchResult: ["none", "add_track"],
+            mopidyVolume: ["none", "toggle_mute"],
+            mopidyUnavailable: ["none", "start_mopidy"]
+        }
+        for (var mm = 0; mm < Object.keys(moduleMouseActions).length; ++mm) {
+            var moduleId = Object.keys(moduleMouseActions)[mm]
+            var buttons = ["left", "middle", "right"]
+            for (var mb = 0; mb < buttons.length; ++mb) {
+                var buttonId = buttons[mb]
+                var field = moduleId + "Mouse" + buttonId.charAt(0).toUpperCase() + buttonId.slice(1) + "Action"
+                if (o[field] !== undefined) {
+                    var action = String(o[field])
+                    Config[field] = moduleMouseValid[moduleId].indexOf(action) >= 0 ? action : moduleMouseActions[moduleId][buttonId]
+                } else {
+                    // Sparse profiles from before configurable module clicks do
+                    // not contain these keys. Reapply the established defaults
+                    // explicitly instead of inheriting a stale/empty runtime value.
+                    Config[field] = moduleMouseActions[moduleId][buttonId]
+                }
+            }
+        }
+
         // Timer tuning
         if (o.timerElapsedFont !== undefined) Config.timerElapsedFont = String(o.timerElapsedFont).replace(/[\r\n\t]/g, " ").trim().slice(0, 128)
         if (o.timerCommentFont !== undefined) Config.timerCommentFont = String(o.timerCommentFont).replace(/[\r\n\t]/g, " ").trim().slice(0, 128)
@@ -376,47 +442,10 @@ function apply(Config, o, legacyTimerIconOrder) {
             }
         }
 
-        // Player backend priority. Keep the list ordered, unique, and
-        // limited to known backend IDs. Missing entries are appended so
-        // older settings files migrate cleanly.
-        var defaultPlayerPriority = [
-            "deadbeef",
-            "mopidy",
-            "mpv",
-            "spotify",
-            "plasma-browser-integration",
-            "org.telegram.desktop"
-        ]
-        if (o.playerPriority instanceof Array) {
-            var normalizedPriority = []
-            for (var pi = 0; pi < o.playerPriority.length; ++pi) {
-                var item = o.playerPriority[pi]
-                var backendId = ""
-                var enabled = true
-                if (typeof item === "string") {
-                    backendId = item
-                } else if (item && typeof item === "object") {
-                    backendId = String(item.id || "")
-                    enabled = item.enabled !== false
-                }
-                if (!backendId || defaultPlayerPriority.indexOf(backendId) < 0)
-                    continue
-                var duplicate = false
-                for (var pj = 0; pj < normalizedPriority.length; ++pj) {
-                    if (normalizedPriority[pj].id === backendId) { duplicate = true; break }
-                }
-                if (!duplicate)
-                    normalizedPriority.push({ id: backendId, enabled: enabled })
-            }
-            for (var pk = 0; pk < defaultPlayerPriority.length; ++pk) {
-                var missing = true
-                for (var pl = 0; pl < normalizedPriority.length; ++pl) {
-                    if (normalizedPriority[pl].id === defaultPlayerPriority[pk]) { missing = false; break }
-                }
-                if (missing)
-                    normalizedPriority.push({ id: defaultPlayerPriority[pk], enabled: true })
-            }
-            Config.playerPriority = normalizedPriority
-        }
+        // Player backend priority and per-backend artwork visibility. Normalize
+        // known IDs only, retain ordering, and default missing legacy showCover
+        // values to true so existing profiles keep their previous appearance.
+        if (o.playerPriority instanceof Array)
+            Config.playerPriority = PlayerImage.normalizePriority(o.playerPriority)
 
 }

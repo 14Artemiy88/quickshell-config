@@ -154,6 +154,8 @@ ShellRoot {
                 notificationsDndOsdShowTimeoutIndicator: true, notificationsDndOsdTimeoutIndicatorColor: "#445566",
                 notificationsDndOsdTimeoutIndicatorStyle: "border", notificationsDndOsdTimeoutIndicatorDirection: "clockwise",
                 notificationsDndOsdTimeoutBackgroundMode: "shrink", notificationsDndOsdTimeoutBackgroundDirection: "top-to-bottom",
+                volumeOsdIntegrateWithNotifications: true, playerOsdIntegrateWithNotifications: false,
+                notificationsDndOsdIntegrateWithNotifications: true,
                 playerOsdFallbackIcon: "", playerOsdFallbackIconSize: 40, playerOsdFallbackIconColor: "#A1B2C3",
                 playerOsdFallbackIconX: 12, playerOsdFallbackIconY: -7, playerOsdFallbackIconEnabled: false
             })
@@ -176,6 +178,9 @@ ShellRoot {
             Test.same(config.playerOsdFallbackIconX, 12, "Player OSD fallback X loads")
             Test.same(config.playerOsdFallbackIconY, -7, "Player OSD fallback Y loads")
             Test.same(config.playerOsdFallbackIconEnabled, false, "Player OSD fallback visibility loads")
+            Test.same(config.volumeOsdIntegrateWithNotifications, true, "Volume integration loads independently")
+            Test.same(config.playerOsdIntegrateWithNotifications, false, "Player integration loads independently")
+            Test.same(config.notificationsDndOsdIntegrateWithNotifications, true, "DND integration loads independently")
 
             var isolatedConfig = { normalizeAnimationProfile: AnimationCurves.normalizeProfile }
             SettingsApplyBehaviour.apply(isolatedConfig, {
@@ -201,6 +206,15 @@ ShellRoot {
             Test.same(config.playerOsdShowTimeoutIndicator, true, "legacy apply populates Player")
             Test.same(config.notificationsDndOsdShowTimeoutIndicator, true, "legacy apply populates DND")
 
+            var legacyIntegrationConfig = {}
+            SettingsApplyBehaviour.apply(legacyIntegrationConfig, {
+                osdIntegrateWithNotifications: true,
+                playerOsdIntegrateWithNotifications: false
+            })
+            Test.same(legacyIntegrationConfig.volumeOsdIntegrateWithNotifications, true, "legacy apply populates missing Volume integration")
+            Test.same(legacyIntegrationConfig.playerOsdIntegrateWithNotifications, false, "legacy apply preserves explicit Player integration")
+            Test.same(legacyIntegrationConfig.notificationsDndOsdIntegrateWithNotifications, true, "legacy apply populates missing DND integration")
+
             var prefixes = ["volumeOsd", "playerOsd", "notificationsDndOsd"]
             var suffixes = ["ShowTimeoutIndicator", "TimeoutIndicatorColor", "TimeoutIndicatorStyle", "TimeoutIndicatorDirection", "TimeoutBackgroundMode", "TimeoutBackgroundDirection"]
             for (var pi = 0; pi < prefixes.length; ++pi) {
@@ -217,6 +231,18 @@ ShellRoot {
                     if (other === pi) continue
                     Test.same(json.indexOf(prefixes[other] + "ShowTimeoutIndicator") >= 0, false, expectedSubtab + " excludes other mode " + prefixes[other])
                 }
+            }
+            var integrationKeys = [
+                "volumeOsdIntegrateWithNotifications",
+                "playerOsdIntegrateWithNotifications",
+                "notificationsDndOsdIntegrateWithNotifications"
+            ]
+            for (var integrationIndex = 0; integrationIndex < integrationKeys.length; ++integrationIndex) {
+                var integrationKey = integrationKeys[integrationIndex]
+                var integrationScope = JSON.stringify(SettingsSubTabScopes.changeSpec("osd", integrationIndex))
+                Test.check(integrationScope.indexOf(integrationKey) >= 0, prefixes[integrationIndex] + " subtab owns its integration toggle")
+                Test.same(SettingsProfiles.profileSavePathMatches({}, "osd", null, [integrationKey]), true, "OSD page Save owns " + integrationKey)
+                Test.same(SettingsProfiles.profileSavePathMatches({}, "notifications", null, [integrationKey]), false, "Notifications page does not own " + integrationKey)
             }
 
             var snapshotOwner = { moduleNames: [], colorNames: [], weatherToken: "" }
@@ -236,6 +262,10 @@ ShellRoot {
             Test.same(snapshot.playerOsdFallbackIconX, 12, "profile snapshot serializes Player fallback X")
             Test.same(snapshot.playerOsdFallbackIconY, -7, "profile snapshot serializes Player fallback Y")
             Test.same(snapshot.playerOsdFallbackIconEnabled, false, "profile snapshot serializes Player fallback visibility")
+            Test.same(snapshot.volumeOsdIntegrateWithNotifications, true, "profile snapshot serializes Volume integration independently")
+            Test.same(snapshot.playerOsdIntegrateWithNotifications, false, "profile snapshot serializes Player integration independently")
+            Test.same(snapshot.notificationsDndOsdIntegrateWithNotifications, true, "profile snapshot serializes DND integration independently")
+            Test.same(snapshot.osdIntegrateWithNotifications, undefined, "profile snapshot no longer writes shared legacy integration")
             Test.same(snapshot.osdShowTimeoutIndicator, undefined, "profile snapshot no longer writes shared legacy fields")
         })
 
@@ -245,7 +275,7 @@ ShellRoot {
                 volumeOsdEnabled: false, volumeOsdHideDelay: 2000, volumeOsdAnimationDuration: 180, animationVolumeOsdMorphProfile: "ease-out",
                 playerOsdEnabled: true, playerOsdHideDelay: 3200, playerOsdAnimationDuration: 220, animationPlayerOsdMorphProfile: "ease-out",
                 notificationsDndOsdEnabled: true, notificationsDndOsdHideDelay: 1800, notificationsDndOsdAnimationDuration: 180, animationNotificationsDndOsdMorphProfile: "ease-out",
-                osdIntegrateWithNotifications: false,
+                volumeOsdIntegrateWithNotifications: true, playerOsdIntegrateWithNotifications: false, notificationsDndOsdIntegrateWithNotifications: true,
                 volumeOsdShowTimeoutIndicator: false, volumeOsdTimeoutIndicatorColor: "", volumeOsdTimeoutIndicatorStyle: "bar", volumeOsdTimeoutIndicatorDirection: "clockwise", volumeOsdTimeoutBackgroundMode: "fade", volumeOsdTimeoutBackgroundDirection: "left-to-right",
                 playerOsdShowTimeoutIndicator: true, playerOsdTimeoutIndicatorColor: "#111111", playerOsdTimeoutIndicatorStyle: "bar", playerOsdTimeoutIndicatorDirection: "clockwise", playerOsdTimeoutBackgroundMode: "fade", playerOsdTimeoutBackgroundDirection: "left-to-right",
                 playerOsdFallbackIcon: "old-current", playerOsdFallbackIconSize: 14, playerOsdFallbackIconColor: "#111111", playerOsdFallbackIconX: -5, playerOsdFallbackIconY: 6, playerOsdFallbackIconEnabled: false,
@@ -438,7 +468,7 @@ ShellRoot {
             Test.includesText(page, 'iconProperty: "playerOsdFallbackIcon"', "Player OSD settings expose the shared icon editor")
             Test.includesText(page, 'enabledProperty: "playerOsdFallbackIconEnabled"', "Player OSD editor exposes all six style fields")
             Test.includesText(runtime, "root.notificationIntegrationEnabled ? root.notificationCardPadding : 12", "indicator respects integrated and standalone card geometry")
-            Test.same(Persistence.SETTINGS_SCHEMA_VERSION, 5, "settings schema version includes the current Power Window animation separation migration")
+            Test.same(Persistence.SETTINGS_SCHEMA_VERSION, 7, "settings schema version includes the selectable Weather provider settings")
         })
 
         Test.runCase("compact OSD layout is independent for each presentation", function() {
@@ -475,24 +505,38 @@ ShellRoot {
             Test.same(snapshot.notificationsDndOsdCompactMode, true, "snapshot stores DND compact mode separately")
             Test.same(snapshot.osdCompactMode, undefined, "snapshot no longer writes the shared key")
 
-            var resetConfig = { volumeOsdCompactMode: false, playerOsdCompactMode: true, notificationsDndOsdCompactMode: false }
+            var resetConfig = {
+                volumeOsdCompactMode: false, playerOsdCompactMode: true, notificationsDndOsdCompactMode: false,
+                volumeOsdIntegrateWithNotifications: true, playerOsdIntegrateWithNotifications: true, notificationsDndOsdIntegrateWithNotifications: true
+            }
             var resetOwner = {
                 activeProfile: "Daily",
                 profiles: { Daily: { volumeOsdCompactMode: true, playerOsdCompactMode: false, notificationsDndOsdCompactMode: true } },
-                defaultConfig: { osdIntegrateWithNotifications: false, volumeOsdCompactMode: false, playerOsdCompactMode: false, notificationsDndOsdCompactMode: false },
+                defaultConfig: {
+                    volumeOsdIntegrateWithNotifications: false, playerOsdIntegrateWithNotifications: false, notificationsDndOsdIntegrateWithNotifications: false,
+                    volumeOsdCompactMode: false, playerOsdCompactMode: false, notificationsDndOsdCompactMode: false
+                },
                 saveCount: 0, save: function() { this.saveCount++ }, resetUnavailable: function() {}
             }
             SettingsResets.resetOsdSettings(resetOwner, resetConfig)
             Test.same(resetConfig.volumeOsdCompactMode, true, "OSD Reset restores Volume compact mode")
             Test.same(resetConfig.playerOsdCompactMode, false, "OSD Reset restores Player normal mode")
             Test.same(resetConfig.notificationsDndOsdCompactMode, true, "OSD Reset restores DND compact mode")
-            Test.same(resetOwner.saveCount, 1, "compact-mode Reset saves exactly once")
+            Test.same(resetConfig.volumeOsdIntegrateWithNotifications, false, "OSD Reset restores Volume integration default")
+            Test.same(resetConfig.playerOsdIntegrateWithNotifications, false, "OSD Reset restores Player integration default")
+            Test.same(resetConfig.notificationsDndOsdIntegrateWithNotifications, false, "OSD Reset restores DND integration default")
+            Test.same(resetOwner.saveCount, 1, "OSD Reset saves exactly once")
 
             Test.includesText(page, 'heading: "Компактное отображение громкости"', "Volume has its own compact group")
             Test.includesText(page, 'changeKeys: ({ keys: ["volumeOsdCompactMode"] })', "Volume group owns its own Save/Reset key")
             Test.includesText(page, 'heading: "Компактное отображение плеера"', "Player has its own compact group")
             Test.includesText(page, 'changeKeys: ({ keys: ["playerOsdCompactMode"] })', "Player group owns its own Save/Reset key")
             Test.includesText(page, 'heading: "Компактное отображение режима Не беспокоить"', "DND has its own compact group")
+            Test.includesText(page, 'text: "Интегрировать OSD громкости с уведомлениями"', "Volume has its own integration checkbox")
+            Test.includesText(page, 'settingsSearchSubTabIndex: 0', "Volume integration is assigned to the Volume OSD subtab")
+            Test.includesText(page, 'text: "Интегрировать OSD плеера с уведомлениями"', "Player has its own integration checkbox")
+            Test.includesText(page, 'settingsSearchSubTabIndex: 1', "Player integration is assigned to the Player OSD subtab")
+            Test.includesText(page, 'text: "Интегрировать OSD Не беспокоить с уведомлениями"', "DND has its own integration checkbox")
             Test.includesText(page, 'changeKeys: ({ keys: ["notificationsDndOsdCompactMode"] })', "DND group owns its own Save/Reset key")
             Test.includesText(runtime, 'root.presentationMode === "media" ? Config.playerOsdCompactMode', "media runtime binds Player compact setting directly")
             Test.includesText(runtime, 'root.presentationMode === "dnd" ? Config.notificationsDndOsdCompactMode', "DND runtime binds its compact setting directly")
@@ -539,6 +583,61 @@ ShellRoot {
             root.restartTimeoutCountdown()", "timeout changes reset progress and restart the hide timer together")
         })
 
-        Test.finish("osd-timeout-indicator", 9)
+        Test.runCase("notification-card integration is independent for Volume, Player and DND and migrates the old shared switch", function() {
+            var legacyFull = SettingsSchema.normalizeProfile({
+                osdIntegrateWithNotifications: true,
+                playerOsdIntegrateWithNotifications: false
+            }, false)
+            Test.same(legacyFull.volumeOsdIntegrateWithNotifications, true, "legacy global true migrates to Volume")
+            Test.same(legacyFull.playerOsdIntegrateWithNotifications, false, "explicit Player false overrides legacy global true")
+            Test.same(legacyFull.notificationsDndOsdIntegrateWithNotifications, true, "legacy global true migrates to DND")
+            Test.same(Object.prototype.hasOwnProperty.call(legacyFull, "osdIntegrateWithNotifications"), false, "legacy global key is removed after migration")
+
+            var sparseEmpty = SettingsSchema.normalizeProfile({}, true)
+            var newKeys = ["volumeOsdIntegrateWithNotifications", "playerOsdIntegrateWithNotifications", "notificationsDndOsdIntegrateWithNotifications"]
+            for (var i = 0; i < newKeys.length; ++i)
+                Test.same(Object.prototype.hasOwnProperty.call(sparseEmpty, newKeys[i]), false, "empty sparse profile inherits " + newKeys[i])
+
+            var sparseLegacy = SettingsSchema.normalizeProfile({
+                osdIntegrateWithNotifications: false,
+                notificationsDndOsdIntegrateWithNotifications: true
+            }, true)
+            Test.same(sparseLegacy.volumeOsdIntegrateWithNotifications, false, "legacy sparse false migrates to Volume")
+            Test.same(sparseLegacy.playerOsdIntegrateWithNotifications, false, "legacy sparse false migrates to Player")
+            Test.same(sparseLegacy.notificationsDndOsdIntegrateWithNotifications, true, "explicit DND true overrides legacy sparse false")
+
+            var migration = { osdIntegrateWithNotifications: true, volumeOsdIntegrateWithNotifications: false }
+            Test.check(SettingsProfiles.migrateLegacyOsdIntegrationSettings(migration), "profile migration reports a change")
+            Test.same(migration.volumeOsdIntegrateWithNotifications, false, "profile migration preserves explicit Volume false")
+            Test.same(migration.playerOsdIntegrateWithNotifications, true, "profile migration fills missing Player from legacy value")
+            Test.same(migration.notificationsDndOsdIntegrateWithNotifications, true, "profile migration fills missing DND from legacy value")
+            Test.same(Object.prototype.hasOwnProperty.call(migration, "osdIntegrateWithNotifications"), false, "profile migration removes legacy key")
+            var invalidMigration = { osdIntegrateWithNotifications: true, playerOsdIntegrateWithNotifications: "invalid" }
+            SettingsProfiles.migrateLegacyOsdIntegrationSettings(invalidMigration)
+            Test.same(invalidMigration.playerOsdIntegrateWithNotifications, true, "invalid per-mode value falls back to valid legacy value")
+
+            var rootOwner = {
+                profileDefaults: {
+                    volumeOsdIntegrateWithNotifications: false,
+                    playerOsdIntegrateWithNotifications: false,
+                    notificationsDndOsdIntegrateWithNotifications: false
+                },
+                profiles: {}, activeProfile: "", resetOverrides: {}, profileMigrationPending: false
+            }
+            var expandedRoot = SettingsProfiles.expandStoredSettings(rootOwner, {
+                settingsPersistenceFormat: "profile-overrides-v1",
+                profileStorageFormat: "sparse-v1", settingsSchemaVersion: 6,
+                activeProfile: "", profiles: {},
+                profileOverrides: { playerOsdIntegrateWithNotifications: false },
+                osdIntegrateWithNotifications: true
+            })
+            Test.same(expandedRoot.volumeOsdIntegrateWithNotifications, true, "root legacy passthrough migrates to Volume")
+            Test.same(expandedRoot.playerOsdIntegrateWithNotifications, false, "root legacy migration preserves explicit Player override")
+            Test.same(expandedRoot.notificationsDndOsdIntegrateWithNotifications, true, "root legacy passthrough migrates to DND")
+            Test.same(Object.prototype.hasOwnProperty.call(expandedRoot, "osdIntegrateWithNotifications"), false, "expanded current-format settings remove legacy passthrough")
+            Test.same(rootOwner.profileMigrationPending, true, "root passthrough migration schedules canonical persistence")
+        })
+
+        Test.finish("osd-timeout-indicator", 10)
     }
 }

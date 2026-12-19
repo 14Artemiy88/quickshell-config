@@ -15,42 +15,6 @@ Column {
     readonly property int selectedMode: host ? host.currentPageSubTabIndex : 0
 
     SettingsGroup {
-        visible: root.visible
-        width: parent.width
-        showFrame: true
-        heading: "Интеграция с уведомлениями"
-        changeKeys: ({ keys: ["osdIntegrateWithNotifications"] })
-        padding: 8
-        contentSpacing: 6
-
-        SettingsCheckBox {
-            id: osdNotificationsIntegrationCheck
-            width: parent.width
-            height: 30
-            text: "Интегрировать OSD с уведомлениями"
-            checked: Config.osdIntegrateWithNotifications
-            settingsSearchId: "osd-integrate-with-notifications"
-            settingsSearchLabel: "Интегрировать OSD с уведомлениями"
-            settingsSearchKeywords: "osd уведомления карточка стиль оформление расположение очередь громкость плеер dnd"
-            onToggled: { Config.osdIntegrateWithNotifications = checked; root.settings.save() }
-            Connections {
-                target: Config
-                function onOsdIntegrateWithNotificationsChanged() {
-                    osdNotificationsIntegrationCheck.checked = Config.osdIntegrateWithNotifications
-                }
-            }
-        }
-        SettingsDescription {
-            width: parent.width
-            wrapMode: Text.WordWrap
-            text: "Использует оформление и анимацию карточек уведомлений. OSD появляется рядом с очередью уведомлений и не перекрывает её. При выключении сохраняется прежний отдельный экранный индикатор."
-            color: Config.textMuted
-            font.family: Config.settingsFontFamily
-            font.pixelSize: Config.settingsUiSize(9)
-        }
-    }
-
-    SettingsGroup {
         visible: root.visible && root.selectedMode === 0
         width: parent.width
         showFrame: true
@@ -211,7 +175,7 @@ Column {
         width: parent.width
         showFrame: true
         heading: "Экранный индикатор громкости"
-        changeKeys: ({ keys: ["volumeOsdEnabled", "volumeOsdHideDelay", "volumeOsdAnimationDuration", "animationVolumeOsdMorphProfile"] })
+        changeKeys: ({ keys: ["volumeOsdIntegrateWithNotifications", "volumeOsdEnabled", "volumeOsdHideDelay", "volumeOsdAnimationDuration", "animationVolumeOsdMorphProfile"] })
         padding: 8
         contentSpacing: 6
 
@@ -230,6 +194,27 @@ Column {
                 target: Config
                 function onVolumeOsdEnabledChanged() { volumeOsdEnabledCheck.checked = Config.volumeOsdEnabled }
             }
+        }
+        SettingsCheckBox {
+            id: volumeOsdIntegrationCheck
+            width: parent.width
+            height: 30
+            text: "Интегрировать OSD громкости с уведомлениями"
+            checked: Config.volumeOsdIntegrateWithNotifications
+            settingsSearchId: "volume-osd-notification-integration"
+            settingsSearchLabel: "Интеграция OSD громкости с уведомлениями"
+            settingsSearchKeywords: "volume громкость osd notifications карточка уведомления"
+            settingsSearchSubTabIndex: 0
+            onToggled: { Config.volumeOsdIntegrateWithNotifications = checked; root.settings.save() }
+            Connections { target: Config; function onVolumeOsdIntegrateWithNotificationsChanged() { volumeOsdIntegrationCheck.checked = Config.volumeOsdIntegrateWithNotifications } }
+        }
+        SettingsDescription {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            text: "При включении использует стиль карточек уведомлений и размещается рядом с их очередью. Отключение сохраняет отдельный экранный индикатор только для громкости."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
         }
         SettingsDescription {
             width: parent.width
@@ -269,13 +254,24 @@ Column {
             }
         }
     }
+    SettingsOsdTransitionDirections {
+        visible: root.visible && root.selectedMode === 0
+        prefix: "volume-osd"
+        configPrefix: "volumeOsd"
+        searchSubTabIndex: 0
+        showStyle: Config.volumeOsdShowAnimationStyle
+        hideStyle: Config.volumeOsdHideAnimationStyle
+        onShowStyleEdited: function(value) { Config.volumeOsdShowAnimationStyle = value; root.settings.save() }
+        onHideStyleEdited: function(value) { Config.volumeOsdHideAnimationStyle = value; root.settings.save() }
+    }
+
     SettingsAnimationGroup {
         visible: root.visible && root.selectedMode === 0
         width: root.width
         settings: root.settings
         heading: "Появление OSD громкости"
         detailsHeading: "Параметры анимации"
-        changeKeys: ({ keys: ["animationVolumeOsdMorphProfile", "volumeOsdAnimationDuration"] })
+        changeKeys: ({ keys: ["animationVolumeOsdMorphProfile", "volumeOsdAnimationDuration", "volumeOsdShowAnimationStyle", "volumeOsdHideAnimationStyle"] })
         profile: Config.animationVolumeOsdMorphProfile
         duration: Config.volumeOsdAnimationDuration
         settingsSearchSubTabIndex: 0
@@ -298,7 +294,7 @@ Column {
         width: parent.width
         showFrame: true
         heading: "Экранный индикатор плеера"
-        changeKeys: ({ keys: ["playerOsdEnabled", "playerOsdHideDelay", "playerOsdAnimationDuration", "animationPlayerOsdMorphProfile", "playerOsdFallbackIcon", "playerOsdFallbackIconSize", "playerOsdFallbackIconColor", "playerOsdFallbackIconX", "playerOsdFallbackIconY", "playerOsdFallbackIconEnabled"] })
+        changeKeys: ({ keys: ["playerOsdIntegrateWithNotifications", "playerOsdEnabled", "playerOsdHideDelay", "playerOsdAnimationDuration", "animationPlayerOsdMorphProfile", "playerOsdFallbackIcon", "playerOsdFallbackIconSize", "playerOsdFallbackIconColor", "playerOsdFallbackIconX", "playerOsdFallbackIconY", "playerOsdFallbackIconEnabled"] })
         padding: 8
         contentSpacing: 6
         SettingsCheckBox {
@@ -316,6 +312,27 @@ Column {
                 target: Config
                 function onPlayerOsdEnabledChanged() { playerOsdEnabledCheck.checked = Config.playerOsdEnabled }
             }
+        }
+        SettingsCheckBox {
+            id: playerOsdIntegrationCheck
+            width: parent.width
+            height: 30
+            text: "Интегрировать OSD плеера с уведомлениями"
+            checked: Config.playerOsdIntegrateWithNotifications
+            settingsSearchId: "player-osd-notification-integration"
+            settingsSearchLabel: "Интеграция OSD плеера с уведомлениями"
+            settingsSearchKeywords: "player плеер media osd notifications карточка уведомления"
+            settingsSearchSubTabIndex: 1
+            onToggled: { Config.playerOsdIntegrateWithNotifications = checked; root.settings.save() }
+            Connections { target: Config; function onPlayerOsdIntegrateWithNotificationsChanged() { playerOsdIntegrationCheck.checked = Config.playerOsdIntegrateWithNotifications } }
+        }
+        SettingsDescription {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            text: "При включении использует стиль карточек уведомлений и размещается рядом с их очередью. Отключение сохраняет отдельный экранный индикатор только для плеера."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
         }
         SettingsDescription {
             width: parent.width
@@ -359,7 +376,7 @@ Column {
             sizeMaximum: 64
             offsetMinimum: -100
             offsetMaximum: 100
-            colorFallback: Config.osdIntegrateWithNotifications ? Config.text : Config.textMuted
+            colorFallback: Config.playerOsdIntegrateWithNotifications ? Config.text : Config.textMuted
             iconFallback: "\uF001"
             searchPrefix: "player-osd-fallback-icon"
             searchKeywords: "player плеер osd обложка artwork fallback иконка glyph значок музыка"
@@ -388,13 +405,24 @@ Column {
             }
         }
     }
+    SettingsOsdTransitionDirections {
+        visible: root.visible && root.selectedMode === 1
+        prefix: "player-osd"
+        configPrefix: "playerOsd"
+        searchSubTabIndex: 1
+        showStyle: Config.playerOsdShowAnimationStyle
+        hideStyle: Config.playerOsdHideAnimationStyle
+        onShowStyleEdited: function(value) { Config.playerOsdShowAnimationStyle = value; root.settings.save() }
+        onHideStyleEdited: function(value) { Config.playerOsdHideAnimationStyle = value; root.settings.save() }
+    }
+
     SettingsAnimationGroup {
         visible: root.visible && root.selectedMode === 1
         width: root.width
         settings: root.settings
         heading: "Появление OSD плеера"
         detailsHeading: "Параметры анимации"
-        changeKeys: ({ keys: ["animationPlayerOsdMorphProfile", "playerOsdAnimationDuration"] })
+        changeKeys: ({ keys: ["animationPlayerOsdMorphProfile", "playerOsdAnimationDuration", "playerOsdShowAnimationStyle", "playerOsdHideAnimationStyle"] })
         profile: Config.animationPlayerOsdMorphProfile
         duration: Config.playerOsdAnimationDuration
         settingsSearchSubTabIndex: 1
@@ -417,7 +445,7 @@ Column {
         width: parent.width
         showFrame: true
         heading: "Экранный индикатор режима Не беспокоить"
-        changeKeys: ({ keys: ["notificationsDndOsdEnabled", "notificationsDndOsdHideDelay", "notificationsDndOsdAnimationDuration", "animationNotificationsDndOsdMorphProfile"] })
+        changeKeys: ({ keys: ["notificationsDndOsdIntegrateWithNotifications", "notificationsDndOsdEnabled", "notificationsDndOsdHideDelay", "notificationsDndOsdAnimationDuration", "animationNotificationsDndOsdMorphProfile"] })
         padding: 8
         contentSpacing: 6
         SettingsCheckBox {
@@ -435,6 +463,27 @@ Column {
                 target: Config
                 function onNotificationsDndOsdEnabledChanged() { notificationsDndOsdEnabledCheck.checked = Config.notificationsDndOsdEnabled }
             }
+        }
+        SettingsCheckBox {
+            id: notificationsDndOsdIntegrationCheck
+            width: parent.width
+            height: 30
+            text: "Интегрировать OSD Не беспокоить с уведомлениями"
+            checked: Config.notificationsDndOsdIntegrateWithNotifications
+            settingsSearchId: "notifications-dnd-osd-notification-integration"
+            settingsSearchLabel: "Интеграция OSD Не беспокоить с уведомлениями"
+            settingsSearchKeywords: "dnd не беспокоить osd notifications карточка уведомления"
+            settingsSearchSubTabIndex: 2
+            onToggled: { Config.notificationsDndOsdIntegrateWithNotifications = checked; root.settings.save() }
+            Connections { target: Config; function onNotificationsDndOsdIntegrateWithNotificationsChanged() { notificationsDndOsdIntegrationCheck.checked = Config.notificationsDndOsdIntegrateWithNotifications } }
+        }
+        SettingsDescription {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            text: "При включении использует стиль карточек уведомлений и размещается рядом с их очередью. Отключение сохраняет отдельный экранный индикатор только для режима Не беспокоить."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
         }
         SettingsRow {
             visible: Config.notificationsDndOsdEnabled
@@ -463,6 +512,17 @@ Column {
             }
         }
     }
+    SettingsOsdTransitionDirections {
+        visible: root.visible && root.selectedMode === 2 && Config.notificationsDndOsdEnabled
+        prefix: "notifications-dnd-osd"
+        configPrefix: "notificationsDndOsd"
+        searchSubTabIndex: 2
+        showStyle: Config.notificationsDndOsdShowAnimationStyle
+        hideStyle: Config.notificationsDndOsdHideAnimationStyle
+        onShowStyleEdited: function(value) { Config.notificationsDndOsdShowAnimationStyle = value; root.settings.save() }
+        onHideStyleEdited: function(value) { Config.notificationsDndOsdHideAnimationStyle = value; root.settings.save() }
+    }
+
     SettingsAnimationGroup {
         visible: root.visible && root.selectedMode === 2 && Config.notificationsDndOsdEnabled
         width: root.width
@@ -476,7 +536,7 @@ Column {
         durationSearchId: "notifications-dnd-osd-animation-duration"
         durationSearchLabel: "Длительность анимации OSD режима Не беспокоить"
         durationSearchKeywords: "dnd osd анимация длительность миллисекунды скорость"
-        changeKeys: ({ keys: ["animationNotificationsDndOsdMorphProfile", "notificationsDndOsdAnimationDuration"] })
+        changeKeys: ({ keys: ["animationNotificationsDndOsdMorphProfile", "notificationsDndOsdAnimationDuration", "notificationsDndOsdShowAnimationStyle", "notificationsDndOsdHideAnimationStyle"] })
         profile: Config.animationNotificationsDndOsdMorphProfile
         duration: Config.notificationsDndOsdAnimationDuration
         durationLabel: "Длительность (мс)"

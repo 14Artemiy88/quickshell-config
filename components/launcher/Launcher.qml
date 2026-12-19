@@ -17,12 +17,14 @@ import "../../js/launcher/LauncherEmojiPicker.js" as LauncherEmojiPicker
 import "../../js/launcher/LauncherWallpaperPicker.js" as LauncherWallpaperPicker
 import "../../js/launcher/LauncherSelection.js" as LauncherSelection
 import "../../js/launcher/LauncherGeometry.js" as LauncherGeometry
+import "../../js/launcher/LauncherScreen.js" as LauncherScreen
 import "../../js/launcher/LauncherSchemePicker.js" as LauncherSchemePicker
 import "../../js/launcher/LauncherSchemeVariantPicker.js" as LauncherSchemeVariantPicker
 import "../../js/dashboard/DashboardAnimation.js" as DashboardAnimation
 import "../../js/launcher/LauncherDynamicScheme.js" as LauncherDynamicScheme
 import "../../js/launcher/LauncherBuiltinActions.js" as LauncherBuiltinActions
 import "../primitives" as Primitives
+import "../settings/primitives" as SettingsPrimitives
 
 
 PanelWindow {
@@ -106,8 +108,8 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     aboveWindows: true
     focusable: root.launcherOpen && !root.layoutEditMode
-    visible: root.launcherOpen || root.keepWindowDuringClose || root.layoutEditMode
-    screen: root.resolveLauncherScreen()
+    visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(root.launcherTargetScreen) && (root.launcherOpen || root.keepWindowDuringClose || root.layoutEditMode)
+    screen: root.launcherTargetScreen
     mask: Region { item: root.layoutEditMode || root.launcherOpen ? launcherInputRegion : null }
 
     // The Launcher uses the same visibility lifecycle and transition helpers
@@ -115,6 +117,7 @@ PanelWindow {
     // and keep the PanelWindow alive only until its closing transition ends.
     property bool launcherOpen: false
     property bool keepWindowDuringClose: false
+    property bool searchResetPendingAfterClose: false
     property bool visibilityAnimationReady: false
     property var visibilityReadyScreen: null
     property real visibilityReadyWidth: 0
@@ -152,25 +155,63 @@ PanelWindow {
     onLauncherOpenChanged: {
         if (root.launcherOpen) {
             closeWindowTimer.stop()
+            root.searchResetPendingAfterClose = false
             root.keepWindowDuringClose = true
             if (!root.visibilityGeometryCacheIsCurrent()) {
                 root.visibilityAnimationReady = false
                 visibilityAnimationReadyTimer.restart()
             }
         } else {
+            root.launcherScreenMigrationGeneration += 1
+            root.suppressScreenMigrationTransition = false
+            root.launcherScreenMigrationFocusPending = false
             visibilityAnimationReadyTimer.stop()
             if (root.keepWindowDuringClose && root.visibilityAnimationReady) {
                 closeWindowTimer.restart()
             } else {
                 closeWindowTimer.stop()
                 root.keepWindowDuringClose = false
+                Qt.callLater(root.resetLauncherSearchAfterClose)
             }
         }
     }
-    onScreenChanged: root.invalidateVisibilityGeometryCache()
-    onWidthChanged: root.invalidateVisibilityGeometryCache()
-    onHeightChanged: root.invalidateVisibilityGeometryCache()
-    onLauncherEffectiveUiScaleChanged: root.invalidateVisibilityGeometryCache()
+    function resetLauncherSearchAfterClose() {
+        if (root.launcherOpen || root.keepWindowDuringClose || !root.searchResetPendingAfterClose)
+            return
+        root.searchResetPendingAfterClose = false
+        searchField.text = ""
+    }
+
+    function handleLauncherSurfaceGeometryChanged() {
+        root.invalidateVisibilityGeometryCache()
+        // The selected output or its usable geometry may have changed while
+        // dragging. Never commit against a stale panel surface.
+        if (root.layoutDragging)
+            root.cancelLayoutDrag()
+    }
+
+    onScreenChanged: {
+        root.handleLauncherSurfaceGeometryChanged()
+        root.handleLauncherScreenChanged()
+    }
+    Connections {
+        target: ScreenTopology
+        function onSurfacesReadyChanged() {
+            if (!ScreenTopology.surfacesReady)
+                root.cancelLayoutDrag()
+            else
+                root.invalidateVisibilityGeometryCache()
+        }
+    }
+    onWallpaperSelectedScreenNameChanged: {
+        // A selected output change invalidates the catalogue request identity
+        // even when both outputs happen to share the same directory.
+        if (root.wallpaperPickerActive)
+            root.loadWallpaperCatalog(true)
+    }
+    onWidthChanged: root.handleLauncherSurfaceGeometryChanged()
+    onHeightChanged: root.handleLauncherSurfaceGeometryChanged()
+    onLauncherEffectiveUiScaleChanged: root.handleLauncherSurfaceGeometryChanged()
 
     Item {
         id: launcherInputRegion
@@ -207,6 +248,19 @@ PanelWindow {
             root.visibilityReadyLauncherWidth = launcherBox.width
             root.visibilityReadyLauncherHeight = launcherBox.height
             root.visibilityAnimationReady = true
+            if (root.suppressScreenMigrationTransition) {
+                const migrationGeneration = root.launcherScreenMigrationGeneration
+                Qt.callLater(function() {
+                    if (migrationGeneration !== root.launcherScreenMigrationGeneration)
+                        return
+                    root.suppressScreenMigrationTransition = false
+                    if (root.launcherOpen && !root.layoutEditMode
+                            && root.launcherScreenMigrationFocusPending) {
+                        root.launcherScreenMigrationFocusPending = false
+                        root.restoreLauncherKeyboardFocus()
+                    }
+                })
+            }
         }
     }
 
@@ -214,7 +268,10 @@ PanelWindow {
         id: closeWindowTimer
         interval: DashboardAnimation.transitionDuration(launcherBox.visibilityStyle, Config.animationLauncherEntranceDuration) + 24
         repeat: false
-        onTriggered: root.keepWindowDuringClose = false
+        onTriggered: {
+            root.keepWindowDuringClose = false
+            Qt.callLater(root.resetLauncherSearchAfterClose)
+        }
     }
 
     // PanelWindow/QsWindow does not expose Qt.Window.active. Track the
@@ -222,6 +279,9 @@ PanelWindow {
     // and launcherBox for the Power tab. This also works across monitors on
     // layer-shell compositors where a visible panel can lose keyboard focus.
     property bool launcherSessionHadFocus: false
+    property bool suppressScreenMigrationTransition: false
+    property bool launcherScreenMigrationFocusPending: false
+    property int launcherScreenMigrationGeneration: 0
 
     function launcherKeyboardFocusIsActive() {
         if (root.mode === root.modePower)
@@ -236,8 +296,26 @@ PanelWindow {
         if (root.launcherKeyboardFocusIsActive()) {
             launcherFocusLossTimer.stop()
             root.launcherSessionHadFocus = true
-        } else if (root.launcherSessionHadFocus) {
+        } else if (root.launcherSessionHadFocus && !root.launcherScreenMigrationFocusPending) {
             launcherFocusLossTimer.restart()
+        }
+    }
+
+    function handleLauncherScreenChanged() {
+        if (!root.launcherOpen || root.layoutEditMode)
+            return
+
+        root.launcherScreenMigrationGeneration += 1
+        root.suppressScreenMigrationTransition = true
+        root.launcherScreenMigrationFocusPending = LauncherScreen.shouldRestoreFocusAfterMigration(
+            root.launcherKeyboardFocusIsActive(),
+            root.launcherSessionHadFocus,
+            launcherFocusLossTimer.running
+        )
+
+        if (root.launcherScreenMigrationFocusPending) {
+            launcherFocusLossTimer.stop()
+            root.launcherSessionHadFocus = true
         }
     }
 
@@ -292,48 +370,27 @@ PanelWindow {
         root.launcherEffectiveUiScale, root.height)
 
     function resolveLauncherScreen() {
-        var wanted = String((Settings.moduleMonitors || {}).launcher || Config.monitorName || "").trim().toLowerCase()
-        for (var i = 0; i < Quickshell.screens.length; ++i) {
-            var candidate = Quickshell.screens[i]
-            if (!candidate) continue
-            if (wanted && (String(candidate.name || "").trim().toLowerCase() === wanted
-                    || String(candidate.model || "").trim().toLowerCase() === wanted
-                    || String(candidate).trim().toLowerCase() === wanted))
-                return candidate
-        }
-        return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+        var monitors = Settings.moduleMonitors || {}
+        var preferred = String(monitors.launcher || "").trim()
+        var fallback = String(Config.monitorName || "").trim()
+        return LauncherScreen.resolveScreen(Quickshell.screens, preferred, fallback)
     }
 
+    // Share one independent resolved screen between the screen and visible
+    // bindings; never read PanelWindow.screen from its own visibility gate.
+    readonly property var launcherTargetScreen: ScreenTopology.surfacesReady
+        ? root.resolveLauncherScreen() : null
+
     function screenStorageName(screen) {
-        if (!screen) return ""
-        if (screen.name && String(screen.name).trim() !== "") return String(screen.name)
-        if (screen.model && String(screen.model).trim() !== "") return String(screen.model)
-        return ""
+        return LauncherScreen.storageName(screen, Quickshell.screens)
     }
 
     function findScreenForGlobalPoint(globalX, globalY) {
-        var nearest = null
-        var nearestDistance = Number.POSITIVE_INFINITY
-        for (var i = 0; i < Quickshell.screens.length; ++i) {
-            var candidate = Quickshell.screens[i]
-            if (!candidate) continue
-            var sx = Number(candidate.x || 0)
-            var sy = Number(candidate.y || 0)
-            var sw = Number(candidate.width || 0)
-            var sh = Number(candidate.height || 0)
-            if (globalX >= sx && globalX < sx + sw && globalY >= sy && globalY < sy + sh)
-                return candidate
-            var cx = Math.max(sx, Math.min(globalX, sx + sw))
-            var cy = Math.max(sy, Math.min(globalY, sy + sh))
-            var dx = globalX - cx
-            var dy = globalY - cy
-            var distance = dx * dx + dy * dy
-            if (distance < nearestDistance) {
-                nearestDistance = distance
-                nearest = candidate
-            }
-        }
-        return nearest || root.screen || Quickshell.screens[0] || null
+        if (!ScreenTopology.surfacesReady)
+            return null
+        return LauncherScreen.screenForGlobalPoint(
+            Quickshell.screens, globalX, globalY, ScreenTopology.firstScreen()
+        )
     }
 
     property bool launcherInitialized: false
@@ -423,8 +480,14 @@ PanelWindow {
         )
         var localX = globalX - Number(targetScreen && targetScreen.x || 0)
         var localY = globalY - Number(targetScreen && targetScreen.y || 0)
+        var targetMonitorName = root.screenStorageName(targetScreen)
+        if (!targetMonitorName) {
+            console.warn("Launcher: refusing to save layout on a screen without a unique monitor identity")
+            root.cancelLayoutDrag()
+            return
+        }
         if (root.layoutEditor) root.layoutEditor.endProxyDrag()
-        Settings.endGeometryDrag("launcher", root.screenStorageName(targetScreen), localX, localY)
+        Settings.endGeometryDrag("launcher", targetMonitorName, localX, localY)
         root.layoutDragging = false
         root.layoutDragHidden = false
     }
@@ -590,8 +653,10 @@ PanelWindow {
         // Invalidate completion callbacks from work started in the previous
         // visible session so they cannot close a launcher reopened meanwhile.
         root.launcherInteractionGeneration += 1
-        // Keep the query while switching tabs, but start fresh after closing the launcher.
-        searchField.text = ""
+        // Keep the query intact while the exit transition is visible. Clear it
+        // only after the PanelWindow has completed closing; if the Launcher is
+        // reopened during that transition, the pending reset is cancelled.
+        root.searchResetPendingAfterClose = true
         // Drop any pending/in-flight Nix search so its response cannot replace
         // results from a later launcher session or a different query.
         root.nixSearchGeneration += 1
@@ -601,6 +666,8 @@ PanelWindow {
         root.nixSearching = false
         root.invalidateAllAsyncRequests()
         root.launcherOpen = false
+        if (!root.keepWindowDuringClose)
+            Qt.callLater(root.resetLauncherSearchAfterClose)
     }
 
     function toggleLauncher() {
@@ -962,6 +1029,12 @@ PanelWindow {
         id: runHistoryModel
     }
 
+    // Keep the ListView's model object stable. Deleting a row must emit a
+    // single rows-removed update instead of resetting the view with a new JS array.
+    ListModel {
+        id: runResultsModel
+    }
+
     ListModel {
         id: runCompletionModel
     }
@@ -970,6 +1043,7 @@ PanelWindow {
     property int runHistoryGeneration: 0
     property int runHistoryPendingGeneration: -1
     property bool runHistoryLoadPending: false
+    property bool runHistoryPreserveRunSelectionAfterLoad: false
     property var runHistoryPendingMutations: []
     property bool runHistoryPersistAfterLoad: false
     property string runHistoryWriteActivePayload: ""
@@ -1214,12 +1288,14 @@ PanelWindow {
         root.runHistoryLoadPending = false
         root.runHistoryPendingMutations = []
         root.runHistoryPersistAfterLoad = false
-        root.rebuildRunHistoryModel()
+        const preserveRunSelection = root.runHistoryPreserveRunSelectionAfterLoad
+        root.runHistoryPreserveRunSelectionAfterLoad = false
+        root.rebuildRunHistoryModel(true, preserveRunSelection)
         if (shouldPersistMergedHistory)
             root.persistRunHistory()
     }
 
-    function rebuildRunHistoryModel() {
+    function rebuildRunHistoryModel(updateVisibleRunResults, preserveVisibleRunSelection) {
         runHistoryModel.clear()
 
         const query = normalizeWindowText(searchField.text)
@@ -1263,13 +1339,11 @@ PanelWindow {
                 runHistoryModel.append(item)
         }
 
-        if (runList.count > 0)
-            runList.currentIndex = 0
-        else
-            runList.currentIndex = -1
-
-        if (root.mode === root.modeRun)
-            root.rebuildRunModel()
+        // Deletion updates the backing history first, then removes exactly one
+        // row from runResultsModel. Rebuilding the visible model here would
+        // reset ListView's current item and reintroduce the row-zero flash.
+        if (updateVisibleRunResults !== false && root.mode === root.modeRun)
+            root.rebuildRunModel(preserveVisibleRunSelection === true)
     }
 
     function loadRunHistoryFromDisk() {
@@ -1329,10 +1403,10 @@ PanelWindow {
     }
 
     function deleteRunHistory(index) {
-        if (index < 0 || index >= root.runResults.length)
+        if (index < 0 || index >= runResultsModel.count)
             return
 
-        const item = root.runResults[index]
+        const item = runResultsModel.get(index)
         if (!item || item.source !== "history")
             return
 
@@ -1345,12 +1419,77 @@ PanelWindow {
         if (historyIndex < 0)
             return
 
+        // Select the surviving neighbor while its delegate still exists. A
+        // ListModel row removal then shifts that same current item into the
+        // deleted slot without resetting the ListView or recreating delegates.
+        const nextIndex = LauncherSelection.indexBeforeRemoval(index, runResultsModel.count)
+        const nextItem = nextIndex >= 0 ? runResultsModel.get(nextIndex) : null
+        const nextCommand = nextItem ? String(nextItem.command ?? "") : ""
+        const nextSource = nextItem ? String(nextItem.source ?? "") : ""
+        runList.currentIndex = nextIndex
+        if (root.runHistoryLoadPending)
+            root.runHistoryPreserveRunSelectionAfterLoad = true
+
         entries.splice(historyIndex, 1)
         root.recordRunHistoryMutation("delete", command)
         root.runHistoryEntries = entries
-        root.rebuildRunHistoryModel()
-        root.rebuildRunModel()
+        root.rebuildRunHistoryModel(false)
+        runResultsModel.remove(index)
+        root.restoreDeletedRunCommandAsShellResult(command)
+
+        // An independently matching shell completion can be inserted before
+        // the selected shell neighbor. Restore by identity after all row-level
+        // updates so the final current item is deterministic in either case.
+        let finalSelectionIndex = -1
+        if (nextCommand !== "") {
+            for (let row = 0; row < runResultsModel.count; ++row) {
+                const candidate = runResultsModel.get(row)
+                if (candidate.command === nextCommand && candidate.source === nextSource) {
+                    finalSelectionIndex = row
+                    break
+                }
+            }
+        }
+        runList.currentIndex = finalSelectionIndex
+
         root.persistRunHistory()
+    }
+
+    function restoreDeletedRunCommandAsShellResult(command) {
+        const query = normalizeRunText(searchField.text)
+        if (query === "")
+            return
+
+        for (let i = 0; i < runCompletionModel.count; ++i) {
+            const candidate = String(runCompletionModel.get(i).command ?? "")
+            if (candidate !== command)
+                continue
+
+            const score = runFuzzyScore(candidate, query)
+            if (score < 0)
+                return
+
+            // The command may still be a shell completion after its history
+            // entry is removed. Reinsert only that newly unhidden suggestion;
+            // all surviving rows and their delegates remain untouched.
+            let insertionIndex = runResultsModel.count
+            for (let row = 0; row < runResultsModel.count; ++row) {
+                const existing = runResultsModel.get(row)
+                if (score > Number(existing.score) ||
+                    (score === Number(existing.score) && i < Number(existing.order))) {
+                    insertionIndex = row
+                    break
+                }
+            }
+
+            runResultsModel.insert(insertionIndex, {
+                command: candidate,
+                source: "shell",
+                score: score,
+                order: i
+            })
+            return
+        }
     }
 
     function clearRunHistory() {
@@ -1449,6 +1588,8 @@ PanelWindow {
     property var wallpaperCatalogEntries: []
     property int wallpaperCatalogGeneration: 0
     property int wallpaperCatalogPendingGeneration: -1
+    property int wallpaperCatalogProcessGeneration: -1
+    property int wallpaperCatalogCompletedGeneration: -1
     property bool wallpaperCatalogLoading: false
     property bool wallpaperCatalogLoaded: false
     property string wallpaperCatalogRequestedDirectory: ""
@@ -1530,6 +1671,7 @@ PanelWindow {
             wallpaperCatalogProcess.running = false
         root.wallpaperCatalogGeneration += 1
         root.wallpaperCatalogPendingGeneration = root.wallpaperCatalogGeneration
+        root.wallpaperCatalogProcessGeneration = root.wallpaperCatalogPendingGeneration
         root.wallpaperCatalogRequestedDirectory = directory
         root.wallpaperCatalogLoading = true
         root.wallpaperCatalogLoaded = false
@@ -1539,26 +1681,24 @@ PanelWindow {
 
     function acceptWallpaperCatalog(output) {
         const text = String(output || "").trim()
-        if (!text) {
-            root.wallpaperCatalogEntries = []
-            root.wallpaperCatalogError = "invalid-response"
-            root.wallpaperCatalogLoaded = true
-            root.wallpaperCatalogLoading = false
+        if (!text)
             return
-        }
+
         let parsed = null
         try {
             parsed = JSON.parse(text)
         } catch (error) {
+            // The worker always emits a generation-tagged JSON object. An
+            // untagged/invalid response cannot be safely attributed after a
+            // process restart, so ignore it rather than corrupt a newer load.
             console.warn("Launcher: wallpaper catalog returned invalid JSON:", String(error))
-            root.wallpaperCatalogEntries = []
-            root.wallpaperCatalogError = "invalid-response"
-            root.wallpaperCatalogLoaded = true
-            root.wallpaperCatalogLoading = false
             return
         }
-        if (!parsed || Number(parsed.generation) !== root.wallpaperCatalogPendingGeneration)
+        if (!LauncherWallpaperPicker.isWallpaperCatalogResponseCurrent(
+                    parsed, root.wallpaperCatalogPendingGeneration))
             return
+
+        root.wallpaperCatalogCompletedGeneration = Number(parsed.generation)
         root.wallpaperCatalogEntries = LauncherWallpaperPicker.normalizeEntries(parsed.items)
         root.wallpaperCatalogError = String(parsed.error || "")
         root.wallpaperCatalogLoaded = true
@@ -1904,6 +2044,18 @@ PanelWindow {
         if (root.wallpaperRestoreStarted || root.wallpaperPickerLoadPending)
             return
         root.wallpaperRestoreStarted = true
+        if (!LauncherWallpaperPicker.shouldRestoreAppliedWallpapers(
+                    Quickshell.env("XDG_CURRENT_DESKTOP"),
+                    Quickshell.env("XDG_SESSION_DESKTOP"),
+                    Quickshell.env("KDE_FULL_SESSION"),
+                    Quickshell.env("KDE_SESSION_VERSION"))) {
+            // Plasma persists wallpaper configuration per connector itself.
+            // Do not replay every output's last image on the first Launcher
+            // open; that used to apply Qt's screen index to Plasma's separate
+            // ScreenPool order and could exchange monitor wallpapers.
+            root.wallpaperRestoreQueue = []
+            return
+        }
         root.wallpaperRestoreQueue = LauncherWallpaperPicker.appliedWallpapers(root.wallpaperPickerData).map(function(item) {
             return { path: item.path, screenName: item.screenName, attempt: 0 }
         })
@@ -2774,11 +2926,20 @@ PanelWindow {
             onStreamFinished: root.acceptWallpaperCatalog(this.text)
         }
         onExited: function(exitCode) {
-            if (exitCode !== 0 && root.wallpaperCatalogLoading) {
-                root.wallpaperCatalogError = "catalog-process-failed"
-                root.wallpaperCatalogLoading = false
-                root.wallpaperCatalogLoaded = true
-            }
+            // A cancelled earlier run may report its exit after a replacement
+            // has started. Only the still-pending generation may publish an
+            // exit error; a generation-tagged response wins over late exits.
+            const generation = root.wallpaperCatalogProcessGeneration
+            if (!LauncherWallpaperPicker.shouldAcceptWallpaperCatalogExit(
+                        wallpaperCatalogProcess.running,
+                        root.wallpaperCatalogLoading,
+                        generation,
+                        root.wallpaperCatalogPendingGeneration,
+                        root.wallpaperCatalogCompletedGeneration))
+                return
+            root.wallpaperCatalogError = exitCode === 0 ? "invalid-response" : "catalog-process-failed"
+            root.wallpaperCatalogLoading = false
+            root.wallpaperCatalogLoaded = true
         }
     }
 
@@ -2955,10 +3116,27 @@ PanelWindow {
     }
 
     Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            // The selected connector may have disappeared or become
+            // unambiguous again; resolve its effective path against the live
+            // screen list and invalidate any response from the old topology.
+            if (root.wallpaperPickerActive)
+                root.loadWallpaperCatalog(true)
+        }
+    }
+
+    Connections {
         target: Config
         function onLauncherWallpaperDirectoryChanged() {
             if (root.wallpaperPickerActive)
-                root.loadWallpaperCatalog(true)
+                root.loadWallpaperCatalog(false)
+            else
+                root.wallpaperCatalogLoaded = false
+        }
+        function onLauncherWallpaperDirectoryOverridesChanged() {
+            if (root.wallpaperPickerActive)
+                root.loadWallpaperCatalog(false)
             else
                 root.wallpaperCatalogLoaded = false
         }
@@ -3396,12 +3574,14 @@ PanelWindow {
 
         scale: root.launcherEffectiveUiScale
         transformOrigin: Item.Center
-        x: (root.layoutEditMode || (root.launcherOpen && root.visibilityAnimationReady))
+        x: (root.layoutEditMode || (root.launcherOpen
+                && (root.visibilityAnimationReady || root.suppressScreenMigrationTransition)))
             ? root.launcherPositionX : hiddenX
-        y: (root.layoutEditMode || (root.launcherOpen && root.visibilityAnimationReady))
+        y: (root.layoutEditMode || (root.launcherOpen
+                && (root.visibilityAnimationReady || root.suppressScreenMigrationTransition)))
             ? root.launcherPositionY : hiddenY
         opacity: root.layoutDragHidden ? 0
-            : (root.layoutEditMode ? 1
+            : (root.layoutEditMode || root.suppressScreenMigrationTransition ? 1
                 : (root.launcherOpen
                     ? (root.visibilityAnimationReady ? 1 : (DashboardAnimation.usesFade(visibilityStyle) ? 0 : 1))
                     : (DashboardAnimation.usesFade(visibilityStyle) ? 0 : 1)))
@@ -3410,7 +3590,8 @@ PanelWindow {
         onHeightChanged: root.invalidateVisibilityGeometryCache()
 
         Behavior on x {
-            enabled: !root.layoutEditMode && root.visibilityAnimationReady
+            enabled: !root.layoutEditMode && !root.suppressScreenMigrationTransition
+                && root.visibilityAnimationReady
                 && (root.launcherOpen || root.keepWindowDuringClose)
             NumberAnimation {
                 duration: DashboardAnimation.transitionDuration(launcherBox.visibilityStyle, Config.animationLauncherEntranceDuration)
@@ -3419,7 +3600,8 @@ PanelWindow {
             }
         }
         Behavior on y {
-            enabled: !root.layoutEditMode && root.visibilityAnimationReady
+            enabled: !root.layoutEditMode && !root.suppressScreenMigrationTransition
+                && root.visibilityAnimationReady
                 && (root.launcherOpen || root.keepWindowDuringClose)
             NumberAnimation {
                 duration: DashboardAnimation.transitionDuration(launcherBox.visibilityStyle, Config.animationLauncherEntranceDuration)
@@ -3428,7 +3610,8 @@ PanelWindow {
             }
         }
         Behavior on opacity {
-            enabled: !root.layoutEditMode && root.visibilityAnimationReady
+            enabled: !root.layoutEditMode && !root.suppressScreenMigrationTransition
+                && root.visibilityAnimationReady
                 && (root.launcherOpen || root.keepWindowDuringClose)
             NumberAnimation {
                 duration: launcherBox.visibilityStyle === "fade"
@@ -3663,9 +3846,11 @@ PanelWindow {
                             height: 32
                             z: 1
 
-                            ToolTip.text: modelData.label
-                            ToolTip.visible: modeMouse.containsMouse
-                            ToolTip.delay: 450
+                            SettingsPrimitives.SettingsToolTip {
+                                parent: modeButton
+                                visible: modeMouse.containsMouse
+                                text: modelData.label
+                            }
                             Accessible.role: Accessible.Button
                             Accessible.name: String(modelData.label || "Режим Launcher")
                             Accessible.description: "Переключает режим Launcher"
@@ -3913,7 +4098,7 @@ PanelWindow {
                             runList.currentIndex >= 0 &&
                             runList.currentIndex < runList.count
                         ) {
-                            const item = root.runResults[runList.currentIndex]
+                            const item = runResultsModel.get(runList.currentIndex)
                             if (item && item.command) {
                                 searchField.text = item.command
                                 searchField.cursorPosition = searchField.text.length
@@ -4070,9 +4255,8 @@ PanelWindow {
                         if (root.mode === root.modeApps)
                             root.scheduleAppsSearchSelectionReset()
                         if (root.mode === root.modeRun) {
-                            // Rebuild the history model first. runResults is
-                            // derived from it, so doing this in the opposite
-                            // order leaves the Run list empty on first entry.
+                            // Rebuild history before the visible Run results,
+                            // because the latter are derived from this model.
                             root.rebuildRunHistoryModel()
                             root.rebuildRunModel()
                         }
@@ -4167,28 +4351,41 @@ PanelWindow {
                             required property var modelData
                             required property int index
                             property string outputName: LauncherWallpaperPicker.screenName(modelData, index)
-                            Accessible.role: Accessible.Button
-                            Accessible.name: "Выбрать монитор " + outputName
-                            Accessible.description: root.wallpaperSelectedScreenName === outputName ? "Выбранный монитор" : "Применить выбор к этому монитору"
-                            Accessible.onPressAction: root.wallpaperSelectScreen(modelData, index)
-                            implicitWidth: outputLabel.implicitWidth + 22
+                            property int outputScreenIndex: LauncherWallpaperPicker.screenIndex(Quickshell.screens, outputName)
+                            property bool outputTargetable: outputName !== "" && outputScreenIndex >= 0
+                            property string outputLabel: outputTargetable
+                                ? LauncherWallpaperPicker.screenLabel(modelData, index)
+                                : (outputName !== "" ? outputName + " · имя выхода неоднозначно" : LauncherWallpaperPicker.screenLabel(modelData, index))
+                            Accessible.role: outputTargetable ? Accessible.Button : Accessible.StaticText
+                            Accessible.name: outputTargetable ? "Выбрать монитор " + outputName : outputLabel
+                            Accessible.description: !outputTargetable
+                                ? (outputName === "" ? "Нельзя установить обои: имя выхода недоступно" : "Нельзя установить обои: имя выхода неоднозначно")
+                                : (root.wallpaperSelectedScreenName === outputName ? "Выбранный монитор" : "Применить выбор к этому монитору")
+                            Accessible.onPressAction: {
+                                if (outputTargetable)
+                                    root.wallpaperSelectScreen(modelData, index)
+                            }
+                            implicitWidth: outputLabelItem.implicitWidth + 22
                             implicitHeight: 29
                             radius: Config.scaledCornerRadius(7)
-                            color: root.wallpaperSelectedScreenName === outputName ? theme.accent : theme.surfaceAlt
-                            border.color: root.wallpaperSelectedScreenName === outputName ? theme.borderAccent : theme.borderSubtle
+                            color: outputTargetable && root.wallpaperSelectedScreenName === outputName ? theme.accent : theme.surfaceAlt
+                            border.color: outputTargetable && root.wallpaperSelectedScreenName === outputName ? theme.borderAccent : theme.borderSubtle
                             border.width: Config.buttonBordersEnabled ? 1 : 0
+                            opacity: outputTargetable ? 1 : 0.6
 
                             Text {
-                                id: outputLabel
+                                id: outputLabelItem
                                 anchors.centerIn: parent
-                                text: parent.outputName
-                                color: root.wallpaperSelectedScreenName === parent.outputName ? theme.selectedText : theme.text
+                                text: parent.outputLabel
+                                color: parent.outputTargetable && root.wallpaperSelectedScreenName === parent.outputName
+                                    ? theme.selectedText : (parent.outputTargetable ? theme.text : theme.textDim)
                                 font.pixelSize: Config.uiFontSize(11)
                             }
 
                             MouseArea {
                                 anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
+                                enabled: parent.outputTargetable
+                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                 onClicked: root.wallpaperSelectScreen(parent.modelData, parent.index)
                             }
                         }
@@ -4968,10 +5165,10 @@ PanelWindow {
                     clip: true
                     spacing: 4
 
-                    model: root.runResults
+                    model: runResultsModel
 
-                    currentIndex: count > 0 ? 0 : -1
-
+                    // The model object remains stable; history deletion removes
+                    // one row in place so ListView can preserve the current delegate.
                     onCountChanged: root.disarmPointerHover()
 
                     onCurrentIndexChanged: Qt.callLater(root.refreshHoverVisualsForMode)
@@ -4980,7 +5177,8 @@ PanelWindow {
                     delegate: Rectangle {
                         id: runDelegate
 
-                        required property var modelData
+                        required property string command
+                        required property string source
                         required property int index
                         property bool hovered: root.pointerHoveredMode === root.modeRun && root.pointerHoveredIndex === index
 
@@ -5011,10 +5209,20 @@ PanelWindow {
                             ColorAnimation { duration: root.interactionAnimationDuration; easing.type: root.interactionAnimationEasing; easing.bezierCurve: root.interactionAnimationBezierCurve }
                         }
 
+                        MouseArea {
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: {
+                                searchField.text = runDelegate.command
+                                searchField.cursorPosition = searchField.text.length
+                                searchField.forceActiveFocus()
+                            }
+                        }
+
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: 16
-                            anchors.rightMargin: 16
+                            anchors.rightMargin: 12
                             spacing: 12
 
                             Rectangle {
@@ -5041,7 +5249,7 @@ PanelWindow {
                             Text {
                                 Layout.fillWidth: true
                                 text: root.highlightRun(
-                                    runDelegate.modelData.command,
+                                    runDelegate.command,
                                     searchField.text
                                 )
                                 textFormat: Text.StyledText
@@ -5051,7 +5259,7 @@ PanelWindow {
                             }
 
                             Text {
-                                text: runDelegate.modelData.source === "history"
+                                text: runDelegate.source === "history"
                                     ? "history"
                                     : "shell"
                                 color: ListView.isCurrentItem
@@ -5059,18 +5267,19 @@ PanelWindow {
                                     : theme.textVeryDim
                                 font.pixelSize: Config.uiFontSize(10)
                             }
-                        }
 
-                        MouseArea {
-                            anchors.fill: parent
-                            hoverEnabled: true
-
-                            onClicked: {
-                                searchField.text =
-                                    runDelegate.modelData.command
-                                searchField.cursorPosition =
-                                    searchField.text.length
-                                searchField.forceActiveFocus()
+                            Primitives.HoverIconButton {
+                                Layout.preferredWidth: runDelegate.source === "history" ? 22 : 0
+                                Layout.preferredHeight: 22
+                                visible: runDelegate.source === "history"
+                                iconText: "×"
+                                iconSize: 17
+                                baseColor: theme.textMuted
+                                hoverMode: "text"
+                                hoverColor: "#ff6666"
+                                toolTipText: "Удалить команду из истории"
+                                accessibleName: "Удалить команду из истории: " + String(runDelegate.command || "")
+                                onClicked: root.deleteRunHistory(runDelegate.index)
                             }
                         }
                     }
@@ -6383,7 +6592,6 @@ PanelWindow {
 
     property var windowModel: []
     property var recentWindowIds: []
-    property var runResults: []
     property var projectResults: []
     property int runCompletionIndex: 0
     property string runCompletionPrefix: ""
@@ -7383,16 +7591,13 @@ PanelWindow {
     }
 
     function expandedWallpaperDirectory() {
-        const configured = String(Config.launcherWallpaperDirectory || "").trim()
-        if (configured === "")
-            return Quickshell.env("HOME") + "/Pictures/Wallpapers"
-        const home = String(Quickshell.env("HOME") || "")
-        if (configured === "~") return home
-        if (configured.startsWith("~/")) return home + "/" + configured.slice(2)
-        if (configured === "$HOME") return home
-        if (configured.startsWith("$HOME/")) return home + "/" + configured.slice(6)
-        if (configured.startsWith("/")) return configured
-        return home !== "" ? home + "/" + configured : configured
+        return LauncherWallpaperPicker.effectiveWallpaperDirectory(
+            Config.launcherWallpaperDirectoryOverrides,
+            Quickshell.screens,
+            root.wallpaperSelectedScreenName,
+            Config.launcherWallpaperDirectory,
+            Quickshell.env("HOME")
+        )
     }
 
     function wallpaperPreviewUrl(path) {
@@ -7428,7 +7633,7 @@ PanelWindow {
             root.rebuildRunModel()
     }
 
-    function rebuildRunModel() {
+    function rebuildRunModel(preserveSelection) {
         const query = normalizeRunText(searchField.text)
         const result = []
         const seen = {}
@@ -7478,15 +7683,88 @@ PanelWindow {
             return a.order - b.order
         })
 
-        root.runResults = result.map(function(item) {
-            return {
-                command: item.command,
-                source: item.source
-            }
-        })
+        let nextSelectionIndex = result.length > 0 ? 0 : -1
 
-        runList.currentIndex =
-            root.runResults.length > 0 ? 0 : -1
+        if (preserveSelection === true) {
+            // A history-file read may finish after the user has deleted a row.
+            // Reconcile by command/source identity so an unchanged selection
+            // keeps its delegate and the view never receives a model reset.
+            const selectedBefore = runList.currentIndex >= 0 && runList.currentIndex < runResultsModel.count
+                ? runResultsModel.get(runList.currentIndex)
+                : null
+            // Copy role values immediately: ListModel.get() objects are not
+            // guaranteed to remain valid after the model is mutated.
+            const selectedCommand = selectedBefore ? String(selectedBefore.command ?? "") : ""
+            const selectedSource = selectedBefore ? String(selectedBefore.source ?? "") : ""
+            const oldSelectionIndex = runList.currentIndex
+
+            for (let targetIndex = 0; targetIndex < result.length; ++targetIndex) {
+                const target = result[targetIndex]
+                let currentMatches = false
+                if (targetIndex < runResultsModel.count) {
+                    const current = runResultsModel.get(targetIndex)
+                    currentMatches = current.command === target.command && current.source === target.source
+                }
+                if (currentMatches)
+                    continue
+
+                let existingIndex = -1
+                for (let row = targetIndex + 1; row < runResultsModel.count; ++row) {
+                    const existing = runResultsModel.get(row)
+                    if (existing.command === target.command && existing.source === target.source) {
+                        existingIndex = row
+                        break
+                    }
+                }
+
+                if (existingIndex >= 0) {
+                    runResultsModel.move(existingIndex, targetIndex, 1)
+                } else {
+                    runResultsModel.insert(targetIndex, {
+                        command: target.command,
+                        source: target.source,
+                        score: target.score,
+                        order: target.order
+                    })
+                }
+            }
+
+            while (runResultsModel.count > result.length)
+                runResultsModel.remove(runResultsModel.count - 1)
+
+            if (selectedBefore) {
+                nextSelectionIndex = -1
+                for (let row = 0; row < runResultsModel.count; ++row) {
+                    const current = runResultsModel.get(row)
+                    if (current.command === selectedCommand && current.source === selectedSource) {
+                        nextSelectionIndex = row
+                        break
+                    }
+                }
+                if (nextSelectionIndex < 0 && runResultsModel.count > 0)
+                    nextSelectionIndex = Math.min(oldSelectionIndex, runResultsModel.count - 1)
+            } else if (oldSelectionIndex >= 0 && runResultsModel.count > 0) {
+                nextSelectionIndex = Math.min(oldSelectionIndex, runResultsModel.count - 1)
+            } else {
+                nextSelectionIndex = -1
+            }
+        } else {
+            // Search changes and mode entry intentionally reset to the first
+            // result, but still reuse this stable ListModel object.
+            runResultsModel.clear()
+            for (const item of result) {
+                runResultsModel.append({
+                    command: item.command,
+                    source: item.source,
+                    score: item.score,
+                    order: item.order
+                })
+            }
+        }
+
+        runList.currentIndex = nextSelectionIndex
+        if (preserveSelection !== true && nextSelectionIndex >= 0)
+            runList.positionViewAtIndex(nextSelectionIndex, ListView.Contain)
     }
 
     function saveRunCommand(command) {

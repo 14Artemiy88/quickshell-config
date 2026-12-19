@@ -6,7 +6,7 @@ shell="$ROOT/shell.qml"; options="$ROOT/components/TimerOptions.qml"
 panel_start='id: timerOptionsOverlay'
 panel_end='id: timerFinishedPopup'
 for token in \
-    'visible: Settings.timer' 'screen: timerWindow.screen' \
+    'visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(timerWindow.screen) && Settings.timer' 'screen: timerWindow.screen' \
     'anchors.top: true' 'anchors.left: true' 'anchors.right: true' 'anchors.bottom: true' \
     'focusable: timerOptionsPopup.commentMode || timerOptionsPopup.durationMode || timerOptionsPopup.colorMode' \
     'WlrLayershell.layer: WlrLayer.Overlay' 'mask: Region { item: timerOptionsInputRegion }' \
@@ -20,7 +20,9 @@ done
 qsw_assert_section_contains "$shell" "$panel_start" "$panel_end" 'MouseArea {' 'outside-click catcher remains in overlay'
 qsw_assert_section_contains "$shell" "$panel_start" "$panel_end" 'MouseArea {' 'anchors.fill: parent'
 qsw_assert_section_contains "$shell" "$panel_start" "$panel_end" 'MouseArea {' 'enabled: shell.timerOptionsVisible && !timerOptionsPopup.closing'
-qsw_assert_section_contains "$shell" "$panel_start" "$panel_end" 'MouseArea {' 'onClicked: timerOptionsOverlay.closeForOptions()'
+qsw_assert_section_contains "$shell" "$panel_start" "$panel_end" 'MouseArea {' 'onClicked: mouse => {'
+qsw_assert_section_contains "$shell" "$panel_start" "$panel_end" 'MouseArea {' 'timerWidget.performTimerMouseAction(mouse.button, timerFile)'
+qsw_assert_section_contains "$shell" "$panel_start" "$panel_end" 'MouseArea {' 'timerOptionsOverlay.closeForOptions()' 
 for token in 'shell.timerOptionsVisible = false' 'timerOptionsPopup.commentMode = false' 'timerOptionsPopup.closeColorEditor()' 'timerOptionsPopup.startClose()'; do
     qsw_assert_section_contains "$shell" 'function closeForOptions()' 'function hideAfterClose()' "$token" 'close action resets editing and starts popup close'
 done

@@ -1,4 +1,5 @@
 import QtQuick
+import "../js/mouse/MouseActions.js" as MouseActions
 import "primitives" as Primitives
 import ".."
 
@@ -83,10 +84,12 @@ Primitives.ModuleFrame {
                 elide: Text.ElideRight
                 MouseArea {
                     anchors.fill: parent
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                     onClicked: mouse => {
-                        if (mouse.button === Qt.RightButton) root.settingsToggleRequested()
-                        else root.calendarRequested()
+                        var button = mouse.button === Qt.LeftButton ? "left" : mouse.button === Qt.MiddleButton ? "middle" : "right"
+                        var action = MouseActions.actionForButton(button, Config.clockMouseLeftAction, Config.clockMouseMiddleAction, Config.clockMouseRightAction)
+                        if (action === "calendar") root.calendarRequested()
+                        else if (action === "settings") root.settingsToggleRequested()
                     }
                 }
             }

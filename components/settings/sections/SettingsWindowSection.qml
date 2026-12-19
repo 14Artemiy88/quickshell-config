@@ -649,9 +649,6 @@ settingsSearchSubTabIndex: 1
                                             settings.settingsGeometry = a
                                             settings.save()
                                         }
-                                        ToolTip.visible: settingsGeometryField.pointerHovered
-                                        ToolTip.text: ["X", "Y", "Width", "Height"][fieldIndex]
-                                        ToolTip.delay: 500
                                     }
                                 }
                             }
@@ -808,6 +805,7 @@ settingsSearchSubTabIndex: 1
                     }
 
                     Text {
+                        id: settingsGroupOrderLabel
                         width: Math.max(42, parent.width - settingsGroupOrderRow.indexWidth
                             - settingsGroupOrderRow.handleWidth - settingsGroupOrderRow.spacing * 2)
                         height: 30
@@ -819,9 +817,13 @@ settingsSearchSubTabIndex: 1
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
                         HoverHandler { id: settingsGroupOrderLabelHover }
-                        ToolTip.visible: settingsGroupOrderLabelHover.hovered && implicitWidth > width + 1
-                        ToolTip.text: settingsGroupOrderRow.modelData.items.length === 1
-                            ? settingsGroupOrderRow.modelData.items[0].label : settingsGroupOrderRow.modelData.label
+                        SettingsToolTip {
+                            parent: settingsGroupOrderLabel
+                            visible: settingsGroupOrderLabelHover.hovered
+                                && settingsGroupOrderLabel.implicitWidth > settingsGroupOrderLabel.width + 1
+                            text: settingsGroupOrderRow.modelData.items.length === 1
+                                ? settingsGroupOrderRow.modelData.items[0].label : settingsGroupOrderRow.modelData.label
+                        }
                     }
 
                     DragReorderHandle {

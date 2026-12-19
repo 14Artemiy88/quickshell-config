@@ -15,17 +15,18 @@ done
 
 for token in \
     'import Quickshell.Services.Pipewire' \
-    'property var sink: Pipewire.defaultAudioSink' \
+    'property var sink: root.presentationMode === "volume" ? Pipewire.defaultAudioSink : null' \
     'function onDefaultAudioSinkChanged()' \
     'function onReadyChanged()' \
     'PipeWire may briefly clear defaultAudioSink while changing output' \
-    'objects: Pipewire.ready && root.sink ? [root.sink] : []' \
+    'objects: root.presentationMode === "volume" && Pipewire.ready && root.sink ? [root.sink] : []' \
     'Preserve trackedSinkId across PipeWire' \
     'AudioOsdEvents.resolveSinkUpdate({' \
+    'AudioOsdEvents.volumePresentationPayload(' \
     'if (update.deviceChanged)' \
     'root.showVolumeOsd(true)' \
     'root.audioOutputName = update.deviceName' \
-    'outputDeviceChanged: preserveDeviceChange' \
+    'outputDeviceChanged: root.windowActive && root.volumeOutputChanged' \
     'root.volumeOutputPresentationName' \
     'root.volumeOutputChanged = false' \
     'visible: root.volumeOutputChanged' \
@@ -35,7 +36,7 @@ done
 
 qsw_assert_not_contains "$OSD" 'function onAudioChanged()' 'PwNode Connections must not subscribe to the nonexistent audioChanged signal'
 qsw_assert_not_contains "$OSD" 'function onVolumeChanged()' 'PwNodeAudio Connections must use its volumesChanged notify signal'
-qsw_assert_contains "$OSD" 'target: root.sink ? root.sink.audio : null' 'volume and mute signals are observed on the nested audio object'
+qsw_assert_contains "$OSD" 'target: root.presentationMode === "volume" && root.sink ? root.sink.audio : null' 'volume and mute signals are observed on the nested audio object'
 
 for token in \
     'function markAudioSnapshotStale()' \
@@ -123,13 +124,13 @@ qsw_assert_delimiter_balance "$SUITE" 'PipeWire device switch QML suite delimite
     exit 1
 }
 qsw_assert_contains "$SUITE" 'Test.finish("osd-pipewire-device-switch", 48)' 'PipeWire device switch result marker is correct'
-qsw_assert_contains "$SUITE" 'combined profile, malformed metadata, reconnect and queued OSD recovery stays coherent' 'combined profile/reconnect stress preserves OSD intent'
+qsw_assert_contains "$SUITE" 'combined profile, malformed metadata, reconnect and live OSD updates stay coherent' 'combined profile/reconnect stress preserves OSD intent'
 qsw_assert_contains "$HELPER" 'A single malformed explicit address is not a trustworthy fallback' 'single malformed Bluetooth address values are rejected'
 qsw_assert_contains "$SUITE" 'contradictory Bluetooth address metadata is rejected until all identity sources agree' 'partial or invalid audio snapshots never reset the last complete volume and mute' 'partial audio snapshots have a regression scenario'
 qsw_assert_contains "$SUITE" 'long reconnect and resync sequences preserve one coherent audio snapshot' 'long reconnect/resync sequences preserve stable audio state'
 qsw_assert_contains "$SUITE" 'Qt resume and health timer resync requests share a cooldown' 'duplicate wake and timer resync requests are rate-limited'
 qsw_assert_contains "$SUITE" 'long-running Audio Health Timer tolerates normal ticks and recovers after wall-clock rollback' 'long-running timer recovers after wall-clock rollback'
-qsw_assert_contains "$SUITE" 'one thousand rapid USB, Bluetooth, HDMI and Internal switches preserve each output snapshot and latest queued OSD' 'one thousand rapid output switches preserve per-device snapshots and latest queued OSD'
+qsw_assert_contains "$SUITE" 'one thousand rapid USB, Bluetooth, HDMI and Internal switches preserve each output snapshot and live OSD state' 'one thousand rapid output switches preserve per-device snapshots and live Volume surface'
 qsw_assert_contains "$SUITE" 'repeated PipeWire service restarts invalidate every older deferred callback' 'repeated service restarts invalidate stale deferred callbacks'
 qsw_assert_contains "$SUITE" 'independent volume and mute snapshots never leak between outputs across reconnects' 'per-output volume and mute remain independent through switching and reconnect'
 qsw_assert_contains "$SUITE" 'Bluetooth address identifies a device when device.serial is unavailable' 'Bluetooth address fallback has a regression scenario'
@@ -143,13 +144,13 @@ qsw_assert_contains "$SUITE" 'Bluetooth reconnect without its address keeps the 
 qsw_assert_contains "$SUITE" 'a different serial on the same output node remains a real device replacement' 'a changed stable serial still presents a replacement device'
 qsw_assert_contains "$SUITE" 'removing a node during profile replacement presents only the actual fallback output' 'removing a node during profile replacement falls back cleanly'
 qsw_assert_contains "$SUITE" 'active volume OSD updates in place when the default sink changes' 'active Volume OSD follows the latest default sink'
-qsw_assert_contains "$SUITE" 'queued volume output events coalesce to the latest default sink' 'queued output changes retain the latest sink'
+qsw_assert_contains "$SUITE" 'active volume output presentation keeps the latest default sink' 'active Volume card retains the latest sink'
 qsw_assert_contains "$SUITE" 'ALSA path identifies an output without serial or bus path' 'ALSA path fallback has a regression scenario'
 qsw_assert_contains "$SUITE" 'incomplete metadata falls back through documented device paths' 'incomplete PipeWire metadata has a regression scenario'
 qsw_assert_contains "$SUITE" 'Test.same(update.volume, expectedVolumes[i]' 'rapid device switches assert each output volume'
 qsw_assert_contains "$SUITE" 'Test.same(update.muted, expectedMuted[i]' 'rapid device switches assert each output mute state'
 
-qsw_assert_contains "$SUITE" 'import "../../../js/osd/OsdPresentationQueue.js" as OsdPresentationQueue' 'queue behavior is tested with the production presentation queue'
+qsw_assert_contains "$SUITE" 'AudioOsdEvents.volumePresentationPayload' 'live Volume payload updates are tested without a cross-mode queue'
 bash -n "$RUNNER"
 if binary="$("$RUNNER" --resolve 2>&1)"; then
     printf 'Quickshell runtime available: %s\n' "$binary"

@@ -24,8 +24,8 @@ qsw_assert_contains "$WINDOW" 'Behavior on x {' 'Panel animates horizontally'
 qsw_assert_contains "$WINDOW" 'Behavior on y {' 'Panel animates vertically'
 qsw_assert_contains "$WINDOW" 'Behavior on opacity {' 'Panel and backdrop support fade transitions'
 qsw_assert_contains "$WINDOW" 'Math.min(root.visibilityAnimationDuration, 180)' 'The dim backdrop fades independently during slide transitions'
-qsw_assert_contains "$WINDOW" 'mask: Region { item: root.open ? inputSurface : null }' 'Input capture is removed immediately when the window closes'
-qsw_assert_contains "$WINDOW" 'focusable: root.open' 'Keyboard focus is released as soon as closing begins'
+qsw_assert_contains "$WINDOW" 'mask: Region { item: root.layoutEditMode ? powerWindowEditInputRegion : (root.open ? inputSurface : null) }' 'Input capture is removed immediately when the window closes and scoped to the Smart Editing panel'
+qsw_assert_contains "$WINDOW" 'focusable: root.open && !root.layoutEditMode' 'Keyboard focus is released as soon as closing begins or Smart Editing takes over'
 
 qsw_assert_contains "$HELPER" 'return count <= 1 ? 1 : 2' 'One action uses one column; two-to-four actions use two columns'
 qsw_assert_contains "$HELPER" 'return count === 1 || (count > 2 && count % 2 === 1 && itemIndex === count - 1)' 'A single action and the last odd action are centered'
@@ -57,7 +57,7 @@ qsw_assert_contains "$WINDOW" 'if (action.confirm && root.pendingAction !== acti
 qsw_assert_contains "$WINDOW" 'enabled: root.pendingAction === ""' 'Action cards cannot start a second action while confirmation is pending'
 qsw_assert_contains "$WINDOW" 'Accessible.name: modelData.title' 'Power actions expose accessible names'
 qsw_assert_contains "$WINDOW" 'root.selectedActionIndex = -1' 'Window resets its selection when opening or the visible action list changes'
-qsw_assert_not_contains "$WINDOW" 'anchors.centerIn: parent' 'Panel position is animated from computed target geometry'
+qsw_assert_section_not_contains "$WINDOW" 'id: panel' 'id: confirmationPanel' 'anchors.centerIn: parent' 'Panel position is animated from computed target geometry'
 
 for file in "$WINDOW" "$HELPER"; do
   qsw_assert_delimiter_balance "$file" "Power Window delimiter balance: ${file#$ROOT/}"

@@ -13,11 +13,16 @@ qsw_assert_not_contains "$QML" 'target: Config' 'no global Config animation targ
 qsw_assert_not_contains "$QML" 'target: Settings' 'no global Settings animation target'
 
 # Independently animated windows own their blur geometry and running state.
-for instance in calendarVisibility mopidyVisibility networksVisibility settingsVisibility; do
+for instance in calendarVisibility mopidyVisibility settingsVisibility; do
     qsw_assert_contains "$SHELL_QML" "id: $instance" "independent animation instance $instance"
     qsw_assert_contains "$SHELL_QML" "backgroundBlurItem: $instance.blurRegionItem" "$instance owns its blur geometry"
     qsw_assert_contains "$SHELL_QML" "$instance.running" "$instance exposes its own running state"
 done
+
+# Networks now uses the same dedicated WidgetWindow/AnimatedVisibility pattern as Mopidy.
+qsw_assert_contains "$SHELL_QML" 'id: networksVisibility' 'Networks owns a separate visibility animation instance'
+qsw_assert_contains "$SHELL_QML" 'backgroundBlurItem: networksVisibility.blurRegionItem' 'Networks blur follows its actual animated content'
+qsw_assert_contains "$SHELL_QML" 'networksVisibility.running' 'Networks keeps its own transition-running state' 
 
 # Each panel keeps a separate visibility flag.
 for flag in calendarVisible mopidyVisible networksVisible settingsVisible; do

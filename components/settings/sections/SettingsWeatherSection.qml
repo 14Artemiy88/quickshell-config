@@ -28,40 +28,230 @@ Column {
     width: parent ? parent.width : 0
     spacing: 10
 
+    SettingsMouseActionsGroup {
+        host: root.host
+        settings: root.settings
+        pageId: "weather"
+        subTabIndex: 0
+        configPrefix: "weather"
+        heading: "Действия мыши"
+        actionIds: ["none", "manual_refresh"]
+        actionLabels: ["Ничего", "Обновить погоду"]
+        defaultActions: ["none", "none", "manual_refresh"]
+    }
+
     SettingsGroup {
-                visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 0
-settingsSearchSubTabIndex: 0
+        visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 0
+        settingsSearchSubTabIndex: 0
+        width: parent.width
+        showFrame: true
+        heading: "Источник данных"
+        changeKeys: ({ keys: ["weatherProvider"] })
+        padding: 8
+        contentSpacing: 6
+
+        SettingsDescription {
+            width: parent.width
+            text: "Gismeteo использует настроенный токен. Open-Meteo работает напрямую по координатам. Автоматически сначала запрашивает Gismeteo, а при ошибке переключается на Open-Meteo."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(10)
+            wrapMode: Text.WordWrap
+        }
+
+        SettingsRow {
+            width: parent.width
+            height: 30
+            spacing: 8
+            label: "Провайдер"
+            labelWidth: 210
+            SettingsComboBox {
+                id: weatherProviderCombo
+                width: 180
+                height: 30
+                model: ["Gismeteo", "Open-Meteo", "Автоматически"]
+                currentIndex: ["gismeteo", "openmeteo", "auto"].indexOf(Config.weatherProvider)
+                settingsSearchId: "weather-provider"
+                settingsSearchLabel: "Источник данных о погоде"
+                settingsSearchKeywords: "погода источник провайдер gismeteo open-meteo автоматически резервный api weather provider source fallback"
+                onItemChosen: index => {
+                    Config.weatherProvider = ["gismeteo", "openmeteo", "auto"][index] || "gismeteo"
+                    settings.save()
+                }
+                Connections {
+                    target: Config
+                    function onWeatherProviderChanged() {
+                        weatherProviderCombo.currentIndex = ["gismeteo", "openmeteo", "auto"].indexOf(Config.weatherProvider)
+                    }
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 0
+            && (Config.weatherProvider === "openmeteo" || Config.weatherProvider === "auto")
+        settingsSearchSubTabIndex: 0
+        width: parent.width
+        showFrame: true
+        heading: "Координаты Open-Meteo"
+        changeKeys: ({ keys: ["weatherFallbackLatitude", "weatherFallbackLongitude"] })
+        padding: 8
+        contentSpacing: 6
+
+        SettingsDescription {
+            width: parent.width
+            text: "Укажите координаты места, для которого нужна погода. Они используются только в режимах Open-Meteo и Автоматически; идентификатор города Gismeteo не содержит надёжных координат."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(10)
+            wrapMode: Text.WordWrap
+        }
+
+        SettingsRow {
+            width: parent.width
+            height: 30
+            spacing: 8
+            label: "Широта"
+            labelWidth: 210
+            SettingsNumberField {
+                width: 100
+                height: 30
+                value: Config.weatherFallbackLatitude
+                minimum: -90
+                maximum: 90
+                step: 0.01
+                wheelStep: 0.01
+                decimals: 5
+                compact: true
+                fieldWidth: 100
+                fieldFontSize: 11
+                inputMethodHints: Qt.ImhFormattedNumbersOnly
+                targetObject: Config
+                targetProperty: "weatherFallbackLatitude"
+                settingsObject: weatherSection.settings
+                saveOnEdit: true
+            }
+        }
+
+        SettingsRow {
+            width: parent.width
+            height: 30
+            spacing: 8
+            label: "Долгота"
+            labelWidth: 210
+            SettingsNumberField {
+                width: 100
+                height: 30
+                value: Config.weatherFallbackLongitude
+                minimum: -180
+                maximum: 180
+                step: 0.01
+                wheelStep: 0.01
+                decimals: 5
+                compact: true
+                fieldWidth: 100
+                fieldFontSize: 11
+                inputMethodHints: Qt.ImhFormattedNumbersOnly
+                targetObject: Config
+                targetProperty: "weatherFallbackLongitude"
+                settingsObject: weatherSection.settings
+                saveOnEdit: true
+            }
+        }
+    }
+
+    SettingsGroup {
+        visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 0
+        settingsSearchSubTabIndex: 0
+        width: parent.width
+        showFrame: true
+        heading: "Цвет погодных иконок"
+        changeKeys: ({ keys: ["weatherIconColor"] })
+        padding: 8
+        contentSpacing: 6
+
+        SettingsDescription {
+            width: parent.width
+            text: "По умолчанию все погодные иконки используют акцентный цвет темы. Можно задать единый собственный цвет для текущей погоды, почасового и дневного прогноза и Dashboard."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(10)
+            wrapMode: Text.WordWrap
+        }
+
+        SettingsCheckBox {
+            width: parent.width
+            height: 28
+            text: "Следовать цвету темы"
+            checked: String(Config.weatherIconColor || "").trim() === ""
+            onToggled: {
+                Config.weatherIconColor = checked ? "" : Config.accent
+                settings.save()
+            }
+            Connections {
+                target: Config
+                function onWeatherIconColorChanged() {
+                    weatherIconThemeCheckBox.checked = String(Config.weatherIconColor || "").trim() === ""
+                }
+            }
+            id: weatherIconThemeCheckBox
+        }
+
+        SettingsColorField {
+            visible: String(Config.weatherIconColor || "").trim() !== ""
+            width: parent.width
+            label: "Пользовательский цвет"
+            value: Config.weatherIconColor || Config.accent
+            targetObject: Config
+            targetProperty: "weatherIconColor"
+            settingsObject: settings
+            saveOnEdit: true
+            allowAlpha: false
+            allowTransparent: false
+            labelWidth: 210
+            fieldWidth: 120
+            settingsSearchId: "weather-icon-color"
+            settingsSearchLabel: "Цвет погодных иконок"
+            settingsSearchKeywords: "погода иконки цвет акцент tint weather icon color svg gismeteo open-meteo"
+        }
+    }
+
+    SettingsGroup {
+        visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 0
+            && Config.weatherProvider !== "openmeteo"
+        settingsSearchSubTabIndex: 0
         width: parent.width
         showFrame: true
         heading: "Токен Gismeteo"
         padding: 8
         contentSpacing: 6
 
-                        SettingsTextField {
-                            visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 0
-                            id: token
-                            width: parent.width
-                            height: 34
-                            text: settings.weatherToken
-                            color: Config.text
-                            selectionColor: Config.accent
-                            selectedTextColor: Config.black
-                            placeholderText: "Введите токен Gismeteo"
-                            placeholderTextColor: Config.textMuted
-                            font.family: Config.settingsFontFamily
-                            font.pixelSize: Config.settingsUiSize(12)
-                            activeFocusOnTab: true
-                            background: Rectangle {
-                                color: "transparent"
-                                border.color: (token.activeFocus || token.pointerHovered) ? Config.accent : Config.baseColor
-                                border.width: (Config.inputBordersEnabled || token.activeFocus) ? 1 : 0
-                                radius: Config.scaledCornerRadius(Config.radius)
-                            }
-                            onEditingFinished: {
-                                settings.weatherToken = text
-                                settings.save()
-                            }
-                        }
+        SettingsTextField {
+            visible: host.currentPageId === "weather" && host.currentPageSubTabIndex === 0
+            id: token
+            width: parent.width
+            height: 34
+            text: settings.weatherToken
+            color: Config.text
+            selectionColor: Config.accent
+            selectedTextColor: Config.black
+            placeholderText: "Введите токен Gismeteo"
+            placeholderTextColor: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(12)
+            activeFocusOnTab: true
+            background: Rectangle {
+                color: "transparent"
+                border.color: (token.activeFocus || token.pointerHovered) ? Config.accent : Config.baseColor
+                border.width: (Config.inputBordersEnabled || token.activeFocus) ? 1 : 0
+                radius: Config.scaledCornerRadius(Config.radius)
+            }
+            onEditingFinished: {
+                settings.weatherToken = text
+                settings.save()
+            }
+        }
     }
 
     SettingsGroup {
@@ -130,7 +320,7 @@ settingsSearchSubTabIndex: 0
         showFrame: true
         heading: "Стрелка ветра"
         changeKeys: ({ keys: [
-            "weatherArrowSize", "weatherArrowColor", "weatherWindArrowGap", "weatherArrowYOffset", "weatherArrowEnabled",
+            "weatherArrowSize", "weatherArrowColor", "weatherArrowOffsetX", "weatherArrowYOffset", "weatherArrowEnabled",
             "weatherWindCalmIcon", "weatherWindCalmFont", "weatherWindNIcon", "weatherWindNFont",
             "weatherWindNEIcon", "weatherWindNEFont", "weatherWindEIcon", "weatherWindEFont",
             "weatherWindSEIcon", "weatherWindSEFont", "weatherWindSIcon", "weatherWindSFont",
@@ -209,7 +399,7 @@ settingsSearchSubTabIndex: 0
                 sizeProperty: "weatherArrowSize"
                 colorProperty: "weatherArrowColor"
                 colorFallback: Config.text
-                offsetXProperty: "weatherWindArrowGap"
+                offsetXProperty: "weatherArrowOffsetX"
                 offsetYProperty: "weatherArrowYOffset"
                 enabledProperty: "weatherArrowEnabled"
                 labelWidth: 78
@@ -220,8 +410,8 @@ settingsSearchSubTabIndex: 0
                 columnSpacing: 4
                 sizeMinimum: 8
                 sizeMaximum: 64
-                offsetMinimum: -20
-                offsetMaximum: 40
+                offsetMinimum: -40
+                offsetMaximum: 2
                 colorLabel: "Цвет"
                 colorLabelWidth: 42
                 colorSearchLabel: "Общий цвет всех направлений стрелки ветра"
@@ -556,6 +746,8 @@ settingsSearchSubTabIndex: 1
         }
     }
 
+
+
     SettingsGroup {
         visible: host && host.currentPageId === "weather" && host.currentPageSubTabIndex === 1
         settingsSearchSubTabIndex: 1
@@ -708,7 +900,7 @@ settingsSearchSubTabIndex: 1
             SettingsNumberField { width: 58; height: 30; value: Config.weatherHourlyTopPadding; minimum: 0; maximum: 40; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherHourlyTopPadding"; settingsObject: settings; saveOnEdit: true }
         }
         SettingsRow {
-            label: "Иконка · Y / размер"
+            label: "Иконка · Y / сторона"
             labelWidth: 210
             width: parent.width
             height: 30
@@ -784,7 +976,7 @@ settingsSearchSubTabIndex: 1
             SettingsNumberField { width: 58; height: 30; value: Config.weatherDailyTopPadding; minimum: 0; maximum: 40; step: 1; wheelStep: 1; compact: true; fieldWidth: 58; fieldFontSize: 10; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "weatherDailyTopPadding"; settingsObject: settings; saveOnEdit: true }
         }
         SettingsRow {
-            label: "Иконка · Y / размер"
+            label: "Иконка · Y / сторона"
             labelWidth: 210
             width: parent.width
             height: 30

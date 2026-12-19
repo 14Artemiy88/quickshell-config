@@ -23,13 +23,10 @@ done
 source "$ROOT/tests/lib/assertions.sh"
 qsw_assert_delimiter_balance "$QML" "Weather forecast MorphGeometry delimiter balance"
 qsw_assert_count "$QML" 'MorphGeometry {' 2 'only high/low temperatures use MorphGeometry'
-qsw_assert_count "$QML" 'Image {' 1 'forecast icon remains a single direct Image'
-qsw_assert_count "$QML" 'Text {' 4 'day, icon fallback, high and low text nodes remain separate'
+qsw_assert_count "$QML" 'WeatherIcon {' 1 'forecast icons use the shared monochrome SVG component'
+qsw_assert_count "$QML" 'Text {' 3 'day, high and low text nodes remain separate from the icon'
 qsw_assert_contains "$QML" 'DashboardCards.normalizeWeatherIconCode(root.entry && root.entry.icon)' 'forecast icon code is normalized'
-qsw_assert_contains "$QML" 'source: root.iconCode !== ""' 'forecast image requires normalized icon code'
-qsw_assert_contains "$QML" 'root.iconCode + ".png"' 'forecast image path uses normalized icon code'
-qsw_assert_contains "$QML" 'forecastIconImage.status !== Image.Ready' 'forecast fallback covers loading and failed images'
-qsw_assert_contains "$QML" 'text: "☁"' 'forecast cloud fallback remains'
+qsw_assert_contains "$QML" 'weatherDescription: String(root.entry && root.entry.description' 'forecast maps Gismeteo descriptions to the shared SVG set'
 for name in weatherHourlyIconY weatherDailyIconY weatherHourlyTempY weatherDailyHighTempY weatherDailyLowTempY; do
     qsw_assert_contains "$QML" "$name" "forecast layout binding $name"
 done

@@ -25,7 +25,7 @@ for token in \
     'offsetYProperty: "playerOsdFallbackIconY"' \
     'enabledProperty: "playerOsdFallbackIconEnabled"' \
     'searchPrefix: "player-osd-fallback-icon"' \
-    'colorFallback: Config.osdIntegrateWithNotifications ? Config.text : Config.textMuted' \
+    'colorFallback: Config.playerOsdIntegrateWithNotifications ? Config.text : Config.textMuted' \
     'settingsObject: root.settings'; do
     qsw_assert_contains "$SECTION" "$token" "Player OSD fallback icon editor exposes $token"
 done
@@ -42,8 +42,8 @@ for token in \
     'property bool playerOsdFallbackIconEnabled: SettingsDefaults.value("playerOsdFallbackIconEnabled")'; do
     qsw_assert_contains "$CONFIG" "$token" "Config default $token"
 done
-qsw_assert_contains "$OSD" 'root.notificationIntegrationEnabled ? 23 / 28 : 1' 'single size setting preserves both old OSD presentations'
-qsw_assert_contains "$OSD" 'root.notificationIntegrationEnabled ? Config.text : Config.textMuted' 'blank color preserves mode-specific legacy colors'
+qsw_assert_contains "$OSD" 'Config.playerOsdIntegrateWithNotifications ? 23 / 28 : 1' 'single size setting preserves both old Player OSD presentations'
+qsw_assert_contains "$OSD" 'Config.playerOsdIntegrateWithNotifications ? Config.text : Config.textMuted' 'blank color preserves Player-specific legacy colors'
 
 # Both standard and integrated media fallback render paths use the same style keys.
 qsw_assert_count "$OSD" 'text: Config.playerOsdFallbackIcon' 1 'standalone media fallback uses configured Glyph'

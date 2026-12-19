@@ -356,6 +356,23 @@ function isCurrentPipewireServiceGeneration(callbackGeneration, currentGeneratio
 // rapid USB/Bluetooth/HDMI switches and ordinary level/mute changes on the
 // same decision path, making it possible to verify every transition without
 // depending on a live PipeWire daemon.
+// Build the current Volume OSD payload directly instead of enqueueing it
+// behind unrelated modes. A visible device-switch treatment survives later
+// level/mute updates until that same Volume card expires.
+function volumePresentationPayload(previousPayload, nextState, deviceChanged) {
+    var previous = previousPayload && typeof previousPayload === "object" ? previousPayload : ({})
+    var next = nextState && typeof nextState === "object" ? nextState : ({})
+    var preserveDeviceChange = deviceChanged === true || previous.outputDeviceChanged === true
+    var outputName = String(next.deviceName || "").trim()
+    if (outputName === "") outputName = String(previous.outputDeviceName || "").trim()
+    return {
+        outputDeviceChanged: preserveDeviceChange,
+        outputDeviceName: preserveDeviceChange ? outputName : "",
+        volume: Math.max(0, Math.min(100, Number(next.volume) || 0)),
+        muted: next.muted === true
+    }
+}
+
 function resolveSinkUpdate(previousState, sink) {
     var previous = previousState || ({})
     var previousId = normalizedSinkId(previous.trackedSinkId)

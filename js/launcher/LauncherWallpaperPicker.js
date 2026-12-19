@@ -32,6 +32,25 @@ function normalize(value) {
         .trim()
 }
 
+// Plasma owns and persists its per-output wallpaper configuration itself.
+// Re-applying saved wallpapers when the Launcher is first opened is both
+// unnecessary and unsafe: Qt screen order is not guaranteed to match
+// Plasma's ScreenPool order. Other wallpaper backends (for example swww)
+// still need the saved per-output images restored after their daemon starts.
+function isPlasmaSession(currentDesktop, sessionDesktop, kdeFullSession, kdeSessionVersion) {
+    var desktopHint = String(currentDesktop === undefined || currentDesktop === null ? "" : currentDesktop).trim()
+    if (!desktopHint)
+        desktopHint = String(sessionDesktop === undefined || sessionDesktop === null ? "" : sessionDesktop).trim()
+    if (desktopHint)
+        return /kde|plasma/i.test(desktopHint)
+    return String(kdeFullSession === undefined || kdeFullSession === null ? "" : kdeFullSession).toLowerCase() === "true"
+        || /^\d+$/.test(String(kdeSessionVersion === undefined || kdeSessionVersion === null ? "" : kdeSessionVersion).trim())
+}
+
+function shouldRestoreAppliedWallpapers(currentDesktop, sessionDesktop, kdeFullSession, kdeSessionVersion) {
+    return !isPlasmaSession(currentDesktop, sessionDesktop, kdeFullSession, kdeSessionVersion)
+}
+
 function parseQuery(value) {
     var query = String(value === undefined || value === null ? "" : value).trim()
     var match = /^(?:wallpaper|wallpapers|обои)(?:\s+|$)/i.exec(query)
@@ -384,24 +403,244 @@ function chooseRandomEntry(entries, storedData, screenNameValue, randomValue) {
     return selected ? { path: selected.path, name: selected.displayName } : null
 }
 
+// Wallpaper backends need the actual output connector (for example DP-2),
+// not a display model or a transient position in Quickshell.screens. Keep
+// unnamed outputs visible in the picker, but never treat their labels as IDs.
 function screenName(screen, index) {
     if (!screen || typeof screen !== "object")
-        return "Screen " + (Number(index) + 1)
-    var name = String(screen.name === undefined || screen.name === null ? "" : screen.name).trim()
-    if (name) return name
-    var model = String(screen.model === undefined || screen.model === null ? "" : screen.model).trim()
-    return model || ("Screen " + (Number(index) + 1))
+        return ""
+    return String(screen.name === undefined || screen.name === null ? "" : screen.name).trim()
+}
+
+function screenLabel(screen, index) {
+    var outputName = screenName(screen, index)
+    if (outputName)
+        return outputName
+    var model = String(screen && screen.model !== undefined && screen.model !== null ? screen.model : "").trim()
+    var number = Math.max(1, Math.floor(Number(index) || 0) + 1)
+    return model ? model + " · экран " + number + " · выход не определён" : "Экран " + number + " · выход не определён"
 }
 
 function screenIndex(screens, selectedName) {
     var wanted = String(selectedName === undefined || selectedName === null ? "" : selectedName).trim().toLowerCase()
-    if (!screens || !wanted) return -1
+    if (!screens || typeof screens.length !== "number" || !wanted)
+        return -1
+    var match = -1
     for (var i = 0; i < screens.length; ++i) {
         var screen = screens[i]
-        if (screenName(screen, i).toLowerCase() === wanted)
-            return i
+        if (screenName(screen, i).toLowerCase() !== wanted)
+            continue
+        // Duplicate connector identifiers are ambiguous. Refuse to guess
+        // rather than silently applying a wallpaper to the first match.
+        if (match >= 0)
+            return -1
+        match = i
     }
-    return -1
+    return match
+}
+
+// The physical-screen indication must never fall back to a model name,
+// position, or first matching output. The selected connector is exact and
+// case-sensitive; screenIndex additionally rejects case-insensitive duplicates.
+function isWallpaperTargetScreen(screens, candidateScreen, selectedConnector) {
+    var selected = String(selectedConnector === undefined || selectedConnector === null ? "" : selectedConnector).trim()
+    var candidate = screenName(candidateScreen, -1)
+    if (!selected || !candidate || candidate !== selected)
+        return false
+    return screenIndex(screens, selected) >= 0
+}
+
+// Keep the profile representation deliberately narrow: connector names are
+// exact, non-empty strings and directory values are non-empty paths. Unknown
+// (currently disconnected) connector keys are retained for later reconnection.
+function isPlainDirectoryOverrideMap(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value))
+        return false
+    try {
+        var prototype = Object.getPrototypeOf(value)
+        return prototype === Object.prototype || prototype === null
+    } catch (error) {
+        return false
+    }
+}
+
+function setOwnDirectoryValue(target, key, value) {
+    // Define __proto__ as data too; ordinary assignment would mutate the
+    // result object's prototype instead of storing a connector key.
+    Object.defineProperty(target, key, {
+        value: value, enumerable: true, configurable: true, writable: true
+    })
+}
+
+function normalizeDirectoryOverrides(value) {
+    var result = {}
+    if (!isPlainDirectoryOverrideMap(value))
+        return result
+
+    var keys = Object.keys(value)
+    for (var i = 0; i < keys.length; ++i) {
+        var key = keys[i]
+        // screenName() trims the physical connector name. Reject malformed
+        // stored keys instead of rewriting them into a different identity.
+        if (!key || key !== key.trim())
+            continue
+        var path = value[key]
+        if (typeof path !== "string")
+            continue
+        path = path.trim()
+        if (!path)
+            continue
+        setOwnDirectoryValue(result, key, path)
+    }
+    return result
+}
+
+function exactDirectoryOverride(overrides, connectorName) {
+    var name = String(connectorName === undefined || connectorName === null ? "" : connectorName)
+    if (!name || name !== name.trim() || !isPlainDirectoryOverrideMap(overrides))
+        return ""
+    if (!Object.prototype.hasOwnProperty.call(overrides, name))
+        return ""
+    var path = overrides[name]
+    return typeof path === "string" ? path.trim() : ""
+}
+
+// Return a fresh map for Settings edits. Empty paths remove the exact key;
+// unrelated and disconnected connector entries are preserved.
+function setDirectoryOverride(value, connectorName, pathValue) {
+    var key = String(connectorName === undefined || connectorName === null ? "" : connectorName)
+    var next = normalizeDirectoryOverrides(value)
+    if (!key || key !== key.trim())
+        return next
+    var path = String(pathValue === undefined || pathValue === null ? "" : pathValue).trim()
+    if (path)
+        setOwnDirectoryValue(next, key, path)
+    else
+        delete next[key]
+    return next
+}
+
+// Match the legacy Launcher path expansion exactly, including the empty global
+// default and home-relative paths. This helper does not touch the filesystem.
+function expandWallpaperDirectory(configuredPath, homeDirectory) {
+    var configured = String(configuredPath === undefined || configuredPath === null ? "" : configuredPath).trim()
+    var home = String(homeDirectory === undefined || homeDirectory === null ? "" : homeDirectory)
+    if (configured === "")
+        return home + "/Pictures/Wallpapers"
+    if (configured === "~") return home
+    if (configured.indexOf("~/") === 0) return home + "/" + configured.slice(2)
+    if (configured === "$HOME") return home
+    if (configured.indexOf("$HOME/") === 0) return home + "/" + configured.slice(6)
+    if (configured.charAt(0) === "/") return configured
+    return home !== "" ? home + "/" + configured : configured
+}
+
+// Only a uniquely resolvable live connector may receive its own override. The
+// lookup key is taken from the connected Screen object itself, preserving its
+// exact case; missing and ambiguous selections use the unchanged global path.
+function effectiveWallpaperDirectory(overrides, screens, selectedScreenName, globalDirectory, homeDirectory) {
+    var configured = globalDirectory
+    var index = screenIndex(screens, selectedScreenName)
+    if (index >= 0) {
+        var connector = screenName(screens[index], index)
+        var override = exactDirectoryOverride(overrides, connector)
+        if (override)
+            configured = override
+    }
+    return expandWallpaperDirectory(configured, homeDirectory)
+}
+
+// Catalogue responses are asynchronous and a cancelled process may still emit
+// stdout/exit notifications after a newer request has started. Keep the
+// generation decisions pure so the exact acceptance boundary can be tested
+// independently of a live Quickshell Process instance.
+function isWallpaperCatalogResponseCurrent(response, pendingGeneration) {
+    if (!response || typeof response !== "object" || Array.isArray(response)
+            || !Array.isArray(response.items)
+            || response.generation === undefined || response.generation === null
+            || String(response.generation).trim() === "")
+        return false
+    var generation = Number(response.generation)
+    var pending = Number(pendingGeneration)
+    return isFinite(generation) && isFinite(pending)
+        && generation >= 0 && Math.floor(generation) === generation
+        && pending >= 0 && Math.floor(pending) === pending
+        && generation === pending
+}
+
+function shouldAcceptWallpaperCatalogExit(processRunning, catalogLoading, processGeneration,
+        pendingGeneration, completedGeneration) {
+    var process = Number(processGeneration)
+    var pending = Number(pendingGeneration)
+    var completed = Number(completedGeneration)
+    return !processRunning && !!catalogLoading
+        && isFinite(process) && isFinite(pending) && process === pending
+        && completed !== process
+}
+
+// Build the Settings editor inventory without inventing identities. A connector
+// is editable only when it is unique under the same case-insensitive ambiguity
+// rule used by screenIndex(); stored keys themselves remain case-sensitive.
+function directoryOverrideInventory(screens, value) {
+    var overrides = normalizeDirectoryOverrides(value)
+    var source = screens && typeof screens.length === "number" ? screens : []
+    var namesByKey = Object.create(null)
+    var unnamedCount = 0
+
+    for (var i = 0; i < source.length; ++i) {
+        var name = screenName(source[i], i)
+        if (!name) {
+            unnamedCount += 1
+            continue
+        }
+        var folded = name.toLowerCase()
+        var countKey = "$" + folded
+        if (!namesByKey[countKey])
+            namesByKey[countKey] = []
+        namesByKey[countKey].push(name)
+    }
+
+    var connected = []
+    var ambiguous = []
+    var connectedExact = Object.create(null)
+    var ambiguousFolded = Object.create(null)
+    var seenConnected = Object.create(null)
+    Object.keys(namesByKey).forEach(function(countKey) {
+        var names = namesByKey[countKey]
+        if (names.length > 1) {
+            ambiguousFolded[countKey] = true
+            ambiguous.push({ names: names.slice(), count: names.length })
+            return
+        }
+        var exactName = names[0]
+        connectedExact["$" + exactName] = true
+        if (!seenConnected["$" + exactName]) {
+            connected.push({ name: exactName })
+            seenConnected["$" + exactName] = true
+        }
+    })
+
+    // Preserve disconnected/renamed keys exactly as saved. Case-only
+    // mismatches are not silently rebound to a different physical connector.
+    var disconnected = []
+    var ambiguousOverrides = []
+    var keys = Object.keys(overrides).sort(function(a, b) { return a < b ? -1 : (a > b ? 1 : 0) })
+    for (var j = 0; j < keys.length; ++j) {
+        var key = keys[j]
+        var entry = { name: key, path: overrides[key] }
+        if (ambiguousFolded["$" + key.toLowerCase()])
+            ambiguousOverrides.push(entry)
+        else if (!connectedExact["$" + key])
+            disconnected.push(entry)
+    }
+
+    return {
+        connected: connected,
+        ambiguous: ambiguous,
+        disconnected: disconnected,
+        ambiguousOverrides: ambiguousOverrides,
+        unnamedCount: unnamedCount
+    }
 }
 
 function moveGridIndex(currentIndex, direction, columns, count) {

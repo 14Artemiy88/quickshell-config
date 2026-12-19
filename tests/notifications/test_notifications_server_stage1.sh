@@ -2,6 +2,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 NOTIFS="$ROOT/components/notifications/Notifications.qml"
+ACTIVATION="$ROOT/js/notifications/NotificationActivation.js"
 SHELL="$ROOT/shell.qml"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 [[ -f "$NOTIFS" ]] || fail 'notification component missing'
@@ -17,7 +18,9 @@ grep -Fq 'screen.height - root.notificationCoordinate(1) - 16' "$NOTIFS" || fail
 if grep -Fq 'notificationServer.trackedNotifications.count' "$NOTIFS"; then fail 'ObjectModel has no count property; use values.length'; fi
 grep -Fq 'notification.expire()' "$NOTIFS" || fail 'notification timeout handling missing'
 grep -Fq 'card.notification.dismiss()' "$NOTIFS" || fail 'notification dismiss handling missing'
-grep -Fq 'card.defaultAction.invoke()' "$NOTIFS" || fail 'default notification action remains available on card click'
+grep -Fq 'NotificationActivation.activate(' "$NOTIFS" || fail 'sender activation helper is not wired to card click'
+grep -Fq 'defaultAction.invoke()' "$ACTIVATION" || fail 'sender-provided default notification action remains available'
+grep -Fq 'desktopEntry.execute()' "$ACTIVATION" || fail 'sender application fallback activation remains available'
 grep -Fq 'id: actionRow' "$NOTIFS" && fail 'application action buttons must not be rendered'
 grep -Fq 'active: Settings.loaded && shell.notificationSessionBusReady' "$SHELL" || fail 'NotificationServer bridge must wait for session-bus readiness and remain loaded after settings initialize'
 grep -Fq 'process-wide C++ singleton' "$SHELL" || fail 'shell must document process-wide D-Bus server lifetime'

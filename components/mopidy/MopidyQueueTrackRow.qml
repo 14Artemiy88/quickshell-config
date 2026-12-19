@@ -1,7 +1,9 @@
 import QtQuick
 import "../.."
 import "../primitives" as Primitives
+import "../settings/primitives" as SettingsPrimitives
 import "../../js/mopidy/TrackArtistGapGeometry.js" as TrackArtistGapGeometry
+import "../../js/mouse/MouseActions.js" as MouseActions
 
 // One playback queue track row. All queue mutations remain in Mopidy.qml.
 Rectangle {
@@ -67,6 +69,13 @@ Rectangle {
             anchors.verticalCenterOffset: artistLineMorph.normalizedProgress * 2
             readonly property bool oneLineModeSettled: Config.mopidyTrackArtistDisplayMode === "one-line"
                 && artistLineMorph.normalizedProgress <= 0.001
+            readonly property string fullTitleTooltipText: {
+                var trackName = itemData.track.name || "Без названия"
+                var artistName = itemData.track.artist || ""
+                return oneLineModeSettled && artistName
+                    ? artistName + Config.mopidyTrackArtistSeparator + trackName
+                    : trackName
+            }
             readonly property real artistLineY: TrackArtistGapGeometry.artistLineY(
                 artistLineMorph.baseSplitY, artistLineMorph.artistGap)
             readonly property real artistLineHeight: TrackArtistGapGeometry.artistLineHeight(
@@ -94,6 +103,13 @@ Rectangle {
                 font.pixelSize: Config.uiFontSize(controller.mopidyFontSize(Config.mopidyTrackFontSize))
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
+
+                SettingsPrimitives.SettingsToolTip {
+                    parent: trackTitleText
+                    visible: rowMouse.containsMouse && !controller.queueReorderDragging
+                    text: trackTextArea.fullTitleTooltipText
+                    delay: 450
+                }
             }
 
             Primitives.MorphGeometry {
@@ -165,6 +181,7 @@ Rectangle {
         interactionEnabled: controller.queueReorderEnabled
             && (!controller.queueReorderDragging || controller.queueActiveDragHandle === queueReorderHandle)
         accessibleLabel: itemData.track.name || "трек в очереди"
+        toolTipEnabled: false
         onDraggingChanged: controller.setQueueReorderDragging(dragging, queueReorderHandle)
         onDragPositionChanged: function(sceneX, sceneY) { controller.updateQueueDragPosition(sceneX, sceneY) }
         onReorderRequested: function(fromIndex, toIndex) {
@@ -180,9 +197,11 @@ Rectangle {
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         cursorShape: Qt.PointingHandCursor
         onClicked: function(mouse) {
-            if (mouse.button === Qt.MiddleButton)
+            var action = MouseActions.actionForButton(mouse.button,
+                Config.mopidyQueueMouseLeftAction, Config.mopidyQueueMouseMiddleAction, Config.mopidyQueueMouseRightAction)
+            if (action === "remove_track")
                 controller.removeTrack(Number(itemData.track.tlid))
-            else if (mouse.button === Qt.LeftButton)
+            else if (action === "play_track")
                 controller.playTrack(Number(itemData.track.tlid))
         }
     }

@@ -7,10 +7,11 @@ APPLY="$ROOT/js/settings/SettingsApplySystemVisual.js"
 PERSIST="$ROOT/js/settings/SettingsPersistence.js"
 RESETS="$ROOT/js/settings/SettingsResets.js"
 SHELL="$ROOT/shell.qml"
+WINDOW="$ROOT/components/WidgetWindow.qml"
 WIDGET="$ROOT/components/NetworkStat.qml"
 SECTION="$ROOT/components/settings/sections/SettingsNetworkSection.qml"
 SCOPE="$ROOT/js/settings/SettingsSubTabScopes.js"
-for file in "$CONFIG" "$DEFAULTS" "$APPLY" "$PERSIST" "$RESETS" "$SHELL" "$WIDGET" "$SECTION" "$SCOPE"; do
+for file in "$CONFIG" "$DEFAULTS" "$APPLY" "$PERSIST" "$RESETS" "$SHELL" "$WINDOW" "$WIDGET" "$SECTION" "$SCOPE"; do
     test -f "$file"
 done
 
@@ -27,7 +28,11 @@ grep -Fq 'function toggle(): void' "$SHELL"
 grep -Fq 'function show(): void' "$SHELL"
 grep -Fq 'function hide(): void' "$SHELL"
 grep -Fq 'manageInputMask: true' "$SHELL"
+# Networks uses its own WidgetWindow blur region and transition state.
+grep -Fq 'backgroundBlurVisible: Config.networksAlwaysVisible || shell.networksVisible || networksVisibility.running || shell.layoutEditMode' "$SHELL"
 grep -Fq 'backgroundBlurItem: networksVisibility.blurRegionItem' "$SHELL"
+grep -Fq 'property bool backgroundBlurEnabled: root.moduleName !== "" && Settings.moduleBlurEnabled[root.moduleName] === true' "$WINDOW"
+grep -Fq 'BackgroundEffect.blurRegion: Region {' "$WINDOW"
 grep -Fq 'shown: Config.networksAlwaysVisible || shell.networksVisible || shell.layoutEditMode' "$SHELL"
 
 # Always-visible mode is persisted, editable, and participates in reset/profile scopes.

@@ -7,10 +7,10 @@ OPTIONS="$ROOT/components/TimerOptions.qml"
 start=$'PanelWindow {\n            id: timerOptionsOverlay'
 end=$'PanelWindow {\n            id: timerFinishedPopup'
 for needle in \
-  'visible: Settings.timer' 'TimerOptions {' 'MouseArea {' \
+  'visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(timerWindow.screen) && Settings.timer' 'TimerOptions {' 'MouseArea {' \
   'onClicked: mouse => {' \
   'timerOptionsOverlay.timerFileAtOverlayPoint(mouse.x, mouse.y)' \
-  'timerWidget.requestOptionsForFile(timerFile)' \
+  'timerWidget.performTimerMouseAction(mouse.button, timerFile)' \
   'timerOptionsOverlay.closeForOptions()' \
   'mask: Region { item: timerOptionsInputRegion }' \
   'width: shell.timerOptionsVisible ? parent.width : 0' \

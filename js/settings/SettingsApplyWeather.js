@@ -1,6 +1,21 @@
 .pragma library
 
 function apply(Config, o) {
+        if (o.weatherProvider !== undefined) {
+            var weatherProvider = String(o.weatherProvider || "").trim().toLowerCase()
+            Config.weatherProvider = ["gismeteo", "openmeteo", "auto"].indexOf(weatherProvider) >= 0
+                ? weatherProvider : "gismeteo"
+        } else if (typeof o.weatherFallbackEnabled === "boolean") {
+            // Compatibility with early, unpublished fallback profiles.
+            Config.weatherProvider = o.weatherFallbackEnabled ? "auto" : "gismeteo"
+        }
+        var fallbackLatitude = Number(o.weatherFallbackLatitude)
+        if (o.weatherFallbackLatitude !== undefined && isFinite(fallbackLatitude))
+            Config.weatherFallbackLatitude = Math.round(Math.max(-90, Math.min(90, fallbackLatitude)) * 100000) / 100000
+        var fallbackLongitude = Number(o.weatherFallbackLongitude)
+        if (o.weatherFallbackLongitude !== undefined && isFinite(fallbackLongitude))
+            Config.weatherFallbackLongitude = Math.round(Math.max(-180, Math.min(180, fallbackLongitude)) * 100000) / 100000
+
         if (o.weatherFont !== undefined) {
             Config.weatherFont = typeof o.weatherFont === "string"
                 ? o.weatherFont.replace(/[\r\n\t]/g, " ").trim().slice(0, 128) : ""
@@ -19,6 +34,12 @@ function apply(Config, o) {
                 var placeholderColor = String(o[placeholderColorKey] === null ? "" : o[placeholderColorKey]).trim()
                 if (placeholderColor === "" || /^#[0-9a-fA-F]{6}$/.test(placeholderColor)) Config[placeholderColorKey] = placeholderColor
             }
+        }
+
+        if (o.weatherIconColor !== undefined) {
+            var weatherIconColor = String(o.weatherIconColor === null ? "" : o.weatherIconColor).trim()
+            if (weatherIconColor === "" || /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(weatherIconColor))
+                Config.weatherIconColor = weatherIconColor
         }
 
         var weatherTextRoles = ["Temperature", "Comfort", "WindSpeed", "WindUnit", "Pressure", "PressureUnit", "Description"]
@@ -66,7 +87,7 @@ function apply(Config, o) {
         // Weather tuning
         var weatherNumberFields = [
             ["weatherIconSize", 16, 128], ["weatherArrowSize", 8, 64],
-            ["weatherArrowYOffset", -40, 40], ["weatherWindArrowGap", -20, 40],
+            ["weatherArrowYOffset", -40, 40], ["weatherArrowOffsetX", -40, 2],
             ["weatherHourlyCount", 1, 12], ["weatherDailyCount", 1, 4],
             ["weatherIconX", 0, 500], ["weatherIconY", -100, 100],
             ["weatherWindColumnX", 0, 500], ["weatherWindColumnY", -100, 100], ["weatherWindSpeedFontSize", 8, 64],

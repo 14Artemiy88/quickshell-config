@@ -8,6 +8,7 @@ import "../.."
 import "../../js/mopidy/QueueReorderGeometry.js" as QueueReorderGeometry
 import "../../js/mopidy/MopidyPresentation.js" as MopidyPresentation
 import "../../js/mopidy/MopidyPosition.js" as MopidyPosition
+import "../../js/mouse/MouseActions.js" as MouseActions
 
 Primitives.ModuleFrame {
     id: root
@@ -54,6 +55,10 @@ Primitives.ModuleFrame {
     // unknown state keeps the fast cadence so startup/offline recovery is not
     // delayed. User actions still request an immediate refresh.
     property string mopidyPlaybackState: "unknown"
+    // Stop remains useful while playback is paused, but not after Mopidy has
+    // stopped or while its state is unavailable during startup/recovery.
+    readonly property bool playbackCanStop: root.mopidyPlaybackState === "playing"
+        || root.mopidyPlaybackState === "paused"
     readonly property int effectiveStatusPollInterval:
         (root.mopidyPlaybackState === "paused" || root.mopidyPlaybackState === "stopped") ? 2000 : 1000
     property bool mopidyRandom: false
@@ -101,6 +106,13 @@ Primitives.ModuleFrame {
     property string browseUri: ""
     property string browseTitle: "Музыка"
     property string browseFolderCover: ""
+    // Keep the last Files location in memory when the browser panel is closed.
+    // Reopening Files restores the same folder and parent stack without persisting
+    // Mopidy-specific URIs into the user's settings profile.
+    property bool hasLastBrowseLocation: false
+    property string lastBrowseUri: ""
+    property string lastBrowseTitle: "Музыка"
+    property var lastBrowseStack: []
     // Album-folder previews are requested lazily by visible delegates through one serialized worker.
     property var browseEntryCoverStates: ({})
     property var browseEntryCoverQueue: []
@@ -341,7 +353,7 @@ Primitives.ModuleFrame {
 
         for (var i = 0; i < source.length; ++i) {
             var track = source[i] || {}
-            var album = String(track.album || "").trim()
+            var album = MopidyPresentation.trackAlbumName(track.album, track.uri)
             if (!album) album = "Без альбома"
             var albumDate = String(track.albumDate || "").trim()
             var yearMatch = albumDate.match(/\d{4}/)
@@ -709,6 +721,7 @@ Primitives.ModuleFrame {
     function toggleSearch() {
         if (root.reorderInteractionLocked) return
         if (root.searchOpen) {
+            root.rememberLastBrowseLocation()
             root.searchOpen = false
             root.fileFilterOpen = false
             root.fileFilterQuery = ""
@@ -729,8 +742,9 @@ Primitives.ModuleFrame {
         } else {
             root.addingToPlaylist = false
             root.libraryMode = "browse"
-            root.openBrowseRoot()
             root.searchOpen = true
+            if (!root.restoreLastBrowseLocation())
+                root.openBrowseRoot()
             root.focusBrowsePanel()
         }
     }
@@ -855,6 +869,34 @@ Primitives.ModuleFrame {
         Qt.callLater(function() { root.pumpBrowseEntryCoverQueue() })
     }
 
+    function rememberLastBrowseLocation() {
+        if (root.libraryMode !== "browse") return
+        root.lastBrowseUri = String(root.browseUri || "")
+        root.lastBrowseTitle = String(root.browseTitle || "Музыка")
+        root.lastBrowseStack = Array.isArray(root.browseStack) ? root.browseStack.slice(0) : []
+        root.hasLastBrowseLocation = true
+    }
+
+    function restoreLastBrowseLocation() {
+        if (root.shuttingDown || root.reorderInteractionLocked || !root.hasLastBrowseLocation)
+            return false
+        root.resetBrowseEntryCoverQueue()
+        root.fileFilterOpen = false
+        root.fileFilterQuery = ""
+        root.libraryMode = "browse"
+        root.browseUri = String(root.lastBrowseUri || "")
+        root.browseTitle = String(root.lastBrowseTitle || "Музыка")
+        root.browseStack = Array.isArray(root.lastBrowseStack) ? root.lastBrowseStack.slice(0) : []
+        root.browseFolderCover = ""
+        root.browseEntries = []
+        root.browseBusy = true
+        browseProcess.command = root.browseUri
+            ? [Quickshell.shellDir + "/scripts/mopidy/library.sh", "browse", root.browseUri]
+            : [Quickshell.shellDir + "/scripts/mopidy/library.sh", "browse"]
+        browseProcess.running = true
+        return true
+    }
+
     function openBrowseRoot() {
         if (root.shuttingDown) return
         if (root.reorderInteractionLocked) return
@@ -908,6 +950,7 @@ Primitives.ModuleFrame {
 
     function closeLibraryBrowserToQueue() {
         if (root.reorderInteractionLocked) return
+        root.rememberLastBrowseLocation()
         root.resetBrowseEntryCoverQueue()
         root.searchOpen = false
         root.fileFilterOpen = false
@@ -933,6 +976,7 @@ Primitives.ModuleFrame {
             root.closeLibraryBrowserToQueue()
             return
         }
+        root.rememberLastBrowseLocation()
         root.fileFilterOpen = false
         root.fileFilterQuery = ""
         root.libraryMode = "search"
@@ -946,12 +990,14 @@ Primitives.ModuleFrame {
             root.closeLibraryBrowserToQueue()
             return
         }
+        var wasBrowsing = root.libraryMode === "browse"
         root.fileFilterOpen = false
         root.fileFilterQuery = ""
         root.libraryMode = "browse"
         root.searchQuery = ""
         root.searchResults = []
-        root.openBrowseRoot()
+        if (wasBrowsing || !root.restoreLastBrowseLocation())
+            root.openBrowseRoot()
         root.focusBrowsePanel()
     }
 
@@ -965,6 +1011,7 @@ Primitives.ModuleFrame {
             root.backToPlaylists()
             return
         }
+        root.rememberLastBrowseLocation()
         root.fileFilterOpen = false
         root.fileFilterQuery = ""
         root.addingToPlaylist = false
@@ -2195,6 +2242,7 @@ Primitives.ModuleFrame {
                 x: 0
                 y: root.stickyAlbumY
                 width: queueView.width
+                height: root.effectiveAlbumHeaderHeight
                 sourceComponent: albumHeaderComponent
                 property var itemData: root.stickyAlbumData
                 property bool stickyHeader: true
@@ -2259,7 +2307,11 @@ Primitives.ModuleFrame {
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         hoverEnabled: true
         cursorShape: root.mopidyLaunchCooldown ? Qt.ArrowCursor : Qt.PointingHandCursor
-        onClicked: root.requestMopidyStart()
+        onClicked: function(mouse) {
+            var action = MouseActions.actionForButton(mouse.button,
+                Config.mopidyUnavailableMouseLeftAction, Config.mopidyUnavailableMouseMiddleAction, Config.mopidyUnavailableMouseRightAction)
+            if (action === "start_mopidy") root.requestMopidyStart()
+        }
     }
 
     MopidyWidgets.MopidyPlaylistDialog {

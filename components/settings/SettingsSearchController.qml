@@ -83,15 +83,7 @@ Item {
     }
 
     function settingsSearchGroupHeading(item, pageRoot) {
-        var current = item ? item.parent : null
-        while (current && current !== pageRoot) {
-            if (current.heading !== undefined && String(current.heading).trim().length > 0)
-                return String(current.heading).trim()
-            if (current.renderedHeading !== undefined && String(current.renderedHeading).trim().length > 0)
-                return String(current.renderedHeading).trim()
-            current = current.parent
-        }
-        return ""
+        return SettingsSearchRouting.groupHeading(item, pageRoot)
     }
 
     function settingsSearchSubTabIndex(item, pageRoot) {

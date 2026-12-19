@@ -1,0 +1,3 @@
+# qml-duplicate-scan-tsv-v1; candidates only, not confirmed QML errors
+# fields: CANDIDATE, file, scope_id, scope_kind, name, occurrence_count, member_kind, declared_type, modifiers, line, byte_column
+# files_scanned=133 members_collected=6437 duplicate_groups=0 candidate_members=0

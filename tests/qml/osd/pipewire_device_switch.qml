@@ -2,7 +2,6 @@ import Quickshell
 import Quickshell.Io
 import QtQml
 import "../../../js/osd/AudioOsdEvents.js" as AudioOsdEvents
-import "../../../js/osd/OsdPresentationQueue.js" as OsdPresentationQueue
 import "../lib/TestAssertions.js" as Test
 
 ShellRoot {
@@ -329,7 +328,7 @@ ShellRoot {
             Test.same(timer >= 0 && updateTick > timer && gapCheck > updateTick,
                       true, "the recurring timer advances its baseline before testing the next gap")
             var interval = qml.indexOf("interval: 1000", timer)
-            var running = qml.indexOf("running: true", timer)
+            var running = qml.indexOf('running: root.presentationMode === "volume"', timer)
             var repeat = qml.indexOf("repeat: true", timer)
             Test.same(interval > timer && running > interval && repeat > running,
                       true, "one active repeating timer handles health checks without per-tick callbacks")
@@ -370,7 +369,7 @@ ShellRoot {
             Test.includesText(qml, "if (!Pipewire.ready) {", "service-wide readiness gates the snapshot")
             Test.includesText(qml, "root.markAudioSnapshotStale()", "service disconnect invalidates the snapshot")
             Test.includesText(qml, "if (!root.sink || root.sink.ready !== true || root.sink.isSink === false || !root.sink.audio)", "only a ready audio sink is read")
-            Test.includesText(qml, "objects: Pipewire.ready && root.sink ? [root.sink] : []", "node binding waits for service readiness")
+            Test.includesText(qml, 'objects: root.presentationMode === "volume" && Pipewire.ready && root.sink ? [root.sink] : []', "node binding waits for service readiness")
             Test.includesText(qml, "function onReadyChanged()", "PipeWire reconnect is observed")
         })
 
@@ -805,26 +804,30 @@ ShellRoot {
             })
             Test.same(bluetooth.deviceChanged, true, "first replacement is a device event")
             Test.same(hdmi.deviceChanged, true, "a second replacement during the same visible card is also a device event")
-            Test.same(OsdPresentationQueue.requestAction(true, true, "volume", "volume"), "update",
-                "an active Volume card is refreshed in place instead of enqueueing a stale card")
+            var activePayload = AudioOsdEvents.volumePresentationPayload({
+                outputDeviceChanged: false, outputDeviceName: ""
+            }, {
+                deviceName: hdmi.deviceName, volume: hdmi.volume, muted: hdmi.muted
+            }, hdmi.deviceChanged)
+            Test.same(activePayload.outputDeviceChanged, true,
+                "the independent Volume surface updates immediately for the new default sink")
+            Test.same(activePayload.outputDeviceName, "HDMI Monitor",
+                "the active Volume surface receives the latest sink label")
             Test.same(hdmi.deviceName, "HDMI Monitor", "the active card receives the latest default sink label")
             Test.same(hdmi.volume, 35, "the active card receives the latest sink volume")
             Test.same(hdmi.muted, true, "the active card receives the latest sink mute state")
         })
 
-        Test.runCase("queued volume output events coalesce to the latest default sink", function() {
-            var queue = []
-            queue = OsdPresentationQueue.enqueue(queue, "volume", {
+        Test.runCase("active volume output presentation keeps the latest default sink", function() {
+            var payload = AudioOsdEvents.volumePresentationPayload({
                 outputDeviceChanged: true, outputDeviceName: "Bluetooth Headphones"
-            }, 0)
-            queue = OsdPresentationQueue.enqueue(queue, "volume", {
-                outputDeviceChanged: true, outputDeviceName: "HDMI Monitor"
-            }, 0)
-            Test.same(queue.length, 1, "rapid output changes keep one pending Volume presentation")
-            Test.same(queue[0].payload.outputDeviceName, "HDMI Monitor",
-                "the most recent default sink replaces the stale queued output label")
-            Test.same(queue[0].payload.outputDeviceChanged, true,
-                "the queued presentation retains the output-change treatment")
+            }, {
+                deviceName: "HDMI Monitor", volume: 64, muted: true
+            }, true)
+            Test.same(payload.outputDeviceChanged, true, "the device-switch treatment remains visible")
+            Test.same(payload.outputDeviceName, "HDMI Monitor", "the latest selected output replaces the previous label")
+            Test.same(payload.volume, 64, "the current sink volume is presented without waiting for another OSD")
+            Test.same(payload.muted, true, "the current sink mute state is presented immediately")
         })
 
         Test.runCase("ALSA channel-layout profile changes preserve the connector identity", function() {
@@ -959,7 +962,7 @@ ShellRoot {
 
         Test.runCase("PwObjectTracker only binds the current default node after service readiness", function() {
             var qml = osdSource.text()
-            Test.includesText(qml, "objects: Pipewire.ready && root.sink ? [root.sink] : []", "tracker is gated by the service-wide ready barrier")
+            Test.includesText(qml, 'objects: root.presentationMode === "volume" && Pipewire.ready && root.sink ? [root.sink] : []', "tracker is gated by the service-wide ready barrier")
             Test.includesText(qml, "if (!root.sink || root.sink.ready !== true || root.sink.isSink === false || !root.sink.audio)", "sync rejects an unbound node before reading audio state")
             Test.includesText(qml, "deviceIdentity: root.trackedSinkIdentity", "the stable device identity survives snapshot invalidation")
         })
@@ -1071,7 +1074,7 @@ ShellRoot {
             Test.same(state.deviceIdentity, "device.serial:usb-a17|node:alsa_output.usb.headset", "the final hardware identity is unchanged")
         })
 
-        Test.runCase("one thousand rapid USB, Bluetooth, HDMI and Internal switches preserve each output snapshot and latest queued OSD", function() {
+        Test.runCase("one thousand rapid USB, Bluetooth, HDMI and Internal switches preserve each output snapshot and live OSD state", function() {
             var outputs = [
                 {
                     ready: true, isSink: true, id: 29,
@@ -1119,12 +1122,9 @@ ShellRoot {
             var transitions = 0
             var falseDeviceChanges = 0
             var wrongSnapshots = 0
-            var queue = []
-            queue = OsdPresentationQueue.enqueue(queue, "volume", {
-                outputDeviceChanged: true, outputDeviceName: expectedNames[3]
-            }, 0)
-            queue = OsdPresentationQueue.enqueue(queue, "media", { title: "Keep FIFO" }, 0)
-            queue = OsdPresentationQueue.enqueue(queue, "dnd", false, 0)
+            var presentation = AudioOsdEvents.volumePresentationPayload(null, {
+                deviceName: expectedNames[3], volume: 37, muted: true
+            }, true)
 
             // 250 complete four-output cycles exercise 1,000 real helper
             // transitions while the pending Volume presentation is occupied.
@@ -1140,12 +1140,11 @@ ShellRoot {
                             || update.deviceIdentity !== expectedIdentities[index])
                         ++wrongSnapshots
 
-                    queue = OsdPresentationQueue.enqueue(queue, "volume", {
-                        outputDeviceChanged: update.deviceChanged,
-                        outputDeviceName: update.deviceName,
+                    presentation = AudioOsdEvents.volumePresentationPayload(presentation, {
+                        deviceName: update.deviceName,
                         volume: update.volume,
                         muted: update.muted
-                    }, 0)
+                    }, update.deviceChanged)
                     state = update
                 }
             }
@@ -1156,13 +1155,10 @@ ShellRoot {
             Test.same(state.deviceName, expectedNames[3], "the final settled device is the Internal output")
             Test.same(state.volume, 37, "the final snapshot retains Internal's independent volume")
             Test.same(state.muted, true, "the final snapshot retains Internal's independent mute state")
-            Test.same(queue.length, 3, "the pending queue remains bounded to one event per presentation")
-            Test.same(queue[0].mode, "volume", "Volume keeps its original FIFO slot")
-            Test.same(queue[0].payload.outputDeviceName, expectedNames[3], "the pending OSD contains only the latest output label")
-            Test.same(queue[0].payload.volume, 37, "the pending OSD contains the latest output volume")
-            Test.same(queue[0].payload.muted, true, "the pending OSD contains the latest output mute state")
-            Test.same(queue[1].payload.title, "Keep FIFO", "unrelated Media presentation keeps its payload and order")
-            Test.same(queue[2].mode, "dnd", "unrelated DND presentation keeps its FIFO position")
+            Test.same(presentation.outputDeviceName, expectedNames[3], "the active Volume surface shows the latest output label")
+            Test.same(presentation.volume, 37, "the active Volume surface shows the latest output volume")
+            Test.same(presentation.muted, true, "the active Volume surface shows the latest output mute state")
+            Test.same(presentation.outputDeviceChanged, true, "the device-switch treatment survives rapid later updates")
         })
 
 
@@ -1209,7 +1205,7 @@ ShellRoot {
                       "invalid callback generations are rejected")
         })
 
-        Test.runCase("combined profile, malformed metadata, reconnect and queued OSD recovery stays coherent", function() {
+        Test.runCase("combined profile, malformed metadata, reconnect and live OSD updates stay coherent", function() {
             var state = AudioOsdEvents.resolveSinkUpdate({
                 initialized: false, trackedSinkId: -1, deviceIdentity: "",
                 deviceProfile: "", volume: 0, muted: false, deviceName: ""
@@ -1226,15 +1222,9 @@ ShellRoot {
             })
             Test.same(state.ready, true, "the initial coherent Bluetooth snapshot is accepted")
 
-            var queue = OsdPresentationQueue.enqueue([
-                { mode: "media", payload: { title: "Track remains first" }, generation: 0 },
-                { mode: "dnd", payload: { enabled: true }, generation: 0 }
-            ], "volume", {
-                outputDeviceChanged: true,
-                outputDeviceName: state.deviceName,
-                volume: state.volume,
-                muted: state.muted
-            }, 0)
+            var volumePresentation = AudioOsdEvents.volumePresentationPayload(null, {
+                deviceName: state.deviceName, volume: state.volume, muted: state.muted
+            }, true)
             var serviceGeneration = 0
             var staleCallbacksRejected = 0
 
@@ -1286,12 +1276,9 @@ ShellRoot {
                 Test.same(reconnect.audioChanged, false, "coherent reconnect " + cycle + " primes the snapshot silently")
                 state = reconnect
 
-                queue = OsdPresentationQueue.enqueue(queue, "volume", {
-                    outputDeviceChanged: false,
-                    outputDeviceName: state.deviceName,
-                    volume: state.volume,
-                    muted: state.muted
-                }, 0)
+                volumePresentation = AudioOsdEvents.volumePresentationPayload(volumePresentation, {
+                    deviceName: state.deviceName, volume: state.volume, muted: state.muted
+                }, false)
 
                 var deferredGeneration = serviceGeneration
                 serviceGeneration = AudioOsdEvents.nextPipewireServiceGeneration(serviceGeneration)
@@ -1307,16 +1294,12 @@ ShellRoot {
             Test.same(state.deviceIdentity, "bluez5.address:aa:bb:cc:dd:ee:ff|node:bluez_output.aa_bb_cc_dd_ee_ff",
                       "the final identity remains the same physical Bluetooth output")
             Test.same(state.deviceName, "Wireless Headphones", "the final display label remains stable")
-            Test.same(queue.length, 3, "the shared OSD queue remains bounded")
-            Test.same(queue[0].mode, "media", "Media retains its original FIFO position")
-            Test.same(queue[1].mode, "dnd", "DND retains its original FIFO position")
-            Test.same(queue[2].mode, "volume", "Volume remains in one coalesced slot")
-            Test.same(queue[2].payload.outputDeviceChanged, true,
-                      "the pending device-change intent survives all later profile and level updates")
-            Test.same(queue[2].payload.outputDeviceName, "Wireless Headphones",
-                      "the latest confirmed output label survives all reconnect cycles")
-            Test.same(queue[2].payload.volume, 64, "the queued payload contains the latest confirmed level")
-            Test.same(queue[2].payload.muted, false, "the queued payload contains the latest confirmed mute state")
+            Test.same(volumePresentation.outputDeviceChanged, true,
+                      "the visible device-change treatment survives all later profile and level updates")
+            Test.same(volumePresentation.outputDeviceName, "Wireless Headphones",
+                      "the active Volume surface keeps the latest confirmed output label")
+            Test.same(volumePresentation.volume, 64, "the active payload contains the latest confirmed level")
+            Test.same(volumePresentation.muted, false, "the active payload contains the latest confirmed mute state")
         })
 
         Test.runCase("settings explain how to avoid duplicate native Plasma OSD popups", function() {

@@ -6,7 +6,7 @@ DIR="$ROOT/components/settings/primitives"
 fail() { printf 'Settings shared primitive contracts: FAIL: %s\n' "$*" >&2; exit 1; }
 
 count="$(find "$DIR" -maxdepth 1 -type f -name '*.qml' -print | wc -l | tr -d ' ')"
-[[ "$count" == 24 ]] || fail "expected 24 shared Settings primitives, found $count"
+[[ "$count" == 25 ]] || fail "expected 25 shared Settings primitives, found $count"
 
 qsw_assert_contains "$DIR/SettingsHotkeyEditor.qml" 'signal assignRequested(string actionId)' 'shared hotkey primitive exposes an assign action'
 qsw_assert_contains "$DIR/SettingsHotkeyEditor.qml" 'signal resetRequested(string actionId)' 'shared hotkey primitive exposes a reset action'

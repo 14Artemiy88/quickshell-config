@@ -21,14 +21,14 @@ ShellRoot {
             profiles: { Work: profile },
             expandedProfileData: function() { return profile },
             defaultConfig: { launcherEnabled: true, launcherWidth: 720, launcherHeight: 640, notificationsCardWidth: 380 },
-            defaultModules: { cava: true, notifications: true, dashboard: true },
-            moduleNames: ["cava", "notifications", "dashboard"],
-            defaultGeometry: { cava: [330, 588, 300, 80], notifications: [-999999, 16, 380, 0], launcher: [-999999, -999999, 720, 640], dashboard: [-999999, -999999, 560, 0] },
-            defaultModuleFrames: { cava: true, notifications: true, dashboard: true, launcher: true },
-            defaultModuleBackgrounds: { cava: true, notifications: true, dashboard: true, launcher: true },
-            defaultModuleBlurEnabled: { cava: false, notifications: false, dashboard: false, launcher: false, settings: false },
+            defaultModules: { cava: true, notifications: true, dashboard: true, powerWindow: true },
+            moduleNames: ["cava", "notifications", "dashboard", "powerWindow"],
+            defaultGeometry: { cava: [330, 588, 300, 80], notifications: [-999999, 16, 380, 0], launcher: [-999999, -999999, 720, 640], dashboard: [-999999, -999999, 560, 0], powerWindow: [-999999, -999999, 560, 0] },
+            defaultModuleFrames: { cava: true, notifications: true, dashboard: true, launcher: true, powerWindow: true },
+            defaultModuleBackgrounds: { cava: true, notifications: true, dashboard: true, launcher: true, powerWindow: true },
+            defaultModuleBlurEnabled: { cava: false, notifications: false, dashboard: false, launcher: false, powerWindow: false, settings: false },
             defaultModuleMonitors: {},
-            moduleOverviewNames: ["cava", "notifications", "dashboard", "launcher"],
+            moduleOverviewNames: ["cava", "notifications", "dashboard", "powerWindow", "launcher"],
             geometry: {}, moduleFrames: {}, moduleBackgrounds: {}, moduleBlurEnabled: {}, moduleMonitors: {},
             resetOverrides: {},
             saveCount: 0,
@@ -109,13 +109,14 @@ ShellRoot {
                 ["cava", { cavaBars: 48 }],
                 ["networks", { networksAlwaysVisible: true }],
                 ["notifications", { notificationsBodyFont: "Noto Sans", notificationsDefaultTimeout: 9000 }],
-                ["dashboard", { dashboardCardSizes: { today: "expanded" } }]
+                ["dashboard", { dashboardCardSizes: { today: "expanded" } }],
+                ["powerWindow", { animationPowerWindowVisibilityDuration: 420 }]
             ]
             for (var i = 0; i < detailCases.length; ++i) {
                 owner.resetOverrides = detailCases[i][1]
                 Test.same(has(owner, "moduleRow", detailCases[i][0]), false,
                     detailCases[i][0] + " detail preferences do not light its overview-row Reset")
-                Test.same(has(owner, "module", detailCases[i][0]), true,
+                Test.same(has(owner, detailCases[i][0] === "powerWindow" ? "powerWindow" : "module", detailCases[i][0]), true,
                     detailCases[i][0] + " own settings scope still detects its detail preference")
                 Test.same(has(owner, "modules"), false,
                     detailCases[i][0] + " detail preferences do not light Modules page Reset")
@@ -541,12 +542,12 @@ ShellRoot {
         Test.runCase("Modules row scoped Save persists only its row and retains sibling edits", function() {
             var baseline = {
                 settingsNavigationOrder: Profiles.fallbackNavigationOrder(null),
-                modules: { cava: true, player: true, notifications: true, dashboard: true },
-                moduleFrames: { cava: true, player: true, notifications: true, dashboard: true },
-                moduleBackgrounds: { cava: true, player: true, notifications: true, dashboard: true },
-                moduleBlurEnabled: { cava: false, player: false, notifications: false, dashboard: false },
-                moduleMonitors: { cava: "DP-1", player: "DP-1" },
-                geometry: { cava: [10, 20, 300, 80], player: [30, 40, 320, 100], notifications: [-999999, 16, 380, 0] },
+                modules: { cava: true, player: true, notifications: true, dashboard: true, powerWindow: true },
+                moduleFrames: { cava: true, player: true, notifications: true, dashboard: true, powerWindow: true },
+                moduleBackgrounds: { cava: true, player: true, notifications: true, dashboard: true, powerWindow: true },
+                moduleBlurEnabled: { cava: false, player: false, notifications: false, dashboard: false, powerWindow: false },
+                moduleMonitors: { cava: "DP-1", player: "DP-1", powerWindow: "DP-3" },
+                geometry: { cava: [10, 20, 300, 80], player: [30, 40, 320, 100], notifications: [-999999, 16, 380, 0], powerWindow: [-999999, -999999, 560, 0] },
                 launcherEnabled: true, launcherWidth: 720, launcherHeight: 640,
                 notificationsCardWidth: 380, cavaBars: 30, playerArtworkMode: "auto"
             }
@@ -557,8 +558,8 @@ ShellRoot {
             current.playerArtworkMode = "mpris"
             var owner = {
                 activeProfile: "Work", profiles: { Work: {} }, profileStorageFormat: "sparse-v1",
-                profileDefaults: baseline, moduleNames: ["cava", "player", "notifications", "dashboard"],
-                moduleOverviewNames: ["cava", "player", "notifications", "dashboard", "launcher"],
+                profileDefaults: baseline, moduleNames: ["cava", "player", "notifications", "dashboard", "powerWindow"],
+                moduleOverviewNames: ["cava", "player", "notifications", "dashboard", "powerWindow", "launcher"],
                 colorNames: [], profileList: ["Work"], profilesRevision: 0, resetOverrides: {}, saveCount: 0,
                 snapshotObject: function() { return current },
                 save: function() { this.saveCount++ }
@@ -574,6 +575,32 @@ ShellRoot {
             Test.same(owner.resetOverrides.cavaBars, 48, "CAVA detail changes remain dirty after overview Save")
             Test.same(owner.resetOverrides.playerArtworkMode, "mpris", "Player detail changes remain dirty after CAVA Save")
             Test.same(owner.saveCount, 1, "row scoped Save writes exactly once")
+
+            var powerCurrent = JSON.parse(JSON.stringify(baseline))
+            powerCurrent.modules.powerWindow = false
+            powerCurrent.moduleFrames.powerWindow = false
+            powerCurrent.moduleBackgrounds.powerWindow = false
+            powerCurrent.moduleBlurEnabled.powerWindow = true
+            powerCurrent.moduleMonitors.powerWindow = "DP-4"
+            powerCurrent.geometry.powerWindow = [70, 80, 640, 420]
+            var powerOwner = {
+                activeProfile: "Work", profiles: { Work: {} }, profileStorageFormat: "sparse-v1",
+                profileDefaults: baseline, moduleNames: ["cava", "player", "notifications", "dashboard", "powerWindow"],
+                moduleOverviewNames: ["cava", "player", "notifications", "dashboard", "powerWindow", "launcher"],
+                colorNames: [], profileList: ["Work"], profilesRevision: 0, resetOverrides: {}, saveCount: 0,
+                snapshotObject: function() { return powerCurrent },
+                save: function() { this.saveCount++ }
+            }
+            Test.same(Profiles.saveProfileScope(powerOwner, "Work", "moduleRow", "powerWindow"), true,
+                "Power Window row Save accepts module enablement and visual/layout values")
+            var powerSaved = Profiles.expandedProfileByName(powerOwner, "Work")
+            Test.same(powerSaved.modules.powerWindow, false, "Power Window enablement is persisted by its row")
+            Test.same(powerSaved.moduleFrames.powerWindow, false, "Power Window frame toggle is persisted by its row")
+            Test.same(powerSaved.moduleBackgrounds.powerWindow, false, "Power Window background toggle is persisted by its row")
+            Test.same(powerSaved.moduleBlurEnabled.powerWindow, true, "Power Window blur toggle is persisted by its row")
+            Test.same(powerSaved.moduleMonitors.powerWindow, "DP-4", "Power Window monitor assignment is persisted by its row")
+            Test.deepSame(powerSaved.geometry.powerWindow, [70, 80, 640, 420], "Power Window geometry is persisted by its row")
+            Test.same(powerOwner.saveCount, 1, "Power Window row Save writes exactly once")
         })
 
         Test.runCase("Modules row Save expands map replacements including removed row values", function() {
@@ -678,7 +705,7 @@ ShellRoot {
                 moduleFrames: { cava: true, player: true },
                 moduleBackgrounds: { cava: true, player: true },
                 moduleBlurEnabled: { cava: false, player: false },
-                moduleMonitors: { cava: "DP-1", player: "DP-1" },
+                moduleMonitors: { cava: "DP-1", player: "DP-1", powerWindow: "DP-3" },
                 geometry: { cava: [10, 20, 300, 80], player: [30, 40, 320, 100] },
                 launcherEnabled: true, launcherWidth: 720, launcherHeight: 640,
                 cavaBars: 30, playerArtworkMode: "auto"

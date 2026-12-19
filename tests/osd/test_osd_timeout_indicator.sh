@@ -43,6 +43,32 @@ for prefix in "${prefixes[@]}"; do
     done
 done
 
+# Notification-card integration is now independently editable per presentation.
+for key in volumeOsdIntegrateWithNotifications playerOsdIntegrateWithNotifications notificationsDndOsdIntegrateWithNotifications; do
+    qsw_assert_contains "$CONFIG" "property bool $key: SettingsDefaults.value(\"$key\")" "$key is declared through canonical defaults"
+    qsw_assert_contains "$DEFAULTS" "$key: false" "$key defaults to the standalone OSD presentation"
+    qsw_assert_contains "$PERSIST" "$key: config.$key === true" "$key is serialized independently"
+    qsw_assert_contains "$RESETS" "\"$key\"" "$key belongs to OSD reset"
+    qsw_assert_contains "$SUBTABS" "$key" "$key belongs to one OSD subtab"
+    qsw_assert_contains "$OSD" "Config.$key" "$key is directly bound by SystemOsd"
+done
+qsw_assert_contains "$PROFILES" 'function migrateLegacyOsdIntegrationSettings(target)' 'legacy global integration setting migrates into per-mode values'
+qsw_assert_contains "$PROFILES" 'migrateLegacyOsdIntegrationSettings(legacyOverrides)' 'legacy sparse override migration is registered'
+qsw_assert_contains "$PROFILES" 'Object.prototype.hasOwnProperty.call(extras, "osdIntegrateWithNotifications")' 'legacy compact root passthrough is migrated without overriding explicit mode values'
+qsw_assert_contains "$PROFILES" 'delete extras.osdIntegrateWithNotifications' 'legacy compact root passthrough is removed after migration'
+qsw_assert_contains "$SCHEMA" 'var osdIntegrationPrefixes = ["volumeOsd", "playerOsd", "notificationsDndOsd"]' 'profile schema normalizes per-mode integration values'
+qsw_assert_contains "$APPLY" 'var legacyOsdIntegration = typeof o.osdIntegrateWithNotifications === "boolean"' 'direct legacy snapshots retain their previous integration state'
+qsw_assert_contains "$APPLY" 'if (typeof o[integrationKey] === "boolean") Config[integrationKey] = o[integrationKey]' 'valid per-mode values override legacy migration while invalid values use the legacy value'
+qsw_assert_contains "$SECTION" 'id: volumeOsdIntegrationCheck' 'Volume has a separate notification integration checkbox'
+qsw_assert_contains "$SECTION" 'id: playerOsdIntegrationCheck' 'Player has a separate notification integration checkbox'
+qsw_assert_contains "$SECTION" 'id: notificationsDndOsdIntegrationCheck' 'DND has a separate notification integration checkbox'
+qsw_assert_contains "$OSD" 'root.presentationMode === "media" ? Config.playerOsdIntegrateWithNotifications' 'Player presentation selects only its own integration setting'
+qsw_assert_contains "$OSD" 'root.presentationMode === "dnd" ? Config.notificationsDndOsdIntegrateWithNotifications' 'DND presentation selects only its own integration setting'
+qsw_assert_contains "$OSD" 'Config.volumeOsdIntegrateWithNotifications' 'Volume presentation selects only its own integration setting'
+qsw_assert_not_contains "$CONFIG" 'property bool osdIntegrateWithNotifications:' 'global integration Config property has been retired'
+qsw_assert_not_contains "$SECTION" 'osdNotificationsIntegrationCheck' 'shared integration checkbox has been removed'
+qsw_assert_not_contains "$OSD" 'Config.osdIntegrateWithNotifications' 'runtime no longer reads a global integration property'
+
 for legacy_key in osdShowTimeoutIndicator osdTimeoutIndicatorColor osdTimeoutIndicatorStyle osdTimeoutIndicatorDirection; do
     if grep -Eiq "(^|[^A-Za-z0-9_])${legacy_key}([^A-Za-z0-9_]|$)" "$CONFIG" "$DEFAULTS" "$OSD" "$SECTION" "$SCOPES" "$SUBTABS" "$RESETS"; then
         printf 'Legacy shared OSD key remains in active runtime/config path: %s\n' "$legacy_key" >&2
@@ -111,11 +137,11 @@ qsw_assert_delimiter_balance "$GEOMETRY" 'OSD background geometry JS delimiters'
 qsw_assert_delimiter_balance "$SECTION" 'OSD settings QML delimiters'
 qsw_assert_delimiter_balance "$GROUP" 'OSD per-type editor QML delimiters'
 qsw_assert_delimiter_balance "$SUITE" 'OSD timeout QML suite delimiters'
-[[ "$(grep -c 'Test\.runCase(' "$SUITE" || true)" -eq 9 ]] || {
-    echo 'OSD timeout QML suite must contain nine cases' >&2
+[[ "$(grep -c 'Test\.runCase(' "$SUITE" || true)" -eq 10 ]] || {
+    echo 'OSD timeout QML suite must contain ten cases' >&2
     exit 1
 }
-qsw_assert_contains "$SUITE" 'Test.finish("osd-timeout-indicator", 9)' 'OSD timeout QML suite result marker is correct'
+qsw_assert_contains "$SUITE" 'Test.finish("osd-timeout-indicator", 10)' 'OSD timeout QML suite result marker is correct'
 
 bash -n "$RUNNER"
 if binary="$("$RUNNER" --resolve 2>&1)"; then

@@ -25,10 +25,10 @@ qsw_assert_section_contains "$SHELL_QML" 'function showSettings()' 'function tog
 
 # Wayland layer/input ownership: the power surface gets exclusive focus only
 # while open; its mask and focus are released as close animation starts.
-qsw_assert_contains "$WINDOW" 'WlrLayershell.layer: WlrLayer.Overlay' 'Power Window uses the overlay layer'
-qsw_assert_contains "$WINDOW" 'WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None' 'Exclusive keyboard focus is limited to the open state'
-qsw_assert_contains "$WINDOW" 'mask: Region { item: root.open ? inputSurface : null }' 'Power Window removes its input mask at close start'
-qsw_assert_contains "$WINDOW" 'focusable: root.open' 'Power Window releases focus at close start'
+qsw_assert_contains "$WINDOW" 'WlrLayershell.layer: root.layoutEditMode ? WlrLayer.Top : WlrLayer.Overlay' 'Power Window uses the overlay layer and rises above the shell while editing its layout'
+qsw_assert_contains "$WINDOW" 'WlrLayershell.keyboardFocus: root.open && !root.layoutEditMode ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None' 'Exclusive keyboard focus is limited to the open non-editing state'
+qsw_assert_contains "$WINDOW" 'mask: Region { item: root.layoutEditMode ? powerWindowEditInputRegion : (root.open ? inputSurface : null) }' 'Power Window switches between the editing input region and its open-state input mask'
+qsw_assert_contains "$WINDOW" 'focusable: root.open && !root.layoutEditMode' 'Power Window releases keyboard focus while editing and at close start'
 qsw_assert_contains "$WINDOW" 'onOpenChanged:' 'Power Window handles open/close lifecycle changes'
 qsw_assert_contains "$WINDOW" 'root.pendingAction = ""' 'Closing or reopening clears stale destructive confirmation'
 qsw_assert_contains "$WINDOW" 'root.setSelectedActionIndex(-1)' 'Opening/closing resets transient action selection'

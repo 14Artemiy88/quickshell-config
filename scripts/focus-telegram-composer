@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Telegram's notification deep-link can leave its global search field focused
+# after opening the requested chat. Escape exits Telegram's search mode and
+# returns focus to the selected conversation's message composer.
+#
+# This is deliberately optional: no input-injection utility is a project
+# dependency. It is only attempted for a Telegram notification click in KDE
+# Plasma Wayland, after the existing Telegram window has been raised.
+
+desktop="${XDG_CURRENT_DESKTOP:-}"
+desktop="${desktop,,}"
+[[ "$desktop" == *kde* || "${KDE_FULL_SESSION:-}" == "true" ]] || exit 0
+
+session_type="${XDG_SESSION_TYPE:-}"
+session_type="${session_type,,}"
+if [[ -n "$session_type" ]]; then
+    # An explicit session type is authoritative. Desktop sessions may leave a
+    # stale WAYLAND_DISPLAY in the environment even when running under X11.
+    [[ "$session_type" == "wayland" ]] || exit 0
+else
+    [[ -n "${WAYLAND_DISPLAY:-}" ]] || exit 0
+fi
+
+# Allow Telegram to finish applying the notification's chat deep-link first.
+sleep 0.22
+
+# Preferred on Wayland: uses the compositor virtual-keyboard protocol.
+if command -v wtype >/dev/null 2>&1; then
+    if wtype -k Escape >/dev/null 2>&1; then
+        exit 0
+    fi
+fi
+
+# Fallback for Plasma setups where virtual-keyboard injection is unavailable.
+# ydotool is used only when its daemon is already running; it is not started or
+# installed by this project and sends one KEY_ESC press/release pair.
+if command -v ydotool >/dev/null 2>&1 \
+        && command -v pgrep >/dev/null 2>&1 \
+        && pgrep -x ydotoold >/dev/null 2>&1; then
+    ydotool key 1:1 1:0 >/dev/null 2>&1 || true
+fi

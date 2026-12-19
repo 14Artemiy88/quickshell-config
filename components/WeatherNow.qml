@@ -1,8 +1,8 @@
 import QtQuick
+import "../js/mouse/MouseActions.js" as MouseActions
 import "primitives" as Primitives
 import ".."
 import "../js/dashboard/DashboardCards.js" as DashboardCards
-import Quickshell
 
 Primitives.ModuleFrame {
     id: root
@@ -72,6 +72,30 @@ Primitives.ModuleFrame {
         if (value === "left") return Text.AlignLeft
         if (value === "right") return Text.AlignRight
         return Text.AlignHCenter
+    }
+
+    // StyledText occupies the configured speed column, which is often wider
+    // than the actual number. Resolve the visible text's left edge according
+    // to its alignment before placing the adjacent wind-direction glyph.
+    function windSpeedTextLeft(containerX, containerWidth, contentWidth, alignment) {
+        var available = Math.max(0, Number(containerWidth) || 0)
+        var rendered = Math.max(0, Math.min(available, Number(contentWidth) || 0))
+        var free = Math.max(0, available - rendered)
+        if (alignment === "right") return Number(containerX) + free
+        if (alignment === "center") return Number(containerX) + free / 2
+        return Number(containerX)
+    }
+
+    // X is an intuitive horizontal offset: increasing it moves the arrow
+    // towards the speed. Keep a two-pixel safety gap so the glyph never joins
+    // the first digit; profile values above the safe limit are normalized.
+    function windArrowX(textLeft, arrowWidth, offsetX) {
+        var measuredArrowWidth = Math.max(0, Number(arrowWidth) || 0)
+        var offset = Number(offsetX)
+        if (!isFinite(offset)) offset = 2
+        var requested = Number(textLeft) - measuredArrowWidth - 4 + offset
+        var maximum = Number(textLeft) - measuredArrowWidth - 2
+        return Math.min(requested, maximum)
     }
 
     function blockOffset(blockWidth, itemWidth, alignment) {
@@ -234,27 +258,20 @@ Primitives.ModuleFrame {
                 scale: 0.96 + 0.04 * weatherIconMorph.normalizedProgress
                 transformOrigin: Item.Center
 
-                Image {
-                    id: weatherNowIconImage
+                WeatherIcon {
                     anchors.fill: parent
-                    visible: root.normalizedIconCode !== ""
-                    fillMode: Image.PreserveAspectFit
-                    source: root.normalizedIconCode !== ""
-                            ? (Quickshell.shellDir + "/assets/gismeteo/new_png/" + root.normalizedIconCode + ".png")
-                            : ""
-                }
-
-                Text {
-                    anchors.fill: parent
-                    visible: root.normalizedIconCode !== "" && weatherNowIconImage.status !== Image.Ready
-                    text: "☁"
-                    color: Config.accent
-                    font.family: Config.settingsFontFamily
-                    font.pixelSize: Config.uiFontSize(Math.max(18, Math.round(Config.weatherIconSize * 0.48)))
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
+                    iconCode: root.normalizedIconCode
+                    weatherDescription: String(root.weather && root.weather.description
+                                               ? root.weather.description.full || "" : "")
                 }
             }
+        }
+
+        WeatherAttributionLink {
+            available: root.hasData && String(root.weather && root.weather.source || "") === "Open-Meteo"
+            x: Math.max(0, root.width - width - 2)
+            y: 1
+            z: 4
         }
 
         Primitives.MorphGeometry {
@@ -282,7 +299,15 @@ Primitives.ModuleFrame {
 
                     Text {
                         id: windArrow
-                        x: windSpeed.x - width + Config.weatherWindArrowGap
+                        // Anchor to the actual rendered number, not the left
+                        // edge of its fixed-width StyledText column. This keeps
+                        // the arrow close to right/center-aligned speed text.
+                        // The X setting moves it right intuitively, with a
+                        // two-pixel guard against overlapping the first digit.
+                        x: root.windArrowX(
+                            root.windSpeedTextLeft(windSpeed.x, windSpeed.width, windSpeed.contentWidth, Config.weatherRightBlockAlignment),
+                            width,
+                            Config.weatherArrowOffsetX)
                         y: Config.weatherArrowYOffset
                         text: root.windIcon(root.weather.wind?.direction?.scale_8)
                         visible: root.windDirectionKey(root.weather.wind?.direction?.scale_8) !== "" && Config.weatherArrowEnabled
@@ -318,7 +343,7 @@ Primitives.ModuleFrame {
                         text: "м/с"
                         visible: root.normalizedWindSpeed !== ""
                         color: String(Config.weatherNowWindUnitColor || "").trim() !== "" ? Config.weatherNowWindUnitColor : Config.text
-                        font.family: Config.weatherNowWindUnitFont || Config.weatherFont || Config.ledFont
+                        font.family: Config.weatherNowWindUnitFont || Config.settingsFontFamily
                         font.pixelSize: Config.uiFontSize(Config.weatherWindUnitFontSize)
                         horizontalAlignment: root.textAlignment(Config.weatherRightBlockAlignment)
                         verticalAlignment: Text.AlignTop
@@ -355,7 +380,7 @@ Primitives.ModuleFrame {
                         text: "MM.PT.CT"
                         visible: root.normalizedPressure !== ""
                         color: String(Config.weatherNowPressureUnitColor || "").trim() !== "" ? Config.weatherNowPressureUnitColor : Config.text
-                        font.family: Config.weatherNowPressureUnitFont || Config.weatherFont || Config.ledFont
+                        font.family: Config.weatherNowPressureUnitFont || Config.settingsFontFamily
                         font.pixelSize: Config.uiFontSize(Config.weatherPressureUnitFontSize)
                         horizontalAlignment: root.textAlignment(Config.weatherRightBlockAlignment)
                         verticalAlignment: Text.AlignTop
@@ -392,10 +417,15 @@ Primitives.ModuleFrame {
 
     MouseArea {
         anchors.fill: parent
-        acceptedButtons: Qt.RightButton
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+        propagateComposedEvents: true
         onClicked: function(mouse) {
-            if (mouse.button === Qt.RightButton && root.weatherService)
+            var button = mouse.button === Qt.LeftButton ? "left" : mouse.button === Qt.MiddleButton ? "middle" : "right"
+            var action = MouseActions.actionForButton(button, Config.weatherMouseLeftAction, Config.weatherMouseMiddleAction, Config.weatherMouseRightAction)
+            if (action === "manual_refresh" && root.weatherService)
                 root.weatherService.manualRefresh()
+            else if (action === "none")
+                mouse.accepted = false
         }
     }
 }

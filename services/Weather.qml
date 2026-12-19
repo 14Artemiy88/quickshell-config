@@ -37,14 +37,67 @@ Item {
         return Array.isArray(value) && value.length > 0
     }
 
+    function weatherProviderMode() {
+        const mode = String(Config.weatherProvider || "gismeteo").trim().toLowerCase()
+        return ["gismeteo", "openmeteo", "auto"].indexOf(mode) >= 0 ? mode : "gismeteo"
+    }
+
     function statusMessage(status) {
-        if (!String(Settings.weatherToken || "").trim())
+        if (!weatherProviderReady()) {
+            if (weatherProviderMode() === "openmeteo")
+                return "Укажите координаты для Open-Meteo"
+            if (weatherProviderMode() === "auto")
+                return "Укажите координаты Open-Meteo и токен Gismeteo (необязательно)"
             return "Нет токена Gismeteo"
+        }
         if (status === "loading")
             return "Загрузка погоды…"
         if (status === "error")
             return "Не удалось получить погоду"
         return "Погода недоступна"
+    }
+
+    function fallbackCoordinatesValid() {
+        const latitude = Number(Config.weatherFallbackLatitude)
+        const longitude = Number(Config.weatherFallbackLongitude)
+        return Number.isFinite(latitude) && latitude >= -90 && latitude <= 90
+            && Number.isFinite(longitude) && longitude >= -180 && longitude <= 180
+            && !(latitude === 0 && longitude === 0)
+    }
+
+    function gismeteoTokenReady() {
+        const token = String(Settings.weatherToken || "").trim()
+        const persistedToken = String(Settings.persistedWeatherToken || "").trim()
+        return token.length > 0 && persistedToken === token
+    }
+
+    function weatherProviderReady() {
+        const mode = weatherProviderMode()
+        if (mode === "gismeteo") return gismeteoTokenReady()
+        if (mode === "openmeteo") return fallbackCoordinatesValid()
+        if (!fallbackCoordinatesValid()) return false
+        const token = String(Settings.weatherToken || "").trim()
+        const persistedToken = String(Settings.persistedWeatherToken || "").trim()
+        if (token.length > 0) return persistedToken === token
+        return persistedToken.length === 0
+    }
+
+    function providerSignature() {
+        return [weatherProviderMode(), String(Settings.weatherToken || "").trim(),
+                String(Settings.persistedWeatherToken || "").trim(),
+                Number(Config.weatherFallbackLatitude),
+                Number(Config.weatherFallbackLongitude)].join("|")
+    }
+
+    function commandOptions(forceApi) {
+        const mode = weatherProviderMode()
+        const options = ["--provider", mode]
+        if ((mode === "openmeteo" || mode === "auto") && fallbackCoordinatesValid()) {
+            options.push("--latitude", String(Number(Config.weatherFallbackLatitude)),
+                         "--longitude", String(Number(Config.weatherFallbackLongitude)))
+        }
+        if (forceApi) options.push("--force")
+        return options
     }
 
     function retryIntervalMs() {
@@ -53,13 +106,13 @@ Item {
     }
 
     function refreshNow(forceApi) {
-        if (Settings.loaded && !Settings.applying && Settings.weatherNow && String(Settings.weatherToken || "").trim() && String(Settings.persistedWeatherToken || "").trim() === String(Settings.weatherToken || "").trim()) {
+        if (Settings.loaded && !Settings.applying && Settings.weatherNow && weatherProviderReady()) {
             nowRetryTimer.stop()
             if (nowProc.running) {
                 if (forceApi) nowProc.forceNext = true
             } else {
                 nowProc.force = !!forceApi
-                nowProc.tokenAtStart = String(Settings.weatherToken || "").trim()
+                nowProc.requestSignatureAtStart = providerSignature()
                 nowStatus = "loading"
                 nowProc.running = true
             }
@@ -67,13 +120,13 @@ Item {
     }
 
     function refreshHourly(forceApi) {
-        if (Settings.loaded && !Settings.applying && Settings.weatherHourly && String(Settings.weatherToken || "").trim() && String(Settings.persistedWeatherToken || "").trim() === String(Settings.weatherToken || "").trim()) {
+        if (Settings.loaded && !Settings.applying && Settings.weatherHourly && weatherProviderReady()) {
             hourlyRetryTimer.stop()
             if (dayProc.running) {
                 if (forceApi) dayProc.forceNext = true
             } else {
                 dayProc.force = !!forceApi
-                dayProc.tokenAtStart = String(Settings.weatherToken || "").trim()
+                dayProc.requestSignatureAtStart = providerSignature()
                 hourlyStatus = "loading"
                 dayProc.running = true
             }
@@ -81,13 +134,13 @@ Item {
     }
 
     function refreshDaily(forceApi) {
-        if (Settings.loaded && !Settings.applying && Settings.weatherDaily && String(Settings.weatherToken || "").trim() && String(Settings.persistedWeatherToken || "").trim() === String(Settings.weatherToken || "").trim()) {
+        if (Settings.loaded && !Settings.applying && Settings.weatherDaily && weatherProviderReady()) {
             dailyRetryTimer.stop()
             if (weekProc.running) {
                 if (forceApi) weekProc.forceNext = true
             } else {
                 weekProc.force = !!forceApi
-                weekProc.tokenAtStart = String(Settings.weatherToken || "").trim()
+                weekProc.requestSignatureAtStart = providerSignature()
                 dailyStatus = "loading"
                 weekProc.running = true
             }
@@ -98,10 +151,8 @@ Item {
         const wasForced = proc.force
         const feedEnabled = feed === "now" ? Settings.weatherNow
             : feed === "hourly" ? Settings.weatherHourly : Settings.weatherDaily
-        const currentToken = String(Settings.weatherToken || "").trim()
-        const persistedToken = String(Settings.persistedWeatherToken || "").trim()
-        const requestToken = String(proc.tokenAtStart || "").trim()
-        if (!feedEnabled || requestToken !== currentToken || persistedToken !== currentToken) {
+        const requestSignature = String(proc.requestSignatureAtStart || "")
+        if (!feedEnabled || requestSignature !== providerSignature() || !weatherProviderReady()) {
             // A request can finish after its feed/token changed. Never publish
             // data fetched with an old token or schedule retries for a disabled
             // feed. A fresh request starts only after the new token is committed.
@@ -112,13 +163,13 @@ Item {
             proc.forceNext = false
             timer.stop()
             retry.stop()
-            if (feed === "now") nowStatus = feedEnabled && currentToken ? "idle" : (feedEnabled ? "error" : "idle")
-            else if (feed === "hourly") hourlyStatus = feedEnabled && currentToken ? "idle" : (feedEnabled ? "error" : "idle")
-            else dailyStatus = feedEnabled && currentToken ? "idle" : (feedEnabled ? "error" : "idle")
+            if (feed === "now") nowStatus = feedEnabled && weatherProviderReady() ? "idle" : (feedEnabled ? "error" : "idle")
+            else if (feed === "hourly") hourlyStatus = feedEnabled && weatherProviderReady() ? "idle" : (feedEnabled ? "error" : "idle")
+            else dailyStatus = feedEnabled && weatherProviderReady() ? "idle" : (feedEnabled ? "error" : "idle")
             if (wasForced) manualPending = Math.max(0, manualPending - 1)
-            if (Settings.applying && currentToken !== requestToken)
+            if (Settings.applying && requestSignature !== providerSignature())
                 pendingApplyTokenSync = true
-            else if (feedEnabled && currentToken && persistedToken === currentToken && !Settings.applying)
+            else if (feedEnabled && weatherProviderReady() && !Settings.applying)
                 syncWeatherFeed(feed, true)
             return
         }
@@ -180,6 +231,7 @@ Item {
             else if (feed === "hourly") hourlyRetryTimer.stop()
             else dailyRetryTimer.stop()
             proc.force = true
+            proc.requestSignatureAtStart = providerSignature()
             if (feed === "now") {
                 nowStatus = "loading"
             } else if (feed === "hourly") {
@@ -218,11 +270,7 @@ Item {
             return
         }
 
-        const currentToken = String(Settings.weatherToken || "").trim()
-        if (String(Settings.persistedWeatherToken || "").trim() !== currentToken)
-            return
-
-        if (!currentToken) {
+        if (!weatherProviderReady()) {
             proc.forceNext = false
             proc.running = false
             timer.stop()
@@ -270,15 +318,12 @@ Item {
     function manualRefresh() {
         if (!Settings.loaded || Settings.applying || manualRefreshCoolingDown)
             return
-        if (!String(Settings.weatherToken || "").trim()) {
+        if (!weatherProviderReady()) {
             nowStatus = "error"
             hourlyStatus = "error"
             dailyStatus = "error"
             return
         }
-        if (String(Settings.persistedWeatherToken || "").trim() !== String(Settings.weatherToken || "").trim())
-            return
-
         manualPending = 0
         if (Settings.weatherNow) manualPending++
         if (Settings.weatherHourly) manualPending++
@@ -294,11 +339,9 @@ Item {
     Process {
         id: nowProc
         property bool force: false
-        property string tokenAtStart: ""
+        property string requestSignatureAtStart: ""
         property bool forceNext: false
-        command: force
-                 ? [Quickshell.shellDir + "/scripts/weather", "now", "--force"]
-                 : [Quickshell.shellDir + "/scripts/weather", "now"]
+        command: [Quickshell.shellDir + "/scripts/weather", "now"].concat(root.commandOptions(force))
         running: false
         stdout: StdioCollector {
             onStreamFinished: root.finishFeed("now", nowProc, this.text)
@@ -326,11 +369,9 @@ Item {
     Process {
         id: dayProc
         property bool force: false
-        property string tokenAtStart: ""
+        property string requestSignatureAtStart: ""
         property bool forceNext: false
-        command: force
-                 ? [Quickshell.shellDir + "/scripts/weather", "day", "--force"]
-                 : [Quickshell.shellDir + "/scripts/weather", "day"]
+        command: [Quickshell.shellDir + "/scripts/weather", "day"].concat(root.commandOptions(force))
         running: false
         stdout: StdioCollector {
             onStreamFinished: root.finishFeed("hourly", dayProc, this.text)
@@ -358,11 +399,9 @@ Item {
     Process {
         id: weekProc
         property bool force: false
-        property string tokenAtStart: ""
+        property string requestSignatureAtStart: ""
         property bool forceNext: false
-        command: force
-                 ? [Quickshell.shellDir + "/scripts/weather", "week", "--force"]
-                 : [Quickshell.shellDir + "/scripts/weather", "week"]
+        command: [Quickshell.shellDir + "/scripts/weather", "week"].concat(root.commandOptions(force))
         running: false
         stdout: StdioCollector {
             onStreamFinished: root.finishFeed("daily", weekProc, this.text)
@@ -450,6 +489,22 @@ Item {
             if (!Settings.applying)
                 root.finishSettingsApply()
         }
+    }
+
+    Connections {
+        target: Config
+        function syncProviderSettings() {
+            if (Settings.applying) {
+                root.pendingApplyTokenSync = true
+                return
+            }
+            root.syncWeatherFeed("now", true)
+            root.syncWeatherFeed("hourly", true)
+            root.syncWeatherFeed("daily", true)
+        }
+        function onWeatherProviderChanged() { syncProviderSettings() }
+        function onWeatherFallbackLatitudeChanged() { syncProviderSettings() }
+        function onWeatherFallbackLongitudeChanged() { syncProviderSettings() }
     }
 
     Component.onCompleted: {

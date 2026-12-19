@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Best-effort KDE/Plasma window activation after a notification default action.
+# The app's own notification action opens the exact conversation; this helper
+# only raises an already-existing KWin toplevel and never launches the app.
+
+is_kde_session() {
+    local desktop="${XDG_CURRENT_DESKTOP:-}"
+    desktop="${desktop,,}"
+    [[ "$desktop" == *kde* || "${KDE_FULL_SESSION:-}" == "true" ]]
+}
+
+normalize_identifier() {
+    local value="${1:-}"
+    [[ "$value" != */* ]] || return 1
+    value="${value%.desktop}"
+    [[ "$value" =~ ^[A-Za-z0-9._-]+$ ]] || return 1
+    printf '%s' "$value"
+}
+
+is_kde_session || exit 0
+
+identifiers=()
+for value in "$@"; do
+    normalized="$(normalize_identifier "$value" 2>/dev/null || true)"
+    [[ -n "$normalized" ]] || continue
+    duplicate=false
+    for existing in "${identifiers[@]:-}"; do
+        if [[ "${existing,,}" == "${normalized,,}" ]]; then
+            duplicate=true
+            break
+        fi
+    done
+    [[ "$duplicate" == true ]] || identifiers+=("$normalized")
+done
+((${#identifiers[@]} > 0)) || exit 0
+
+DBUS_COMMAND=""
+if command -v qdbus6 >/dev/null 2>&1; then
+    DBUS_COMMAND="$(command -v qdbus6)"
+elif command -v qdbus >/dev/null 2>&1; then
+    DBUS_COMMAND="$(command -v qdbus)"
+else
+    exit 0
+fi
+
+runtime_dir="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}"
+[[ -d "$runtime_dir" && -w "$runtime_dir" ]] || runtime_dir="${TMPDIR:-/tmp}"
+umask 077
+script_file="$(mktemp "${runtime_dir%/}/quickshell-notification-window.XXXXXX.js")" || exit 0
+script_name="quickshell-notification-window-${BASHPID}"
+script_loaded=false
+
+cleanup() {
+    if [[ "$script_loaded" == true ]]; then
+        "$DBUS_COMMAND" org.kde.KWin /Scripting unloadScript "$script_name" >/dev/null 2>&1 || true
+    fi
+    rm -f -- "$script_file"
+}
+trap cleanup EXIT
+
+{
+    printf 'const targetIdentifiers = ['
+    separator=""
+    for identifier in "${identifiers[@]}"; do
+        printf '%s"%s"' "$separator" "$identifier"
+        separator=","
+    done
+    printf '];\n'
+    cat <<'JS'
+function normalizeWindowIdentity(value) {
+    var result = String(value === undefined || value === null ? "" : value).trim().toLowerCase();
+    var slash = result.lastIndexOf("/");
+    if (slash >= 0) result = result.substring(slash + 1);
+    if (result.slice(-8) === ".desktop") result = result.slice(0, -8);
+    return result;
+}
+
+var normalizedTargetIdentifiers = targetIdentifiers.map(normalizeWindowIdentity);
+
+function matchesTarget(window) {
+    if (!window || !window.normalWindow) return false;
+    var identities = [window.desktopFileName, window.resourceClass, window.resourceName];
+    for (var index = 0; index < identities.length; ++index) {
+        var normalized = normalizeWindowIdentity(identities[index]);
+        if (normalized && normalizedTargetIdentifiers.indexOf(normalized) >= 0) return true;
+    }
+    return false;
+}
+
+// KWin 6 exposes the managed window stack as workspace.stackingOrder.
+// The last matching non-minimized window is visually uppermost.
+var windows = workspace.stackingOrder;
+var target = null;
+var fallback = null;
+var active = workspace.activeWindow;
+
+for (var index = 0; index < windows.length; ++index) {
+    var window = windows[index];
+    if (!matchesTarget(window)) continue;
+
+    if (window === active) {
+        target = window;
+        break;
+    }
+    if (window.demandsAttention) {
+        target = window;
+        break;
+    }
+    if (!fallback || (fallback.minimized && !window.minimized)
+            || fallback.minimized === window.minimized)
+        fallback = window;
+}
+
+if (!target) target = fallback;
+if (target) {
+    if (target.minimized) target.minimized = false;
+    // KWin's normal activation path raises the window, switches to its desktop
+    // when needed, and still respects the user's focus-stealing policy.
+    workspace.activeWindow = target;
+}
+JS
+} > "$script_file"
+
+# Let the notification's default action finish switching the app to the target
+# conversation before KWin raises the matching application window.
+sleep 0.18
+
+script_id="$("$DBUS_COMMAND" org.kde.KWin /Scripting loadScript "$script_file" "$script_name" 2>/dev/null | tr -d '[:space:]' || true)"
+[[ "$script_id" =~ ^[0-9]+$ ]] || exit 0
+script_loaded=true
+
+"$DBUS_COMMAND" org.kde.KWin "/Scripting/Script${script_id}" run >/dev/null 2>&1

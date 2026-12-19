@@ -30,6 +30,19 @@ function requestSelection(currentFile, pendingFile, closing, requestedFile) {
     return { selectedFile: requested, pendingFile: "" }
 }
 
+// Middle-click deletion closes the options card only when it deletes the
+// timer currently being edited. Right-click color changes never dismiss it.
+function shouldCloseOptionsForTimerAction(selectedFile, clickedFile) {
+    var selected = String(selectedFile || "")
+    var clicked = String(clickedFile || "")
+    return selected !== "" && clicked !== "" && selected === clicked
+}
+
+function shouldCloseOptionsForMiddleClick(selectedFile, clickedFile) {
+    return shouldCloseOptionsForTimerAction(selectedFile, clickedFile)
+}
+
+
 function takePendingFile(pendingFile) {
     return String(pendingFile || "")
 }
@@ -48,4 +61,13 @@ function resolveAnchorRowCenterY(frozenValid, frozenCenterY, liveCenterY) {
         return frozen
     var live = Number(liveCenterY)
     return isFinite(live) ? live : 0
+}
+
+// Preserve the outgoing timer data while its options card animates away.
+// A same-row click clears selectedFile immediately, but the card remains
+// visible until its exit transition completes.
+function captureClosingSelection(activeSelection, nextSelectedFile) {
+    if (String(nextSelectedFile || "") !== "")
+        return null
+    return activeSelection && typeof activeSelection === "object" ? activeSelection : null
 }

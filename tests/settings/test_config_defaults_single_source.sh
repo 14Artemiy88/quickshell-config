@@ -27,13 +27,15 @@ trap 'rm -f "$config_keys" "$default_keys"' EXIT
 
 awk '
     /^    property [A-Za-z_][A-Za-z0-9_]* [A-Za-z_][A-Za-z0-9_]*:/ {
+        name=$3
+        sub(/:$/, "", name)
+        # These six properties are transient surface telemetry, not persisted settings.
+        if (name ~ /^(volume|player|notificationsDnd)OsdSurface(Active|Height)$/) next
         total++
         if ($0 !~ /: SettingsDefaults\.value\("[A-Za-z_][A-Za-z0-9_]*"\)[[:space:]]*(\/\/.*)?$/) {
             print "Config property still has a local default: " $0 > "/dev/stderr"
             failed=1
         }
-        name=$3
-        sub(/:$/, "", name)
         print name
     }
     END { if (failed) exit 1; if (total == 0) exit 1 }

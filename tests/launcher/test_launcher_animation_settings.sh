@@ -34,7 +34,7 @@ need "$ROOT/js/settings/SettingsResets.js" 'defaults.animationLauncherEntranceDu
 need "$ROOT/components/launcher/Launcher.qml" 'import "../../js/dashboard/DashboardAnimation.js" as DashboardAnimation'
 need "$ROOT/components/launcher/Launcher.qml" 'property bool launcherOpen: false'
 need "$ROOT/components/launcher/Launcher.qml" 'property bool keepWindowDuringClose: false'
-need "$ROOT/components/launcher/Launcher.qml" 'visible: root.launcherOpen || root.keepWindowDuringClose || root.layoutEditMode'
+need "$ROOT/components/launcher/Launcher.qml" 'visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(root.launcherTargetScreen) && (root.launcherOpen || root.keepWindowDuringClose || root.layoutEditMode)'
 need "$ROOT/components/launcher/Launcher.qml" 'mask: Region { item: root.layoutEditMode || root.launcherOpen ? launcherInputRegion : null }'
 need "$ROOT/components/launcher/Launcher.qml" 'DashboardAnimation.geometryReady('
 need "$ROOT/components/launcher/Launcher.qml" 'DashboardAnimation.resolveVisibilityStyle('
@@ -45,7 +45,18 @@ need "$ROOT/components/launcher/Launcher.qml" 'DashboardAnimation.transitionDura
 need "$ROOT/components/launcher/Launcher.qml" 'easing.type: Config.animationEasingType(Config.animationLauncherEntranceProfile, "enter")'
 need "$ROOT/components/launcher/Launcher.qml" 'easing.bezierCurve: Config.animationBezierCurve(Config.animationLauncherEntranceProfile, "enter")'
 need "$ROOT/components/launcher/Launcher.qml" 'Behavior on opacity {'
-need "$ROOT/components/launcher/Launcher.qml" 'onTriggered: root.keepWindowDuringClose = false'
+need "$ROOT/components/launcher/Launcher.qml" 'suppressScreenMigrationTransition'
+need "$ROOT/components/launcher/Launcher.qml" '&& !root.suppressScreenMigrationTransition'
+need "$ROOT/components/launcher/Launcher.qml" 'root.suppressScreenMigrationTransition = false'
+need "$ROOT/components/launcher/Launcher.qml" 'root.visibilityAnimationReady || root.suppressScreenMigrationTransition'
+need "$ROOT/components/launcher/Launcher.qml" 'root.layoutEditMode || root.suppressScreenMigrationTransition ? 1'
+qsw_assert_count "$ROOT/components/launcher/Launcher.qml" 'enabled: !root.layoutEditMode && !root.suppressScreenMigrationTransition' 3 'x/y/opacity transitions are suppressed during an output migration'
+qsw_assert_section_contains "$ROOT/components/launcher/Launcher.qml" \
+    'id: closeWindowTimer' 'id: launcherFocusLossTimer' 'onTriggered: {' \
+    'Launcher close timer has an explicit trigger handler'
+qsw_assert_section_contains "$ROOT/components/launcher/Launcher.qml" \
+    'id: closeWindowTimer' 'id: launcherFocusLossTimer' 'root.keepWindowDuringClose = false' \
+    'Launcher window is released after the closing transition' 
 need "$ROOT/components/launcher/Launcher.qml" 'root.launcherOpen = false'
 need "$ROOT/components/launcher/Launcher.qml" 'root.launcherOpen = true'
 if grep -Eq 'root\.visible[[:space:]]*=' "$ROOT/components/launcher/Launcher.qml"; then

@@ -118,10 +118,12 @@ Column {
             id: settingsSearchStatusHover
             enabled: root.searchQuery.trim().length > 0
         }
-        ToolTip.visible: settingsSearchStatusHover.hovered
-            && root.searchQuery.trim().length > 0
-        ToolTip.text: "F3 — следующее совпадение на открытой странице\nShift+F3 — предыдущее совпадение"
-        ToolTip.delay: 350
+        SettingsToolTip {
+            parent: settingsSearchStatus
+            visible: settingsSearchStatusHover.hovered && root.searchQuery.trim().length > 0
+            text: "F3 — следующее совпадение на открытой странице\nShift+F3 — предыдущее совпадение"
+            delay: 350
+        }
 
         Text {
             anchors.fill: parent

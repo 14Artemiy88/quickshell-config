@@ -9,6 +9,7 @@ Primitives.ModuleFrame {
     property var entries: []
     property bool hourly: true
     property var weatherService: null
+    signal settingsRequested()
     property var days: ["", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
     property var displayEntries: []
     // Keep the complete future forecast so a slot can retain its content while
@@ -43,6 +44,11 @@ Primitives.ModuleFrame {
             availableHourlyCount = Math.min(12, Math.max(1, future.length))
         }
         displayEntries = future.slice(0, itemCount)
+    }
+
+    function entriesUseOpenMeteo(values) {
+        return Array.isArray(values) && values.length > 0
+            && String(values[0] && values[0].source || "") === "Open-Meteo"
     }
 
     function adjustHourlyCount(direction) {
@@ -136,8 +142,8 @@ Primitives.ModuleFrame {
                         animationEasing: Config.animationEasingType(Config.animationWeatherMorphProfile, forecastSlot.slotActive ? "enter" : "exit")
                     }
 
-                    // Keep WeatherForecastItem (and its Image) outside MorphGeometry:
-                    // the weather icon's direct Image rendering path is intentional.
+                    // Keep WeatherForecastItem and its WeatherIcon outside MorphGeometry:
+                    // the SVG mask/effect surface renders directly in the delegate.
                     WeatherForecastItem {
                         width: parent.width
                         height: parent.height
@@ -157,6 +163,7 @@ Primitives.ModuleFrame {
         z: 1.5
         message: root.statusMessage
         weatherService: root.weatherService
+        onSettingsRequested: root.settingsRequested()
     }
 
     // No mouse buttons are accepted, so regular clicks still reach the weather
@@ -173,5 +180,12 @@ Primitives.ModuleFrame {
                 wheel.accepted = true
             }
         }
+    }
+
+    WeatherAttributionLink {
+        available: root.entriesUseOpenMeteo(root.entries)
+        z: 4
+        x: Math.max(0, root.width - width - 2)
+        y: 1
     }
 }

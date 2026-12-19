@@ -2,7 +2,6 @@ import QtQuick
 import "primitives" as Primitives
 import ".."
 import "../js/dashboard/DashboardCards.js" as DashboardCards
-import Quickshell
 
 Item {
     id: root
@@ -27,6 +26,11 @@ Item {
     readonly property int effectiveHighTemperatureX: Math.round(Config.weatherDailyHighTempX * root.presentationScale)
     readonly property int effectiveLowTemperatureX: Math.round(Config.weatherDailyLowTempX * root.presentationScale)
     readonly property string iconCode: DashboardCards.normalizeWeatherIconCode(root.entry && root.entry.icon)
+    // Forecast icons use one square size setting for the shared monochrome SVG
+    // component. There is deliberately no separate height setting: the old
+    // binding referenced nonexistent weatherHourly/DailyIconHeight properties,
+    // which collapsed the icon box and forced fallback glyphs to their minimum.
+    readonly property int forecastIconSize: Math.max(16, Math.round(root.hourly ? Config.weatherHourlyIconWidth : Config.weatherDailyIconWidth))
     readonly property int forecastMorphDuration: Config.animationDurationForProfile(Config.animationWeatherMorphEnabled, Config.animationWeatherMorphProfile, Config.animationWeatherMorphDuration, "appearance")
 
     Primitives.StyledText {
@@ -47,35 +51,17 @@ Item {
         verticalAlignment: Text.AlignVCenter
     }
 
-    // Keep forecast icons on the original direct Image path. Wrapping this
-    // Image in MorphGeometry made the icons disappear in the live QML view.
-    Image {
-        id: forecastIconImage
-        x: (parent.width - (root.hourly ? Config.weatherHourlyIconWidth : Config.weatherDailyIconWidth)) / 2
+    // Keep the shared SVG mask/effect component outside MorphGeometry. The
+    // parent forecast item owns its placement and square dimensions directly.
+    WeatherIcon {
+        x: (root.width - root.forecastIconSize) / 2
         y: root.hourly ? Config.weatherHourlyIconY : Config.weatherDailyIconY
-        width: root.hourly ? Config.weatherHourlyIconWidth : Config.weatherDailyIconWidth
-        height: root.hourly ? Config.weatherHourlyIconHeight : Config.weatherDailyIconHeight
+        width: root.forecastIconSize
+        height: root.forecastIconSize
         scale: root.presentationScale
-        visible: root.iconCode !== ""
-        fillMode: Image.PreserveAspectFit
-        source: root.iconCode !== ""
-                ? Quickshell.shellDir + "/assets/gismeteo/new_png/" + root.iconCode + ".png"
-                : ""
-    }
-
-    Text {
-        x: forecastIconImage.x
-        y: forecastIconImage.y
-        width: forecastIconImage.width
-        height: forecastIconImage.height
-        visible: root.iconCode !== "" && forecastIconImage.status !== Image.Ready
-        scale: root.presentationScale
-        text: "☁"
-        color: Config.accent
-        font.family: Config.settingsFontFamily
-        font.pixelSize: Config.uiFontSize(Math.max(14, Math.round(Math.min(width, height) * 0.68)))
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
+        iconCode: root.iconCode
+        weatherDescription: String(root.entry && root.entry.description
+                                   ? root.entry.description.full || "" : "")
     }
 
     Primitives.MorphGeometry {

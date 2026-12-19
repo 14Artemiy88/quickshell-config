@@ -51,7 +51,7 @@ done
 for entry in \
     'id: calendarWindow|moduleEnabled: Settings.calendar|backgroundBlurItem: calendarVisibility.blurRegionItem|inputMaskEnabled: shell.calendarVisible || Config.calendarAlwaysVisible || calendarVisibility.running || shell.layoutEditMode' \
     'id: mopidyWindow|moduleEnabled: Settings.mopidy|backgroundBlurItem: mopidyVisibility.blurRegionItem|inputMaskEnabled: !Config.mopidyToggleWithPlayerRightClick || shell.mopidyVisible || mopidyVisibility.running || shell.layoutEditMode' \
-    'id: settingsWindow|visible: true|backgroundBlurItem: settingsVisibility.blurRegionItem|inputMaskEnabled: shell.settingsVisible || settingsVisibility.running'; do
+    'id: settingsWindow|visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(settingsWindow.resolvedWindowScreen)|backgroundBlurItem: settingsVisibility.blurRegionItem|inputMaskEnabled: shell.settingsVisible || settingsVisibility.running'; do
     IFS='|' read -r marker module_state blur mask <<<"$entry"
     qsw_assert_window_contains "$SHELL_QML" "$marker" 3200 "$module_state" "${marker}: stable surface activation"
     qsw_assert_window_contains "$SHELL_QML" "$marker" 3200 'manageInputMask: true' "${marker}: managed click-through mask"

@@ -8,6 +8,7 @@ CLK_TCK="${QUICKSHELL_PROFILE_CLK_TCK:-}"
 PID=""
 DURATION=30
 INTERVAL=1
+MEMORY_DETAIL=0
 
 usage() {
     cat <<'USAGE'
@@ -23,6 +24,8 @@ Options:
   --pid PID          Select a Quickshell PID when more than one is running.
   --duration SEC     Total sampling duration, 1..600 (default: 30).
   --interval SEC     Sampling interval, 1..10 (default: 1).
+  --memory-detail    Read final process-tree PSS/private/shared memory from
+                     /proc/PID/smaps_rollup after CPU timing has ended.
   -h, --help         Show this help.
 
 The profiler is read-only and uses /proc. Sampling follows absolute monotonic
@@ -35,11 +38,16 @@ read, may be missed. The process-tree CPU total is therefore a sampled lower
 bound, not an exact accounting of every short-lived child. Thread CPU details
 cover threads still visible at the end of the profile. RSS/process/thread values
 include descendants attached at each sample. Summed RSS can count shared pages
-more than once. 100% CPU equals one fully occupied logical CPU.
+more than once. The optional --memory-detail reads smaps_rollup once after CPU
+timing ends and reports final process-tree PSS, private/shared pages and SwapPss;
+processes without readable smaps_rollup are reported as unavailable. This
+additional read is outside the measured CPU interval. 100% CPU equals one
+fully occupied logical CPU.
 
 For example:
   scripts/diagnostics/profile-quickshell-runtime --duration 60
   scripts/diagnostics/profile-quickshell-runtime --pid 12345 --duration 120
+  scripts/diagnostics/profile-quickshell-runtime --duration 60 --memory-detail
 
 Optional test/diagnostic overrides:
   QUICKSHELL_PROFILE_PROC_ROOT    alternate procfs root (default: /proc)
@@ -72,6 +80,10 @@ while (($#)); do
             (($# >= 2)) || fail '--interval requires a value'
             INTERVAL="$(validate_uint interval "$2" 1 10)"
             shift 2
+            ;;
+        --memory-detail)
+            MEMORY_DETAIL=1
+            shift
             ;;
         -h|--help)
             usage
@@ -252,6 +264,58 @@ collect_tree_pid() {
             [[ "$child" =~ ^[0-9]+$ ]] && collect_tree_pid "$child" "$seen_name"
         done
     fi
+}
+
+# Optional final memory detail. smaps_rollup is intentionally read only once,
+# after CPU timing has ended: walking every mapping on every sample would add
+# noticeable profiler overhead and perturb the measurements it is meant to
+# explain. PSS proportionally accounts shared pages; private/shared totals are
+# included to distinguish retained private memory from shared mappings.
+PROFILE_TREE_PSS_KIB=0
+PROFILE_TREE_PRIVATE_KIB=0
+PROFILE_TREE_SHARED_KIB=0
+PROFILE_TREE_SWAP_PSS_KIB=0
+PROFILE_TREE_SMAPS_READABLE=0
+PROFILE_TREE_SMAPS_UNREADABLE=0
+collect_tree_memory_detail() {
+    local row target field value pss private_clean private_dirty shared_clean shared_dirty swap_pss
+    PROFILE_TREE_PSS_KIB=0
+    PROFILE_TREE_PRIVATE_KIB=0
+    PROFILE_TREE_SHARED_KIB=0
+    PROFILE_TREE_SWAP_PSS_KIB=0
+    PROFILE_TREE_SMAPS_READABLE=0
+    PROFILE_TREE_SMAPS_UNREADABLE=0
+    for row in "${PROFILE_TREE_CPU_ROWS[@]}"; do
+        IFS=$'\t' read -r target _ <<< "$row"
+        [[ "$target" =~ ^[0-9]+$ ]] || continue
+        pss=''
+        private_clean=''
+        private_dirty=''
+        shared_clean=''
+        shared_dirty=''
+        swap_pss=''
+        if [[ -r "$PROC_ROOT/$target/smaps_rollup" ]]; then
+            while IFS=$' \t' read -r field value _; do
+                case "$field" in
+                    Pss:) [[ "${value:-}" =~ ^[0-9]+$ ]] && pss=$((10#$value)) ;;
+                    Private_Clean:) [[ "${value:-}" =~ ^[0-9]+$ ]] && private_clean=$((10#$value)) ;;
+                    Private_Dirty:) [[ "${value:-}" =~ ^[0-9]+$ ]] && private_dirty=$((10#$value)) ;;
+                    Shared_Clean:) [[ "${value:-}" =~ ^[0-9]+$ ]] && shared_clean=$((10#$value)) ;;
+                    Shared_Dirty:) [[ "${value:-}" =~ ^[0-9]+$ ]] && shared_dirty=$((10#$value)) ;;
+                    SwapPss:) [[ "${value:-}" =~ ^[0-9]+$ ]] && swap_pss=$((10#$value)) ;;
+                esac
+            done 2>/dev/null < "$PROC_ROOT/$target/smaps_rollup" || true
+        fi
+        if [[ "$pss" =~ ^[0-9]+$ ]]; then
+            PROFILE_TREE_PSS_KIB=$((PROFILE_TREE_PSS_KIB + pss))
+            PROFILE_TREE_PRIVATE_KIB=$((PROFILE_TREE_PRIVATE_KIB + ${private_clean:-0} + ${private_dirty:-0}))
+            PROFILE_TREE_SHARED_KIB=$((PROFILE_TREE_SHARED_KIB + ${shared_clean:-0} + ${shared_dirty:-0}))
+            PROFILE_TREE_SWAP_PSS_KIB=$((PROFILE_TREE_SWAP_PSS_KIB + ${swap_pss:-0}))
+            PROFILE_TREE_SMAPS_READABLE=$((PROFILE_TREE_SMAPS_READABLE + 1))
+        else
+            PROFILE_TREE_SMAPS_UNREADABLE=$((PROFILE_TREE_SMAPS_UNREADABLE + 1))
+        fi
+    done
 }
 
 # Track per-thread CPU counters with built-in Bash arrays. The report is a
@@ -465,5 +529,24 @@ if ((${#process_cpu_rows[@]})); then
         done
 else
     printf '  (no descendant process counters available)\n'
+fi
+if (( MEMORY_DETAIL )); then
+    # CPU elapsed time and counters have already been finalized; this potentially
+    # slower map walk cannot inflate the reported CPU duration or average.
+    collect_tree_memory_detail
+    printf 'Final process-tree memory detail (smaps_rollup; outside CPU timing):\n'
+    if (( PROFILE_TREE_SMAPS_READABLE > 0 )); then
+        printf '  PSS: %s MiB | private: %s MiB | shared: %s MiB | SwapPss: %s MiB | readable processes: %s/%s\n' \
+            "$(print_mib "$PROFILE_TREE_PSS_KIB")" \
+            "$(print_mib "$PROFILE_TREE_PRIVATE_KIB")" \
+            "$(print_mib "$PROFILE_TREE_SHARED_KIB")" \
+            "$(print_mib "$PROFILE_TREE_SWAP_PSS_KIB")" \
+            "$PROFILE_TREE_SMAPS_READABLE" \
+            "$((PROFILE_TREE_SMAPS_READABLE + PROFILE_TREE_SMAPS_UNREADABLE))"
+    else
+        printf '  unavailable: no readable smaps_rollup entries\n'
+    fi
+    (( PROFILE_TREE_SMAPS_UNREADABLE == 0 )) || \
+        printf '  smaps_rollup unavailable for %s attached process(es); totals are partial.\n' "$PROFILE_TREE_SMAPS_UNREADABLE"
 fi
 printf 'CPU percent is for the Quickshell process only; 100%% equals one fully occupied logical CPU. Descendant/process-tree CPU is sampled and may miss short-lived children.\n'

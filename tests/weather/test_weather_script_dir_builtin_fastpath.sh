@@ -3,7 +3,7 @@ set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 fail() { printf 'Weather script directory fast path: FAIL: %s\n' "$1" >&2; exit 1; }
 
-for file in "$ROOT/scripts/weather" "$ROOT/scripts/weather.d/common.sh"; do
+for file in "$ROOT/scripts/weather" "$ROOT/scripts/weather.d/common.sh" "$ROOT/scripts/weather.d/openmeteo.sh"; do
     if grep -Eq 'dirname[[:space:]]+.*(BASH_SOURCE|\$0)' "$file"; then
         fail "external dirname remains in $file"
     fi
@@ -14,7 +14,7 @@ trap 'rm -rf "$tmp"' EXIT
 project="$tmp/Weather Project With Spaces"
 mkdir -p "$project/scripts/weather.d" "$tmp/bin" "$tmp/config" "$tmp/data" "$tmp/state" "$tmp/cache"
 cp "$ROOT/scripts/weather" "$project/scripts/weather"
-cp "$ROOT/scripts/weather.d/common.sh" "$ROOT/scripts/weather.d/gismeteo.sh" "$project/scripts/weather.d/"
+cp "$ROOT/scripts/weather.d/common.sh" "$ROOT/scripts/weather.d/gismeteo.sh" "$ROOT/scripts/weather.d/openmeteo.sh" "$project/scripts/weather.d/"
 # A minimal env stub keeps the test focused on path resolution rather than
 # the main environment's own initialization and migration helpers.
 cat > "$project/scripts/env" <<'ENV'

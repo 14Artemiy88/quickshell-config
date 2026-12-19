@@ -37,3 +37,47 @@ function imageSourceForPath(value, shellDir) {
     var encodedPath = encodeURIComponent(localPath).replace(/%2F/gi, "/")
     return "file://" + encodedPath
 }
+
+// The cover preference lives on each playerPriority entry so it follows the
+// existing player order, profile snapshot, and Player General save/reset scope.
+// Missing values deliberately default to visible for legacy profiles.
+function isCoverEnabled(backendValue, priorityValue) {
+    var backend = String(backendValue || "").trim().toLowerCase()
+    if (!backend) return true
+    var priority = Array.isArray(priorityValue) ? priorityValue : []
+    for (var i = 0; i < priority.length; ++i) {
+        var item = priority[i]
+        var id = typeof item === "string" ? item : String(item && item.id || "")
+        if (id.trim().toLowerCase() !== backend) continue
+        return typeof item === "string" || !item || item.showCover !== false
+    }
+    return true
+}
+
+function normalizePriority(value) {
+    var defaults = [
+        "deadbeef", "mopidy", "mpv", "spotify",
+        "plasma-browser-integration", "org.telegram.desktop"
+    ]
+    var source = Array.isArray(value) ? value : []
+    var result = []
+    var used = ({})
+    for (var i = 0; i < source.length; ++i) {
+        var item = source[i]
+        var id = typeof item === "string" ? item : String(item && item.id || "")
+        id = id.trim()
+        if (defaults.indexOf(id) < 0 || used[id]) continue
+        used[id] = true
+        result.push({
+            id: id,
+            enabled: typeof item === "string" || !item ? true : item.enabled !== false,
+            showCover: typeof item === "string" || !item ? true : item.showCover !== false
+        })
+    }
+    for (var j = 0; j < defaults.length; ++j) {
+        var defaultId = defaults[j]
+        if (used[defaultId]) continue
+        result.push({ id: defaultId, enabled: true, showCover: true })
+    }
+    return result
+}

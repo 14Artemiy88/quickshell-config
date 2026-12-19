@@ -83,12 +83,15 @@ Item {
         }
     }
 
-    ToolTip.visible: root.hovered && (
-        (root.settingsSearchMatched && root.settingsSearchMatchHint.length > 0)
-        || tabLabel.implicitWidth > tabLabel.width + 1)
-    ToolTip.text: root.settingsSearchMatched && root.settingsSearchMatchHint.length > 0
-        ? root.settingsSearchMatchHint : root.text
-    ToolTip.delay: 450
+    SettingsToolTip {
+        parent: root
+        visible: root.hovered && (
+            (root.settingsSearchMatched && root.settingsSearchMatchHint.length > 0)
+            || tabLabel.implicitWidth > tabLabel.width + 1)
+        text: root.settingsSearchMatched && root.settingsSearchMatchHint.length > 0
+            ? root.settingsSearchMatchHint : root.text
+        delay: 450
+    }
 
 
     readonly property real visualBorderWidth: root.activeFocus ? 1

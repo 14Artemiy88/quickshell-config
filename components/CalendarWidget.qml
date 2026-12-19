@@ -16,6 +16,12 @@ Primitives.ModuleFrame {
     property int year: date.getFullYear()
     property int month: date.getMonth()
     property bool open: true
+    // The note overlay belongs to the calendar surface. Hiding or disabling the
+    // calendar must also release its editor/viewer and keyboard-focus state.
+    onOpenChanged: {
+        if (!root.open)
+            root.closeNoteOverlay()
+    }
     property var names: ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"]
     readonly property var calendarNotes: CalendarNotes.entries
     readonly property bool notesLoaded: CalendarNotes.loaded
@@ -190,7 +196,8 @@ Primitives.ModuleFrame {
         root.noteOverlayMode = ""
         root.noteDialogDate = ""
         root.noteDraft = ""
-        noteArea.text = ""
+        if (noteArea)
+            noteArea.text = ""
     }
 
     function saveCalendarNote() {
@@ -542,7 +549,7 @@ Primitives.ModuleFrame {
                 Text {
                     width: parent.width - 30
                     height: parent.height
-                    text: "Заметка · " + root.noteDialogDate
+                    text: (root.noteOverlayMode === "view" ? "Просмотр · " : "Заметка · ") + root.noteDialogDate
                     color: Config.accent
                     font.family: Config.settingsFontFamily
                     font.pixelSize: Config.settingsUiSize(12)
@@ -550,6 +557,7 @@ Primitives.ModuleFrame {
                     elide: Text.ElideRight
                 }
                 Primitives.HoverIconButton {
+                    id: noteOverlayCloseButton
                     width: 30
                     height: parent.height
                     iconText: "×"
@@ -566,10 +574,10 @@ Primitives.ModuleFrame {
             TextArea {
                 id: noteArea
                 width: parent.width
-                height: Math.max(48, parent.height - 103)
+                height: Math.max(48, parent.height - (root.noteOverlayMode === "edit" ? 101 : 31))
                 text: ""
                 focus: root.noteOverlayMode === "edit"
-                activeFocusOnPress: true
+                activeFocusOnPress: root.noteOverlayMode === "edit"
                 readOnly: root.noteOverlayMode === "view"
                 wrapMode: TextEdit.Wrap
                 selectByMouse: true
@@ -590,29 +598,23 @@ Primitives.ModuleFrame {
                 }
             }
 
-            Row {
+            // Marking a date is an editing action and therefore stays in the
+            // right-click editor. The single full-width control replaces the
+            // former explanatory label + narrow action button pair.
+            Primitives.StyledTextButton {
+                id: calendarMarkButton
                 width: parent.width
                 height: 28
-                spacing: 6
-                Text {
-                    width: parent.width - 126
-                    height: parent.height
-                    text: root.isCalendarDateMarked(root.noteDialogDate) ? "День отмечен цветом" : "Отметка отпуска / события"
-                    color: Config.calendarWeekendColor
-                    font.family: Config.settingsFontFamily
-                    font.pixelSize: Config.settingsUiSize(10)
-                    verticalAlignment: Text.AlignVCenter
-                    elide: Text.ElideRight
-                }
-                Primitives.StyledTextButton {
-                    id: calendarMarkButton
-                    width: 120
-                    height: parent.height
-                    text: root.isCalendarDateMarked(root.noteDialogDate) ? "Снять отметку" : "Отметить день"
-                    onClicked: root.setCalendarDateMarked(root.noteDialogDate, !root.isCalendarDateMarked(root.noteDialogDate))
-                }
+                visible: root.noteOverlayMode === "edit"
+                text: root.isCalendarDateMarked(root.noteDialogDate) ? "Снять отметку дня" : "Отметить день"
+                textColor: root.isCalendarDateMarked(root.noteDialogDate) ? Config.calendarWeekendColor : Config.text
+                outlineColor: root.isCalendarDateMarked(root.noteDialogDate) ? Config.calendarWeekendColor : Config.baseColor
+                hoverMode: "frame"
+                onClicked: root.setCalendarDateMarked(root.noteDialogDate, !root.isCalendarDateMarked(root.noteDialogDate))
             }
 
+            // Saving and deletion are available only from the right-click editor.
+            // The header close control is the single cancel/close affordance.
             Row {
                 width: parent.width
                 height: 28
@@ -625,42 +627,17 @@ Primitives.ModuleFrame {
                     text: "Сохранить"
                     onClicked: root.saveCalendarNote()
                 }
+                Item {
+                    width: Math.max(0, parent.width - 100 - (root.hasNoteForDate(root.noteDialogDate) ? 94 : 6))
+                    height: 1
+                }
                 Primitives.StyledTextButton {
                     id: noteDeleteButton
                     width: 82
                     height: parent.height
+                    visible: root.hasNoteForDate(root.noteDialogDate)
                     text: "Удалить"
                     onClicked: { root.noteDraft = ""; root.saveCalendarNote() }
-                }
-                Item { width: Math.max(0, parent.width - 100 - 82 - 64 - 18); height: 1 }
-                Primitives.StyledTextButton {
-                    id: noteCancelButton
-                    width: 64
-                    height: parent.height
-                    text: "Отмена"
-                    onClicked: root.closeNoteOverlay()
-                }
-            }
-
-            Row {
-                width: parent.width
-                height: 28
-                spacing: 6
-                visible: root.noteOverlayMode === "view"
-                Primitives.StyledTextButton {
-                    id: noteEditButton
-                    width: 90
-                    height: parent.height
-                    text: "Изменить"
-                    onClicked: root.openNoteEditor(root.noteDialogDate)
-                }
-                Item { width: Math.max(0, parent.width - 90 - 70 - 12); height: 1 }
-                Primitives.StyledTextButton {
-                    id: noteCloseButton
-                    width: 70
-                    height: parent.height
-                    text: "Закрыть"
-                    onClicked: root.closeNoteOverlay()
                 }
             }
         }

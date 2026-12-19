@@ -10,7 +10,7 @@ MANAGER="$ROOT/components/hotkeys/HotkeyManager.qml"
 for token in \
   'PanelWindow {' \
   'WlrLayershell.layer: root.layoutEditMode ? WlrLayer.Top : WlrLayer.Overlay' \
-  'visible: Settings.loaded && Settings.dashboard && (root.open || root.keepWindowDuringClose || root.layoutEditMode)' \
+  'visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(root.dashboardTargetScreen) && Settings.loaded && Settings.dashboard && (root.open || root.keepWindowDuringClose || root.layoutEditMode)' \
   'property bool keepWindowDuringClose: false' \
   'id: closeWindowTimer' \
   'interval: DashboardAnimation.transitionDuration(drawer.visibilityStyle, Config.animationDashboardVisibilityDuration) + 24' \

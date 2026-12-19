@@ -9,6 +9,7 @@ ShellRoot {
     FileView { id: mopidy; path: Qt.resolvedUrl("../../../components/mopidy/Mopidy.qml"); blockLoading: true; printErrors: false }
     FileView { id: tracklist; path: Qt.resolvedUrl("../../../scripts/mopidy/tracklist.sh"); blockLoading: true; printErrors: false }
     FileView { id: row; path: Qt.resolvedUrl("../../../components/mopidy/MopidyQueueTrackRow.qml"); blockLoading: true; printErrors: false }
+    FileView { id: libraryView; path: Qt.resolvedUrl("../../../components/mopidy/MopidyLibraryView.qml"); blockLoading: true; printErrors: false }
 
     Component.onCompleted: {
         Test.begin()
@@ -61,6 +62,16 @@ ShellRoot {
             Test.same(row.text().indexOf("effectiveTrackRowHeight") >= 0, true, "track row consumes shared adaptive height")
         })
 
-        Test.finish("audio-mopidy-position", 2)
+        Test.runCase("Mopidy falls back to the local parent folder when album tags are missing", function() {
+            Test.same(Presentation.trackAlbumName("Tagged album", "file:///music/Folder/song.flac"), "Tagged album", "real album metadata keeps priority")
+            Test.same(Presentation.trackAlbumName("", "file:///music/Artist/Album%20One/song.flac"), "Album One", "local parent folder is decoded and used as album")
+            Test.same(Presentation.trackAlbumName("   ", "file://localhost/music/Artist/Album/song.flac"), "Album", "localhost file URI resolves folder")
+            Test.same(Presentation.trackAlbumName("", "file:///song.flac"), "", "root-level file has no fabricated parent folder")
+            Test.same(Presentation.trackAlbumName("", "https://music.example/Album/song.flac"), "", "remote URL does not become a folder label")
+            Test.check(mopidy.text().indexOf("MopidyPresentation.trackAlbumName(track.album, track.uri)") >= 0, "queue grouping uses the tested album fallback")
+            Test.check(libraryView.text().indexOf("MopidyPresentation.trackAlbumName(modelData.album, modelData.uri)") >= 0, "library search metadata uses the same fallback")
+        })
+
+        Test.finish("audio-mopidy-position", 3)
     }
 }

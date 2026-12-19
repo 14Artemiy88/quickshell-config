@@ -19,7 +19,7 @@ STUB
 cat > "$TMP_DIR/bin/deadbeef" <<'STUB'
 #!/bin/bash
 if [[ "${1:-}" == "--nowplaying-tf" ]]; then
-    printf '0|DeaDBeeF Artist|2024|Local Album|180|30|-2:30|/tmp/local.ogg|Local Track\n'
+    printf '1|0|DeaDBeeF Artist|2024|Local Album|180|30|-2:30|/tmp/local.ogg|Local Track\n'
     exit 0
 fi
 exit 1

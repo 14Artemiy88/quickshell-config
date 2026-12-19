@@ -16,7 +16,7 @@ for needle in \
  'opacity: cavaGraphMorph.normalizedProgress' \
  'scale: 0.96 + 0.04 * cavaGraphMorph.normalizedProgress' \
  'active: root.graphShouldBeVisible || cavaGraphMorph.normalizedProgress > 0.001' \
- 'acceptedButtons: Qt.LeftButton | Qt.RightButton'; do
+ 'acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton'; do
  qsw_assert_contains "$s" "$needle" "$needle"
 done
 qsw_assert_not_contains "$s" 'visible: !Config.cavaHideWhenSilent || root.soundActive' 'instant hide must not bypass transition'

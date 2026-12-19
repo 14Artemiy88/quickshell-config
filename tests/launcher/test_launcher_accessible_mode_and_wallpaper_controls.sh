@@ -13,11 +13,13 @@ for token in \
     qsw_assert_ancestor_object_contains "$source" 'delegate: Item {' 'Accessible.name: String(modelData.label || "Режим Launcher")' "$token" 'mode tabs expose equivalent accessible and pointer actions'
 done
 for token in \
-    'Accessible.role: Accessible.Button' \
-    'Accessible.name: "Выбрать монитор " + outputName' \
-    'Accessible.onPressAction: root.wallpaperSelectScreen(modelData, index)' \
-    'onClicked: root.wallpaperSelectScreen(parent.modelData, parent.index)'; do
-    qsw_assert_ancestor_object_contains "$source" 'delegate: Rectangle {' 'Accessible.name: "Выбрать монитор " + outputName' "$token" 'monitor selector exposes equivalent accessible and pointer actions'
+    'Accessible.role: outputTargetable ? Accessible.Button : Accessible.StaticText' \
+    'Accessible.name: outputTargetable ? "Выбрать монитор " + outputName : outputLabel' \
+    'Accessible.onPressAction: {' \
+    'root.wallpaperSelectScreen(modelData, index)' \
+    'onClicked: root.wallpaperSelectScreen(parent.modelData, parent.index)' \
+    'enabled: parent.outputTargetable'; do
+    qsw_assert_ancestor_object_contains "$source" 'delegate: Rectangle {' 'Accessible.name: outputTargetable ? "Выбрать монитор " + outputName : outputLabel' "$token" 'monitor selector exposes equivalent safe accessible and pointer actions'
 done
 for pair in 'Все:all' 'Избранное:favorites' 'Недавние:recent'; do
     label="${pair%%:*}"; scope="${pair#*:}"

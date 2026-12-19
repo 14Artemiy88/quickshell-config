@@ -15,8 +15,15 @@ failure_guard="$(grep -nF 'if ((CHECK_FAILED > 0 || CHECK_STEP_FAILED > 0)); the
 
 grep -Fq 'if "$BASH" "$script" >"$CHECK_LOG" 2>&1; then' "$CHECK" || fail "tests must use the same Bash interpreter as CHECK.sh"
 grep -Fq 'CHECK_TOTAL="$(grep -E' "$CHECK" || fail "CHECK total must filter run_test registrations"
+grep -Fq 'show_success_output="${2:-false}"' "$CHECK" || fail "run_test must keep success-output reporting opt-in"
+grep -Fq 'run_test "$ROOT/tests/infrastructure/test_qml_duplicate_scan_report_only.sh" true' "$CHECK" \
+    || fail "the production duplicate report must be surfaced without changing other test output"
+grep -Fq 'if [[ "$show_success_output" == "true" && -s "$CHECK_LOG" ]]; then' "$CHECK" \
+    || fail "opt-in report-only test output is not surfaced after success"
 
 # The test that protects this ordering must itself be part of the scheduled run.
 grep -Fq 'tests/infrastructure/test_check_runner_finalization_order.sh' "$CHECK" || fail "ordering regression test is not registered"
+grep -Fq 'run_test "$ROOT/tests/infrastructure/test_qml_duplicate_scan_cross_module_audit.sh"' "$CHECK" \
+    || fail "QML cross-module audit is not part of the scheduled test run"
 
 printf 'CHECK runner finalization follows all scheduled tests: OK\n'

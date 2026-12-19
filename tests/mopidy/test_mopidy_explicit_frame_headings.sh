@@ -5,11 +5,11 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 source "$ROOT/tests/lib/assertions.sh"
 MAIN="$ROOT/components/settings/sections/mopidy/SettingsMopidySection.qml"
+MOUSE="$ROOT/components/settings/sections/mopidy/SettingsMopidyMouseActionsSection.qml"
 TIME="$ROOT/components/settings/sections/mopidy/SettingsMopidyTimeSection.qml"
 ANIMATION="$ROOT/components/settings/sections/mopidy/SettingsMopidyAnimationSection.qml"
 PRIMITIVE="$ROOT/components/settings/primitives/SettingsAnimationGroup.qml"
 for entry in \
-  "$MAIN|Поведение|id: toggleWithPlayerCheckBox" \
   "$MAIN|Внешний вид|targetProperty: \"mopidyBackground\"" \
   "$MAIN|Очередь|id: trackNumbersCheckBox" \
   "$MAIN|Громкость|id: volumePercentCheckBox" \
@@ -38,5 +38,8 @@ qsw_assert_contains "$PRIMITIVE" 'SettingsNumberField {' 'shared animation primi
 qsw_assert_not_contains "$PRIMITIVE" 'SettingsCheckBox {' 'shared animation primitive no longer owns the old enable checkbox'
 qsw_assert_not_contains "$PRIMITIVE" 'id: enabledCheckBox' 'shared animation primitive removed old enable checkbox id'
 qsw_assert_contains "$PRIMITIVE" 'id: profileComboBox' 'shared animation primitive keeps profile selector'
-for file in "$MAIN" "$TIME" "$ANIMATION"; do qsw_assert_delimiter_balance "$file" 'Mopidy settings QML delimiter balance'; done
+qsw_assert_contains "$MOUSE" 'heading: "Поведение Player"' 'Player click behavior is grouped in the mouse actions subtab'
+qsw_assert_contains "$MOUSE" 'id: toggleWithPlayerCheckBox' 'Player right-click toggle remains available'
+qsw_assert_contains "$MOUSE" 'currentPageSubTabIndex === 5' 'mouse actions have their own Mopidy subtab'
+for file in "$MAIN" "$TIME" "$ANIMATION" "$MOUSE"; do qsw_assert_delimiter_balance "$file" 'Mopidy settings QML delimiter balance'; done
 printf 'Mopidy explicit settings frame headings: OK (9 local headings plus shared animation group; controls and visibility retained)\n'

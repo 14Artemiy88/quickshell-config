@@ -3,7 +3,7 @@
 
 var STORAGE_FORMAT = "profile-overrides-v1"
 var PROFILE_STORAGE_FORMAT = "sparse-v1"
-var SETTINGS_SCHEMA_VERSION = 5
+var SETTINGS_SCHEMA_VERSION = 7
 
 function normalizeDashboardColumnsMode(value) {
     var mode = String(value === undefined || value === null ? "" : value)
@@ -72,6 +72,16 @@ function cloneValue(value) {
 
 function isPlainObject(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value)
+}
+
+function clonePlainObjectOrEmpty(value) {
+    if (!isPlainObject(value)) return ({})
+    try {
+        var cloned = JSON.parse(JSON.stringify(value))
+        return isPlainObject(cloned) ? cloned : ({})
+    } catch (error) {
+        return ({})
+    }
 }
 
 function sameValue(a, b) {
@@ -227,6 +237,7 @@ function snapshotObject(owner, config) {
                 : (config.settingsNavigationOrder || {})),
             settingsTabLabels: cloneValue(config.settingsTabLabels || {}),
             hotkeyBindings: cloneValue(config.hotkeyBindings || {}),
+            powerWindowBackdropEnabled: config.powerWindowBackdropEnabled !== false,
             powerWindowEnabledActions: PowerWindowActions.normalizeEnabledActions(config.powerWindowEnabledActions),
             powerWindowActionOrder: PowerWindowActions.normalizeActionOrder(config.powerWindowActionOrder),
             dashboardVisibleCards: normalizeDashboardCards(config.dashboardVisibleCards, config.dashboardCardOrder),
@@ -281,7 +292,9 @@ function snapshotObject(owner, config) {
             notificationsDefaultTimeout: config.notificationsDefaultTimeout,
             notificationsDoNotDisturb: config.notificationsDoNotDisturb,
             notificationsDndOsdEnabled: config.notificationsDndOsdEnabled,
-            osdIntegrateWithNotifications: config.osdIntegrateWithNotifications === true,
+            volumeOsdIntegrateWithNotifications: config.volumeOsdIntegrateWithNotifications === true,
+            playerOsdIntegrateWithNotifications: config.playerOsdIntegrateWithNotifications === true,
+            notificationsDndOsdIntegrateWithNotifications: config.notificationsDndOsdIntegrateWithNotifications === true,
             volumeOsdCompactMode: config.volumeOsdCompactMode === true,
             playerOsdCompactMode: config.playerOsdCompactMode === true,
             notificationsDndOsdCompactMode: config.notificationsDndOsdCompactMode === true,
@@ -305,6 +318,8 @@ function snapshotObject(owner, config) {
             notificationsDndOsdTimeoutBackgroundDirection: config.notificationsDndOsdTimeoutBackgroundDirection,
             notificationsDndOsdHideDelay: config.notificationsDndOsdHideDelay,
             notificationsDndOsdAnimationDuration: config.notificationsDndOsdAnimationDuration,
+            notificationsDndOsdShowAnimationStyle: config.notificationsDndOsdShowAnimationStyle,
+            notificationsDndOsdHideAnimationStyle: config.notificationsDndOsdHideAnimationStyle,
             animationNotificationsDndOsdMorphProfile: config.animationNotificationsDndOsdMorphProfile,
             notificationsDndAllowedApps: String(config.notificationsDndAllowedApps || ""),
             notificationsDndBlockedApps: String(config.notificationsDndBlockedApps || ""),
@@ -396,6 +411,7 @@ function snapshotObject(owner, config) {
             launcherFuzzySearchWallpapers: config.launcherFuzzySearchWallpapers,
             launcherDynamicSchemeVariant: String(config.launcherDynamicSchemeVariant || "scheme-tonal-spot"),
             launcherWallpaperDirectory: String(config.launcherWallpaperDirectory || ""),
+            launcherWallpaperDirectoryOverrides: clonePlainObjectOrEmpty(config.launcherWallpaperDirectoryOverrides),
             launcherCrossSearchProjects: config.launcherCrossSearchProjects,
             launcherCrossSearchRunHistory: config.launcherCrossSearchRunHistory,
             launcherCrossSearchCalculator: config.launcherCrossSearchCalculator,
@@ -419,6 +435,7 @@ function snapshotObject(owner, config) {
             clockWeekdayOffsetX: config.clockWeekdayOffsetX, clockWeekdayOffsetY: config.clockWeekdayOffsetY,
             playerFont: config.playerFont, playerMetaFont: config.playerMetaFont, playerSilenceText: config.playerSilenceText,
             playerOsdEnabled: config.playerOsdEnabled, playerOsdHideDelay: config.playerOsdHideDelay, playerOsdAnimationDuration: config.playerOsdAnimationDuration,
+            playerOsdShowAnimationStyle: config.playerOsdShowAnimationStyle, playerOsdHideAnimationStyle: config.playerOsdHideAnimationStyle,
             playerOsdFallbackIcon: config.playerOsdFallbackIcon, playerOsdFallbackIconSize: config.playerOsdFallbackIconSize,
             playerOsdFallbackIconColor: String(config.playerOsdFallbackIconColor || ""), playerOsdFallbackIconX: config.playerOsdFallbackIconX,
             playerOsdFallbackIconY: config.playerOsdFallbackIconY, playerOsdFallbackIconEnabled: config.playerOsdFallbackIconEnabled,
@@ -471,12 +488,14 @@ function snapshotObject(owner, config) {
             volumeStreamsAnimationDuration: config.volumeStreamsAnimationDuration,
             systemMonitorInterval: config.systemMonitorInterval, networkPersistTotalsAcrossReboots: config.networkPersistTotalsAcrossReboots === true, cpuUpdateInterval: config.cpuUpdateInterval, playerUpdateInterval: config.playerUpdateInterval,
             volumeOsdHideDelay: config.volumeOsdHideDelay, volumeOsdAnimationDuration: config.volumeOsdAnimationDuration,
+            volumeOsdShowAnimationStyle: config.volumeOsdShowAnimationStyle, volumeOsdHideAnimationStyle: config.volumeOsdHideAnimationStyle,
             weatherNowIntervalMinutes: config.weatherNowIntervalMinutes, weatherHourlyIntervalMinutes: config.weatherHourlyIntervalMinutes, weatherDailyIntervalMinutes: config.weatherDailyIntervalMinutes, weatherRetryDelayMinutes: config.weatherRetryDelayMinutes, weatherManualRefreshCooldownSeconds: config.weatherManualRefreshCooldownSeconds,
+            weatherProvider: String(config.weatherProvider || "gismeteo"), weatherFallbackLatitude: config.weatherFallbackLatitude, weatherFallbackLongitude: config.weatherFallbackLongitude,
             timerMinHeight: config.timerMinHeight, volumeMinHeight: config.volumeMinHeight, volumeMaxHeight: config.volumeMaxHeight, volumeOsdEnabled: config.volumeOsdEnabled,
             timerElapsedFont: config.timerElapsedFont, timerElapsedFontSize: config.timerElapsedFontSize,
             timerElapsedColor: config.timerElapsedColor, timerElapsedX: config.timerElapsedX, timerElapsedY: config.timerElapsedY,
             timerCommentFont: config.timerCommentFont, timerCommentFontSize: config.timerCommentFontSize, timerCommentColor: config.timerCommentColor, timerCommentX: config.timerCommentX, timerCommentY: config.timerCommentY,
-            timerWheelStep: config.timerWheelStep, timerCommentWidth: config.timerCommentWidth, timerCommentMaxLength: config.timerCommentMaxLength, timerCommentGap: config.timerCommentGap, timerCommentAlignFurthest: config.timerCommentAlignFurthest,
+            timerWheelStep: config.timerWheelStep, timerMouseLeftAction: config.timerMouseLeftAction, timerMouseMiddleAction: config.timerMouseMiddleAction, timerMouseRightAction: config.timerMouseRightAction, timerMouseAdjustStep: config.timerMouseAdjustStep, cavaMouseLeftAction: config.cavaMouseLeftAction, cavaMouseMiddleAction: config.cavaMouseMiddleAction, cavaMouseRightAction: config.cavaMouseRightAction, volumeMouseLeftAction: config.volumeMouseLeftAction, volumeMouseMiddleAction: config.volumeMouseMiddleAction, volumeMouseRightAction: config.volumeMouseRightAction, weatherMouseLeftAction: config.weatherMouseLeftAction, weatherMouseMiddleAction: config.weatherMouseMiddleAction, weatherMouseRightAction: config.weatherMouseRightAction, clockMouseLeftAction: config.clockMouseLeftAction, clockMouseMiddleAction: config.clockMouseMiddleAction, clockMouseRightAction: config.clockMouseRightAction, playerMouseLeftAction: config.playerMouseLeftAction, playerMouseMiddleAction: config.playerMouseMiddleAction, playerMouseRightAction: config.playerMouseRightAction, timerCommentWidth: config.timerCommentWidth, timerCommentMaxLength: config.timerCommentMaxLength, timerCommentGap: config.timerCommentGap, timerCommentAlignFurthest: config.timerCommentAlignFurthest,
             timerRowSpacing: config.timerRowSpacing,
             timerRowTopMargin: config.timerRowTopMargin, timerRowRightMargin: config.timerRowRightMargin,
             timerButtonFadeDuration: config.timerButtonFadeDuration, timerButtonSlideDuration: config.timerButtonSlideDuration, timerButtonIconFadeDuration: config.timerButtonIconFadeDuration,
@@ -522,7 +541,7 @@ function snapshotObject(owner, config) {
             mopidyPlaylistRenameIcon: config.mopidyPlaylistRenameIcon, mopidyPlaylistRenameIconSize: config.mopidyPlaylistRenameIconSize, mopidyPlaylistRenameIconColor: config.mopidyPlaylistRenameIconColor, mopidyPlaylistRenameIconX: config.mopidyPlaylistRenameIconX, mopidyPlaylistRenameIconY: config.mopidyPlaylistRenameIconY, mopidyShowPlaylistRenameIcon: config.mopidyShowPlaylistRenameIcon,
             mopidyPlaylistHeaderDeleteIcon: config.mopidyPlaylistHeaderDeleteIcon, mopidyPlaylistHeaderDeleteIconSize: config.mopidyPlaylistHeaderDeleteIconSize, mopidyPlaylistHeaderDeleteIconColor: config.mopidyPlaylistHeaderDeleteIconColor, mopidyPlaylistHeaderDeleteIconX: config.mopidyPlaylistHeaderDeleteIconX, mopidyPlaylistHeaderDeleteIconY: config.mopidyPlaylistHeaderDeleteIconY, mopidyShowPlaylistHeaderDeleteIcon: config.mopidyShowPlaylistHeaderDeleteIcon,
             mopidyAlbumFont: config.mopidyAlbumFont, mopidyAlbumFontSize: config.mopidyAlbumFontSize, mopidyAlbumColor: config.mopidyAlbumColor, mopidyAlbumX: config.mopidyAlbumX, mopidyAlbumY: config.mopidyAlbumY, mopidyAlbumBold: config.mopidyAlbumBold, mopidyTrackFont: config.mopidyTrackFont, mopidyTrackFontSize: config.mopidyTrackFontSize, mopidyTrackColor: config.mopidyTrackColor, mopidyTrackX: config.mopidyTrackX, mopidyTrackY: config.mopidyTrackY, mopidyTrackRowHeight: config.mopidyTrackRowHeight, mopidyArtistFont: config.mopidyArtistFont, mopidyArtistFontSize: config.mopidyArtistFontSize, mopidyArtistColor: config.mopidyArtistColor, mopidyArtistX: config.mopidyArtistX, mopidyArtistY: config.mopidyArtistY, mopidyArtistBold: config.mopidyArtistBold, mopidyArtistItalic: config.mopidyArtistItalic, mopidyTrackArtistDisplayMode: config.mopidyTrackArtistDisplayMode, mopidyTrackArtistGap: config.mopidyTrackArtistGap, mopidyTrackArtistSeparator: config.mopidyTrackArtistSeparator, mopidyDurationFont: config.mopidyDurationFont, mopidyDurationFontSize: config.mopidyDurationFontSize, mopidyDurationColor: config.mopidyDurationColor, mopidyDurationX: config.mopidyDurationX, mopidyDurationY: config.mopidyDurationY, mopidyAlbumSeparator: config.mopidyAlbumSeparator,
-            mopidyBackground: String(config.mopidyBackground), mopidyToggleWithPlayerRightClick: config.mopidyToggleWithPlayerRightClick, mopidyHideTopPanel: config.mopidyHideTopPanel, mopidyTopPanelHoverHeight: config.mopidyTopPanelHoverHeight, mopidyTopPanelOffsetY: config.mopidyTopPanelOffsetY, mopidyTopPanelBackground: config.mopidyTopPanelBackground, mopidyHoverMode: config.mopidyHoverMode, mopidyHoverColor: config.mopidyHoverColor,
+            mopidyBackground: String(config.mopidyBackground), mopidyUnavailableMouseLeftAction: config.mopidyUnavailableMouseLeftAction, mopidyUnavailableMouseMiddleAction: config.mopidyUnavailableMouseMiddleAction, mopidyUnavailableMouseRightAction: config.mopidyUnavailableMouseRightAction, mopidyQueueMouseLeftAction: config.mopidyQueueMouseLeftAction, mopidyQueueMouseMiddleAction: config.mopidyQueueMouseMiddleAction, mopidyQueueMouseRightAction: config.mopidyQueueMouseRightAction, mopidyAlbumMouseLeftAction: config.mopidyAlbumMouseLeftAction, mopidyAlbumMouseMiddleAction: config.mopidyAlbumMouseMiddleAction, mopidyAlbumMouseRightAction: config.mopidyAlbumMouseRightAction, mopidyPlaylistItemMouseLeftAction: config.mopidyPlaylistItemMouseLeftAction, mopidyPlaylistItemMouseMiddleAction: config.mopidyPlaylistItemMouseMiddleAction, mopidyPlaylistItemMouseRightAction: config.mopidyPlaylistItemMouseRightAction, mopidyBrowseItemMouseLeftAction: config.mopidyBrowseItemMouseLeftAction, mopidyBrowseItemMouseMiddleAction: config.mopidyBrowseItemMouseMiddleAction, mopidyBrowseItemMouseRightAction: config.mopidyBrowseItemMouseRightAction, mopidyPlaylistMouseLeftAction: config.mopidyPlaylistMouseLeftAction, mopidyPlaylistMouseMiddleAction: config.mopidyPlaylistMouseMiddleAction, mopidyPlaylistMouseRightAction: config.mopidyPlaylistMouseRightAction, mopidySearchResultMouseLeftAction: config.mopidySearchResultMouseLeftAction, mopidySearchResultMouseMiddleAction: config.mopidySearchResultMouseMiddleAction, mopidySearchResultMouseRightAction: config.mopidySearchResultMouseRightAction, mopidyVolumeMouseLeftAction: config.mopidyVolumeMouseLeftAction, mopidyVolumeMouseMiddleAction: config.mopidyVolumeMouseMiddleAction, mopidyVolumeMouseRightAction: config.mopidyVolumeMouseRightAction, mopidyToggleWithPlayerRightClick: config.mopidyToggleWithPlayerRightClick, mopidyHideTopPanel: config.mopidyHideTopPanel, mopidyTopPanelHoverHeight: config.mopidyTopPanelHoverHeight, mopidyTopPanelOffsetY: config.mopidyTopPanelOffsetY, mopidyTopPanelBackground: config.mopidyTopPanelBackground, mopidyHoverMode: config.mopidyHoverMode, mopidyHoverColor: config.mopidyHoverColor,
             mopidyStopIcon: config.mopidyStopIcon, mopidyStopIconSize: config.mopidyStopIconSize, mopidyStopIconColor: config.mopidyStopIconColor, mopidyStopIconX: config.mopidyStopIconX, mopidyStopIconY: config.mopidyStopIconY,
             mopidyRefreshIcon: config.mopidyRefreshIcon, mopidyRefreshIconSize: config.mopidyRefreshIconSize, mopidyRefreshIconColor: config.mopidyRefreshIconColor, mopidyRefreshIconX: config.mopidyRefreshIconX, mopidyRefreshIconY: config.mopidyRefreshIconY,
             mopidyClearIcon: config.mopidyClearIcon, mopidyClearIconSize: config.mopidyClearIconSize, mopidyClearIconColor: config.mopidyClearIconColor, mopidyClearIconX: config.mopidyClearIconX, mopidyClearIconY: config.mopidyClearIconY, mopidyControlIconColor: config.mopidyControlIconColor, mopidyShowStopIcon: config.mopidyShowStopIcon, mopidyShowRefreshIcon: config.mopidyShowRefreshIcon, mopidyShowClearIcon: config.mopidyShowClearIcon, mopidyShowQueueTotalDuration: config.mopidyShowQueueTotalDuration, mopidyQueueDurationMode: config.mopidyQueueDurationMode, mopidyQueueDurationFont: config.mopidyQueueDurationFont, mopidyQueueDurationFontSize: config.mopidyQueueDurationFontSize, mopidyQueueDurationColor: config.mopidyQueueDurationColor, mopidyQueueDurationX: config.mopidyQueueDurationX, mopidyQueueDurationY: config.mopidyQueueDurationY, mopidyQueueDurationAlignment: config.mopidyQueueDurationAlignment, mopidyShowAlbumRemaining: config.mopidyShowAlbumRemaining, mopidyShowTrackRemaining: config.mopidyShowTrackRemaining, mopidyShuffleIcon: config.mopidyShuffleIcon, mopidyShuffleIconSize: config.mopidyShuffleIconSize, mopidyShuffleIconColor: config.mopidyShuffleIconColor, mopidyShuffleIconX: config.mopidyShuffleIconX, mopidyShuffleIconY: config.mopidyShuffleIconY, mopidyShowShuffleIcon: config.mopidyShowShuffleIcon, mopidyRepeatIcon: config.mopidyRepeatIcon, mopidyRepeatIconSize: config.mopidyRepeatIconSize, mopidyRepeatIconColor: config.mopidyRepeatIconColor, mopidyRepeatIconX: config.mopidyRepeatIconX, mopidyRepeatIconY: config.mopidyRepeatIconY, mopidyShowRepeatIcon: config.mopidyShowRepeatIcon, mopidyOpenAddIcon: config.mopidyOpenAddIcon, mopidyOpenAddIconSize: config.mopidyOpenAddIconSize, mopidyOpenAddIconColor: config.mopidyOpenAddIconColor, mopidyOpenAddIconX: config.mopidyOpenAddIconX, mopidyOpenAddIconY: config.mopidyOpenAddIconY, mopidyShowOpenAddIcon: config.mopidyShowOpenAddIcon, mopidyAddIcon: config.mopidyAddIcon, mopidyAddIconSize: config.mopidyAddIconSize, mopidyAddIconColor: config.mopidyAddIconColor, mopidyAddIconX: config.mopidyAddIconX, mopidyAddIconY: config.mopidyAddIconY, mopidyShowAddIcon: config.mopidyShowAddIcon, mopidySwitchPlaylistIcon: config.mopidySwitchPlaylistIcon, mopidySwitchPlaylistIconSize: config.mopidySwitchPlaylistIconSize, mopidySwitchPlaylistIconColor: config.mopidySwitchPlaylistIconColor, mopidySwitchPlaylistIconX: config.mopidySwitchPlaylistIconX, mopidySwitchPlaylistIconY: config.mopidySwitchPlaylistIconY, mopidyShowSwitchPlaylistIcon: config.mopidyShowSwitchPlaylistIcon, mopidyPlaylistDeleteIcon: config.mopidyPlaylistDeleteIcon, mopidyPlaylistDeleteIconSize: config.mopidyPlaylistDeleteIconSize, mopidyPlaylistDeleteIconColor: config.mopidyPlaylistDeleteIconColor, mopidyPlaylistDeleteIconX: config.mopidyPlaylistDeleteIconX, mopidyPlaylistDeleteIconY: config.mopidyPlaylistDeleteIconY, mopidyShowPlaylistDeleteIcon: config.mopidyShowPlaylistDeleteIcon,
@@ -564,8 +583,8 @@ function snapshotObject(owner, config) {
             weatherNowWindUnitFont: config.weatherNowWindUnitFont, weatherNowWindUnitColor: config.weatherNowWindUnitColor,
             weatherNowPressureFont: config.weatherNowPressureFont, weatherNowPressureColor: config.weatherNowPressureColor, weatherNowPressureTextY: config.weatherNowPressureTextY,
             weatherNowPressureUnitFont: config.weatherNowPressureUnitFont, weatherNowPressureUnitColor: config.weatherNowPressureUnitColor,
-            weatherNowDescriptionFont: config.weatherNowDescriptionFont, weatherNowDescriptionColor: config.weatherNowDescriptionColor,
-            weatherIconSize: config.weatherIconSize, weatherArrowSize: config.weatherArrowSize, weatherArrowColor: config.weatherArrowColor, weatherArrowYOffset: config.weatherArrowYOffset, weatherWindArrowGap: config.weatherWindArrowGap, weatherArrowEnabled: config.weatherArrowEnabled,
+            weatherNowDescriptionFont: config.weatherNowDescriptionFont, weatherNowDescriptionColor: config.weatherNowDescriptionColor, weatherIconColor: config.weatherIconColor,
+            weatherIconSize: config.weatherIconSize, weatherArrowSize: config.weatherArrowSize, weatherArrowColor: config.weatherArrowColor, weatherArrowYOffset: config.weatherArrowYOffset, weatherArrowOffsetX: config.weatherArrowOffsetX, weatherArrowEnabled: config.weatherArrowEnabled,
             weatherHourlyCount: config.weatherHourlyCount, weatherDailyCount: config.weatherDailyCount,
             weatherIconX: config.weatherIconX, weatherIconY: config.weatherIconY, weatherWindColumnX: config.weatherWindColumnX, weatherWindColumnY: config.weatherWindColumnY, weatherWindSpeedFontSize: config.weatherWindSpeedFontSize, weatherWindUnitFontSize: config.weatherWindUnitFontSize,
             weatherPressureX: config.weatherPressureX, weatherPressureY: config.weatherPressureY, weatherDescriptionX: config.weatherDescriptionX, weatherDescriptionY: config.weatherDescriptionY, weatherDescriptionWidth: config.weatherDescriptionWidth, weatherDescriptionFontSize: config.weatherDescriptionFontSize, weatherTempFontSize: config.weatherTempFontSize, weatherComfortFontSize: config.weatherComfortFontSize, weatherComfortOutlineColor: String(config.weatherComfortOutlineColor), weatherComfortOutlineWidth: config.weatherComfortOutlineWidth, weatherShowComfort: config.weatherShowComfort,
@@ -657,7 +676,7 @@ function payloadObject(owner, config, currentSnapshot) {
     // Remove the obsolete flat field from persisted roots after migration.
     if (managedKeys.indexOf("settingsTabOrder") < 0)
         managedKeys.push("settingsTabOrder");
-    ["playerControlIconSize", "timerFinishedImageTopMargin", "timerFinishedImageBottomMargin", "mopidyShowMoveButtons", "topApps", "timerPresets", "notificationsMargin", "notificationsPosition", "notificationsOffsetX", "notificationsOffsetY", "animationMopidyMorphEnabled", "animationPlayerMorphEnabled", "animationWeatherMorphEnabled", "animationTimerMorphEnabled", "osdShowTimeoutIndicator", "osdTimeoutIndicatorColor", "osdTimeoutIndicatorStyle", "osdTimeoutIndicatorDirection"].forEach(function(key) {
+    ["playerControlIconSize", "timerFinishedImageTopMargin", "timerFinishedImageBottomMargin", "mopidyShowMoveButtons", "topApps", "timerPresets", "notificationsMargin", "notificationsPosition", "notificationsOffsetX", "notificationsOffsetY", "animationMopidyMorphEnabled", "animationPlayerMorphEnabled", "animationWeatherMorphEnabled", "animationTimerMorphEnabled", "osdIntegrateWithNotifications", "osdShowTimeoutIndicator", "osdTimeoutIndicatorColor", "osdTimeoutIndicatorStyle", "osdTimeoutIndicatorDirection"].forEach(function(key) {
         if (managedKeys.indexOf(key) < 0) managedKeys.push(key)
     })
     var managedNestedKeys = {};

@@ -25,6 +25,11 @@ Button {
     font.pixelSize: Config.uiFontSize(root.textFontPixelSize)
 
     contentItem: StyledText {
+        // StyledText defaults its geometry to its implicit text size. A Controls
+        // Button supplies a larger content rectangle, so explicitly occupy it
+        // to keep captions centered instead of pinning them to the implicit box.
+        width: root.availableWidth
+        height: root.availableHeight
         styleId: root.textStyleId
         text: root.text
         color: root.hovered && root.hoverMode === "text" ? root.hoverColor : root.textColor

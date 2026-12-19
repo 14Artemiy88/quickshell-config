@@ -11,7 +11,23 @@ for needle in \
  'return Math.max(leadingVisualMinimum, Math.round(52 * root.notificationUiScale), Math.ceil(summaryTopOffset + measuredSummaryHeight + summaryBottomSpace + progressSpace))' \
  'const summaryBottomSpace = cardPadding' \
  'Math.ceil(contentBottomOffset + imageSpace + bottomSpace + progressSpace)' \
- 'if (!hasBody && !hasImage)'; do
+ 'if (!hasBody && !hasImage)' \
+ 'readonly property bool summaryOnly:' \
+ 'anchors.bottom: card.summaryOnly ? parent.bottom : undefined' \
+ 'horizontalAlignment: card.summaryOnly ? TextEdit.AlignHCenter : TextEdit.AlignLeft' \
+ 'verticalAlignment: card.summaryOnly ? TextEdit.AlignVCenter : TextEdit.AlignTop' \
+ 'height: card.summaryOnly ? summaryText.height : summaryText.contentHeight'; do
  qsw_assert_contains "$FILE" "$needle" "empty notification body contract: $needle"
 done
+outline_section="$(sed -n '/id: summaryTextOutline/,/id: summaryText$/p' "$FILE")"
+[[ "$(grep -c 'horizontalAlignment:' <<< "$outline_section")" -eq 1 ]] || {
+ echo 'summary outline must define horizontal alignment exactly once' >&2
+ exit 1
+}
+[[ "$(grep -c 'verticalAlignment:' <<< "$outline_section")" -eq 1 ]] || {
+ echo 'summary outline must define vertical alignment exactly once' >&2
+ exit 1
+}
+grep -Fq 'horizontalAlignment: card.summaryOnly ? Text.AlignHCenter : Text.AlignLeft' <<< "$outline_section"
+grep -Fq 'verticalAlignment: card.summaryOnly ? Text.AlignVCenter : Text.AlignTop' <<< "$outline_section"
 echo 'notifications empty-body compact card: OK'

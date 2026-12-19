@@ -1,6 +1,7 @@
 .pragma library
 
 .import "SettingsDefaults.js" as SettingsDefaults
+.import "../timer/TimerMouseActions.js" as TimerMouseActions
 
 // Keep old settings readable while new snapshots contain only canonical fields.
 
@@ -326,6 +327,23 @@ function normalizeProfile(profile, isSparse) {
     if (!profile || typeof profile !== "object" || Array.isArray(profile)) return null
     var p = JSON.parse(JSON.stringify(profile))
 
+    // OSD entrance and exit directions are independent per presentation.
+    var osdTransitionPrefixes = ["volumeOsd", "playerOsd", "notificationsDndOsd"]
+    var osdTransitionStyles = ["none", "fade", "slideLeft", "slideRight", "slideUp", "slideDown"]
+    for (var oti = 0; oti < osdTransitionPrefixes.length; ++oti) {
+        var transitionPrefix = osdTransitionPrefixes[oti]
+        var transitionSuffixes = ["ShowAnimationStyle", "HideAnimationStyle"]
+        transitionSuffixes.forEach(function(suffix) {
+            var transitionKey = transitionPrefix + suffix
+            if (p[transitionKey] !== undefined) {
+                var transitionStyle = String(p[transitionKey])
+                if (osdTransitionStyles.indexOf(transitionStyle) >= 0) p[transitionKey] = transitionStyle
+                else if (isSparse) delete p[transitionKey]
+                else p[transitionKey] = "fade"
+            } else if (!isSparse) p[transitionKey] = "fade"
+        })
+    }
+
     // v1858: outline settings are owned by the shared text-style primitive and
     // stored per style role. Older Player-only fields migrate into playerMetaFont.
     p.textStyleOutlineSettings = normalizeTextStyleOutlineSettings(p.textStyleOutlineSettings, !!isSparse)
@@ -523,6 +541,14 @@ function normalizeProfile(profile, isSparse) {
             p.timerFinishedTitleTextColor = ""
     } else {
         p.timerFinishedTitleTextColor = normalizeSavedColor(p.timerFinishedTitleTextColor, "")
+        // Some older profiles already contain the shared-style field with its
+        // empty default while still using the legacy custom-color flag.
+        if (p.timerFinishedTitleTextColor.trim().length === 0 && p.timerFinishedTitleUsesTimerColor === false)
+            p.timerFinishedTitleTextColor = normalizeSavedColor(p.timerFinishedTitleColor, "#ffffff")
+        // The resolved shared-style color is authoritative after migration.
+        p.timerFinishedTitleUsesTimerColor = p.timerFinishedTitleTextColor.trim().length === 0
+        if (!p.timerFinishedTitleUsesTimerColor)
+            p.timerFinishedTitleColor = p.timerFinishedTitleTextColor
     }
     var timerFinishedTitleOffsets = ["timerFinishedTitleTextX", "timerFinishedTitleTextY"]
     for (var tfto = 0; tfto < timerFinishedTitleOffsets.length; ++tfto) {
@@ -832,13 +858,19 @@ function normalizeProfile(profile, isSparse) {
     }
     delete p.osdCompactMode
 
-    if (p.osdIntegrateWithNotifications !== undefined) {
-        if (typeof p.osdIntegrateWithNotifications === "boolean") p.osdIntegrateWithNotifications = p.osdIntegrateWithNotifications
-        else if (isSparse) delete p.osdIntegrateWithNotifications
-        else p.osdIntegrateWithNotifications = false
-    } else if (!isSparse) {
-        p.osdIntegrateWithNotifications = false
+    // v6 splits the former shared notification integration toggle into independent OSD modes.
+    // Preserve the old value only where a profile has no explicit per-mode choice.
+    var legacyOsdIntegration = typeof p.osdIntegrateWithNotifications === "boolean"
+        ? p.osdIntegrateWithNotifications : undefined
+    var osdIntegrationPrefixes = ["volumeOsd", "playerOsd", "notificationsDndOsd"]
+    for (var oii = 0; oii < osdIntegrationPrefixes.length; ++oii) {
+        var integrationKey = osdIntegrationPrefixes[oii] + "IntegrateWithNotifications"
+        if (typeof p[integrationKey] === "boolean") continue
+        if (legacyOsdIntegration !== undefined) p[integrationKey] = legacyOsdIntegration
+        else if (isSparse) delete p[integrationKey]
+        else p[integrationKey] = false
     }
+    delete p.osdIntegrateWithNotifications
 
     // v1819 splits the former shared OSD timeout indicator into three
     // presentation-owned settings. The legacy shared values are copied to all
@@ -1323,6 +1355,60 @@ function normalizeProfile(profile, isSparse) {
     if (p.weatherToken !== undefined) p.weatherToken = String(p.weatherToken).trim()
     if (isSparse) delete p.weatherToken
 
+    // Weather source is an explicit profile choice. Older installations stay
+    // on Gismeteo by default; a legacy opt-in fallback flag maps to Auto.
+    if (p.weatherProvider !== undefined) {
+        var weatherProvider = String(p.weatherProvider || "").trim().toLowerCase()
+        if (["gismeteo", "openmeteo", "auto"].indexOf(weatherProvider) >= 0)
+            p.weatherProvider = weatherProvider
+        else if (isSparse) delete p.weatherProvider
+        else p.weatherProvider = "gismeteo"
+    } else if (typeof p.weatherFallbackEnabled === "boolean") {
+        p.weatherProvider = p.weatherFallbackEnabled ? "auto" : "gismeteo"
+    } else if (!isSparse) {
+        p.weatherProvider = "gismeteo"
+    }
+    delete p.weatherFallbackEnabled
+
+    // Coordinates are explicit profile values; never infer them from the
+    // legacy Gismeteo city ID.
+    var fallbackLatitude = Number(p.weatherFallbackLatitude)
+    if (p.weatherFallbackLatitude !== undefined) {
+        if (isFinite(fallbackLatitude)) p.weatherFallbackLatitude = Math.round(Math.max(-90, Math.min(90, fallbackLatitude)) * 100000) / 100000
+        else if (isSparse) delete p.weatherFallbackLatitude
+        else p.weatherFallbackLatitude = 0
+    } else if (!isSparse) p.weatherFallbackLatitude = 0
+    var fallbackLongitude = Number(p.weatherFallbackLongitude)
+    if (p.weatherFallbackLongitude !== undefined) {
+        if (isFinite(fallbackLongitude)) p.weatherFallbackLongitude = Math.round(Math.max(-180, Math.min(180, fallbackLongitude)) * 100000) / 100000
+        else if (isSparse) delete p.weatherFallbackLongitude
+        else p.weatherFallbackLongitude = 0
+    } else if (!isSparse) p.weatherFallbackLongitude = 0
+
+    if (p.weatherIconColor !== undefined) {
+        var rawWeatherIconColor = typeof p.weatherIconColor === "string" ? p.weatherIconColor.trim() : null
+        if (rawWeatherIconColor === "") p.weatherIconColor = ""
+        else {
+            var normalizedWeatherIconColor = normalizeSavedColor(rawWeatherIconColor, isSparse ? null : "")
+            if (normalizedWeatherIconColor === null) delete p.weatherIconColor
+            else p.weatherIconColor = normalizedWeatherIconColor
+        }
+    } else if (!isSparse) p.weatherIconColor = ""
+
+    // Wind-arrow X is now a real offset from the visible speed text. The old
+    // weatherWindArrowGap value was tied to a fixed-width container and its sign
+    // changed in a prior release; discard it so legacy profiles start from a
+    // safe two-pixel separation instead of retaining a broken far-left value.
+    if (p.weatherArrowOffsetX !== undefined) {
+        var weatherArrowOffsetX = Number(p.weatherArrowOffsetX)
+        if (isFinite(weatherArrowOffsetX)) p.weatherArrowOffsetX = Math.max(-40, Math.min(2, Math.round(weatherArrowOffsetX)))
+        else if (isSparse) delete p.weatherArrowOffsetX
+        else p.weatherArrowOffsetX = 2
+    } else if (!isSparse) {
+        p.weatherArrowOffsetX = 2
+    }
+    delete p.weatherWindArrowGap
+
     // Weather Now text roles use independent font/color overrides while retaining
     // the legacy weatherFont fallback and the original dynamic role colors.
     var weatherNowTextRoles = ["Temperature", "Comfort", "WindSpeed", "WindUnit", "Pressure", "PressureUnit", "Description"]
@@ -1492,6 +1578,63 @@ function normalizeProfile(profile, isSparse) {
         p.timerRandomColorMax = normalizeSavedColor(p.timerRandomColorMax, "#ffffff")
     if (p.timerRandomColorMode !== undefined && ["full", "light", "dark", "custom"].indexOf(String(p.timerRandomColorMode)) < 0)
         p.timerRandomColorMode = "full"
+    var timerMouseActionFields = [
+        ["timerMouseLeftAction", "options"],
+        ["timerMouseMiddleAction", "delete"],
+        ["timerMouseRightAction", "random_color"]
+    ]
+    for (var tmai = 0; tmai < timerMouseActionFields.length; ++tmai) {
+        var actionKey = timerMouseActionFields[tmai][0]
+        if (p[actionKey] !== undefined) {
+            var normalizedAction = TimerMouseActions.normalizeAction(p[actionKey], isSparse ? "" : timerMouseActionFields[tmai][1])
+            if (normalizedAction !== "") p[actionKey] = normalizedAction
+            else delete p[actionKey]
+        } else if (!isSparse) {
+            p[actionKey] = timerMouseActionFields[tmai][1]
+        }
+    }
+    if (p.timerMouseAdjustStep !== undefined) {
+        var normalizedTimerMouseAdjustStep = Number(p.timerMouseAdjustStep)
+        if ([1, 5, 10].indexOf(normalizedTimerMouseAdjustStep) >= 0)
+            p.timerMouseAdjustStep = normalizedTimerMouseAdjustStep
+        else if (isSparse)
+            delete p.timerMouseAdjustStep
+        else
+            p.timerMouseAdjustStep = 1
+    } else if (!isSparse) {
+        p.timerMouseAdjustStep = 1
+    }
+
+    var moduleMouseDefaults = {
+        cava: { left: "playback_toggle", middle: "none", right: "mopidy_toggle", valid: ["none", "playback_toggle", "mopidy_toggle"] },
+        volume: { left: "none", middle: "none", right: "streams_toggle", valid: ["none", "streams_toggle"] },
+        weather: { left: "none", middle: "none", right: "manual_refresh", valid: ["none", "manual_refresh"] },
+        clock: { left: "calendar", middle: "none", right: "settings", valid: ["none", "calendar", "settings"] },
+        player: { left: "playback_toggle", middle: "none", right: "mopidy_toggle", valid: ["none", "playback_toggle", "mopidy_toggle"] },
+        mopidyQueue: { left: "play_track", middle: "remove_track", right: "none", valid: ["none", "play_track", "remove_track"] },
+        mopidyAlbum: { left: "none", middle: "remove_album", right: "none", valid: ["none", "remove_album"] },
+        mopidyPlaylistItem: { left: "add_track", middle: "remove_track", right: "add_track", valid: ["none", "add_track", "remove_track"] },
+        mopidyBrowseItem: { left: "navigate", middle: "none", right: "add_item", valid: ["none", "navigate", "add_item"] },
+        mopidyPlaylist: { left: "open_playlist", middle: "delete_playlist", right: "add_playlist", valid: ["none", "open_playlist", "add_playlist", "delete_playlist"] },
+        mopidySearchResult: { left: "add_track", middle: "none", right: "add_track", valid: ["none", "add_track"] },
+        mopidyVolume: { left: "toggle_mute", middle: "none", right: "none", valid: ["none", "toggle_mute"] },
+        mopidyUnavailable: { left: "start_mopidy", middle: "start_mopidy", right: "start_mopidy", valid: ["none", "start_mopidy"] }
+    }
+    for (var moduleId in moduleMouseDefaults) {
+        var moduleDefaults = moduleMouseDefaults[moduleId]
+        var mouseButtons = ["left", "middle", "right"]
+        for (var buttonIndex = 0; buttonIndex < mouseButtons.length; ++buttonIndex) {
+            var buttonId = mouseButtons[buttonIndex]
+            var mouseField = moduleId + "Mouse" + buttonId.charAt(0).toUpperCase() + buttonId.slice(1) + "Action"
+            var fallbackAction = moduleDefaults[buttonId]
+            if (p[mouseField] !== undefined) {
+                var storedAction = String(p[mouseField])
+                if (moduleDefaults.valid.indexOf(storedAction) >= 0) p[mouseField] = storedAction
+                else if (isSparse) delete p[mouseField]
+                else p[mouseField] = fallbackAction
+            } else if (!isSparse) p[mouseField] = fallbackAction
+        }
+    }
 
     // QColor values in old JSON files are objects. Convert valid entries to
     // canonical ARGB strings; omit invalid entries so the captured defaults

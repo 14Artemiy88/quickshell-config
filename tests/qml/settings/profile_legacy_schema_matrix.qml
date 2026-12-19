@@ -116,6 +116,31 @@ ShellRoot {
             Test.same(expanded.modules.topAppsRam, false, "legacy Top Apps toggle maps to RAM")
         })
 
+        Test.runCase("OSD transition profile normalization preserves existing settings", function() {
+            var legacyFull = Schema.normalizeProfile({
+                fontSize: 17,
+                volumeOsdShowAnimationStyle: "slideLeft",
+                volumeOsdHideAnimationStyle: "slideDown",
+                playerOsdShowAnimationStyle: "none",
+                playerOsdHideAnimationStyle: "fade",
+                notificationsDndOsdShowAnimationStyle: "slideUp",
+                notificationsDndOsdHideAnimationStyle: "slideRight"
+            }, false)
+            Test.same(legacyFull.fontSize, 17, "unrelated legacy profile setting survives normalization")
+            Test.same(legacyFull.volumeOsdShowAnimationStyle, "slideLeft", "volume show transition survives")
+            Test.same(legacyFull.volumeOsdHideAnimationStyle, "slideDown", "volume hide transition survives")
+            Test.same(legacyFull.playerOsdShowAnimationStyle, "none", "player show transition survives")
+            Test.same(legacyFull.playerOsdHideAnimationStyle, "fade", "player hide transition survives")
+            Test.same(legacyFull.notificationsDndOsdShowAnimationStyle, "slideUp", "DND show transition survives")
+            Test.same(legacyFull.notificationsDndOsdHideAnimationStyle, "slideRight", "DND hide transition survives")
+
+            var sparse = Schema.normalizeProfile({ fontSize: 19, volumeOsdShowAnimationStyle: "slideRight" }, true)
+            Test.same(sparse.fontSize, 19, "sparse unrelated setting survives normalization")
+            Test.same(sparse.volumeOsdShowAnimationStyle, "slideRight", "sparse OSD transition survives normalization")
+            Test.check(!Object.prototype.hasOwnProperty.call(sparse, "playerOsdShowAnimationStyle"),
+                       "missing sparse transition keys remain inherited")
+        })
+
         Test.runCase("Player remaining-time right padding migrates into X without changing placement", function() {
             var oldFull = Schema.normalizeProfile({ playerTimeX: 14, playerTimeRightPadding: 22 }, false)
             Test.same(oldFull.playerTimeX, -8, "legacy full profile folds right padding into X")
@@ -302,6 +327,6 @@ ShellRoot {
             Test.same(sparseOwner.profileMigrationPending, true, "one-time schema migration schedules a new settings save")
         })
 
-        Test.finish("settings-profile-legacy-schema-matrix", 8)
+        Test.finish("settings-profile-legacy-schema-matrix", 9)
     }
 }

@@ -4,12 +4,35 @@ import "../../.."
 import "../primitives"
 import "../groups"
 import "../../primitives"
+import "../../../js/timer/TimerMouseActions.js" as TimerMouseActions
 
 Column {
     id: root
     property var host
     property var settings: Settings
+    readonly property var timerMouseActionLabels: TimerMouseActions.actionLabels()
     spacing: 10
+
+    function timerMouseActionIndex(value) {
+        var index = TimerMouseActions.actionIndex(value)
+        return index >= 0 ? index : 0
+    }
+
+    function setTimerMouseAction(propertyName, index) {
+        if (["timerMouseLeftAction", "timerMouseMiddleAction", "timerMouseRightAction"].indexOf(String(propertyName)) < 0)
+            return
+        Config[propertyName] = TimerMouseActions.actionFromIndex(index)
+        root.settings.save()
+    }
+
+    function timerMouseAdjustStepIndex(value) {
+        return TimerMouseActions.adjustStepIndex(value)
+    }
+
+    function setTimerMouseAdjustStep(index) {
+        Config.timerMouseAdjustStep = TimerMouseActions.adjustStepFromIndex(index)
+        root.settings.save()
+    }
     width: parent ? parent.width : 0
 
     function setTimerIconOrder(nextOrder) {
@@ -158,9 +181,6 @@ settingsSearchSubTabIndex: 0
                             fieldFontSize: 11
                             inputMethodHints: Qt.ImhDigitsOnly
                             valueWriter: function(n) { Settings.setTimerPresetDefault(presetIndex, n) }
-                            ToolTip.visible: timerPresetField.pointerHovered
-                            ToolTip.text: "Минуты"
-                            ToolTip.delay: 500
                         }
 
                         SettingsButton {
@@ -197,6 +217,128 @@ settingsSearchSubTabIndex: 0
 
 
     SettingsGroup {
+        visible: host && host.currentPageId === "timers" && host.currentPageSubTabIndex === 0
+        settingsSearchSubTabIndex: 0
+        width: parent.width
+        showFrame: true
+        settings: root.settings
+        heading: "Действия мыши"
+        changeKeys: ({ keys: ["timerMouseLeftAction", "timerMouseMiddleAction", "timerMouseRightAction", "timerMouseAdjustStep"] })
+        padding: 8
+        contentSpacing: 6
+
+        SettingsDescription {
+            width: parent.width
+            text: "Назначь независимое действие каждой кнопке. «Ничего» отключает действие. Колесо мыши продолжает менять время по своему отдельному шагу."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(10)
+            wrapMode: Text.WordWrap
+        }
+
+        SettingsRow {
+            label: "ЛКМ"
+            labelWidth: 110
+            width: parent.width
+            height: 30
+            SettingsComboBox {
+                id: timerMouseLeftActionBox
+                width: 185
+                height: 30
+                model: root.timerMouseActionLabels
+                currentIndex: root.timerMouseActionIndex(Config.timerMouseLeftAction)
+                settingsSearchId: "timers.mouse.left"
+                settingsSearchLabel: "Действие ЛКМ таймера"
+                settingsSearchKeywords: "таймер мышь левая кнопка лкм left click действие ничего опции пауза удалить цвет перезапуск добавить уменьшить время"
+                settingsSearchSubTabIndex: 0
+                onItemChosen: function(index) { root.setTimerMouseAction("timerMouseLeftAction", index) }
+                Connections {
+                    target: Config
+                    function onTimerMouseLeftActionChanged() {
+                        timerMouseLeftActionBox.currentIndex = root.timerMouseActionIndex(Config.timerMouseLeftAction)
+                    }
+                }
+            }
+        }
+
+        SettingsRow {
+            label: "СКМ"
+            labelWidth: 110
+            width: parent.width
+            height: 30
+            SettingsComboBox {
+                id: timerMouseMiddleActionBox
+                width: 185
+                height: 30
+                model: root.timerMouseActionLabels
+                currentIndex: root.timerMouseActionIndex(Config.timerMouseMiddleAction)
+                settingsSearchId: "timers.mouse.middle"
+                settingsSearchLabel: "Действие СКМ таймера"
+                settingsSearchKeywords: "таймер мышь средняя кнопка скм middle click действие ничего опции пауза удалить цвет перезапуск добавить уменьшить время"
+                settingsSearchSubTabIndex: 0
+                onItemChosen: function(index) { root.setTimerMouseAction("timerMouseMiddleAction", index) }
+                Connections {
+                    target: Config
+                    function onTimerMouseMiddleActionChanged() {
+                        timerMouseMiddleActionBox.currentIndex = root.timerMouseActionIndex(Config.timerMouseMiddleAction)
+                    }
+                }
+            }
+        }
+
+        SettingsRow {
+            label: "ПКМ"
+            labelWidth: 110
+            width: parent.width
+            height: 30
+            SettingsComboBox {
+                id: timerMouseRightActionBox
+                width: 185
+                height: 30
+                model: root.timerMouseActionLabels
+                currentIndex: root.timerMouseActionIndex(Config.timerMouseRightAction)
+                settingsSearchId: "timers.mouse.right"
+                settingsSearchLabel: "Действие ПКМ таймера"
+                settingsSearchKeywords: "таймер мышь правая кнопка пкм right click действие ничего опции пауза удалить цвет перезапуск добавить уменьшить время"
+                settingsSearchSubTabIndex: 0
+                onItemChosen: function(index) { root.setTimerMouseAction("timerMouseRightAction", index) }
+                Connections {
+                    target: Config
+                    function onTimerMouseRightActionChanged() {
+                        timerMouseRightActionBox.currentIndex = root.timerMouseActionIndex(Config.timerMouseRightAction)
+                    }
+                }
+            }
+        }
+
+        SettingsRow {
+            label: "Шаг изменения времени"
+            labelWidth: 160
+            width: parent.width
+            height: 30
+            visible: TimerMouseActions.usesAdjustStep(Config.timerMouseLeftAction, Config.timerMouseMiddleAction, Config.timerMouseRightAction)
+            SettingsComboBox {
+                id: timerMouseAdjustStepBox
+                width: 135
+                height: 30
+                model: ["1 минута", "5 минут", "10 минут"]
+                currentIndex: root.timerMouseAdjustStepIndex(Config.timerMouseAdjustStep)
+                settingsSearchId: "timers.mouse.adjust-step"
+                settingsSearchLabel: "Шаг добавления или уменьшения времени"
+                settingsSearchKeywords: "таймер шаг увеличить уменьшить добавить вычесть время минута минут"
+                settingsSearchSubTabIndex: 0
+                onItemChosen: function(index) { root.setTimerMouseAdjustStep(index) }
+                Connections {
+                    target: Config
+                    function onTimerMouseAdjustStepChanged() {
+                        timerMouseAdjustStepBox.currentIndex = root.timerMouseAdjustStepIndex(Config.timerMouseAdjustStep)
+                    }
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
                 visible: host && host.currentPageId === "timers" && host.currentPageSubTabIndex === 0
 settingsSearchSubTabIndex: 0
         width: parent.width
@@ -209,7 +351,7 @@ settingsSearchSubTabIndex: 0
 
         SettingsDescription {
             width: parent.width
-            text: "Правый клик по таймеру меняет его цвет. Этот же диапазон используется для новых таймеров."
+            text: "Действие «Случайный цвет» использует этот диапазон. Он также применяется для новых таймеров."
             color: Config.textMuted
             font.family: Config.settingsFontFamily
             font.pixelSize: Config.settingsUiSize(10)
@@ -676,11 +818,53 @@ settingsSearchSubTabIndex: 1
                 }
             }
 
+            SettingsRow {
+                label: "Цвет заголовка"
+                labelWidth: 210
+                labelElide: Text.ElideRight
+
+                width: parent.width
+                height: 30
+                spacing: 8
+                SettingsComboBox {
+                    id: timerFinishedTitleColorModeBox
+                    width: 250
+                    height: 30
+                    model: ["Свой цвет", "Цвет таймера"]
+                    currentIndex: String(Config.timerFinishedTitleTextColor || "").trim().length > 0 ? 0 : 1
+                    settingsSearchId: "timer-finished-title-color-mode"
+                    settingsSearchLabel: "Цвет заголовка"
+                    settingsSearchKeywords: "таймер завершение заголовок цвет свой цвет таймера finished title color"
+                    settingsSearchSubTabIndex: 1
+                    contentItem: Text { text: parent.currentText; color: Config.text; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(11); verticalAlignment: Text.AlignVCenter; leftPadding: 8; elide: Text.ElideRight }
+                    onItemChosen: function(index) {
+                        if (index === 0) {
+                            if (String(Config.timerFinishedTitleTextColor || "").trim().length === 0) {
+                                var customTitleColor = String(Config.timerFinishedTitleColor || Config.text || "#ffffff")
+                                Config.timerFinishedTitleTextColor = customTitleColor
+                            }
+                            Config.timerFinishedTitleUsesTimerColor = false
+                            Config.timerFinishedTitleColor = String(Config.timerFinishedTitleTextColor || Config.timerFinishedTitleColor)
+                        } else {
+                            Config.timerFinishedTitleUsesTimerColor = true
+                            Config.timerFinishedTitleTextColor = ""
+                        }
+                        root.settings.save()
+                    }
+                    Connections {
+                        target: Config
+                        function onTimerFinishedTitleTextColorChanged() {
+                            timerFinishedTitleColorModeBox.currentIndex = String(Config.timerFinishedTitleTextColor || "").trim().length > 0 ? 0 : 1
+                        }
+                    }
+                }
+            }
+
             SettingsTextGroup {
                 width: parent.width
                 settings: root.settings
                 heading: "Оформление текста заголовка"
-                changeKeys: ({ keys: ["timerFinishedTitleFont", "timerFinishedTitleFontSize", "timerFinishedTitleTextColor", "timerFinishedTitleTextX", "timerFinishedTitleTextY"] })
+                changeKeys: ({ keys: ["timerFinishedTitleFont", "timerFinishedTitleFontSize", "timerFinishedTitleTextColor", "timerFinishedTitleTextX", "timerFinishedTitleTextY", "timerFinishedTitleUsesTimerColor", "timerFinishedTitleColor"] })
 
                 SettingsTextStyleEditor {
                     width: parent.width
@@ -696,6 +880,10 @@ settingsSearchSubTabIndex: 1
                     fontSizeMinimum: 8
                     fontSizeMaximum: 72
                     colorAllowAlpha: true
+                    colorValueEditedHandler: function(value) {
+                        Config.timerFinishedTitleUsesTimerColor = false
+                        Config.timerFinishedTitleColor = String(value)
+                    }
                     searchPrefix: "timer-finished-title-text"
                     searchKeywords: "таймер завершение заголовок надпись finished title"
                     showColumnHeaders: true

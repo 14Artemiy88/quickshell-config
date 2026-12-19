@@ -17,7 +17,7 @@ for qml in "$INDEX_QML" "$SYNONYMS_QML" "$INTEGRATION_QML"; do
   grep -Fq 'import "../../../js/settings/SettingsSearch.js" as Search' "$qml" || fail "suite does not import production SettingsSearch.js: ${qml##*/}"
   grep -Fq 'import "../lib/TestAssertions.js" as Test' "$qml" || fail "suite does not use shared QML assertions: ${qml##*/}"
   expected_cases=3
-  [[ "$qml" == "$INTEGRATION_QML" ]] && expected_cases=6
+  [[ "$qml" == "$INTEGRATION_QML" ]] && expected_cases=7
   [[ "$(grep -c 'Test\.runCase(' "$qml" || true)" -eq "$expected_cases" ]] || fail "suite must expose $expected_cases explicit cases: ${qml##*/}"
   qsw_assert_delimiter_balance "$qml" "QML suite delimiters: ${qml##*/}" || fail "unbalanced QML suite: ${qml##*/}"
   while IFS= read -r import_path; do
@@ -33,9 +33,12 @@ done
 
 grep -Fq 'Test.finish("settings-search-index", 3)' "$INDEX_QML" || fail 'index suite does not finish its three parity cases'
 grep -Fq 'Test.finish("settings-search-synonyms", 3)' "$SYNONYMS_QML" || fail 'synonym suite does not finish its three parity cases'
-grep -Fq 'Test.finish("settings-search-integration", 6)' "$INTEGRATION_QML" || fail 'integration suite does not finish its six interaction cases'
+grep -Fq 'Test.finish("settings-search-integration", 7)' "$INTEGRATION_QML" || fail 'integration suite does not finish its seven interaction cases'
 grep -Fq 'function openSettingsSearch()' "$INTEGRATION_QML" || fail 'integration suite does not verify the Ctrl+F search lifecycle'
 grep -Fq 'sequence: "Ctrl+F"' "$INTEGRATION_QML" || fail 'integration suite does not verify the Settings-window shortcut'
+grep -Fq 'SettingsGroup page roots retain subtab route, wallpaper heading and breadcrumb search' "$INTEGRATION_QML" || fail 'integration suite does not reproduce the Launcher Wallpapers search/subtab regression'
+grep -Fq 'pageRoot.settingsSearchSubTabIndex' "$ROOT/js/settings/SettingsSearchRouting.js" || fail 'search route helper drops the subtab index stored on a SettingsGroup page root'
+grep -Fq 'pageRoot.heading' "$ROOT/js/settings/SettingsSearchRouting.js" || fail 'search route helper drops the heading stored on a SettingsGroup page root'
 
 # The suites exercise the real search controller source and page/subtab alias inputs.
 grep -Fq 'controllerSource.text()' "$SYNONYMS_QML" || fail 'synonym suite does not read the real search controller source'

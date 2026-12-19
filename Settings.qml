@@ -50,18 +50,19 @@ QtObject {
     property bool notifications: true
     property bool calendar: true
     property bool dashboard: true
-    property var moduleFrames: ({time:true, calendar:true, cpu:true, cpuGraph:true, topAppsCpu:true, topAppsRam:true, networkStat:true, weatherNow:true, weatherHourly:true, weatherDaily:true, timer:true, volumes:true, player:true, mopidy:false, cava:true, networks:true, notifications:true, dashboard:true, launcher:true})
+    property bool powerWindow: true
+    property var moduleFrames: ({time:true, calendar:true, cpu:true, cpuGraph:true, topAppsCpu:true, topAppsRam:true, networkStat:true, weatherNow:true, weatherHourly:true, weatherDaily:true, timer:true, volumes:true, player:true, mopidy:false, cava:true, networks:true, notifications:true, dashboard:true, launcher:true, powerWindow:true})
     property var moduleMonitors: ({})
-    // Bottom-to-top order for ordinary Bottom-layer modules. Modules that own
-    // dedicated temporary Top/Overlay surfaces remain outside this shared stack.
+    // Bottom-to-top order for ordinary modules hosted in the shared Bottom
+    // surface. Dedicated WidgetWindow modules remain outside this Item stack.
     readonly property var defaultModuleBottomOrder: [
         "time", "cpu", "cpuGraph", "topAppsCpu", "topAppsRam", "networkStat",
         "weatherNow", "weatherHourly", "weatherDaily", "timer", "calendar",
-        "volumes", "player", "cava", "networks"
+        "volumes", "player", "cava"
     ]
     property var moduleBottomOrder: defaultModuleBottomOrder.slice(0)
-    property var moduleBackgrounds: ({time:true, calendar:true, cpu:true, cpuGraph:true, topAppsCpu:true, topAppsRam:true, networkStat:true, weatherNow:true, weatherHourly:true, weatherDaily:true, timer:true, volumes:true, player:true, mopidy:false, cava:true, networks:true, notifications:true, dashboard:true, launcher:true})
-    property var moduleBlurEnabled: ({time:false, calendar:false, cpu:false, cpuGraph:false, topAppsCpu:false, topAppsRam:false, networkStat:false, weatherNow:false, weatherHourly:false, weatherDaily:false, timer:false, volumes:false, player:false, mopidy:false, cava:false, networks:false, notifications:false, dashboard:false, launcher:false, settings:false})
+    property var moduleBackgrounds: ({time:true, calendar:true, cpu:true, cpuGraph:true, topAppsCpu:true, topAppsRam:true, networkStat:true, weatherNow:true, weatherHourly:true, weatherDaily:true, timer:true, volumes:true, player:true, mopidy:false, cava:true, networks:true, notifications:true, dashboard:true, launcher:true, powerWindow:true})
+    property var moduleBlurEnabled: ({time:false, calendar:false, cpu:false, cpuGraph:false, topAppsCpu:false, topAppsRam:false, networkStat:false, weatherNow:false, weatherHourly:false, weatherDaily:false, timer:false, volumes:false, player:false, mopidy:false, cava:false, networks:false, notifications:false, dashboard:false, launcher:false, powerWindow:false, settings:false})
     // Temporary geometry used while dragging modules in layout-edit mode.
     // It is never persisted until the mouse button is released.
     property var layoutEditGeometry: ({})
@@ -73,7 +74,7 @@ QtObject {
         topAppsCpu: [5,322,315,96], topAppsRam: [5,423,315,96], networkStat: [5,526,313,55], weatherNow: [3,585,315,80],
         weatherHourly: [3,665,335,125], weatherDaily: [3,795,325,125], timer: [3,930,315,145],
         timerOptions: [325,888,90,95], calendar: [5,65,315,285], volumes: [331,72,275,210],
-        player: [330,405,300,320], mopidy: [330,865,300,150], cava: [325,578,300,80], networks: [331,675,300,180], notifications: [-999999,16,380,0], dashboard: [-999999,-999999,560,0], launcher: [-999999,-999999,720,640]
+        player: [330,405,300,320], mopidy: [330,865,300,150], cava: [325,578,300,80], networks: [331,675,300,180], notifications: [-999999,16,380,0], dashboard: [-999999,-999999,560,0], launcher: [-999999,-999999,720,640], powerWindow: [-999999,-999999,560,0]
     })
     // Geometry of the settings window itself: X, Y, Width, Height.
     property var settingsGeometry: [640, 40, 560, 850]

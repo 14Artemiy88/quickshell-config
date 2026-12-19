@@ -89,7 +89,7 @@ function normalizeRemainingTime(value) {
     return parts.join(":")
 }
 
-// Gismeteo wind speed is expected to be a non-negative decimal value in m/s.
+// Both weather providers expose wind speed as a non-negative decimal in m/s.
 // Do not surface malformed API strings (NaN, Infinity, negative values, or
 // arbitrary text) as if they were a real measurement in Dashboard.
 function normalizeWeatherWindSpeed(value) {
@@ -99,12 +99,17 @@ function normalizeWeatherWindSpeed(value) {
     if (raw === "" || !/^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(raw)) return ""
 
     var numeric = Number(raw.replace(",", "."))
-    if (!isFinite(numeric) || numeric < 0) return ""
+    if (!isFinite(numeric) || numeric < 0 || numeric > 150) return ""
 
-    return raw
+    // A single decimal is precise enough for a user-facing wind reading.
+    // Canonicalize provider floats (for example 8.5600000001) and remove
+    // leading zeroes instead of exposing transport-level floating precision.
+    var rounded = Math.round((numeric + Number.EPSILON) * 10) / 10
+    var formatted = String(rounded)
+    return raw.indexOf(",") >= 0 ? formatted.replace(".", ",") : formatted
 }
 
-// Gismeteo atmospheric pressure is expected as a positive decimal in mmHg.
+// Both weather providers expose atmospheric pressure as a positive decimal in mmHg.
 // Accept plain decimal numbers (including comma decimals), but reject coercible
 // values such as booleans, arrays, exponent notation and malformed strings.
 function normalizeWeatherPressure(value) {
@@ -114,9 +119,13 @@ function normalizeWeatherPressure(value) {
     if (raw === "" || !/^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(raw)) return ""
 
     var numeric = Number(raw.replace(",", "."))
-    if (!isFinite(numeric) || numeric <= 0) return ""
+    if (!isFinite(numeric) || numeric <= 0 || numeric > 900) return ""
 
-    return raw
+    // Pressure is displayed to one decimal place. Open-Meteo conversion from
+    // hPa naturally produces a long binary-float tail; never print that tail.
+    var rounded = Math.round((numeric + Number.EPSILON) * 10) / 10
+    var formatted = String(rounded)
+    return raw.indexOf(",") >= 0 ? formatted.replace(".", ",") : formatted
 }
 
 // Gismeteo air and comfort temperatures are Celsius measurements. Accept
@@ -177,6 +186,76 @@ function normalizeWeatherIconCode(value) {
         return ""
 
     return code
+}
+
+// Map provider-specific icon identifiers to one small, local monochrome SVG set.
+// Gismeteo d_/n_ identifiers retain their day/night semantics; Open-Meteo WMO
+// identifiers map by condition. A readable description is used for unfamiliar
+// Gismeteo codes, so an API code never becomes a filename.
+function weatherIconAssetName(value, description) {
+    var code = normalizeWeatherIconCode(value).toLowerCase()
+    if (code === "") return ""
+
+    var night = /^n_/.test(code)
+    function clearName() { return night ? "clear-night" : "clear-day" }
+    function partlyName() { return night ? "partly-cloudy-night" : "partly-cloudy-day" }
+
+    function wmoAsset(number) {
+        if (number === 0) return "clear-day"
+        if (number === 1 || number === 2) return "partly-cloudy-day"
+        if (number === 3) return "cloudy"
+        if (number === 45 || number === 48) return "fog"
+        if (number === 51 || number === 53 || number === 55) return "drizzle"
+        if (number === 56 || number === 57 || number === 66 || number === 67) return "freezing-rain"
+        if (number === 61 || number === 63 || number === 65 || number === 80 || number === 81 || number === 82) return "rain"
+        if (number === 71 || number === 73 || number === 75 || number === 77) return "snow"
+        if (number === 85 || number === 86) return "snow-showers"
+        if (number === 95) return "thunderstorm"
+        if (number === 96 || number === 99) return "thunderstorm-hail"
+        return ""
+    }
+
+    if (code.indexOf("wmo-") === 0) {
+        var wmoText = code.slice(4)
+        if (!/^\d{1,2}$/.test(wmoText)) return "cloudy"
+        return wmoAsset(Number(wmoText)) || "cloudy"
+    }
+
+    if (/^[dn]_e_0$/.test(code)) return clearName()
+    var gismeteo = /^([dn])_(\d+)$/.exec(code)
+    if (gismeteo) {
+        var gismeteoNumber = Number(gismeteo[2])
+        if (gismeteoNumber === 0) return clearName()
+        if (gismeteoNumber === 1) return partlyName()
+        // Gismeteo's daytime code d_2 means partly cloudy, while n_2 is
+        // already fully cloudy: keep the provider's day/night distinction.
+        if (gismeteoNumber === 2) return night ? "cloudy" : "partly-cloudy-day"
+        if (gismeteoNumber === 3) return "cloudy"
+        if (gismeteoNumber === 4) return "fog"
+        var numericWmo = wmoAsset(gismeteoNumber)
+        if (numericWmo !== "") return numericWmo
+    }
+
+    var text = String(description === undefined || description === null ? "" : description).trim().toLowerCase()
+    if (text === "") return "cloudy"
+    if (/(град|hail)/.test(text)) return "thunderstorm-hail"
+    if (/(гроза|гроз|thunder|lightning)/.test(text)) return "thunderstorm"
+    if (/(снег|снеж|snow)/.test(text)) return /(лив|shower)/.test(text) ? "snow-showers" : "snow"
+    if (/(ледян|freezing)/.test(text)) return "freezing-rain"
+    if (/(морос|drizzle)/.test(text)) return "drizzle"
+    if (/(дожд|ливен|rain|shower)/.test(text)) return "rain"
+    if (/(туман|дымк|fog|mist)/.test(text)) return "fog"
+    if (/(перемен.*облач|малооблач|partly cloudy|mostly clear)/.test(text)) return partlyName()
+    if (/(пасмур|облач|cloud)/.test(text)) return "cloudy"
+    if (/(ясно|clear|солнеч)/.test(text)) return clearName()
+    return "cloudy"
+}
+
+function weatherIconSvgSource(value, shellDir, description) {
+    var asset = weatherIconAssetName(value, description)
+    var base = String(shellDir === undefined || shellDir === null ? "" : shellDir).replace(/\/+$/, "")
+    if (asset === "" || base === "") return ""
+    return base + "/assets/weather/monochrome/" + asset + ".svg"
 }
 
 function normalizeCardSizeMode(value) {

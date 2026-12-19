@@ -7,7 +7,7 @@ PANEL_START=$'PanelWindow {\n        id: popupWindow'
 PANEL_END=$'Item {\n            id: notificationContent'
 CONTENT_END=$'ListView {\n                id: notificationList'
 for needle in \
- 'visible: true' \
+ 'visible: ScreenTopology.surfacesReady && root.notificationPopupScreen !== null' \
  'implicitWidth: root.notificationSurfaceActive ? root.notificationCardWidth : 1' \
  $'if (!root.notificationSurfaceActive)\n                return 1' \
  'onHeightChanged: Settings.notificationsWindowHeight = root.notificationSurfaceActive ? height : 0' \

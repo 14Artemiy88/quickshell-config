@@ -56,6 +56,11 @@ grep -RhoE 'Config\.[A-Za-z_][A-Za-z_0-9]*[[:space:]]*=' "$SETTINGS_DIR" --inclu
       for suffix in Font FontSize Color X Y; do printf '%s%s\n' "$role" "$suffix"; done
     done
   fi
+  if grep -Fq 'var moduleMouseActions' "$TMP/apply.js"; then
+    for module in cava volume weather clock player mopidyQueue mopidyAlbum mopidyPlaylistItem mopidyBrowseItem mopidyPlaylist mopidySearchResult mopidyVolume mopidyUnavailable; do
+      for button in Left Middle Right; do printf '%sMouse%sAction\n' "$module" "$button"; done
+    done
+  fi
   if grep -Fq 'var compactModePrefixes' "$TMP/apply.js"; then
     for prefix in volumeOsd playerOsd notificationsDndOsd; do
       printf '%sCompactMode\n' "$prefix"
@@ -66,6 +71,18 @@ grep -RhoE 'Config\.[A-Za-z_][A-Za-z_0-9]*[[:space:]]*=' "$SETTINGS_DIR" --inclu
       for suffix in ShowTimeoutIndicator TimeoutIndicatorColor TimeoutIndicatorStyle TimeoutIndicatorDirection TimeoutBackgroundMode TimeoutBackgroundDirection; do
         printf '%s%s\n' "$prefix" "$suffix"
       done
+    done
+  fi
+  if grep -Fq 'var osdTransitionPrefixes' "$TMP/apply.js"; then
+    for prefix in volumeOsd playerOsd notificationsDndOsd; do
+      for suffix in ShowAnimationStyle HideAnimationStyle; do
+        printf '%s%s\n' "$prefix" "$suffix"
+      done
+    done
+  fi
+  if grep -Fq 'var osdIntegrationPrefixes' "$TMP/apply.js"; then
+    for prefix in volumeOsd playerOsd notificationsDndOsd; do
+      printf '%sIntegrateWithNotifications\n' "$prefix"
     done
   fi
 } | sort -u > "$TMP/loadable"

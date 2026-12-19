@@ -24,8 +24,8 @@ listing="$LIST"; item="$ITEM"
 qsw_assert_contains "$listing" 'availableEntries = future' 'outgoing delegates retain source entries'
 qsw_assert_not_contains "$listing" 'Config.weatherHourlyCount =' 'wheel transition must not persist temporary count'
 qsw_assert_contains "$listing" 'WeatherForecastItem {' 'forecast item remains in listing'
-qsw_assert_contains "$listing" 'Keep WeatherForecastItem (and its Image) outside MorphGeometry' 'image rendering contract comment'
-qsw_assert_contains "$item" 'Image {' 'forecast item keeps direct Image element'
-echo 'Weather hourly MorphGeometry add/remove, retained entry data and image rendering path: OK'
+qsw_assert_contains "$listing" 'Keep WeatherForecastItem and its WeatherIcon outside MorphGeometry' 'shared SVG rendering contract comment'
+qsw_assert_contains "$item" 'WeatherIcon {' 'forecast item keeps shared monochrome SVG icon outside MorphGeometry'
+echo 'Weather hourly MorphGeometry add/remove, retained entry data and shared SVG rendering path: OK'
 
 echo 'Weather hourly MorphGeometry test: OK'

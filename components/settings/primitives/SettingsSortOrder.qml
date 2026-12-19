@@ -109,7 +109,11 @@ Item {
                 required property var modelData
                 required property int index
                 property Item reorderTargetItem: orderRow
+                property bool itemEnabled: !modelData || modelData.enabled !== false
 
+                // Disabled modules remain reorderable, but their entire row is
+                // muted so the saved stacking order is easy to scan.
+                opacity: itemEnabled ? 1 : 0.48
                 width: orderColumn.width
                 height: 30
                 spacing: 6

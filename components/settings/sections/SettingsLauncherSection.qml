@@ -8,6 +8,7 @@ import "../../primitives"
 import "../../../js/settings/SettingsLauncherActions.js" as LauncherActions
 import "../../../js/launcher/LauncherAppPreferences.js" as LauncherAppPreferences
 import "../../../js/launcher/LauncherBuiltinActions.js" as LauncherBuiltinActions
+import "../../../js/launcher/LauncherWallpaperPicker.js" as LauncherWallpaperPicker
 
 Column {
     id: root
@@ -18,6 +19,37 @@ Column {
 
     function isLauncherSettingsPage(pageId) {
         return ["launcher", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications"].indexOf(String(pageId || "")) >= 0
+    }
+
+    // The settings section is long-lived while displays may be hot-plugged.
+    // Bump this revision on Quickshell.screens changes so the pure inventory
+    // helper is recomputed even on runtimes where the list wrapper is stable.
+    property int wallpaperScreenInventoryRevision: 0
+    readonly property real wallpaperOverrideLabelWidth: Math.min(160, Math.max(108, root.width * 0.30))
+    readonly property var wallpaperDirectoryOverrideInventory: {
+        var revision = root.wallpaperScreenInventoryRevision
+        return LauncherWallpaperPicker.directoryOverrideInventory(
+            Quickshell.screens, Config.launcherWallpaperDirectoryOverrides
+        )
+    }
+
+    function wallpaperDirectoryOverrideValue(connectorName) {
+        return LauncherWallpaperPicker.exactDirectoryOverride(
+            Config.launcherWallpaperDirectoryOverrides, connectorName
+        )
+    }
+
+    function setWallpaperDirectoryOverride(connectorName, pathValue) {
+        var key = String(connectorName === undefined || connectorName === null ? "" : connectorName)
+        if (!key || key !== key.trim())
+            return
+        var path = String(pathValue === undefined || pathValue === null ? "" : pathValue)
+            .replace(/[\r\n\t]/g, " ").trim()
+        Config.launcherWallpaperDirectoryOverrides = LauncherWallpaperPicker.setDirectoryOverride(
+            Config.launcherWallpaperDirectoryOverrides, key, path
+        )
+        if (root.settings && typeof root.settings.save === "function")
+            root.settings.save()
     }
 
     visible: host && root.isLauncherSettingsPage(host.currentPageId)
@@ -739,7 +771,7 @@ Column {
 
         width: parent.width
         showFrame: true
-        changeKeys: ({ keys: ["launcherWallpaperDirectory"] })
+        changeKeys: ({ keys: ["launcherWallpaperDirectory", "launcherWallpaperDirectoryOverrides"] })
         heading: "Обои рабочего стола"
         padding: 8
         contentSpacing: 6
@@ -780,6 +812,209 @@ Column {
             font.family: Config.settingsFontFamily
             font.pixelSize: Config.settingsUiSize(9)
             wrapMode: Text.WordWrap
+        }
+
+        Rectangle {
+            width: parent.width
+            height: 1
+            color: Config.baseColor
+            opacity: 0.45
+        }
+
+        Text {
+            width: parent.width
+            text: "Индивидуальные папки мониторов"
+            color: Config.settingsSubheading
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(10)
+            font.bold: true
+            wrapMode: Text.WordWrap
+        }
+
+        SettingsDescription {
+            width: parent.width
+            text: "Пустое поле использует общую папку выше. Изменения применяются к каталогу Launcher для соответствующего выхода. Идентификатором служит точное имя коннектора, а не модель монитора."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
+            wrapMode: Text.WordWrap
+        }
+
+        Repeater {
+            model: root.wallpaperDirectoryOverrideInventory.connected
+            delegate: Item {
+                id: connectedOverrideRow
+                property string connectorName: String(modelData.name || "")
+                width: parent.width
+                height: 34
+
+                Text {
+                    x: 0
+                    width: root.wallpaperOverrideLabelWidth
+                    height: parent.height
+                    text: connectedOverrideRow.connectorName
+                    color: Config.text
+                    font.family: Config.settingsFontFamily
+                    font.pixelSize: Config.settingsUiSize(10)
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                }
+
+                SettingsTextField {
+                    id: connectedOverridePath
+                    x: root.wallpaperOverrideLabelWidth + 6
+                    width: Math.max(80, parent.width - x - 34)
+                    height: 30
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.wallpaperDirectoryOverrideValue(connectedOverrideRow.connectorName)
+                    placeholderText: "Общая папка"
+                    color: Config.text
+                    font.family: Config.settingsFontFamily
+                    font.pixelSize: Config.settingsUiSize(10)
+                    Accessible.name: "Папка обоев для " + connectedOverrideRow.connectorName
+                    onEditingFinished: root.setWallpaperDirectoryOverride(connectedOverrideRow.connectorName, text)
+                    Connections {
+                        target: Config
+                        function onLauncherWallpaperDirectoryOverridesChanged() {
+                            connectedOverridePath.text = root.wallpaperDirectoryOverrideValue(connectedOverrideRow.connectorName)
+                        }
+                    }
+                }
+
+                SettingsButton {
+                    x: parent.width - width
+                    width: 28
+                    height: 30
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "×"
+                    fontSize: 14
+                    borderEnabled: false
+                    enabled: root.wallpaperDirectoryOverrideValue(connectedOverrideRow.connectorName).length > 0
+                    tooltip: "Очистить папку для " + connectedOverrideRow.connectorName
+                    onClicked: root.setWallpaperDirectoryOverride(connectedOverrideRow.connectorName, "")
+                }
+            }
+        }
+
+        SettingsDescription {
+            width: parent.width
+            visible: root.wallpaperDirectoryOverrideInventory.connected.length === 0
+            text: "Нет подключённых выходов с однозначным именем коннектора. Общая папка продолжает использоваться."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
+            wrapMode: Text.WordWrap
+        }
+
+        SettingsDescription {
+            width: parent.width
+            visible: root.wallpaperDirectoryOverrideInventory.unnamedCount > 0
+            text: "Некоторые подключённые экраны не предоставляют имя коннектора; индивидуальная папка для них недоступна."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
+            wrapMode: Text.WordWrap
+        }
+
+        SettingsDescription {
+            width: parent.width
+            visible: root.wallpaperDirectoryOverrideInventory.ambiguous.length > 0
+            text: "Неоднозначные имена выходов не редактируются: " + root.wallpaperDirectoryOverrideInventory.ambiguous.map(function(entry) { return entry.names.join(" / ") }).join(", ") + ". Переименуйте или устраните дублирование в системе; override не будет применён к случайному экрану."
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
+            wrapMode: Text.WordWrap
+        }
+
+        Text {
+            width: parent.width
+            visible: root.wallpaperDirectoryOverrideInventory.disconnected.length > 0
+            text: "Сохранённые папки отключённых или переименованных выходов"
+            color: Config.settingsSubheading
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
+            font.bold: true
+            wrapMode: Text.WordWrap
+        }
+
+        Repeater {
+            model: root.wallpaperDirectoryOverrideInventory.disconnected
+            delegate: Item {
+                id: disconnectedOverrideRow
+                property string connectorName: String(modelData.name || "")
+                width: parent.width
+                height: 34
+
+                Text {
+                    x: 0
+                    width: root.wallpaperOverrideLabelWidth
+                    height: parent.height
+                    text: disconnectedOverrideRow.connectorName
+                    color: Config.textMuted
+                    font.family: Config.settingsFontFamily
+                    font.pixelSize: Config.settingsUiSize(9)
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                }
+
+                SettingsTextField {
+                    id: disconnectedOverridePath
+                    x: root.wallpaperOverrideLabelWidth + 6
+                    width: Math.max(80, parent.width - x - 34)
+                    height: 30
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.wallpaperDirectoryOverrideValue(disconnectedOverrideRow.connectorName)
+                    placeholderText: "Сохранённая папка"
+                    color: Config.textMuted
+                    font.family: Config.settingsFontFamily
+                    font.pixelSize: Config.settingsUiSize(10)
+                    Accessible.name: "Сохранённая папка обоев для " + disconnectedOverrideRow.connectorName
+                    onEditingFinished: root.setWallpaperDirectoryOverride(disconnectedOverrideRow.connectorName, text)
+                    Connections {
+                        target: Config
+                        function onLauncherWallpaperDirectoryOverridesChanged() {
+                            disconnectedOverridePath.text = root.wallpaperDirectoryOverrideValue(disconnectedOverrideRow.connectorName)
+                        }
+                    }
+                }
+
+                SettingsButton {
+                    x: parent.width - width
+                    width: 28
+                    height: 30
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "×"
+                    fontSize: 14
+                    borderEnabled: false
+                    enabled: root.wallpaperDirectoryOverrideValue(disconnectedOverrideRow.connectorName).length > 0
+                    tooltip: "Удалить сохранённую папку для " + disconnectedOverrideRow.connectorName
+                    onClicked: root.setWallpaperDirectoryOverride(disconnectedOverrideRow.connectorName, "")
+                }
+            }
+        }
+
+        SettingsDescription {
+            width: parent.width
+            visible: root.wallpaperDirectoryOverrideInventory.ambiguousOverrides.length > 0
+            text: "Сохранённые значения для неоднозначных имён остаются в профиле, но не применяются: " + root.wallpaperDirectoryOverrideInventory.ambiguousOverrides.map(function(entry) { return entry.name + " — " + entry.path }).join("; ")
+            color: Config.textMuted
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
+            wrapMode: Text.WordWrap
+        }
+
+        Connections {
+            target: Quickshell
+            function onScreensChanged() {
+                root.wallpaperScreenInventoryRevision += 1
+            }
+        }
+
+        Connections {
+            target: Config
+            function onLauncherWallpaperDirectoryOverridesChanged() {
+                root.wallpaperScreenInventoryRevision += 1
+            }
         }
     }
 
@@ -1886,6 +2121,7 @@ Column {
                 }
 
                 SettingsCheckBox {
+                    id: launcherFavoriteCheckBox
                     width: 66
                     height: 30
                     indicatorOnly: true
@@ -1893,13 +2129,16 @@ Column {
                     settingsSearchLabel: "Избранное — " + String(modelData.name || modelData.id)
                     settingsSearchKeywords: "launcher приложение избранное favorite"
                     checked: modelData.favorite
-                    ToolTip.visible: pointerHovered
-                    ToolTip.text: modelData.favorite ? "Убрать из избранного" : "Добавить в избранное"
-                    ToolTip.delay: 450
+                    SettingsToolTip {
+                        parent: launcherFavoriteCheckBox
+                        visible: launcherFavoriteCheckBox.pointerHovered
+                        text: modelData.favorite ? "Убрать из избранного" : "Добавить в избранное"
+                    }
                     onToggled: root.setLauncherAppPreference("favorite", modelData.id, checked)
                 }
 
                 SettingsCheckBox {
+                    id: launcherHiddenCheckBox
                     width: 66
                     height: 30
                     indicatorOnly: true
@@ -1907,9 +2146,11 @@ Column {
                     settingsSearchLabel: "Скрыто — " + String(modelData.name || modelData.id)
                     settingsSearchKeywords: "launcher приложение скрыть показать hidden"
                     checked: modelData.hidden
-                    ToolTip.visible: pointerHovered
-                    ToolTip.text: modelData.hidden ? "Показать в Launcher Apps" : "Скрыть из Launcher Apps"
-                    ToolTip.delay: 450
+                    SettingsToolTip {
+                        parent: launcherHiddenCheckBox
+                        visible: launcherHiddenCheckBox.pointerHovered
+                        text: modelData.hidden ? "Показать в Launcher Apps" : "Скрыть из Launcher Apps"
+                    }
                     onToggled: root.setLauncherAppPreference("hidden", modelData.id, checked)
                 }
             }

@@ -6,10 +6,10 @@ import ".."
 PanelWindow {
     id: root
 
-    visible: root.active
-    screen: root.editScreen
-    implicitWidth: root.editScreen ? Math.max(1, root.editScreen.width) : 1
-    implicitHeight: root.editScreen ? Math.max(1, root.editScreen.height) : 1
+    visible: ScreenTopology.surfacesReady && root.active && ScreenTopology.isCurrentScreen(root.editScreen)
+    screen: ScreenTopology.isCurrentScreen(root.editScreen) ? root.editScreen : null
+    implicitWidth: ScreenTopology.isCurrentScreen(root.editScreen) ? Math.max(1, root.editScreen.width) : 1
+    implicitHeight: ScreenTopology.isCurrentScreen(root.editScreen) ? Math.max(1, root.editScreen.height) : 1
     anchors.left: true
     anchors.top: true
     aboveWindows: true
@@ -21,7 +21,8 @@ PanelWindow {
     readonly property real proxyUiScale: Config.settingsUiScaleFactor()
     property bool active: false
     property var settings: Settings
-    property var editScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    property var editScreen: ScreenTopology.firstScreen()
+    property string editScreenName: ScreenTopology.screenStorageName(Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
     property bool proxyActive: false
     property string proxyModuleName: ""
     property string proxySource: ""
@@ -76,7 +77,7 @@ PanelWindow {
                 nearest = s
             }
         }
-        return nearest || root.editScreen || Quickshell.screens[0] || null
+        return nearest || ScreenTopology.firstScreen()
     }
 
     function setProxySource(source) {
@@ -189,13 +190,40 @@ PanelWindow {
         root.exitRequested()
     }
 
+    onEditScreenChanged: {
+        if (ScreenTopology.isCurrentScreen(root.editScreen))
+            root.editScreenName = ScreenTopology.screenStorageName(root.editScreen)
+    }
+
     Connections {
         target: Quickshell
         function onScreensChanged() {
+            var editScreenRemoved = root.editScreen && !ScreenTopology.isCurrentScreen(root.editScreen)
+            var proxyScreenRemoved = root.proxyTargetScreen && !ScreenTopology.isCurrentScreen(root.proxyTargetScreen)
+            if (editScreenRemoved || proxyScreenRemoved) {
+                // The pointer's global coordinates may still refer to the old
+                // output layout. Stop the transient drag; the editor reacquires
+                // a current screen after the topology controller settles.
+                root.endProxyDrag()
+            }
+            if (editScreenRemoved)
+                root.editScreen = null
+            if (proxyScreenRemoved)
+                root.proxyTargetScreen = null
+        }
+    }
+
+    Connections {
+        target: ScreenTopology
+        function onSurfacesReadyChanged() {
+            if (!ScreenTopology.surfacesReady && root.proxyActive)
+                root.endProxyDrag()
+        }
+        function onTopologySettled(generation, reason) {
             if (root.proxyActive)
                 root.updateProxyScreen()
-            else if (!root.editScreen && Quickshell.screens.length > 0)
-                root.editScreen = Quickshell.screens[0]
+            else if (!ScreenTopology.isCurrentScreen(root.editScreen))
+                root.editScreen = ScreenTopology.resolveScreen(root.editScreenName, Config.monitorName)
         }
     }
 

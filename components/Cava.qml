@@ -1,4 +1,5 @@
 import QtQuick
+import "../js/mouse/MouseActions.js" as MouseActions
 import "primitives" as Primitives
 import ".."
 import "../js/cava/GraphValuesModel.js" as CavaGraphValuesModel
@@ -291,12 +292,12 @@ Primitives.ModuleFrame {
         id: cavaClickArea
         anchors.fill: parent
         z: 1000
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         onClicked: function(mouse) {
-            if (mouse.button === Qt.LeftButton)
-                root.playbackToggleRequested()
-            else if (mouse.button === Qt.RightButton)
-                root.mopidyToggleRequested()
+            var button = mouse.button === Qt.LeftButton ? "left" : mouse.button === Qt.MiddleButton ? "middle" : "right"
+            var action = MouseActions.actionForButton(button, Config.cavaMouseLeftAction, Config.cavaMouseMiddleAction, Config.cavaMouseRightAction)
+            if (action === "playback_toggle") root.playbackToggleRequested()
+            else if (action === "mopidy_toggle") root.mopidyToggleRequested()
         }
     }
 

@@ -56,7 +56,7 @@ qsw_assert_not_contains "$MODULE_FRAME" 'moduleName !== "time"' 'clock is not fo
 qsw_assert_contains "$MODULES_SETTINGS" 'id: frameBox' 'clock retains its module frame toggle'
 qsw_assert_not_contains "$MODULES_SETTINGS" 'visible: moduleRow.moduleName !== "time"' 'clock frame toggle is not hidden'
 qsw_assert_contains "$MODULE_DEFAULTS" '"time":true' 'clock module frame defaults to enabled'
-qsw_assert_contains "$PERSISTENCE" 'var SETTINGS_SCHEMA_VERSION = 5' 'Clock frame restoration is versioned as a one-time settings migration'
+qsw_assert_contains "$PERSISTENCE" 'var SETTINGS_SCHEMA_VERSION = 7' 'Clock frame restoration remains covered by the current settings schema'
 qsw_assert_contains "$MODULE_APPLY" 'Number(o.settingsSchemaVersion || 0) === 1' 'v1781 settings are recognized for Clock frame restoration'
 qsw_assert_contains "$MODULE_APPLY" 'frames.time = true' 'v1781 root Clock frame state is restored'
 qsw_assert_contains "$MODULE_APPLY" 'profileFrames.time = true' 'v1781 sparse profile Clock frame state is restored'

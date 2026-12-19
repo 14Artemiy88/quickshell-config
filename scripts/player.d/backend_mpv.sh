@@ -61,8 +61,11 @@ get_mpv_player_metadata() {
     # (startup, track transition, or a transient IPC failure). Do not emit a
     # synthetic mpv payload: the dispatcher must be able to try the next player.
     local numeric_re='^[0-9]+([.][0-9]+)?$'
-    [[ -n "${title//[[:space:]]/}" && "$title" != "null" ]] || return
     [[ "$position" =~ $numeric_re ]] || return
+    if [[ -z "${title//[[:space:]]/}" || "$title" == "null" ]]; then
+        player_remember_empty_metadata_fallback "mpv" ""
+        return
+    fi
 
     # Some live streams do not expose a duration. Keep their metadata, but do
     # not invent a zero countdown or a progress range until duration is known.

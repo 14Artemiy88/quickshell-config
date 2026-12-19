@@ -16,7 +16,8 @@ CHECK="$ROOT/CHECK.sh"
 
 qsw_assert_contains "$ICON_BUTTON" 'property int cursorShape: Qt.PointingHandCursor'
 qsw_assert_contains "$ICON_BUTTON" 'cursorShape: root.cursorShape'
-qsw_assert_contains "$ICON_BUTTON" 'color: root.hovered && root.hoverMode === "text" ? root.hoverColor : root.baseColor'
+qsw_assert_contains "$ICON_BUTTON" 'color: root.hovered && root.hoveredIconColor.a > 0.001 ? root.hoveredIconColor' 'hovered icon color override is applied'
+qsw_assert_contains "$ICON_BUTTON" 'root.hovered && root.hoverMode === "text" ? root.hoverColor : root.baseColor' 'text hover mode keeps its fallback color' 
 qsw_assert_section_count "$CALENDAR" 'height: root.effectiveCalendarTitleHeight' 'model: root.names' 'Primitives.HoverIconButton {' 2 'month navigation uses exactly two shared icon buttons'
 qsw_assert_section_count "$CALENDAR" 'height: root.effectiveCalendarTitleHeight' 'model: root.names' 'cursorShape: Qt.PointingHandCursor' 2
 qsw_assert_section_count "$CALENDAR" 'height: root.effectiveCalendarTitleHeight' 'model: root.names' 'hoverMode: "text"' 2

@@ -4,6 +4,7 @@ import QtQml
 import "../../../js/notifications/NotificationAnimation.js" as Animation
 import "../../../js/settings/SettingsApplyBehaviour.js" as ApplyBehaviour
 import "../../../js/settings/SettingsProfiles.js" as Profiles
+import "../../../js/settings/SettingsSubTabScopes.js" as SubTabScopes
 import "../../../js/AnimationCurves.js" as Curves
 import "../lib/TestAssertions.js" as Test
 
@@ -13,9 +14,7 @@ ShellRoot {
     FileView { id: persistence; path: Qt.resolvedUrl("../../../js/settings/SettingsPersistence.js"); blockLoading: true; printErrors: false }
     FileView { id: applySource; path: Qt.resolvedUrl("../../../js/settings/SettingsApplyBehaviour.js"); blockLoading: true; printErrors: false }
     FileView { id: resets; path: Qt.resolvedUrl("../../../js/settings/SettingsResets.js"); blockLoading: true; printErrors: false }
-    FileView { id: profilesSource; path: Qt.resolvedUrl("../../../js/settings/SettingsProfiles.js"); blockLoading: true; printErrors: false }
     FileView { id: registry; path: Qt.resolvedUrl("../../../js/settings/SettingsPageRegistry.js"); blockLoading: true; printErrors: false }
-    FileView { id: navigation; path: Qt.resolvedUrl("../../../components/settings/SettingsNavigationController.qml"); blockLoading: true; printErrors: false }
     FileView { id: section; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsNotificationsSection.qml"); blockLoading: true; printErrors: false }
     FileView { id: notifications; path: Qt.resolvedUrl("../../../components/notifications/Notifications.qml"); blockLoading: true; printErrors: false }
 
@@ -36,7 +35,11 @@ ShellRoot {
             Test.includesText(applySource.text(), 'allowedNotificationsVisibilityStyles = ["none", "fade", "slideLeft", "slideRight", "slideUp", "slideDown"]', "all six notification visibility styles are valid")
             Test.includesText(applySource.text(), "Config.animationNotificationsVisibilityStyle = notificationsVisibilityStyle", "valid notification style applies to Config")
             Test.includesText(resets.text(), "animationNotificationsVisibilityStyle", "visibility style participates in reset")
-            Test.includesText(navigation.text(), "animationNotificationsVisibilityStyle", "visibility style participates in dirty/search state")
+            var notificationAnimationScope = SubTabScopes.changeSpec("notifications", 3)
+            Test.check(notificationAnimationScope && notificationAnimationScope.keys.indexOf("animationNotificationsVisibilityStyle") >= 0,
+                       "visibility style participates in the Notifications Animation dirty scope")
+            Test.includesText(sectionText, 'settingsSearchId: "notifications-animation-visibility-style"',
+                              "visibility style remains individually searchable")
             Test.includesText(sectionText, 'model: ["Нет", "Плавное затухание", "Слева", "Справа", "Сверху", "Снизу"]', "UI exposes all six visibility labels")
             Test.includesText(sectionText, 'property var values: ["none", "fade", "slideLeft", "slideRight", "slideUp", "slideDown"]', "UI values map to all six styles")
             Test.includesText(sectionText, "root.settings.save()", "visibility changes save settings")
@@ -105,10 +108,9 @@ ShellRoot {
             var defaultText = defaults.text()
             var persistText = persistence.text()
             var applyText = applySource.text()
-            var profileText = profilesSource.text()
             var resetText = resets.text()
+            var notificationAnimationScope = SubTabScopes.changeSpec("notifications", 3)
             var registryText = registry.text()
-            var navText = navigation.text()
             var uiText = section.text()
             var runtime = notifications.text()
             for (var i = 0; i < 4; ++i) {
@@ -116,15 +118,20 @@ ShellRoot {
                 Test.includesText(source, "animationNotificationsMorphDuration", "morph duration is declared in Config/defaults/persistence/apply")
                 Test.includesText(source, "animationNotificationsMorphProfile", "morph profile is declared in Config/defaults/persistence/apply")
             }
-            Test.includesText(configText, 'animationNotificationsMorphDuration: 180', "Config morph duration default")
-            Test.includesText(configText, 'animationNotificationsMorphProfile: "ease-in-out"', "Config morph profile default")
+            Test.includesText(configText, 'property int animationNotificationsMorphDuration: SettingsDefaults.value("animationNotificationsMorphDuration")',
+                              "Config resolves morph duration from centralized defaults")
+            Test.includesText(configText, 'property string animationNotificationsMorphProfile: SettingsDefaults.value("animationNotificationsMorphProfile")',
+                              "Config resolves morph profile from centralized defaults")
             Test.includesText(defaultText, 'animationNotificationsMorphDuration: 180', "profile morph duration default")
             Test.includesText(defaultText, 'animationNotificationsMorphProfile: "ease-in-out"', "profile morph profile default")
             Test.includesText(applyText, 'Math.max(0, Math.min(5000, Math.round(notificationsMorphDuration)))', "morph duration clamps to 0..5000ms")
             Test.includesText(applyText, 'applyMorphProfile(Config, o, "animationNotificationsMorphProfile")', "morph curve normalizes during settings load")
-            Test.includesText(profileText, 'notifications: ["notifications", "animationNotifications"]', "Notifications profile scope includes animation")
+            Test.check(Profiles.modulePathMatches(["animationNotificationsMorphProfile"], "notifications"),
+                       "Notifications module profile scope includes animation settings")
             Test.includesText(registryText, 'subTabs: ["Поведение", "Внешний вид", "Размещение", "Анимация"]', "Notifications registry exposes Animation subtab")
-            Test.includesText(navText, '{ keys: ["animationNotificationsMorphDuration", "animationNotificationsMorphProfile", "animationNotificationsVisibilityStyle", "animationNotificationsVisibilityProfile"] }', "Animation subtab has independent dirty keys")
+            Test.same(notificationAnimationScope && notificationAnimationScope.keys ? notificationAnimationScope.keys.join("|") : "",
+                      "animationNotificationsMorphDuration|animationNotificationsMorphProfile|animationNotificationsVisibilityStyle|animationNotificationsVisibilityProfile",
+                      "Animation subtab has independent dirty keys")
             Test.includesText(uiText, "SettingsAnimationGroup {", "Animation controls use shared SettingsAnimationGroup")
             Test.includesText(uiText, "currentPageSubTabIndex === 3", "Animation controls occupy the fourth subtab")
             Test.includesText(uiText, "onDurationEdited:", "duration edits are wired")
@@ -179,6 +186,34 @@ ShellRoot {
             Test.same(Animation.shouldAnimate("slideDown", 180), true, "enabled style animates delegates")
         })
 
-        Test.finish("notifications-animation", 3)
+        Test.runCase("OSD transition settings apply without aborting the remaining profile load", function() {
+            var config = {
+                animationMopidyMorphDuration: 240,
+                volumeOsdShowAnimationStyle: "fade",
+                volumeOsdHideAnimationStyle: "fade",
+                playerOsdShowAnimationStyle: "fade",
+                playerOsdHideAnimationStyle: "fade",
+                notificationsDndOsdShowAnimationStyle: "fade",
+                notificationsDndOsdHideAnimationStyle: "fade"
+            }
+            ApplyBehaviour.apply(config, {
+                animationMopidyMorphDuration: 1900,
+                volumeOsdShowAnimationStyle: "slideLeft",
+                volumeOsdHideAnimationStyle: "slideDown",
+                playerOsdShowAnimationStyle: "none",
+                playerOsdHideAnimationStyle: "fade",
+                notificationsDndOsdShowAnimationStyle: "slideUp",
+                notificationsDndOsdHideAnimationStyle: "slideRight"
+            })
+            Test.same(config.animationMopidyMorphDuration, 1900, "unrelated animation settings continue applying after OSD transition handling")
+            Test.same(config.volumeOsdShowAnimationStyle, "slideLeft", "volume entrance transition applies")
+            Test.same(config.volumeOsdHideAnimationStyle, "slideDown", "volume exit transition applies")
+            Test.same(config.playerOsdShowAnimationStyle, "none", "player entrance transition applies")
+            Test.same(config.playerOsdHideAnimationStyle, "fade", "player exit transition applies")
+            Test.same(config.notificationsDndOsdShowAnimationStyle, "slideUp", "DND entrance transition applies")
+            Test.same(config.notificationsDndOsdHideAnimationStyle, "slideRight", "DND exit transition applies")
+        })
+
+        Test.finish("notifications-animation", 4)
     }
 }

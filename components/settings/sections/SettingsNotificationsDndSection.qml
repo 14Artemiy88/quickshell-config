@@ -315,9 +315,11 @@ Column {
                 settingsSearchSubTabIndex: 0
                 labelFontSize: 9
                 checked: root.dndShowAllApplications
-                ToolTip.visible: pointerHovered
-                ToolTip.text: "Показать всех отправителей, от которых Quickshell уже получал уведомления, а не только приложения с настроенными правилами."
-                ToolTip.delay: 450
+                SettingsToolTip {
+                    parent: notificationsDndShowAllCheck
+                    visible: notificationsDndShowAllCheck.pointerHovered
+                    text: "Показать всех отправителей, от которых Quickshell уже получал уведомления, а не только приложения с настроенными правилами."
+                }
                 onToggled: root.dndShowAllApplications = checked
             }
         }
@@ -402,6 +404,7 @@ Column {
                         }
                     }
                     SettingsCheckBox {
+                        id: notificationsDndIgnoreCheckBox
                         visible: modelData.kind !== "category"
                         width: 82
                         height: 30
@@ -412,16 +415,19 @@ Column {
                         settingsSearchKeywords: String(modelData.comment || "") + " разрешить уведомления при включённом DND исключение"
                         checked: modelData.allowed
                         enabled: modelData.unusableRule !== true
-                        ToolTip.visible: pointerHovered
-                        ToolTip.text: modelData.unusableRule
-                            ? "Нельзя однозначно определить отправителя: уведомление не содержит desktopEntry, а appName совпадает с другим приложением."
-                            : (modelData.allowed
-                                ? "Игнор DND включён: уведомления приложения показываются при активном DND."
-                                : "Игнор DND выключен: при активном DND уведомления приложения подавляются.")
-                        ToolTip.delay: 450
+                        SettingsToolTip {
+                            parent: notificationsDndIgnoreCheckBox
+                            visible: notificationsDndIgnoreCheckBox.pointerHovered
+                            text: modelData.unusableRule
+                                ? "Нельзя однозначно определить отправителя: уведомление не содержит desktopEntry, а appName совпадает с другим приложением."
+                                : (modelData.allowed
+                                    ? "Игнор DND включён: уведомления приложения показываются при активном DND."
+                                    : "Игнор DND выключен: при активном DND уведомления приложения подавляются.")
+                        }
                         onToggled: root.setDndApplicationRule("allowed", modelData.ruleIds || [modelData.id], checked, modelData.legacyRuleIds || [])
                     }
                     SettingsCheckBox {
+                        id: notificationsDndDisableCheckBox
                         visible: modelData.kind !== "category"
                         width: 82
                         height: 30
@@ -432,16 +438,19 @@ Column {
                         settingsSearchKeywords: String(modelData.comment || "") + " подавлять уведомления при выключенном DND блокировка"
                         checked: modelData.blocked
                         enabled: modelData.unusableRule !== true
-                        ToolTip.visible: pointerHovered
-                        ToolTip.text: modelData.unusableRule
-                            ? "Нельзя однозначно определить отправителя: уведомление не содержит desktopEntry, а appName совпадает с другим приложением."
-                            : (modelData.blocked
-                                ? "Отключено: всплывающие уведомления приложения подавляются при выключенном DND."
-                                : "Включите, чтобы подавлять всплывающие уведомления приложения при выключенном DND.")
-                        ToolTip.delay: 450
+                        SettingsToolTip {
+                            parent: notificationsDndDisableCheckBox
+                            visible: notificationsDndDisableCheckBox.pointerHovered
+                            text: modelData.unusableRule
+                                ? "Нельзя однозначно определить отправителя: уведомление не содержит desktopEntry, а appName совпадает с другим приложением."
+                                : (modelData.blocked
+                                    ? "Отключено: всплывающие уведомления приложения подавляются при выключенном DND."
+                                    : "Включите, чтобы подавлять всплывающие уведомления приложения при выключенном DND.")
+                        }
                         onToggled: root.setDndApplicationRule("blocked", modelData.ruleIds || [modelData.id], checked, modelData.legacyRuleIds || [])
                     }
                     SettingsCheckBox {
+                        id: notificationsDndHistoryCheckBox
                         visible: modelData.kind !== "category"
                         width: 82
                         height: 30
@@ -452,13 +461,15 @@ Column {
                         settingsSearchKeywords: String(modelData.comment || "") + " история уведомлений не сохранять исключить из истории скрыть запись"
                         checked: modelData.historyIgnored === true
                         enabled: modelData.unusableRule !== true
-                        ToolTip.visible: pointerHovered
-                        ToolTip.text: modelData.unusableRule
-                            ? "Нельзя однозначно определить отправителя: уведомление не содержит desktopEntry, а appName совпадает с другим приложением."
-                            : (modelData.historyIgnored
-                                ? "Игнорирование истории включено: новые уведомления приложения не добавляются в историю. Уже сохранённые записи остаются."
-                                : "Игнорирование истории выключено: уведомления приложения добавляются в историю.")
-                        ToolTip.delay: 450
+                        SettingsToolTip {
+                            parent: notificationsDndHistoryCheckBox
+                            visible: notificationsDndHistoryCheckBox.pointerHovered
+                            text: modelData.unusableRule
+                                ? "Нельзя однозначно определить отправителя: уведомление не содержит desktopEntry, а appName совпадает с другим приложением."
+                                : (modelData.historyIgnored
+                                    ? "Игнорирование истории включено: новые уведомления приложения не добавляются в историю. Уже сохранённые записи остаются."
+                                    : "Игнорирование истории выключено: уведомления приложения добавляются в историю.")
+                        }
                         onToggled: root.setDndApplicationRule("history", modelData.ruleIds || [modelData.id], checked, modelData.legacyRuleIds || [])
                     }
                     SettingsResetButton {

@@ -14,6 +14,7 @@ SORTER="$ROOT/components/settings/primitives/SettingsSortOrder.qml"
 CHECK="$ROOT/CHECK.sh"
 
 qsw_assert_contains "$SETTINGS" 'readonly property var defaultModuleBottomOrder:' 'default module order is centralized'
+qsw_assert_section_not_contains "$SETTINGS" 'readonly property var defaultModuleBottomOrder:' 'property var moduleBottomOrder:' '"networks"' 'dedicated Networks window is excluded from shared Bottom item ordering'
 qsw_assert_contains "$SETTINGS" 'property var moduleBottomOrder: defaultModuleBottomOrder.slice(0)' 'runtime order starts with a detached copy of defaults'
 qsw_assert_contains "$HELPER" 'function normalize(order, defaults)' 'module order has a stable normalizer'
 qsw_assert_contains "$HELPER" 'allowed.indexOf(candidate) < 0' 'unknown modules are rejected'

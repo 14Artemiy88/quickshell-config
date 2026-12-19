@@ -22,11 +22,12 @@ done
 
 source "$ROOT/tests/lib/assertions.sh"
 qsw_assert_delimiter_balance "$QML" 'WeatherNow QML delimiter balance'
-for token in 'fromGeometry: Qt.rect(' 'toGeometry: Qt.rect(' 'Image {' 'anchors.fill: parent' 'opacity: weatherIconMorph.normalizedProgress' 'root.normalizedIconCode !== ""' 'weatherNowIconImage.status !== Image.Ready' 'text: "☁"'; do
+for token in 'fromGeometry: Qt.rect(' 'toGeometry: Qt.rect(' 'WeatherIcon {' 'anchors.fill: parent' 'opacity: weatherIconMorph.normalizedProgress'; do
     qsw_assert_ancestor_object_contains "$QML" 'Primitives.MorphGeometry {' 'id: weatherIconMorph' "$token" 'weather icon morph structure'
 done
 qsw_assert_ancestor_object_count "$QML" 'Primitives.MorphGeometry {' 'id: weatherIconMorph' 'Config.weatherIconSize' '>=4' 'icon morph preserves at least four size references'
 qsw_assert_contains "$QML" 'DashboardCards.normalizeWeatherIconCode(root.weather && root.weather.icon)' 'weather icon code is normalized'
+qsw_assert_contains "$QML" 'weatherDescription: String(root.weather && root.weather.description' 'Weather Now supplies condition text for legacy Gismeteo icon mapping'
 qsw_assert_ancestor_object_not_contains "$QML" 'Primitives.MorphGeometry {' 'id: weatherIconMorph' 'clip: true' 'weather icon morph does not clip its image'
 for token in \
     'fromGeometry: Qt.rect(Config.weatherWindColumnX, Config.weatherWindColumnY, Config.weatherWindColumnWidth, root.height)' \

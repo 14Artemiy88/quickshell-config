@@ -91,6 +91,8 @@ QtObject {
     property bool notificationsDndOsdEnabled: SettingsDefaults.value("notificationsDndOsdEnabled")
     property int notificationsDndOsdHideDelay: SettingsDefaults.value("notificationsDndOsdHideDelay")
     property int notificationsDndOsdAnimationDuration: SettingsDefaults.value("notificationsDndOsdAnimationDuration")
+    property string notificationsDndOsdShowAnimationStyle: SettingsDefaults.value("notificationsDndOsdShowAnimationStyle")
+    property string notificationsDndOsdHideAnimationStyle: SettingsDefaults.value("notificationsDndOsdHideAnimationStyle")
     property string animationNotificationsDndOsdMorphProfile: SettingsDefaults.value("animationNotificationsDndOsdMorphProfile")
     // Comma/semicolon-separated desktop-entry IDs or exact app names allowed through DND.
     property string notificationsDndAllowedApps: SettingsDefaults.value("notificationsDndAllowedApps")
@@ -177,6 +179,8 @@ QtObject {
     property var settingsNavigationCollapsedGroups: SettingsDefaults.value("settingsNavigationCollapsedGroups")
     // User-editable local action bindings; empty means keep each registry default.
     property var hotkeyBindings: SettingsDefaults.value("hotkeyBindings")
+    // Power-window backdrop is independent from the card background/frame settings.
+    property bool powerWindowBackdropEnabled: SettingsDefaults.value("powerWindowBackdropEnabled")
     // Power-window composition is profile-aware: visibility is independent from order.
     property var powerWindowEnabledActions: SettingsDefaults.value("powerWindowEnabledActions")
     property var powerWindowActionOrder: SettingsDefaults.value("powerWindowActionOrder")
@@ -281,6 +285,8 @@ QtObject {
     property string launcherDynamicSchemeVariant: SettingsDefaults.value("launcherDynamicSchemeVariant")
     // Empty uses ~/Pictures/Wallpapers; accepts ~ and $HOME prefixes.
     property string launcherWallpaperDirectory: SettingsDefaults.value("launcherWallpaperDirectory")
+    // Per-output catalogue directories are profile data; Launcher resolution is added in a later stage.
+    property var launcherWallpaperDirectoryOverrides: SettingsDefaults.value("launcherWallpaperDirectoryOverrides")
     property bool launcherShowResultCount: SettingsDefaults.value("launcherShowResultCount")
     // Optional Caelestia-inspired Ctrl+J/N and Ctrl+K/P list navigation.
     property bool launcherVimKeybinds: SettingsDefaults.value("launcherVimKeybinds")
@@ -385,6 +391,9 @@ QtObject {
     property int weatherDailyIntervalMinutes: SettingsDefaults.value("weatherDailyIntervalMinutes")
     property int weatherRetryDelayMinutes: SettingsDefaults.value("weatherRetryDelayMinutes")
     property int weatherManualRefreshCooldownSeconds: SettingsDefaults.value("weatherManualRefreshCooldownSeconds")
+    property string weatherProvider: SettingsDefaults.value("weatherProvider")
+    property real weatherFallbackLatitude: SettingsDefaults.value("weatherFallbackLatitude")
+    property real weatherFallbackLongitude: SettingsDefaults.value("weatherFallbackLongitude")
 
     // Timer tuning
     property string timerElapsedFont: SettingsDefaults.value("timerElapsedFont")
@@ -399,6 +408,49 @@ QtObject {
     property int timerCommentX: SettingsDefaults.value("timerCommentX")
     property int timerCommentY: SettingsDefaults.value("timerCommentY")
     property int timerWheelStep: SettingsDefaults.value("timerWheelStep")
+    property string timerMouseLeftAction: SettingsDefaults.value("timerMouseLeftAction")
+    property string timerMouseMiddleAction: SettingsDefaults.value("timerMouseMiddleAction")
+    property string timerMouseRightAction: SettingsDefaults.value("timerMouseRightAction")
+    property int timerMouseAdjustStep: SettingsDefaults.value("timerMouseAdjustStep")
+    property string mopidyQueueMouseLeftAction: SettingsDefaults.value("mopidyQueueMouseLeftAction")
+    property string mopidyQueueMouseMiddleAction: SettingsDefaults.value("mopidyQueueMouseMiddleAction")
+    property string mopidyQueueMouseRightAction: SettingsDefaults.value("mopidyQueueMouseRightAction")
+    property string mopidyAlbumMouseLeftAction: SettingsDefaults.value("mopidyAlbumMouseLeftAction")
+    property string mopidyAlbumMouseMiddleAction: SettingsDefaults.value("mopidyAlbumMouseMiddleAction")
+    property string mopidyAlbumMouseRightAction: SettingsDefaults.value("mopidyAlbumMouseRightAction")
+    property string mopidyPlaylistItemMouseLeftAction: SettingsDefaults.value("mopidyPlaylistItemMouseLeftAction")
+    property string mopidyPlaylistItemMouseMiddleAction: SettingsDefaults.value("mopidyPlaylistItemMouseMiddleAction")
+    property string mopidyPlaylistItemMouseRightAction: SettingsDefaults.value("mopidyPlaylistItemMouseRightAction")
+    property string mopidyBrowseItemMouseLeftAction: SettingsDefaults.value("mopidyBrowseItemMouseLeftAction")
+    property string mopidyBrowseItemMouseMiddleAction: SettingsDefaults.value("mopidyBrowseItemMouseMiddleAction")
+    property string mopidyBrowseItemMouseRightAction: SettingsDefaults.value("mopidyBrowseItemMouseRightAction")
+    property string mopidyPlaylistMouseLeftAction: SettingsDefaults.value("mopidyPlaylistMouseLeftAction")
+    property string mopidyPlaylistMouseMiddleAction: SettingsDefaults.value("mopidyPlaylistMouseMiddleAction")
+    property string mopidyPlaylistMouseRightAction: SettingsDefaults.value("mopidyPlaylistMouseRightAction")
+    property string mopidySearchResultMouseLeftAction: SettingsDefaults.value("mopidySearchResultMouseLeftAction")
+    property string mopidySearchResultMouseMiddleAction: SettingsDefaults.value("mopidySearchResultMouseMiddleAction")
+    property string mopidySearchResultMouseRightAction: SettingsDefaults.value("mopidySearchResultMouseRightAction")
+    property string mopidyVolumeMouseLeftAction: SettingsDefaults.value("mopidyVolumeMouseLeftAction")
+    property string mopidyVolumeMouseMiddleAction: SettingsDefaults.value("mopidyVolumeMouseMiddleAction")
+    property string mopidyVolumeMouseRightAction: SettingsDefaults.value("mopidyVolumeMouseRightAction")
+    property string mopidyUnavailableMouseLeftAction: SettingsDefaults.value("mopidyUnavailableMouseLeftAction")
+    property string mopidyUnavailableMouseMiddleAction: SettingsDefaults.value("mopidyUnavailableMouseMiddleAction")
+    property string mopidyUnavailableMouseRightAction: SettingsDefaults.value("mopidyUnavailableMouseRightAction")
+    property string cavaMouseLeftAction: SettingsDefaults.value("cavaMouseLeftAction")
+    property string cavaMouseMiddleAction: SettingsDefaults.value("cavaMouseMiddleAction")
+    property string cavaMouseRightAction: SettingsDefaults.value("cavaMouseRightAction")
+    property string volumeMouseLeftAction: SettingsDefaults.value("volumeMouseLeftAction")
+    property string volumeMouseMiddleAction: SettingsDefaults.value("volumeMouseMiddleAction")
+    property string volumeMouseRightAction: SettingsDefaults.value("volumeMouseRightAction")
+    property string weatherMouseLeftAction: SettingsDefaults.value("weatherMouseLeftAction")
+    property string weatherMouseMiddleAction: SettingsDefaults.value("weatherMouseMiddleAction")
+    property string weatherMouseRightAction: SettingsDefaults.value("weatherMouseRightAction")
+    property string clockMouseLeftAction: SettingsDefaults.value("clockMouseLeftAction")
+    property string clockMouseMiddleAction: SettingsDefaults.value("clockMouseMiddleAction")
+    property string clockMouseRightAction: SettingsDefaults.value("clockMouseRightAction")
+    property string playerMouseLeftAction: SettingsDefaults.value("playerMouseLeftAction")
+    property string playerMouseMiddleAction: SettingsDefaults.value("playerMouseMiddleAction")
+    property string playerMouseRightAction: SettingsDefaults.value("playerMouseRightAction")
     property int timerCommentWidth: SettingsDefaults.value("timerCommentWidth")
     property int timerCommentMaxLength: SettingsDefaults.value("timerCommentMaxLength")
     property int timerCommentGap: SettingsDefaults.value("timerCommentGap")
@@ -629,6 +681,8 @@ QtObject {
     property bool volumeOsdEnabled: SettingsDefaults.value("volumeOsdEnabled")
     property int volumeOsdHideDelay: SettingsDefaults.value("volumeOsdHideDelay")
     property int volumeOsdAnimationDuration: SettingsDefaults.value("volumeOsdAnimationDuration")
+    property string volumeOsdShowAnimationStyle: SettingsDefaults.value("volumeOsdShowAnimationStyle")
+    property string volumeOsdHideAnimationStyle: SettingsDefaults.value("volumeOsdHideAnimationStyle")
     property string animationVolumeOsdMorphProfile: SettingsDefaults.value("animationVolumeOsdMorphProfile")
     property bool playerOsdEnabled: SettingsDefaults.value("playerOsdEnabled")
     // Fallback Glyph shown in the Player OSD only when artwork is unavailable.
@@ -638,9 +692,19 @@ QtObject {
     property int playerOsdFallbackIconX: SettingsDefaults.value("playerOsdFallbackIconX")
     property int playerOsdFallbackIconY: SettingsDefaults.value("playerOsdFallbackIconY")
     property bool playerOsdFallbackIconEnabled: SettingsDefaults.value("playerOsdFallbackIconEnabled")
-    // When enabled, all system OSD modes use the notification card appearance
-    // and occupy the same notification stack lane instead of the centered overlay.
-    property bool osdIntegrateWithNotifications: SettingsDefaults.value("osdIntegrateWithNotifications")
+    // Notification-card integration is independent for each System OSD mode.
+    property bool volumeOsdIntegrateWithNotifications: SettingsDefaults.value("volumeOsdIntegrateWithNotifications")
+    property bool playerOsdIntegrateWithNotifications: SettingsDefaults.value("playerOsdIntegrateWithNotifications")
+    property bool notificationsDndOsdIntegrateWithNotifications: SettingsDefaults.value("notificationsDndOsdIntegrateWithNotifications")
+    // Runtime-only surface state lets independent OSD windows stack without
+    // serializing one presentation behind another. These fields are not part
+    // of profiles or settings persistence.
+    property bool volumeOsdSurfaceActive: false
+    property int volumeOsdSurfaceHeight: 0
+    property bool playerOsdSurfaceActive: false
+    property int playerOsdSurfaceHeight: 0
+    property bool notificationsDndOsdSurfaceActive: false
+    property int notificationsDndOsdSurfaceHeight: 0
     // Compact mode reduces the footprint and secondary text in all OSD presentations.
     property bool volumeOsdCompactMode: SettingsDefaults.value("volumeOsdCompactMode")
     property bool playerOsdCompactMode: SettingsDefaults.value("playerOsdCompactMode")
@@ -666,6 +730,8 @@ QtObject {
     property string notificationsDndOsdTimeoutBackgroundDirection: SettingsDefaults.value("notificationsDndOsdTimeoutBackgroundDirection")
     property int playerOsdHideDelay: SettingsDefaults.value("playerOsdHideDelay")
     property int playerOsdAnimationDuration: SettingsDefaults.value("playerOsdAnimationDuration")
+    property string playerOsdShowAnimationStyle: SettingsDefaults.value("playerOsdShowAnimationStyle")
+    property string playerOsdHideAnimationStyle: SettingsDefaults.value("playerOsdHideAnimationStyle")
     property string animationPlayerOsdMorphProfile: SettingsDefaults.value("animationPlayerOsdMorphProfile")
     property int volumeMainRowHeight: SettingsDefaults.value("volumeMainRowHeight")
     property int volumeStreamRowHeight: SettingsDefaults.value("volumeStreamRowHeight")
@@ -967,12 +1033,13 @@ QtObject {
     property string weatherNowPressureUnitColor: SettingsDefaults.value("weatherNowPressureUnitColor")
     property string weatherNowDescriptionFont: SettingsDefaults.value("weatherNowDescriptionFont")
     property string weatherNowDescriptionColor: SettingsDefaults.value("weatherNowDescriptionColor")
+    property string weatherIconColor: SettingsDefaults.value("weatherIconColor")
     property int weatherIconSize: SettingsDefaults.value("weatherIconSize")
     property int weatherIconX: SettingsDefaults.value("weatherIconX")
     property int weatherArrowSize: SettingsDefaults.value("weatherArrowSize")
     property string weatherArrowColor: SettingsDefaults.value("weatherArrowColor")
     property int weatherArrowYOffset: SettingsDefaults.value("weatherArrowYOffset")
-    property int weatherWindArrowGap: SettingsDefaults.value("weatherWindArrowGap")
+    property int weatherArrowOffsetX: SettingsDefaults.value("weatherArrowOffsetX")
     property bool weatherArrowEnabled: SettingsDefaults.value("weatherArrowEnabled")
     property int weatherHourlyCount: SettingsDefaults.value("weatherHourlyCount")
     property int weatherDailyCount: SettingsDefaults.value("weatherDailyCount")

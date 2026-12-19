@@ -27,6 +27,8 @@ ShellRoot {
                           "legacy snapshots created before Power Window receive all default actions")
             Test.deepSame(legacy.powerWindowActionOrder, actionIds,
                           "legacy snapshots receive the canonical Power Window order")
+            Test.same(legacy.powerWindowBackdropEnabled, true,
+                      "legacy snapshots preserve the existing enabled screen backdrop")
             Test.same(legacy.font, "Legacy Font", "legacy user settings are retained")
         })
 
@@ -41,6 +43,8 @@ ShellRoot {
                           "missing visible actions inherit defaults")
             Test.deepSame(expanded.powerWindowActionOrder, actionIds,
                           "missing action order inherits defaults")
+            Test.same(expanded.powerWindowBackdropEnabled, true,
+                      "sparse profiles inherit the enabled screen-backdrop default")
         })
 
         Test.runCase("sparse profile retains explicit valid Power Window preferences", function() {
@@ -50,13 +54,16 @@ ShellRoot {
             }
             var expanded = Profiles.expandProfile(owner, {
                 powerWindowEnabledActions: ["poweroff", "lock"],
-                powerWindowActionOrder: ["poweroff", "reboot", "lock", "suspend"]
+                powerWindowActionOrder: ["poweroff", "reboot", "lock", "suspend"],
+                powerWindowBackdropEnabled: false
             })
             Test.deepSame(PowerActions.normalizeEnabledActions(expanded.powerWindowEnabledActions),
                           ["poweroff", "lock"], "explicit visible actions survive sparse expansion")
             Test.deepSame(PowerActions.normalizeActionOrder(expanded.powerWindowActionOrder),
                           ["poweroff", "reboot", "lock", "suspend"],
                           "explicit action order survives sparse expansion")
+            Test.same(expanded.powerWindowBackdropEnabled, false,
+                      "explicitly disabled screen backdrop survives sparse expansion")
         })
 
         Test.runCase("mixed malformed enabled-action arrays retain valid unique IDs", function() {

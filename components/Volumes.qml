@@ -3,6 +3,7 @@ import "primitives" as Primitives
 import ".."
 import "../js/volumes/VolumeLayout.js" as VolumeLayout
 import "../js/volumes/VolumePolling.js" as VolumePolling
+import "../js/mouse/MouseActions.js" as MouseActions
 import Quickshell
 import Quickshell.Io
 
@@ -287,6 +288,22 @@ Primitives.ModuleFrame {
         }
     }
 
+    // Keep configurable background clicks underneath the actual controls.
+    // In particular, the main and per-stream volume tracks must receive the
+    // left-button press/move/release sequence before this area can see it.
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+        onClicked: function(mouse) {
+            var button = mouse.button === Qt.LeftButton ? "left"
+                : mouse.button === Qt.MiddleButton ? "middle" : "right"
+            var action = MouseActions.actionForButton(button,
+                Config.volumeMouseLeftAction, Config.volumeMouseMiddleAction, Config.volumeMouseRightAction)
+            if (action === "streams_toggle") root.streamsExpanded = !root.streamsExpanded
+            else mouse.accepted = false
+        }
+    }
+
     Column {
         anchors.fill: parent
         anchors.leftMargin: root.effectiveHorizontalPadding
@@ -513,14 +530,4 @@ Primitives.ModuleFrame {
         }
     }
 
-    // Right-click anywhere on the volume widget to show or hide application streams.
-    // This accepts only the secondary button, leaving all slider and mute controls intact.
-    MouseArea {
-        anchors.fill: parent
-        z: 1000
-        acceptedButtons: Qt.RightButton
-        onClicked: {
-            root.streamsExpanded = !root.streamsExpanded
-        }
-    }
 }

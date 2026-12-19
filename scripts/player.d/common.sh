@@ -19,6 +19,34 @@ declare -A icons=(
 
 declare -A cover_cache
 
+# Keep the first active backend with a usable playback state but no track title
+# as a last-resort presentation fallback. The dispatcher continues probing
+# later backends first, so a healthy source with complete metadata still wins.
+declare -g PLAYER_EMPTY_METADATA_PLAYER=""
+declare -g PLAYER_EMPTY_METADATA_STATUS=""
+
+player_remember_empty_metadata_fallback() {
+    local player="${1:-}" status="${2:-}"
+    [[ "${PLAYER_COLLECT_MODE:-0}" == "1" ]] && return 0
+    [[ -n "$player" && -z "$PLAYER_EMPTY_METADATA_PLAYER" ]] || return 0
+    PLAYER_EMPTY_METADATA_PLAYER="$player"
+    PLAYER_EMPTY_METADATA_STATUS="$status"
+}
+
+# Human-readable backend labels are used when an active source has no track
+# title. Keep them centralized so Player shows the source name consistently.
+player_backend_display_name() {
+    case "${1:-}" in
+        deadbeef) printf 'DeaDBeeF' ;;
+        mopidy) printf 'Mopidy' ;;
+        mpv) printf 'mpv' ;;
+        spotify) printf 'Spotify' ;;
+        plasma-browser-integration) printf 'Браузер' ;;
+        org.telegram.desktop) printf 'Telegram' ;;
+        *) printf '%s' "${1:-Player}" ;;
+    esac
+}
+
 # Every metadata backend is queried by a short-lived Player poll. A broken
 # local IPC/CLI endpoint must not hold the shared Player/Dashboard poll queue
 # forever. Keep the timeout in the caller's process group so cancelling the

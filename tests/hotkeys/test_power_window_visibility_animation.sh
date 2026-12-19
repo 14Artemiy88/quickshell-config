@@ -41,7 +41,7 @@ qsw_assert_contains "$APPLY" 'Config.animationPowerWindowVisibilityStyle = power
 qsw_assert_contains "$APPLY" '"animationPowerWindowVisibilityProfile"' 'Profile loading restores the easing curve'
 qsw_assert_contains "$APPLY_CORE" 'Config.animationPowerWindowVisibilityDuration = Math.max(0, Math.min(5000, Math.round(powerWindowDuration)))' 'Profile loading clamps the duration'
 qsw_assert_contains "$SCHEMA" 'normalizePowerWindowVisibilitySettings(p, !!isSparse)' 'Power Window profile values are validated and clamped'
-qsw_assert_contains "$PERSISTENCE" 'var SETTINGS_SCHEMA_VERSION = 5' 'Power Window independence is versioned as a one-time document migration'
+qsw_assert_contains "$PERSISTENCE" 'var SETTINGS_SCHEMA_VERSION = 7' 'Power Window independence remains covered by the current settings schema'
 qsw_assert_contains "$ROOT/js/settings/SettingsProfiles.js" 'Number(stored.settingsSchemaVersion || 0) < 5' 'Old documents migrate the former Dashboard-driven Power Window transition once'
 qsw_assert_contains "$SETTINGS_APPLY" 'Profiles.migratePowerWindowVisibilityFromDashboard(o)' 'Legacy full snapshots migrate before applying runtime values'
 qsw_assert_contains "$SETTINGS_APPLY" '.import "SettingsProfiles.js" as Profiles' 'Settings application uses the versioned migration helper'

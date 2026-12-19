@@ -29,7 +29,7 @@ qsw_assert_contains "$LAUNCHER" 'heading: "Окно лаунчера"' 'Launcher
 qsw_assert_contains "$LAUNCHER" 'label: "Фон окна лаунчера"' 'Launcher background label'
 qsw_assert_contains "$MODULES" 'onClicked: settings.resetModuleRow("launcher")' 'Launcher overview Reset action'
 qsw_assert_contains "$META" 'var moduleNames = ["time"' 'module catalog begins with time'
-qsw_assert_contains "$META" '"networks","notifications","dashboard"]' 'Notifications included in module catalog'
+qsw_assert_contains "$META" '"networks","notifications","dashboard","powerWindow"]' 'Power Window included in module catalog'
 qsw_assert_contains "$MODULES" 'model: settings.moduleNames' 'module repeater uses shared catalog'
 qsw_assert_contains "$MODULES" 'moduleRow.moduleName === "notifications"' 'Notifications row specialization'
 qsw_assert_contains "$MODULES" 'modulesSection.writeNotificationsGeometry(index, n)' 'Notifications geometry persistence'

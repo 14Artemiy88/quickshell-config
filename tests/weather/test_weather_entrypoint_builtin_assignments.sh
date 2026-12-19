@@ -27,7 +27,9 @@ source_file="$ROOT/scripts/weather"
 [[ -f "$source_file" ]] || source_file="$ROOT/scripts/weather/weather"
 qsw_assert_not_contains "$source_file" 'cache_file=$(weather_cache_file "$cache_name" "$params")' 'cache path command substitution'
 qsw_assert_not_contains "$source_file" '"$([[ "${2:-}" == "--force" ]] && echo true || echo false)"' 'force flag subshell'
-qsw_assert_contains "$source_file" $'force=false\n[[ "${2:-}" == "--force" ]] && force=true' 'force flag builtin assignment'
+qsw_assert_contains "$source_file" $'force=false\nprovider=\"gismeteo\"' 'weather CLI parser defaults to the existing provider without a command-substitution subshell'
+qsw_assert_contains "$source_file" '--force)' 'force flag is parsed without a command-substitution subshell'
+qsw_assert_contains "$source_file" '--provider)' 'provider selector is parsed without a command-substitution subshell'
 qsw_assert_contains "$source_file" 'cache_file="$WEATHER_CACHE_DIR/${cache_name}_${params//[^a-zA-Z0-9]/_}.json"' 'inline cache key sanitization'
 echo 'Weather entrypoint built-in assignments: key/force parsing avoid command-substitution subshells'
 

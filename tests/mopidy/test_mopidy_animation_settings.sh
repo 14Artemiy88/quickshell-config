@@ -13,7 +13,7 @@ qsw_assert_not_contains "$P" 'animationMopidyMorphEnabled: config.animationMopid
 qsw_assert_contains "$P" '"animationMopidyMorphEnabled"'
 qsw_assert_contains "$PRO" 'mopidy: ["mopidy", "animationMopidy"]'
 qsw_assert_contains "$N" '"animationMopidyMorphDuration", "animationMopidyMorphProfile"'
-qsw_assert_contains "$REG" 'subTabs: ["Общее", "Время", "Иконки", "Пусто и недоступен", "Анимация"]'
+qsw_assert_contains "$REG" 'subTabs: ["Общее", "Время", "Иконки", "Пусто и недоступен", "Анимация", "Действия мыши"]'
 for token in 'MopidySettings.SettingsMopidyAnimationSection {' 'objectName: "settings-search-page:mopidy"'; do qsw_assert_contains "$PAGE" "$token"; done
 for token in 'var legacyMopidyMorphEnabled = o.animationMopidyMorphEnabled' 'Config.animationMopidyMorphEnabled = true' 'if (legacyMopidyMorphEnabled === false)' 'Config.animationMopidyMorphProfile = "none"' 'Math.max(0, Math.min(5000, Math.round(mopidyMorphDuration)))' 'applyMorphProfile(Config, o, "animationMopidyMorphProfile")'; do qsw_assert_contains "$A" "$token"; done
 for token in 'currentPageSubTabIndex === 4' 'SettingsAnimationGroup {' 'duration: Config.animationMopidyMorphDuration' 'profile: Config.animationMopidyMorphProfile' 'onDurationEdited:' 'onProfileEdited:' 'animationMopidyVisibilityStyle' 'root.settings.save()'; do qsw_assert_contains "$SEC" "$token"; done

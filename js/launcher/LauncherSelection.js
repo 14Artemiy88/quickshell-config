@@ -16,3 +16,20 @@ function moveLinearIndex(currentIndex, direction, count) {
         return current
     return (current + step + total) % total
 }
+
+
+// Select the surviving row in the old model that will move into the removed
+// row's slot. This lets a view keep its current item anchored during a model
+// replacement instead of briefly falling back to its first row.
+function indexBeforeRemoval(removedIndex, itemCount) {
+    var countValue = Number(itemCount)
+    var count = isFinite(countValue) ? Math.max(0, Math.floor(countValue)) : 0
+    if (count <= 1)
+        return -1
+
+    var indexValue = Number(removedIndex)
+    var index = isFinite(indexValue) ? Math.max(0, Math.floor(indexValue)) : 0
+    index = Math.min(index, count - 1)
+
+    return index < count - 1 ? index + 1 : index - 1
+}

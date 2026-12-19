@@ -2,7 +2,10 @@ import QtQuick
 import QtQuick.Controls
 import "." as MopidyWidgets
 import "../primitives" as Primitives
+import "../settings/primitives" as SettingsPrimitives
 import "../.."
+import "../../js/mopidy/MopidyPresentation.js" as MopidyPresentation
+import "../../js/mouse/MouseActions.js" as MouseActions
 
 Column {
     id: libraryRoot
@@ -194,6 +197,7 @@ Column {
 
                 Primitives.StyledText {
                        styleId: "mopidyTrackFont"
+                    id: playlistListTitle
                     x: leftButtonCount > 0 ? leftButtonsWidth + 5 : 5
                     z: 1
                     width: Math.max(0, parent.width - x - (Config.mopidyShowPlaylistDeleteIcon ? 38 : 5))
@@ -205,6 +209,13 @@ Column {
                     font.pixelSize: Config.uiFontSize(controller.mopidyFontSize(Config.mopidyTrackFontSize))
                     elide: Text.ElideRight
                     verticalAlignment: Text.AlignVCenter
+
+                    SettingsPrimitives.SettingsToolTip {
+                        parent: playlistListTitle
+                        visible: playlistMouse.containsMouse
+                        text: modelData.name || "Без названия"
+                        delay: 450
+                    }
                 }
 
                 Primitives.HoverButtonSurface {
@@ -311,11 +322,13 @@ Column {
                     enabled: !controller.reorderInteractionLocked && !controller.playlistsBusy
                     cursorShape: Qt.PointingHandCursor
                     onClicked: function(mouse) {
-                        if (mouse.button === Qt.MiddleButton)
+                        var action = MouseActions.actionForButton(mouse.button,
+                            Config.mopidyPlaylistMouseLeftAction, Config.mopidyPlaylistMouseMiddleAction, Config.mopidyPlaylistMouseRightAction)
+                        if (action === "delete_playlist")
                             controller.openDeletePlaylistFromListDialog(modelData.uri, modelData.name)
-                        else if (mouse.button === Qt.RightButton)
+                        else if (action === "add_playlist")
                             controller.addPlaylist(modelData.uri, modelData.name)
-                        else
+                        else if (action === "open_playlist")
                             controller.openPlaylist(modelData.uri, modelData.name)
                     }
                 }
@@ -446,7 +459,7 @@ Column {
                     x: 5
                     width: Math.max(0, parent.width - 55)
                     height: parent.height
-                    readonly property string metadataText: [modelData.artist || "", modelData.album || ""].filter(function(v) { return !!v }).join(" · ")
+                    readonly property string metadataText: [modelData.artist || "", MopidyPresentation.trackAlbumName(modelData.album, modelData.uri)].filter(function(v) { return !!v }).join(" · ")
 
                     Primitives.StyledText {
                        styleId: "mopidyTrackFont"
@@ -462,6 +475,13 @@ Column {
                         font.pixelSize: Config.uiFontSize(controller.mopidyFontSize(Config.mopidyTrackFontSize))
                         elide: Text.ElideRight
                         verticalAlignment: Text.AlignVCenter
+
+                        SettingsPrimitives.SettingsToolTip {
+                            parent: searchResultTitle
+                            visible: resultMouse.containsMouse
+                            text: modelData.name || "Без названия"
+                            delay: 450
+                        }
                     }
 
                     Primitives.MorphGeometry {
@@ -512,7 +532,9 @@ Column {
                     cursorShape: Qt.PointingHandCursor
                     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                     onClicked: function(mouse) {
-                        if (mouse.button === Qt.LeftButton || mouse.button === Qt.RightButton)
+                        var action = MouseActions.actionForButton(mouse.button,
+                            Config.mopidySearchResultMouseLeftAction, Config.mopidySearchResultMouseMiddleAction, Config.mopidySearchResultMouseRightAction)
+                        if (action === "add_track")
                             controller.addSearchResult(modelData.uri, modelData.name)
                     }
                 }

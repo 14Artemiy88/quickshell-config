@@ -15,6 +15,18 @@ Column {
     width: parent ? parent.width : 0
     spacing: 10
 
+    SettingsMouseActionsGroup {
+        host: root.host
+        settings: root.settings
+        pageId: "volume"
+        subTabIndex: 0
+        configPrefix: "volume"
+        heading: "Действия мыши"
+        actionIds: ["none", "streams_toggle"]
+        actionLabels: ["Ничего", "Показать / скрыть потоки"]
+        defaultActions: ["none", "none", "none"]
+    }
+
 // -------------------- Volume --------------------
     SettingsGroup {
                 visible: host && host.currentPageId === "volume" && host.currentPageSubTabIndex === 0

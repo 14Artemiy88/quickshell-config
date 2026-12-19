@@ -276,9 +276,9 @@ ShellRoot {
             Test.includesText(sectionText, 'heading: "Появление модуля"', "Network animation has its own settings group")
             Test.includesText(sectionText, 'property var values: ["none", "fade", "slideLeft", "slideRight", "slideUp", "slideDown"]', "Network UI offers all visibility styles")
             Test.includesText(sectionText, 'targetProperty: "animationNetworkVisibilityDuration"', "Network UI exposes visibility duration")
-            Test.includesText(shellText, 'animationStyle: Config.animationNetworkVisibilityStyle', "Network runtime receives the selected style")
-            Test.includesText(shellText, 'animationProfile: Config.animationNetworkVisibilityProfile', "Network runtime receives the selected curve")
-            Test.includesText(shellText, 'duration: Config.animationNetworkVisibilityDuration', "Network runtime receives the selected duration")
+            Test.includesText(shellText, 'visibilityAnimationStyle: Config.animationNetworkVisibilityStyle', "Network runtime receives the selected style")
+            Test.includesText(shellText, 'visibilityAnimationProfile: Config.animationNetworkVisibilityProfile', "Network runtime receives the selected curve")
+            Test.includesText(shellText, 'visibilityAnimationDuration: Config.animationNetworkVisibilityDuration', "Network runtime receives the selected duration")
             Test.check(animationScope.keys.indexOf("animationNetworkVisibilityStyle") >= 0
                        && animationScope.keys.indexOf("animationNetworkVisibilityProfile") >= 0
                        && animationScope.keys.indexOf("animationNetworkVisibilityDuration") >= 0,

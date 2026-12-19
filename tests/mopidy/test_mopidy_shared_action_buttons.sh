@@ -19,6 +19,9 @@ grep -Fq 'onClicked: controller.showPlaylists()' "$LIBRARY"
 grep -Fq 'onClicked: controller.showSearch()' "$LIBRARY"
 
 # Playlist create/add/rename/delete, search refresh, and dialog actions use shared primitives.
+grep -Fq 'property color hoveredIconColor: "transparent"' "$HOVER_ICON"
+grep -Fq 'hoveredIconColor: root.hoveredIconColor' "$HOVER_ICON"
+grep -Fq 'property color hoveredIconColor: "transparent"' "$ROOT/components/primitives/HoverIconButton.qml"
 grep -Fq 'MopidyWidgets.MopidyHoverIcon {' "$LIBRARY"
 grep -Fq 'controller.openCreatePlaylistDialog()' "$LIBRARY"
 grep -Fq 'controller.searchLibrary()' "$LIBRARY"
@@ -42,6 +45,8 @@ grep -Fq 'enabled: !controller.playlistManageBusy' "$DIALOG"
 
 # StyledTextButton supports the configurable Mopidy hover modes without changing defaults.
 grep -Fq 'property string hoverMode: "none"' "$TEXT_BUTTON"
+grep -Fq 'width: root.availableWidth' "$TEXT_BUTTON"
+grep -Fq 'height: root.availableHeight' "$TEXT_BUTTON"
 grep -Fq 'property color hoverColor: Config.accent' "$TEXT_BUTTON"
 grep -Fq 'root.hovered && root.hoverMode === "background"' "$TEXT_BUTTON"
 grep -Fq 'root.hovered && root.hoverMode === "frame"' "$TEXT_BUTTON"

@@ -35,4 +35,8 @@ Column {
         host: root.host
         settings: root.settings
     }
+    MopidySettings.SettingsMopidyMouseActionsSection {
+        host: root.host
+        settings: root.settings
+    }
 }

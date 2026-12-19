@@ -25,7 +25,7 @@ done
 for pair in \
   'id: calendarWindow|moduleEnabled: Settings.calendar' \
   'id: mopidyWindow|moduleEnabled: Settings.mopidy' \
-  'id: settingsWindow|visible: true'; do
+  'id: settingsWindow|visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(settingsWindow.resolvedWindowScreen)'; do
   marker=${pair%%|*}; expected=${pair#*|}
   qsw_assert_window_contains "$SHELL_QML" "$marker" 3000 "$expected" "$marker visibility remains connected"
   qsw_assert_window_contains "$SHELL_QML" "$marker" 3000 'manageInputMask: true' "$marker input mask retained"

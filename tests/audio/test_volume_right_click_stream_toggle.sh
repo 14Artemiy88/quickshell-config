@@ -8,7 +8,7 @@ for needle in \
   'property bool streamsExpanded: Config.volumeShowStreams' \
   'readonly property int effectiveStreamCount: streamsExpanded ? streamCount : 0' \
   'height: root.streamsExpanded ? root.streamListViewportTargetHeight : 0' \
-  'acceptedButtons: Qt.RightButton' \
+  'acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton' \
   'root.streamsExpanded = !root.streamsExpanded' \
   $'function onVolumeShowStreamsChanged() {\n            root.streamsExpanded = Config.volumeShowStreams'; do
   qsw_assert_contains "$VOLUMES" "$needle" "Volume right-click stream toggle: $needle"

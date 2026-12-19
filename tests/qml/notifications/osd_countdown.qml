@@ -110,11 +110,15 @@ ShellRoot {
         Test.runCase("OSD notification integration restores and scopes its toggle", function() {
             var config = { normalizeAnimationProfile: AnimationCurves.normalizeProfile }
             SettingsApplyBehaviour.apply(config, {
-                osdIntegrateWithNotifications: true,
+                volumeOsdIntegrateWithNotifications: false,
+                playerOsdIntegrateWithNotifications: true,
+                notificationsDndOsdIntegrateWithNotifications: true,
                 notificationsDndOsdEnabled: true,
                 animationNotificationsDndOsdMorphProfile: "expressive"
             })
-            Test.same(config.osdIntegrateWithNotifications, true, "integration flag restores strictly")
+            Test.same(config.volumeOsdIntegrateWithNotifications, false, "Volume integration restores independently")
+            Test.same(config.playerOsdIntegrateWithNotifications, true, "Player integration restores independently")
+            Test.same(config.notificationsDndOsdIntegrateWithNotifications, true, "DND integration restores independently")
             Test.same(config.notificationsDndOsdEnabled, true, "DND OSD flag restores")
             Test.same(config.animationNotificationsDndOsdMorphProfile, "ease-in-out", "OSD animation profile normalizes")
             Test.same(SettingsProfiles.profileSavePathMatches({}, "osd", null, ["volumeOsdEnabled"]), true, "OSD page owns Volume OSD settings")

@@ -20,7 +20,8 @@ for fragment in \
     'root.notificationCardAnimationStyle' \
     'root.notificationCardVisibilityDuration' \
     'readonly property bool notificationSurfaceActive:' \
-    'visible: true' \
+    'visible: ScreenTopology.surfacesReady && root.notificationPopupScreen !== null' \
+    'visible: root.notificationSurfaceActive' \
     'implicitWidth: root.notificationSurfaceActive ? root.notificationCardWidth : 1' \
     $'if (!root.notificationSurfaceActive)\n                return 1'; do
     qsw_assert_contains "$qml" "$fragment" 'notification entry/exit and compositor workaround remain'

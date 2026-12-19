@@ -67,6 +67,15 @@ ShellRoot {
             Test.same(LauncherSelection.moveLinearIndex(0, -1, 4), 3, "backward navigation wraps")
         })
 
-        Test.finish("launcher-calculator", 5)
+        Test.runCase("Run history deletion anchors a surviving row before in-place removal", function() {
+            Test.same(LauncherSelection.indexBeforeRemoval(0, 4), 1, "first-row deletion anchors the old second row")
+            Test.same(LauncherSelection.indexBeforeRemoval(1, 4), 2, "middle-row deletion anchors its successor")
+            Test.same(LauncherSelection.indexBeforeRemoval(3, 4), 2, "last-row deletion anchors its predecessor")
+            Test.same(LauncherSelection.indexBeforeRemoval(0, 1), -1, "single-row deletion clears the old anchor")
+            Test.same(LauncherSelection.indexBeforeRemoval(2, 4) - 1, 2, "current neighbor shifts into the deleted middle-row slot")
+            Test.same(LauncherSelection.indexBeforeRemoval(3, 4), 2, "last-row deletion leaves the previous row at its index")
+        })
+
+        Test.finish("launcher-calculator", 6)
     }
 }

@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -euo pipefail
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+COLLECTOR="$SCRIPT_DIR/qml-member-collector"
+GROUPER="$SCRIPT_DIR/qml-duplicate-scan.awk"
+
+usage() {
+    cat <<'USAGE'
+Usage: scripts/diagnostics/qml-duplicate-scan [PROJECT_ROOT]
+
+Read-only scan of production QML files (all *.qml files outside tests/).
+Groups declarations by file + QML object scope ID + member name and prints
+all groups with two or more declarations. This is a candidate report, not a
+semantic verdict: potential QML conflicts require manual classification.
+
+Output is deterministic, versioned TSV. No files are modified. The scan uses
+the existing tokenizer, scope walker and member collector plus system awk,
+find and sort. Pass a project root to scan another checkout.
+USAGE
+}
+
+if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then usage; exit 0; fi
+if (($# > 1)); then usage >&2; exit 2; fi
+if (($# == 1)); then
+    [[ -d "$1" ]] || { printf 'qml-duplicate-scan: project directory required: %s\n' "$1" >&2; exit 2; }
+    ROOT="$(cd -- "$1" && pwd)"
+fi
+[[ -x "$COLLECTOR" && -f "$GROUPER" ]] || {
+    echo 'qml-duplicate-scan: member collector or grouping implementation is missing' >&2
+    exit 2
+}
+
+TMP="$(mktemp -d)"
+trap 'rm -rf -- "$TMP"' EXIT
+: > "$TMP/members.tsv"
+file_count=0
+member_count=0
+
+pushd "$ROOT" >/dev/null
+while IFS= read -r file; do
+    [[ -n "$file" ]] || continue
+    file_count=$((file_count + 1))
+    # Stable relative names make reports reproducible across checkout locations.
+    if ! "$COLLECTOR" "$file" >> "$TMP/members.tsv"; then
+        printf 'qml-duplicate-scan: failed to collect declarations from %s\n' "$file" >&2
+        exit 2
+    fi
+done < <(find . -type f -name '*.qml' ! -path './tests/*' -print | LC_ALL=C sort)
+popd >/dev/null
+
+[[ "$file_count" -gt 0 ]] || { echo 'qml-duplicate-scan: no production QML files found' >&2; exit 2; }
+member_count="$(awk -F '\t' '$1 == "MEMBER" { n++ } END { print n + 0 }' "$TMP/members.tsv")"
+
+LC_ALL=C awk -v input_file="<project>" -f "$GROUPER" "$TMP/members.tsv" \
+    | LC_ALL=C sort -t "$(printf '\t')" -k2,2 -k3,3n -k5,5 -k10,10n -k11,11n > "$TMP/candidates.tsv"
+candidate_members="$(awk 'END { print NR + 0 }' "$TMP/candidates.tsv")"
+duplicate_groups="$(awk -F '\t' 'NF >= 11 { key = $2 SUBSEP $3 SUBSEP $5; if (!(key in seen)) { seen[key] = 1; n++ } } END { print n + 0 }' "$TMP/candidates.tsv")"
+printf '# qml-duplicate-scan-tsv-v1; candidates only, not confirmed QML errors\n'
+printf '# fields: CANDIDATE, file, scope_id, scope_kind, name, occurrence_count, member_kind, declared_type, modifiers, line, byte_column\n'
+printf '# files_scanned=%d members_collected=%d duplicate_groups=%d candidate_members=%d\n' \
+    "$file_count" "$member_count" "$duplicate_groups" "$candidate_members"
+cat "$TMP/candidates.tsv"

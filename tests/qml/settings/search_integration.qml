@@ -2,6 +2,8 @@ import Quickshell
 import Quickshell.Io
 import QtQml
 import "../../../js/settings/SettingsSearch.js" as Search
+import "../../../js/settings/SettingsSearchRouting.js" as SearchRouting
+import "../../../js/settings/SettingsPageRegistry.js" as PageRegistry
 import "../../../js/settings/SettingsApplyCore.js" as ApplyCore
 import "../../../js/settings/SettingsPersistence.js" as Persistence
 import "../../../js/settings/SettingsProfiles.js" as Profiles
@@ -38,6 +40,46 @@ ShellRoot {
             Test.check(pageHost.text().indexOf("settingsSearchSubTabMatchHint") >= 0, "subtab tooltip receives its hint")
         })
 
+        Test.runCase("SettingsGroup page roots retain subtab route, wallpaper heading and breadcrumb search", function() {
+            var pageRoot = {
+                objectName: "settings-search-page:launcherSearch",
+                settingsSearchSubTabIndex: 3,
+                heading: "Обои рабочего стола"
+            }
+            var wallpaperField = { parent: pageRoot }
+            var metadata = PageRegistry.pageMetadataForId("launcherSearch")
+            var subTabIndex = SearchRouting.subTabIndex(wallpaperField, pageRoot)
+            var groupHeading = SearchRouting.groupHeading(wallpaperField, pageRoot)
+            var subTab = metadata.subTabs[subTabIndex]
+            var entry = {
+                label: "Папка с изображениями",
+                group: groupHeading,
+                navigationGroupLabel: metadata.navigationGroupLabel,
+                pageId: "launcherSearch",
+                pageLabel: metadata.label,
+                subTabIndex: subTabIndex,
+                subTabLabel: subTab.label,
+                searchText: ["Папка с изображениями", groupHeading, metadata.navigationGroupLabel,
+                    metadata.label, subTab.label].join(" ")
+            }
+            var matches = Search.search([entry], "Обои", 10)
+
+            Test.same(subTabIndex, 3, "a SettingsGroup used as page root contributes its own subtab route")
+            Test.same(groupHeading, "Обои рабочего стола", "the searchable page root heading remains search context")
+            Test.same(subTab.label, "Обои", "Launcher Search metadata resolves the Wallpapers subtab")
+            Test.same(matches.length, 1, "typing Обои finds controls inside the Launcher Wallpapers subtab")
+            Test.same(matches[0].subTabIndex, 3, "the match is attributed to the Wallpapers subtab for its highlight/count")
+            Test.same([
+                metadata.navigationGroupLabel, metadata.label, subTab.label,
+                groupHeading, entry.label
+            ].join(" › "), "Лаунчер › Поиск › Обои › Обои рабочего стола › Папка с изображениями",
+                "the search route identifies the Launcher page and exact subtab")
+            Test.check(controller.text().indexOf("return SettingsSearchRouting.groupHeading(item, pageRoot)") >= 0,
+                "the search controller uses the root-aware heading resolver")
+            Test.check(pageHost.text().indexOf("settingsSearchSubTabMatchCount(root.host.currentPageId, index)") >= 0,
+                "the resolved subtab index feeds the visible match count and highlight")
+        })
+
         Test.runCase("search highlighting marks current target and ancestors without leaving the page", function() {
             var source = controller.text()
             Test.check(source.indexOf("function applySettingsSearchHighlights()") >= 0, "highlight pass exists")
@@ -53,7 +95,8 @@ ShellRoot {
             Test.check(navBlock.length > 0, "selected-result handler can be located")
             Test.check(navBlock.indexOf('settingsSearchQuery = ""') < 0, "opening a result does not clear the search query")
             Test.check(widget.text().indexOf("settingsSearchPopup") < 0, "floating search result popup remains removed")
-            Test.check(highlight.text().indexOf("ToolTip.text: root.matchHint") >= 0, "shared highlight shows semantic match explanation")
+            Test.check(highlight.text().indexOf("SettingsToolTip {") >= 0
+                       && highlight.text().indexOf("text: root.matchHint") >= 0, "shared highlight shows semantic match explanation through the shared tooltip primitive")
             Test.check(folder.text().indexOf("root.searchMatchHint") >= 0, "navigation folder exposes its match explanation")
         })
 
@@ -148,6 +191,6 @@ ShellRoot {
             Test.check(shellText.indexOf('settingsActive: shell.settingsVisible') >= 0, "Settings visibility is passed to the widget")
         })
 
-        Test.finish("settings-search-integration", 6)
+        Test.finish("settings-search-integration", 7)
     }
 }

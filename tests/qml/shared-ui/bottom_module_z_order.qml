@@ -55,7 +55,8 @@ ShellRoot {
             Test.check(source.indexOf('id: bottomLayerSurfaces') >= 0, "shared per-monitor surface collection exists")
             Test.check(source.indexOf('model: Quickshell.screens') >= 0, "surface collection follows connected monitors")
             Test.check(source.indexOf('screen: modelData') >= 0, "each PanelWindow is assigned its monitor")
-            Test.check(source.indexOf('networksWindow.screen === modelData') >= 0, "input/blur regions are monitor-filtered")
+            Test.check(source.indexOf('backgroundBlurItem: networksVisibility.blurRegionItem') >= 0, "Networks uses a dedicated blur region for its animated content")
+            Test.check(source.indexOf('surfaceHost: shell.bottomSurfaceContentForScreen(networksWindow.screen)') < 0, "Networks is no longer attached to the shared Bottom surface")
             Test.check(source.indexOf('WlrLayer.Top : WlrLayer.Bottom') >= 0, "shared surface keeps the Bottom layer outside edit mode")
         })
 

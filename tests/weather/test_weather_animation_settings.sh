@@ -26,8 +26,8 @@ qsw_assert_contains "$LIST" 'readonly property int hourlyMorphDuration: Config.a
 qsw_assert_count "$LIST" 'animationProfile: Config.animationWeatherMorphProfile' 1
 qsw_assert_contains "$LIST" 'easing.type: Config.animationEasingType(Config.animationWeatherMorphProfile, root.hourlyMorphPhase)'
 qsw_assert_contains "$LIST" 'easing.bezierCurve: Config.animationBezierCurve(Config.animationWeatherMorphProfile, root.hourlyMorphPhase)'
-qsw_assert_contains "$FORECAST" 'Image {'
-qsw_assert_section_not_contains "$FORECAST" 'Image {' 'Primitives.MorphGeometry {' 'MorphGeometry'
+qsw_assert_contains "$FORECAST" 'WeatherIcon {'
+qsw_assert_section_not_contains "$FORECAST" 'WeatherIcon {' 'Primitives.MorphGeometry {' 'MorphGeometry'
 for file in "$NOW" "$PLACE" "$FORECAST"; do qsw_assert_not_contains "$file" 'animationDuration: Config.animationDuration(180, "appearance")'; done
 qsw_assert_not_contains "$LIST" 'animationDuration: Config.animationDuration(220, "appearance")'
 echo 'Weather animation settings: defaults, persistence, profile scopes, reset, UI routing, all live morphs and hourly scroll: OK'

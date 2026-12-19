@@ -11,6 +11,7 @@ else
 fi
 source "$SCRIPT_DIR/weather.d/common.sh"
 source "$SCRIPT_DIR/weather.d/gismeteo.sh"
+source "$SCRIPT_DIR/weather.d/openmeteo.sh"
 
 # A refresh worker can launch curl and jq below the shell Process managed by
 # Quickshell. Stop the worker first; its EXIT trap then terminates and reaps its
@@ -33,11 +34,38 @@ trap cleanup_weather_worker EXIT
 # after initialization, so avoid spawning `mkdir` for every fresh-cache hit.
 [[ -d "$WEATHER_CACHE_DIR" ]] || mkdir -p "$WEATHER_CACHE_DIR"
 
+
+weather_cache_read_best_usable() {
+    local primary_file="$1" fallback_file="${2:-}" expected_type="${3:-any}" payload=""
+    local fallback_tried=false
+    if [[ -n "$fallback_file" && -f "$fallback_file" && ( ! -f "$primary_file" || "$fallback_file" -nt "$primary_file" ) ]]; then
+        fallback_tried=true
+        payload=$(weather_cache_read_usable "$fallback_file" "$expected_type") && {
+            printf '%s\n' "$payload"
+            return 0
+        }
+    fi
+    payload=$(weather_cache_read_usable "$primary_file" "$expected_type") && {
+        printf '%s\n' "$payload"
+        return 0
+    }
+    if [[ -n "$fallback_file" && "$fallback_tried" != true ]]; then
+        payload=$(weather_cache_read_usable "$fallback_file" "$expected_type") && {
+            printf '%s\n' "$payload"
+            return 0
+        }
+    fi
+    return 1
+}
+
 get_weather() {
     local cache_name="$1"
     local endpoint_type="$2"
     local params="$3"
     local force="${4:-false}"
+    local provider="${5:-gismeteo}"
+    local fallback_latitude="${6:-}"
+    local fallback_longitude="${7:-}"
     local expected_type
     case "$endpoint_type" in
         current) expected_type="object" ;;
@@ -47,39 +75,81 @@ get_weather() {
             return 1
             ;;
     esac
-    local cache_file lock_file attempt_file token cached_payload=""
 
-    # The cache key is deterministic; build it in the current shell rather than
-    # forking a command-substitution subshell on every weather poll.
+    local primary_enabled=false fallback_enabled=false
+    case "$provider" in
+        gismeteo) primary_enabled=true ;;
+        openmeteo) fallback_enabled=true ;;
+        auto) primary_enabled=true; fallback_enabled=true ;;
+        *)
+            echo "weather: unsupported provider: $provider" >&2
+            return 2
+            ;;
+    esac
+
+    local cache_file fallback_cache_file="" lock_file attempt_file token="" cached_payload=""
+    local cache_write_file=""
     cache_file="$WEATHER_CACHE_DIR/${cache_name}_${params//[^a-zA-Z0-9]/_}.json"
+    if [[ "$fallback_enabled" == true ]]; then
+        fallback_cache_file="$WEATHER_CACHE_DIR/${cache_name}_om_${fallback_latitude//./_}_${fallback_longitude//./_}_${params//[^a-zA-Z0-9]/_}.json"
+    fi
+    # One per-feed lock serializes provider switches too: Auto and explicit
+    # Open-Meteo can otherwise race while writing the same coordinate cache.
     lock_file="${cache_file}.lock"
-    attempt_file="${cache_file}.attempt"
+    case "$provider" in
+        gismeteo) attempt_file="${cache_file}.attempt" ;;
+        openmeteo) attempt_file="${fallback_cache_file}.attempt" ;;
+        auto) attempt_file="${fallback_cache_file}.auto.attempt" ;;
+    esac
 
-    # Fast path for an ordinary poll. Cache writes use atomic rename, so this
-    # unlocked read sees either the old complete JSON or the new complete JSON.
-    # A fresh cached forecast does not need the API token, so defer its JSON
-    # parse until a real refresh is required.
-    if [[ "$force" != "true" ]] && weather_cache_valid "$cache_file"; then
-        cached_payload=$(weather_cache_read_usable "$cache_file" "$expected_type") && {
-            printf '%s\n' "$cached_payload"
-            return 0
-        }
+    # Respect an explicitly selected provider. Gismeteo and Open-Meteo have
+    # independent caches; Auto may use either cache when both providers fail.
+    if [[ "$force" != "true" ]]; then
+        if [[ "$primary_enabled" == true ]] && weather_cache_valid "$cache_file"; then
+            cached_payload=$(weather_cache_read_usable "$cache_file" "$expected_type") && {
+                printf '%s\n' "$cached_payload"
+                return 0
+            }
+        fi
+        if [[ "$provider" == "openmeteo" && -n "$fallback_cache_file" ]] && weather_cache_valid "$fallback_cache_file"; then
+            cached_payload=$(weather_cache_read_usable "$fallback_cache_file" "$expected_type") && {
+                printf '%s\n' "$cached_payload"
+                return 0
+            }
+        fi
     fi
 
-    token=$(weather_require_token) || return 1
+    if [[ "$primary_enabled" == true ]]; then
+        token=$(weather_require_token 2>/dev/null) || token=""
+        # In Auto mode, a fresh backup is immediately useful when the primary
+        # token is absent. With a configured token, let Gismeteo recover first.
+        if [[ "$force" != "true" && -z "$token" && "$provider" == "auto" ]] && weather_cache_valid "$fallback_cache_file"; then
+            cached_payload=$(weather_cache_read_usable "$fallback_cache_file" "$expected_type") && {
+                printf '%s\n' "$cached_payload"
+                return 0
+            }
+        fi
+        if [[ -z "$token" && "$provider" == "gismeteo" ]]; then
+            weather_require_token >/dev/null
+            return 1
+        fi
+    fi
 
     command -v flock >/dev/null 2>&1 || {
         echo "weather: flock is required to serialize refreshes safely" >&2
-        cached_payload=$(weather_cache_read_usable "$cache_file" "$expected_type") && {
-            printf '%s\n' "$cached_payload"
-            return 0
-        }
+        if [[ "$provider" == "openmeteo" ]]; then
+            cached_payload=$(weather_cache_read_usable "$fallback_cache_file" "$expected_type")
+        elif [[ "$provider" == "gismeteo" ]]; then
+            cached_payload=$(weather_cache_read_usable "$cache_file" "$expected_type")
+        else
+            cached_payload=$(weather_cache_read_best_usable "$cache_file" "$fallback_cache_file" "$expected_type")
+        fi
+        [[ -n "$cached_payload" ]] && { printf '%s\n' "$cached_payload"; return 0; }
         return 1
     }
 
-    # A per-cache lock coalesces concurrent polls for the same endpoint. The
-    # second caller rechecks the cache after the first refresh finishes, rather
-    # than starting another curl process with a stale pre-lock decision.
+    # A per-provider lock coalesces concurrent polls for the same endpoint.
+    # Auto uses the primary lock because it may issue both requests in sequence.
     (
         WEATHER_FETCH_CURL_PID=""
         WEATHER_FETCH_JQ_PID=""
@@ -88,14 +158,9 @@ get_weather() {
             [[ -n "$WEATHER_FETCH_CURL_PID" ]] && kill "$WEATHER_FETCH_CURL_PID" 2>/dev/null || true
             [[ -n "$WEATHER_FETCH_JQ_PID" ]] && kill "$WEATHER_FETCH_JQ_PID" 2>/dev/null || true
             local pid needs_escalation=false
-            # curl/jq normally stop on TERM. Keep shutdown bounded if either
-            # child is wedged or deliberately ignores it; the worker still
-            # owns both PIDs and must reap them before removing its FIFOs.
             for pid in "$WEATHER_FETCH_CURL_PID" "$WEATHER_FETCH_JQ_PID"; do
                 [[ -n "$pid" ]] || continue
-                if kill -0 "$pid" 2>/dev/null; then
-                    needs_escalation=true
-                fi
+                if kill -0 "$pid" 2>/dev/null; then needs_escalation=true; fi
             done
             if [[ "$needs_escalation" == true ]]; then
                 sleep 0.25 2>/dev/null || true
@@ -117,9 +182,6 @@ get_weather() {
         trap cleanup_weather_fetch_children EXIT
 
         exec 9>>"$lock_file" || exit 1
-        # Do not block inside `flock -x`: Bash cannot run its TERM trap while
-        # waiting for that foreground helper. Poll with non-blocking attempts
-        # so shell shutdown can interrupt the wait promptly and release fd 9.
         while true; do
             flock -n -E 75 9
             lock_status=$?
@@ -129,42 +191,80 @@ get_weather() {
         done
 
         local now payload=""
-        if [[ "$force" != "true" ]] && weather_cache_valid "$cache_file"; then
+        if [[ "$force" != "true" ]] && [[ "$primary_enabled" == true ]] && weather_cache_valid "$cache_file"; then
             cached_payload=$(weather_cache_read_usable "$cache_file" "$expected_type") && {
+                printf '%s\n' "$cached_payload"
+                exit 0
+            }
+        fi
+        if [[ "$force" != "true" && "$provider" == "openmeteo" ]] && weather_cache_valid "$fallback_cache_file"; then
+            cached_payload=$(weather_cache_read_usable "$fallback_cache_file" "$expected_type") && {
+                printf '%s\n' "$cached_payload"
+                exit 0
+            }
+        fi
+        if [[ "$force" != "true" && "$provider" == "auto" && -z "$token" ]] && weather_cache_valid "$fallback_cache_file"; then
+            cached_payload=$(weather_cache_read_usable "$fallback_cache_file" "$expected_type") && {
                 printf '%s\n' "$cached_payload"
                 exit 0
             }
         fi
 
         now=$(date +%s) || exit 1
-        # On network/API failures, serve the last usable payload and suppress
-        # automatic retries briefly. Explicit forced refreshes bypass this
-        # cooldown, so a user can always request a new attempt.
         if [[ "$force" != "true" ]] && weather_attempt_recent "$attempt_file" "$now"; then
-            cached_payload=$(weather_cache_read_usable "$cache_file" "$expected_type") && {
-                printf '%s\n' "$cached_payload"
-                exit 0
-            }
-            # Don't serve corrupt/empty cache data. Keep the failure cooldown
-            # to avoid repeated network storms even when no fallback exists.
+            if [[ "$provider" == "openmeteo" ]]; then
+                cached_payload=$(weather_cache_read_usable "$fallback_cache_file" "$expected_type")
+            elif [[ "$provider" == "gismeteo" ]]; then
+                cached_payload=$(weather_cache_read_usable "$cache_file" "$expected_type")
+            else
+                cached_payload=$(weather_cache_read_best_usable "$cache_file" "$fallback_cache_file" "$expected_type")
+            fi
+            [[ -n "$cached_payload" ]] && { printf '%s\n' "$cached_payload"; exit 0; }
             exit 1
         fi
 
         weather_mark_attempt "$attempt_file" "$now" || true
-        weather_gismeteo_fetch_into payload "$token" "$endpoint_type" "$params" || payload=""
-        # The Gismeteo parser emits only the endpoint's expected non-empty JSON
-        # type (object for current weather, array for forecasts). An empty
-        # payload means the request or response validation failed.
+        payload=""
+        cache_write_file=""
+        if [[ "$primary_enabled" == true && -n "$token" ]]; then
+            weather_gismeteo_fetch_into payload "$token" "$endpoint_type" "$params" || payload=""
+            cache_write_file="$cache_file"
+            if [[ -z "$payload" ]]; then cleanup_weather_fetch_children; fi
+        fi
+
+        # Open-Meteo is either an explicitly selected source or the configured
+        # secondary source in Auto mode. Its cache identity includes coordinates.
+        if [[ -z "$payload" && "$fallback_enabled" == true ]]; then
+            if [[ "$provider" == "auto" && -n "$fallback_cache_file" ]] && weather_cache_valid "$fallback_cache_file"; then
+                cached_payload=$(weather_cache_read_usable "$fallback_cache_file" "$expected_type") && {
+                    printf '%s\n' "$cached_payload"
+                    exit 0
+                }
+            fi
+            weather_openmeteo_fetch_into payload "$fallback_latitude" "$fallback_longitude" "$endpoint_type" || payload=""
+            cache_write_file="$fallback_cache_file"
+        fi
+
         if [[ -z "$payload" ]]; then
-            cached_payload=$(weather_cache_read_usable "$cache_file" "$expected_type") || exit 1
+            if [[ "$provider" == "openmeteo" ]]; then
+                cached_payload=$(weather_cache_read_usable "$fallback_cache_file" "$expected_type")
+            elif [[ "$provider" == "gismeteo" ]]; then
+                cached_payload=$(weather_cache_read_usable "$cache_file" "$expected_type")
+            else
+                cached_payload=$(weather_cache_read_best_usable "$cache_file" "$fallback_cache_file" "$expected_type")
+            fi
+            [[ -n "$cached_payload" ]] || exit 1
             printf '%s\n' "$cached_payload"
             exit 0
         fi
 
-        # A valid fresh response remains useful even if the cache cannot be
-        # written. The cooldown marker is removed after a successful response.
-        rm -f -- "$attempt_file" 2>/dev/null || true
-        weather_cache_write "$cache_file" "$payload" || {
+        # Successful Gismeteo clears the failure cooldown. Explicit Open-Meteo
+        # is a normal provider, so its success also clears cooldown; Auto keeps
+        # the marker after backup success to avoid hammering a failed primary.
+        if [[ "$cache_write_file" == "$cache_file" || "$provider" == "openmeteo" ]]; then
+            rm -f -- "$attempt_file" 2>/dev/null || true
+        fi
+        weather_cache_write "$cache_write_file" "$payload" || {
             printf '%s\n' "$payload"
             exit 0
         }
@@ -177,21 +277,77 @@ get_weather() {
     return "$worker_status"
 }
 
+feed="${1:-}"
+shift || true
 force=false
-[[ "${2:-}" == "--force" ]] && force=true
+provider="gismeteo"
+fallback_latitude=""
+fallback_longitude=""
+while (( $# > 0 )); do
+    case "$1" in
+        --force)
+            force=true
+            shift
+            ;;
+        --provider)
+            (( $# >= 2 )) || { echo "weather: --provider requires a value" >&2; exit 2; }
+            provider="$2"
+            shift 2
+            ;;
+        --latitude)
+            (( $# >= 2 )) || { echo "weather: --latitude requires a value" >&2; exit 2; }
+            fallback_latitude="$2"
+            shift 2
+            ;;
+        --longitude)
+            (( $# >= 2 )) || { echo "weather: --longitude requires a value" >&2; exit 2; }
+            fallback_longitude="$2"
+            shift 2
+            ;;
+        *)
+            echo "weather: unknown option: $1" >&2
+            exit 2
+            ;;
+    esac
+done
 
-case "${1:-}" in
-    now)
-        get_weather "now" "current" "" "$force"
+weather_valid_coordinate() {
+    local value="$1" minimum="$2" maximum="$3"
+    [[ "$value" =~ ^-?[0-9]{1,3}([.][0-9]{1,5})?$ ]] || return 1
+    jq -en --arg value "$value" --argjson minimum "$minimum" --argjson maximum "$maximum" \
+        'try ($value | tonumber) as $n | ($n >= $minimum and $n <= $maximum) catch false' >/dev/null
+}
+
+case "$provider" in
+    gismeteo)
         ;;
-    day)
-        get_weather "day" "forecast" "?days=2" "$force"
-        ;;
-    week)
-        get_weather "week" "forecast/aggregate" "?days=5" "$force"
+    openmeteo|auto)
+        if ! weather_valid_coordinate "$fallback_latitude" -90 90 \
+            || ! weather_valid_coordinate "$fallback_longitude" -180 180 \
+            || ! jq -en --arg latitude "$fallback_latitude" --arg longitude "$fallback_longitude" \
+                'try ((($latitude | tonumber) != 0) or (($longitude | tonumber) != 0)) catch false' >/dev/null; then
+            echo "weather: $provider requires valid non-default Open-Meteo latitude and longitude" >&2
+            exit 2
+        fi
         ;;
     *)
-        echo "Usage: $0 {now|day|week} [--force]" >&2
+        echo "weather: unsupported provider: $provider (expected gismeteo, openmeteo, or auto)" >&2
+        exit 2
+        ;;
+esac
+
+case "$feed" in
+    now)
+        get_weather "now" "current" "" "$force" "$provider" "$fallback_latitude" "$fallback_longitude"
+        ;;
+    day)
+        get_weather "day" "forecast" "?days=2" "$force" "$provider" "$fallback_latitude" "$fallback_longitude"
+        ;;
+    week)
+        get_weather "week" "forecast/aggregate" "?days=5" "$force" "$provider" "$fallback_latitude" "$fallback_longitude"
+        ;;
+    *)
+        echo "Usage: $0 {now|day|week} [--provider gismeteo|openmeteo|auto] [--latitude LAT --longitude LON] [--force]" >&2
         exit 1
         ;;
 esac

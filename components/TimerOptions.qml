@@ -1,6 +1,7 @@
 import QtQuick
 import ".."
 import "primitives" as Primitives
+import "../js/timer/TimerOptionsSelection.js" as TimerOptionsSelection
 import Quickshell
 
 Item {
@@ -10,6 +11,8 @@ Item {
     property var timers: []
     property string selectedFile: ""
     property var selected: null
+    property var closingSelection: null
+    readonly property var displaySelection: root.selected || root.closingSelection
     property bool closing: false
     signal closeRequested()
     signal closeFinished()
@@ -593,8 +596,8 @@ Item {
         visible: !root.commentMode && !root.durationMode && !root.colorMode
 
         Text {
-            text: root.selected ? (root.selected.time_passed || "") : ""
-            color: root.selected && root.selected.color ? root.selected.color : Config.text
+            text: root.displaySelection ? (root.displaySelection.time_passed || "") : ""
+            color: root.displaySelection && root.displaySelection.color ? root.displaySelection.color : Config.text
             font.family: Config.ledFont
             font.pixelSize: Config.uiFontSize(27)
             width: parent.width
@@ -621,7 +624,7 @@ Item {
                     iconX: modelData.x
                     iconY: modelData.y
                     baseColor: String(modelData.color || "").trim().length > 0
-                        ? modelData.color : (root.selected && root.selected.color ? root.selected.color : Config.text)
+                        ? modelData.color : (root.displaySelection && root.displaySelection.color ? root.displaySelection.color : Config.text)
                     toolTipText: modelData.id === "duration" ? "Изменить длительность" : ""
                     iconFontFamily: Config.font
                     // Preserve the popup's existing arrow cursor and no-hover styling.
@@ -755,6 +758,7 @@ Item {
         // Once the configured exit transition (clipped slide or fade) has
         // completed, remove the card from the persistent overlay.
         popupContentVisible = false
+        closingSelection = null
         commentMode = false
         closeDurationEditor()
         closeColorEditor()
@@ -781,6 +785,10 @@ Item {
         }
     }
     onSelectedFileChanged: {
+        if (selectedFile === "" && !closing && popupHasBeenShown)
+            closingSelection = TimerOptionsSelection.captureClosingSelection(selected, selectedFile)
+        else if (selectedFile !== "")
+            closingSelection = null
         commentMode = false
         closeDurationEditor()
         closeColorEditor()

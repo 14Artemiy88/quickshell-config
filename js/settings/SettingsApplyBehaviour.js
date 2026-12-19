@@ -25,6 +25,16 @@ function apply(Config, o) {
         }
         // General behaviour / update intervals
         var allowedVisibilityStyles = ["none", "fade", "slideLeft", "slideRight", "slideUp", "slideDown"]
+        var osdTransitionPrefixes = ["volumeOsd", "playerOsd", "notificationsDndOsd"]
+        var osdTransitionSuffixes = ["ShowAnimationStyle", "HideAnimationStyle"]
+        osdTransitionSuffixes.forEach(function(suffix) {
+            for (var oti = 0; oti < osdTransitionPrefixes.length; ++oti) {
+                var transitionKey = osdTransitionPrefixes[oti] + suffix
+                if (o[transitionKey] === undefined) continue
+                var transitionStyle = String(o[transitionKey])
+                if (allowedVisibilityStyles.indexOf(transitionStyle) >= 0) Config[transitionKey] = transitionStyle
+            }
+        })
         var legacyAnimationStyle = o.animationVisibilityStyle !== undefined ? String(o.animationVisibilityStyle) : ""
         if (allowedVisibilityStyles.indexOf(legacyAnimationStyle) < 0) legacyAnimationStyle = ""
         var allowedDashboardVisibilityStyles = ["auto", "none", "fade", "slideLeft", "slideRight", "slideUp", "slideDown"]
@@ -119,8 +129,14 @@ function apply(Config, o) {
         applyMorphProfile(Config, o, "animationNotificationsDndOsdMorphProfile")
         if (o.notificationsDndOsdEnabled !== undefined)
             Config.notificationsDndOsdEnabled = !!o.notificationsDndOsdEnabled
-        if (o.osdIntegrateWithNotifications !== undefined)
-            Config.osdIntegrateWithNotifications = o.osdIntegrateWithNotifications === true
+        var legacyOsdIntegration = typeof o.osdIntegrateWithNotifications === "boolean"
+            ? o.osdIntegrateWithNotifications : undefined
+        var osdIntegrationPrefixes = ["volumeOsd", "playerOsd", "notificationsDndOsd"]
+        for (var oip = 0; oip < osdIntegrationPrefixes.length; ++oip) {
+            var integrationKey = osdIntegrationPrefixes[oip] + "IntegrateWithNotifications"
+            if (typeof o[integrationKey] === "boolean") Config[integrationKey] = o[integrationKey]
+            else if (legacyOsdIntegration !== undefined) Config[integrationKey] = legacyOsdIntegration
+        }
         var compactModePrefixes = ["volumeOsd", "playerOsd", "notificationsDndOsd"]
         for (var cmp = 0; cmp < compactModePrefixes.length; ++cmp) {
             var compactKey = compactModePrefixes[cmp] + "CompactMode"

@@ -13,6 +13,8 @@ Item {
     property color baseColor: Config.textMuted
     property string hoverMode: "none"
     property color hoverColor: Config.accent
+    // Optional icon-only hover override; transparent keeps the shared default behavior.
+    property color hoveredIconColor: "transparent"
     property string toolTipText: ""
     property string accessibleName: ""
     property string iconFontFamily: Config.font
@@ -62,7 +64,8 @@ Item {
         Text {
             anchors.fill: parent
             text: root.iconText
-            color: root.hovered && root.hoverMode === "text" ? root.hoverColor : root.baseColor
+            color: root.hovered && root.hoveredIconColor.a > 0.001 ? root.hoveredIconColor
+                : (root.hovered && root.hoverMode === "text" ? root.hoverColor : root.baseColor)
             font.family: root.iconFontFamily
             font.pixelSize: Config.uiFontSize(root.iconSize)
             y: root.iconY

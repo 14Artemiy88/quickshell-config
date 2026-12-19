@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
-import "../../primitives"
 import "../../groups"
+import "../../primitives"
 import "../../../.."
 
 Column {

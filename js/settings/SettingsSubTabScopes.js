@@ -14,8 +14,11 @@ function changeSpec(pageId, sub) {
                 { nested: { hotkeyBindings: ["shell.openDashboard", "dashboard.openNotificationHistory", "dashboard.backOrClose", "dashboard.toggleCardEditMode", "shell.toggleDnd"] } },
                 { nested: { hotkeyBindings: ["shell.togglePowerWindow", "powerWindow.close"] } }
             ],
+            "time": [
+                { keys: ["clockMouseLeftAction", "clockMouseMiddleAction", "clockMouseRightAction"] }
+            ],
             "timers": [
-                { keys: ["timerPresetDefaults", "timerRandomColorMode", "timerRandomColorMin", "timerRandomColorMax"] },
+                { keys: ["timerPresetDefaults", "timerRandomColorMode", "timerRandomColorMin", "timerRandomColorMax", "timerMouseLeftAction", "timerMouseMiddleAction", "timerMouseRightAction", "timerMouseAdjustStep"] },
                 { prefixes: ["timerFinished"], keys: ["timerRemainingNotificationEnabled", "timerRemainingIndicatorStyle", "timerRemainingIndicatorColor", "timerRemainingIndicatorDirection", "timerRemainingBackgroundMode", "timerRemainingBackgroundDirection", "timerRemainingNotificationCompact"] },
                 { prefixes: ["timerIcon", "timerAlarmIcon"], keys: ["timerIconOrder"] },
                 { keys: ["timerElapsedFont", "timerElapsedFontSize", "timerElapsedColor", "timerElapsedX", "timerElapsedY", "timerCommentFont", "timerCommentFontSize", "timerCommentColor", "timerCommentX", "timerCommentY", "timerMinHeight", "timerRowRightMargin", "timerRowSpacing", "timerRowTopMargin", "timerWheelStep", "timerCommentAlignFurthest", "timerCommentGap", "timerCommentMaxLength", "timerCommentWidth"] },
@@ -24,7 +27,7 @@ function changeSpec(pageId, sub) {
                 null
             ],
             "player": [
-                { keys: ["playerPriority", "playerUpdateInterval"] },
+                { keys: ["playerMouseLeftAction", "playerMouseMiddleAction", "playerMouseRightAction", "playerPriority", "playerUpdateInterval"] },
                 { prefixes: ["playerSilence"], keys: ["playerFont"] },
                 { prefixes: ["playerTime"] },
                 { prefixes: ["playerMeta", "playerMetadata"], keys: ["playerBoldArtist", "playerTextOutlineColor", "playerTextOutlineWidth", "playerTextOutlineEnabled"] },
@@ -34,14 +37,14 @@ function changeSpec(pageId, sub) {
                 { keys: ["animationPlayerMorphDuration", "animationPlayerMorphProfile"] }
             ],
             "weather": [
-                { keys: ["weatherNowIntervalMinutes", "weatherHourlyIntervalMinutes", "weatherDailyIntervalMinutes", "weatherRetryDelayMinutes", "weatherManualRefreshCooldownSeconds"] },
-                { prefixes: ["weatherIcon", "weatherWind", "weatherArrow", "weatherTemp", "weatherPressure", "weatherDescription", "weatherNowTemperature", "weatherNowComfort", "weatherNowWindSpeed", "weatherNowWindUnit", "weatherNowPressure", "weatherNowPressureUnit", "weatherNowDescription", "weatherPlaceholder"], keys: ["weatherComfortOffsetX", "weatherComfortOffsetY", "weatherComfortOutlineColor", "weatherComfortOutlineWidth", "weatherComfortY", "weatherMiddleBlockWidth", "weatherLeftBlockAlignment", "weatherMiddleBlockAlignment", "weatherRightBlockAlignment", "weatherShowComfort"] },
+                { keys: ["weatherMouseLeftAction", "weatherMouseMiddleAction", "weatherMouseRightAction", "weatherNowIntervalMinutes", "weatherHourlyIntervalMinutes", "weatherDailyIntervalMinutes", "weatherRetryDelayMinutes", "weatherManualRefreshCooldownSeconds", "weatherIconColor"] },
+                { prefixes: ["weatherIcon", "weatherWind", "weatherArrow", "weatherTemp", "weatherPressure", "weatherDescription", "weatherNowTemperature", "weatherNowComfort", "weatherNowWindSpeed", "weatherNowWindUnit", "weatherNowPressure", "weatherNowPressureUnit", "weatherNowDescription", "weatherPlaceholder"], exclude: ["weatherIconColor"], keys: ["weatherComfortOffsetX", "weatherComfortOffsetY", "weatherComfortOutlineColor", "weatherComfortOutlineWidth", "weatherComfortY", "weatherMiddleBlockWidth", "weatherLeftBlockAlignment", "weatherMiddleBlockAlignment", "weatherRightBlockAlignment", "weatherShowComfort"] },
                 { prefixes: ["weatherHourly"], exclude: ["weatherHourlyIntervalMinutes"] },
                 { prefixes: ["weatherDaily"], exclude: ["weatherDailyIntervalMinutes"] },
                 { keys: ["animationWeatherMorphDuration", "animationWeatherHourlyDuration", "animationWeatherMorphProfile"] }
             ],
             "cava": [
-                { keys: ["cavaMode", "cavaFramerate", "cavaHideWhenSilent", "cavaHideZeroBars"] },
+                { keys: ["cavaMouseLeftAction", "cavaMouseMiddleAction", "cavaMouseRightAction", "cavaMode", "cavaFramerate", "cavaHideWhenSilent", "cavaHideZeroBars"] },
                 { keys: ["cavaBars", "cavaRowSpacing", "cavaBarWidthRatio", "cavaBarColor", "cavaBarOutlineColor", "cavaBarOutlineWidth"] },
                 { keys: ["animationCavaMorphDuration", "animationCavaMorphProfile"] }
             ],
@@ -58,7 +61,7 @@ function changeSpec(pageId, sub) {
             ],
             "volume": [
                 { keys: [
-                    "volumeIcon", "volumeIconSize", "volumeIconColor", "volumeIconX", "volumeIconY", "volumeIconEnabled",
+                    "volumeMouseLeftAction", "volumeMouseMiddleAction", "volumeMouseRightAction", "volumeIcon", "volumeIconSize", "volumeIconColor", "volumeIconX", "volumeIconY", "volumeIconEnabled",
                     "volumeMutedIcon", "volumeMutedIconSize", "volumeMutedIconColor", "volumeMutedIconX", "volumeMutedIconY", "volumeMutedIconEnabled"
                 ] },
                 { keys: ["volumeUpdateInterval", "volumeShowStreams", "volumeMaxHeight", "volumeMinHeight"] },
@@ -68,9 +71,9 @@ function changeSpec(pageId, sub) {
                 { keys: ["animationVolumeStreamsVisibilityStyle", "animationVolumeStreamsVisibilityProfile", "animationVolumeMorphProfile", "volumeStreamsAnimationDuration"] }
             ],
             "osd": [
-                { keys: ["volumeOsdCompactMode", "volumeOsdEnabled", "volumeOsdHideDelay", "volumeOsdAnimationDuration", "animationVolumeOsdMorphProfile", "volumeOsdShowTimeoutIndicator", "volumeOsdTimeoutIndicatorColor", "volumeOsdTimeoutIndicatorStyle", "volumeOsdTimeoutIndicatorDirection", "volumeOsdTimeoutBackgroundMode", "volumeOsdTimeoutBackgroundDirection"] },
-                { keys: ["playerOsdCompactMode", "playerOsdEnabled", "playerOsdHideDelay", "playerOsdAnimationDuration", "animationPlayerOsdMorphProfile", "playerOsdFallbackIcon", "playerOsdFallbackIconSize", "playerOsdFallbackIconColor", "playerOsdFallbackIconX", "playerOsdFallbackIconY", "playerOsdFallbackIconEnabled", "playerOsdShowTimeoutIndicator", "playerOsdTimeoutIndicatorColor", "playerOsdTimeoutIndicatorStyle", "playerOsdTimeoutIndicatorDirection", "playerOsdTimeoutBackgroundMode", "playerOsdTimeoutBackgroundDirection"] },
-                { keys: ["notificationsDndOsdCompactMode", "notificationsDndOsdEnabled", "notificationsDndOsdHideDelay", "notificationsDndOsdAnimationDuration", "animationNotificationsDndOsdMorphProfile", "notificationsDndOsdShowTimeoutIndicator", "notificationsDndOsdTimeoutIndicatorColor", "notificationsDndOsdTimeoutIndicatorStyle", "notificationsDndOsdTimeoutIndicatorDirection", "notificationsDndOsdTimeoutBackgroundMode", "notificationsDndOsdTimeoutBackgroundDirection"] }
+                { keys: ["volumeOsdCompactMode", "volumeOsdIntegrateWithNotifications", "volumeOsdEnabled", "volumeOsdHideDelay", "volumeOsdAnimationDuration", "volumeOsdShowAnimationStyle", "volumeOsdHideAnimationStyle", "animationVolumeOsdMorphProfile", "volumeOsdShowTimeoutIndicator", "volumeOsdTimeoutIndicatorColor", "volumeOsdTimeoutIndicatorStyle", "volumeOsdTimeoutIndicatorDirection", "volumeOsdTimeoutBackgroundMode", "volumeOsdTimeoutBackgroundDirection"] },
+                { keys: ["playerOsdCompactMode", "playerOsdIntegrateWithNotifications", "playerOsdEnabled", "playerOsdHideDelay", "playerOsdAnimationDuration", "playerOsdShowAnimationStyle", "playerOsdHideAnimationStyle", "animationPlayerOsdMorphProfile", "playerOsdFallbackIcon", "playerOsdFallbackIconSize", "playerOsdFallbackIconColor", "playerOsdFallbackIconX", "playerOsdFallbackIconY", "playerOsdFallbackIconEnabled", "playerOsdShowTimeoutIndicator", "playerOsdTimeoutIndicatorColor", "playerOsdTimeoutIndicatorStyle", "playerOsdTimeoutIndicatorDirection", "playerOsdTimeoutBackgroundMode", "playerOsdTimeoutBackgroundDirection"] },
+                { keys: ["notificationsDndOsdCompactMode", "notificationsDndOsdIntegrateWithNotifications", "notificationsDndOsdEnabled", "notificationsDndOsdHideDelay", "notificationsDndOsdAnimationDuration", "notificationsDndOsdShowAnimationStyle", "notificationsDndOsdHideAnimationStyle", "animationNotificationsDndOsdMorphProfile", "notificationsDndOsdShowTimeoutIndicator", "notificationsDndOsdTimeoutIndicatorColor", "notificationsDndOsdTimeoutIndicatorStyle", "notificationsDndOsdTimeoutIndicatorDirection", "notificationsDndOsdTimeoutBackgroundMode", "notificationsDndOsdTimeoutBackgroundDirection"] }
             ],
             "calendar": [
                 { keys: ["calendarAlwaysVisible", "calendarNextIcon", "calendarNextSize", "calendarNextColor", "calendarNextX", "calendarNextY", "calendarNextEnabled", "calendarPreviousIcon", "calendarPreviousSize", "calendarPreviousColor", "calendarPreviousX", "calendarPreviousY", "calendarPreviousEnabled", "calendarTitleColor", "calendarTitleFont", "calendarTitleFontSize", "calendarTitleX", "calendarTitleY", "calendarDayColor", "calendarDayFont", "calendarDayFontSize", "calendarDayX", "calendarDayY", "calendarWeekdayColor", "calendarWeekdayFont", "calendarWeekdayFontSize", "calendarWeekdayX", "calendarWeekdayY"] },
@@ -87,8 +90,9 @@ function changeSpec(pageId, sub) {
                 { keys: ["mopidyAlbumBold", "mopidyAlbumSeparator", "mopidyBackground", "mopidyGroupAlbums", "mopidyHoverColor", "mopidyHoverMode", "mopidyShowTrackNumbers", "mopidyShowVolumePercent", "mopidyToggleWithPlayerRightClick", "mopidyVolumeStep", "mopidyBrowseCoverMode", "mopidyBrowseCoverKeepSelectedVisible"] },
                 { prefixes: ["mopidyTrack", "mopidyArtist", "mopidyAlbum", "mopidyDuration", "mopidyQueueDuration", "mopidyVolumePercent"], keys: ["mopidyShowAlbumRemaining", "mopidyShowQueueTotalDuration", "mopidyShowTrackRemaining"] },
                 { prefixes: ["mopidyAddIcon", "mopidyBrowseFolderIcon", "mopidyBrowseParentIcon", "mopidyBrowseTrackIcon", "mopidyClearIcon", "mopidyOpenAddIcon", "mopidyPlaylistDeleteIcon", "mopidyPlaylistHeaderDeleteIcon", "mopidyPlaylistRenameIcon", "mopidyRefreshIcon", "mopidyRepeatIcon", "mopidyShuffleIcon", "mopidyStopIcon", "mopidySwitchPlaylistIcon", "mopidyVolumeIcon"], keys: ["mopidyTopIconOrder", "mopidyHideTopPanel", "mopidyTopPanelHoverHeight", "mopidyTopPanelOffsetY", "mopidyControlIconColor", "mopidyShowBrowseParentIcon", "mopidyShowBrowseFolderIcon", "mopidyShowBrowseTrackIcon", "mopidyShowPlaylistRenameIcon", "mopidyShowPlaylistHeaderDeleteIcon"] },
-                { prefixes: ["mopidyStatus"], keys: ["mopidyEmptyQueueText", "mopidyUnavailableText"] },
-                { keys: ["animationMopidyVisibilityStyle", "animationMopidyVisibilityProfile", "animationMopidyMorphDuration", "animationMopidyMorphProfile"] }
+                { prefixes: ["mopidyStatus"], keys: ["mopidyEmptyQueueText", "mopidyUnavailableText", "mopidyUnavailableMouseLeftAction", "mopidyUnavailableMouseMiddleAction", "mopidyUnavailableMouseRightAction"] },
+                { keys: ["animationMopidyVisibilityStyle", "animationMopidyVisibilityProfile", "animationMopidyMorphDuration", "animationMopidyMorphProfile"] },
+                { keys: ["mopidyQueueMouseLeftAction", "mopidyQueueMouseMiddleAction", "mopidyQueueMouseRightAction", "mopidyAlbumMouseLeftAction", "mopidyAlbumMouseMiddleAction", "mopidyAlbumMouseRightAction", "mopidyPlaylistItemMouseLeftAction", "mopidyPlaylistItemMouseMiddleAction", "mopidyPlaylistItemMouseRightAction", "mopidyBrowseItemMouseLeftAction", "mopidyBrowseItemMouseMiddleAction", "mopidyBrowseItemMouseRightAction", "mopidyPlaylistMouseLeftAction", "mopidyPlaylistMouseMiddleAction", "mopidyPlaylistMouseRightAction", "mopidySearchResultMouseLeftAction", "mopidySearchResultMouseMiddleAction", "mopidySearchResultMouseRightAction", "mopidyVolumeMouseLeftAction", "mopidyVolumeMouseMiddleAction", "mopidyVolumeMouseRightAction"] }
             ],
             "launcher": [
                 { keys: ["launcherDefaultMode", "launcherShowResultCount"] },
@@ -100,7 +104,7 @@ function changeSpec(pageId, sub) {
                 { keys: ["launcherFuzzySearchApps"] },
                 { keys: ["launcherFuzzySearchActions"] },
                 { keys: ["launcherFuzzySearchSchemes", "launcherDynamicSchemeVariant"] },
-                { keys: ["launcherFuzzySearchWallpapers", "launcherWallpaperDirectory"] }
+                { keys: ["launcherFuzzySearchWallpapers", "launcherWallpaperDirectory", "launcherWallpaperDirectoryOverrides"] }
             ],
             "launcherActions": [
                 { arrayContains: { launcherDisabledBuiltinActions: [

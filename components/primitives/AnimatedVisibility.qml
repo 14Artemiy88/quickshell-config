@@ -5,6 +5,9 @@ Item {
     id: root
     property bool shown: true
     property string animationStyle: "fade"
+    // Optional per-direction styles; empty values preserve the legacy shared style.
+    property string showAnimationStyle: ""
+    property string hideAnimationStyle: ""
     // The profile is a CSS timing function; it changes only interpolation.
     property string animationProfile: "ease-in-out"
     property int duration: Config.animationDuration(250, "appearance")
@@ -24,6 +27,11 @@ Item {
     // moving must not change its trajectory or cause a visible jump.
     property real activeHiddenX: 0
     property real activeHiddenY: 0
+    // Optional explicit travel distances for content whose height/width is
+    // supplied by a separate animated layout. -1 preserves the natural
+    // bounds-based distance used by all existing callers.
+    property real slideDistanceX: -1
+    property real slideDistanceY: -1
     // Cache large, text-heavy panels as a texture while they move. This avoids
     // repeatedly rasterizing every child at fractional slide coordinates.
     property bool cacheContent: false
@@ -55,14 +63,16 @@ Item {
     }
 
     function hiddenX() {
-        if (root.activeAnimationStyle === "slideLeft") return -root.width
-        if (root.activeAnimationStyle === "slideRight") return root.width
+        var distance = root.slideDistanceX >= 0 ? root.slideDistanceX : root.width
+        if (root.activeAnimationStyle === "slideLeft") return -distance
+        if (root.activeAnimationStyle === "slideRight") return distance
         return 0
     }
 
     function hiddenY() {
-        if (root.activeAnimationStyle === "slideUp") return -root.height
-        if (root.activeAnimationStyle === "slideDown") return root.height
+        var distance = root.slideDistanceY >= 0 ? root.slideDistanceY : root.height
+        if (root.activeAnimationStyle === "slideUp") return -distance
+        if (root.activeAnimationStyle === "slideDown") return distance
         return 0
     }
 
@@ -101,8 +111,13 @@ Item {
         transitionProgress = visible ? 0 : 1
     }
 
+    function effectiveStyle(visible) {
+        var directional = visible ? root.showAnimationStyle : root.hideAnimationStyle
+        return String(directional || root.animationStyle || "fade")
+    }
+
     function handleAnimationStyleChange() {
-        if (root.animationStyle === "none") {
+        if (root.animationStyle === "none" && !root.showAnimationStyle && !root.hideAnimationStyle) {
             activeAnimationStyle = "none"
             captureTransitionGeometry()
             activeDuration = 0
@@ -110,7 +125,7 @@ Item {
             return
         }
         if (root.running) return
-        activeAnimationStyle = root.animationStyle
+        activeAnimationStyle = root.effectiveStyle(root.shown)
         captureTransitionGeometry()
         activeDuration = root.duration
         applyImmediate(root.shown)
@@ -131,7 +146,7 @@ Item {
     }
 
     function startTransition() {
-        if (root.animationStyle === "none") {
+        if (root.effectiveStyle(root.shown) === "none") {
             activeAnimationStyle = "none"
             activeAnimationProfile = root.animationProfile
             captureTransitionGeometry()
@@ -143,7 +158,7 @@ Item {
         var wasRunning = root.running
         var wasVisible = contentHost.visible
         if (!wasRunning) {
-            activeAnimationStyle = root.animationStyle
+            activeAnimationStyle = root.effectiveStyle(root.shown)
             activeAnimationProfile = root.animationProfile
             captureTransitionGeometry()
             activeDuration = root.duration
@@ -213,11 +228,13 @@ Item {
 
     onShownChanged: startTransition()
     onAnimationStyleChanged: handleAnimationStyleChange()
+    onShowAnimationStyleChanged: handleAnimationStyleChange()
+    onHideAnimationStyleChanged: handleAnimationStyleChange()
     onAnimationProfileChanged: handleAnimationProfileChange()
     onDurationChanged: handleDurationChange()
     onWidthChanged: {
         if (!root.shown && !root.running) {
-            activeAnimationStyle = root.animationStyle
+            activeAnimationStyle = root.effectiveStyle(root.shown)
             activeAnimationProfile = root.animationProfile
             captureTransitionGeometry()
             activeDuration = root.duration
@@ -226,7 +243,7 @@ Item {
     }
     onHeightChanged: {
         if (!root.shown && !root.running) {
-            activeAnimationStyle = root.animationStyle
+            activeAnimationStyle = root.effectiveStyle(false)
             activeAnimationProfile = root.animationProfile
             captureTransitionGeometry()
             activeDuration = root.duration
@@ -234,7 +251,7 @@ Item {
         }
     }
     Component.onCompleted: {
-        activeAnimationStyle = root.animationStyle
+        activeAnimationStyle = root.effectiveStyle(root.shown)
         activeAnimationProfile = root.animationProfile
         captureTransitionGeometry()
         activeDuration = root.duration

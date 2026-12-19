@@ -6,12 +6,12 @@ QML="$TESTS/qml"
 CHECK="$ROOT/CHECK.sh"
 fail() { printf 'Test directory grouping: %s\n' "$1" >&2; exit 1; }
 expected_groups=(
-  animation appearance audio calendar dashboard hotkeys infrastructure launcher mopidy
+  animation appearance audio calendar dashboard hotkeys infrastructure launcher mopidy mouse
   notifications osd player runtime settings shared-ui storage system-monitor time timer weather
 )
 expected_qml_groups=(
   animation appearance audio calendar dashboard hotkeys launcher mopidy notifications osd
-  settings shared-ui system-monitor timer weather
+  player settings shared-ui system-monitor timer weather
 )
 
 [[ -f "$TESTS/TEST_GROUPS.md" ]] || fail 'test directory index is missing'
@@ -66,8 +66,15 @@ grouped_qml="$(find "$QML" -mindepth 2 -maxdepth 2 -type f -name '*.qml' | wc -l
 [[ "$all_qml" == "$grouped_qml" ]] ||
   fail "only $grouped_qml of $all_qml QML suites are grouped one level below tests/qml/"
 
-# Test names, test directories and QML markers describe behavior, not release history.
-versioned="$(find "$TESTS" -mindepth 1 -printf '%P\n' | grep -E '(^|[/_.-])v?[0-9]{3,}([/_.-]|$)' || true)"
+# Executable test paths and QML suite names describe behavior, not release
+# history. Historical implementation reports under tests/reports intentionally
+# retain their release identifiers and are not test names or test directories.
+versioned="$(
+  {
+    find "$TESTS" -type f -name 'test_*.sh' -printf '%P\n'
+    find "$QML" -type f -name '*.qml' -printf 'qml/%P\n'
+  } | grep -E '(^|[/_.-])v?[0-9]{3,}([/_.-]|$)' || true
+)"
 [[ -z "$versioned" ]] || fail "release-version identifiers remain in test paths or names: $versioned"
 if grep -RIlE 'Test\.finish\("[^"]*[._-]v?[0-9]{3,}[-_."]' "$QML" --include='*.qml' >/dev/null 2>&1; then
   fail 'QML result markers must use stable suite names, not release versions'

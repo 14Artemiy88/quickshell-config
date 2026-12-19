@@ -14,6 +14,7 @@ import "../../js/notifications/NotificationDnd.js" as NotificationDnd
 import "../../js/notifications/NotificationLifecycle.js" as NotificationLifecycle
 import "../../js/notifications/NotificationHistory.js" as NotificationHistory
 import "../../js/notifications/NotificationAppCatalog.js" as NotificationAppCatalog
+import "../../js/notifications/NotificationActivation.js" as NotificationActivation
 import "../primitives" as Primitives
 
 Item {
@@ -40,6 +41,12 @@ Item {
     property var bulkDismissNotificationIds: ({})
     property bool bulkDismissPruneScheduled: false
     property real notificationListLastContentHeight: 0
+    // Window activation requests are serialized because each one uses a short-lived
+    // KWin script. Telegram is raised before its notification action so the app's
+    // subsequent chat switch is less likely to restore focus to its search field.
+    property var pendingNotificationWindowActivationRequests: []
+    property var activeNotificationWindowActivationRequest: null
+    property int pendingTelegramComposerFocusRequests: 0
     // DND keeps received notifications tracked but removes them from the toast model.
     // The DND-specific buffer keeps bounded snapshots for expiry bookkeeping;
     // the separate History model below is also memory-only and never persisted.
@@ -102,16 +109,23 @@ Item {
     }
 
     function notificationTargetScreen() {
-        var wanted = String((Settings.moduleMonitors || {}).notifications || Config.monitorName || "").trim().toLowerCase()
-        for (var i = 0; i < Quickshell.screens.length; ++i) {
-            var screen = Quickshell.screens[i]
-            if (!screen) continue
-            if (wanted && (String(screen.name || "").trim().toLowerCase() === wanted
-                    || String(screen.model || "").trim().toLowerCase() === wanted
-                    || String(screen).trim().toLowerCase() === wanted))
-                return screen
+        return ScreenTopology.resolveScreen(
+            (Settings.moduleMonitors || {}).notifications || Config.monitorName,
+            Config.monitorName
+        )
+    }
+
+    // Keep the chosen output in a root-owned binding. Reading popupWindow.screen
+    // from the PanelWindow's own visible binding can form a cycle because the
+    // layer surface's effective screen/visibility are resolved together.
+    readonly property var notificationPopupScreen: notificationTargetScreen()
+
+    Connections {
+        target: ScreenTopology
+        function onSurfacesReadyChanged() {
+            if (!ScreenTopology.surfacesReady)
+                root.cancelLayoutDrag()
         }
-        return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
     }
 
     function notificationCoordinate(index) {
@@ -225,7 +239,7 @@ Item {
                 nearest = candidate
             }
         }
-        return nearest || popupWindow.screen || root.notificationTargetScreen() || Quickshell.screens[0] || null
+        return nearest || root.notificationTargetScreen() || ScreenTopology.firstScreen()
     }
 
     function finishLayoutDrag(mouseX, mouseY) {
@@ -237,8 +251,12 @@ Item {
             globalX + popupWindow.width / 2,
             globalY + popupWindow.height / 2
         )
-        var localX = globalX - Number(targetScreen && targetScreen.x || 0)
-        var localTopY = globalY - Number(targetScreen && targetScreen.y || 0)
+        if (!targetScreen || !ScreenTopology.isCurrentScreen(targetScreen)) {
+            root.cancelLayoutDrag()
+            return
+        }
+        var localX = globalX - Number(targetScreen.x || 0)
+        var localTopY = globalY - Number(targetScreen.y || 0)
         var localY = NotificationsGeometry.storedVerticalOffset(
             Config.notificationsVerticalAnchor, localTopY,
             Number(targetScreen && targetScreen.height || 1080), popupWindow.height
@@ -793,6 +811,183 @@ Item {
         return null
     }
 
+    // Prefer the notification's protocol-defined default action: messaging apps
+    // use it to open the exact conversation, tab, or item that generated the toast.
+    // If no default action is supplied, activate a uniquely identified installed
+    // desktop entry. Never guess from an ambiguous display/app name.
+    function notificationSenderDesktopEntry(notification) {
+        if (!notification) return null
+        const senderEntries = Config.notificationsSeenSenders || []
+        const installedEntries = DesktopEntries.applications.values || []
+        const candidates = NotificationActivation.desktopEntryCandidates(
+            notification, senderEntries, installedEntries
+        )
+        for (let index = 0; index < candidates.length; ++index) {
+            const desktopEntryId = String(candidates[index] || "").trim()
+            if (!desktopEntryId) continue
+            try {
+                const entry = DesktopEntries.byId(desktopEntryId)
+                if (entry && typeof entry.execute === "function") return entry
+            } catch (error) {
+                // Continue to the next identity only when this ID cannot resolve.
+            }
+        }
+        return null
+    }
+
+    function startNextNotificationWindowActivation() {
+        if (notificationWindowActivationProcess.running)
+            return
+
+        const queue = Array.isArray(root.pendingNotificationWindowActivationRequests)
+            ? root.pendingNotificationWindowActivationRequests.slice() : []
+        if (queue.length === 0)
+            return
+
+        const request = queue.shift()
+        root.pendingNotificationWindowActivationRequests = queue
+        root.activeNotificationWindowActivationRequest = request
+        notificationWindowActivationProcess.command = [
+            Quickshell.shellDir + "/scripts/activate-notification-window"
+        ].concat(request.identifiers)
+        notificationWindowActivationProcess.running = true
+    }
+
+    function enqueueNotificationWindowActivationRequest(request) {
+        if (!request || !Array.isArray(request.identifiers) || request.identifiers.length === 0)
+            return false
+
+        const queue = Array.isArray(root.pendingNotificationWindowActivationRequests)
+            ? root.pendingNotificationWindowActivationRequests.slice() : []
+        // Never silently discard a queued Telegram action: the caller can safely
+        // fall back to the ordinary action-first path when the small queue is full.
+        if (queue.length >= 4)
+            return false
+
+        queue.push(request)
+        root.pendingNotificationWindowActivationRequests = queue
+        root.startNextNotificationWindowActivation()
+        return true
+    }
+
+    function requestNotificationWindowActivation(notification, desktopEntry) {
+        const identifiers = NotificationActivation.windowActivationIdentifiers(notification, desktopEntry)
+        return root.enqueueNotificationWindowActivationRequest({
+            identifiers: identifiers,
+            activateDefaultActionAfterRaise: false
+        })
+    }
+
+    function requestTelegramWindowActivationBeforeDefaultAction(notification, defaultAction, desktopEntry) {
+        const identifiers = NotificationActivation.windowActivationIdentifiers(notification, desktopEntry)
+        return root.enqueueNotificationWindowActivationRequest({
+            identifiers: identifiers,
+            activateDefaultActionAfterRaise: true,
+            notification: notification,
+            defaultAction: defaultAction,
+            desktopEntry: desktopEntry
+        })
+    }
+
+    function requestTelegramComposerFocus() {
+        root.pendingTelegramComposerFocusRequests = Math.min(
+            4, root.pendingTelegramComposerFocusRequests + 1
+        )
+        root.startNextTelegramComposerFocusRequest()
+    }
+
+    function startNextTelegramComposerFocusRequest() {
+        if (telegramComposerFocusProcess.running
+                || root.pendingTelegramComposerFocusRequests <= 0)
+            return
+
+        root.pendingTelegramComposerFocusRequests -= 1
+        telegramComposerFocusProcess.command = [
+            Quickshell.shellDir + "/scripts/focus-telegram-composer"
+        ]
+        telegramComposerFocusProcess.running = true
+    }
+
+    function finishNotificationActivation(notification, defaultAction, desktopEntry, raiseAfterAction, focusTelegramComposer) {
+        const activation = NotificationActivation.activate(
+            defaultAction,
+            desktopEntry,
+            function() { return root.notificationSenderDesktopEntry(notification) }
+        )
+        if (activation.defaultError)
+            console.warn("Notifications: default action failed:", activation.defaultError)
+        if (activation.resolutionError)
+            console.warn("Notifications: sender resolution failed:", activation.resolutionError)
+        if (activation.error)
+            console.warn("Notifications: application activation failed:", activation.error)
+        if (!activation.success) return false
+
+        if (focusTelegramComposer === true && activation.source === "default")
+            root.requestTelegramComposerFocus()
+
+        if (raiseAfterAction) {
+            // The protocol default action opens the exact conversation. For apps
+            // other than Telegram, preserve the established post-action KWin raise.
+            const windowEntry = desktopEntry || root.notificationSenderDesktopEntry(notification)
+            root.requestNotificationWindowActivation(notification, windowEntry)
+        }
+
+        // Generic app launch has no protocol ActionInvoked lifecycle, so dismiss
+        // the tracked card after DesktopEntry execution. A successful default
+        // action remains responsible for its own notification lifecycle.
+        if (activation.source === "desktopEntry"
+                && notification && notification.tracked
+                && typeof notification.dismiss === "function")
+            notification.dismiss()
+        return true
+    }
+
+    function handleNotificationWindowActivationFinished() {
+        const request = root.activeNotificationWindowActivationRequest
+        root.activeNotificationWindowActivationRequest = null
+
+        if (request && request.activateDefaultActionAfterRaise === true) {
+            // KWin has now completed its normal activation path. Invoke Telegram's
+            // conversation-specific action afterwards so it can establish its own
+            // final internal focus instead of being refocused by a later window raise.
+            root.finishNotificationActivation(
+                request.notification,
+                request.defaultAction,
+                request.desktopEntry,
+                false,
+                true
+            )
+        }
+
+        root.startNextNotificationWindowActivation()
+    }
+
+    function activateNotification(notification, defaultAction, desktopEntry) {
+        const windowEntry = desktopEntry || root.notificationSenderDesktopEntry(notification)
+        if (defaultAction && typeof defaultAction.invoke === "function"
+                && NotificationActivation.isTelegramNotification(notification, windowEntry)) {
+            if (root.requestTelegramWindowActivationBeforeDefaultAction(
+                        notification, defaultAction, windowEntry))
+                return true
+        }
+
+        return root.finishNotificationActivation(notification, defaultAction, desktopEntry, true)
+    }
+
+    Process {
+        id: notificationWindowActivationProcess
+        command: []
+        running: false
+        onExited: root.handleNotificationWindowActivationFinished()
+    }
+
+    Process {
+        id: telegramComposerFocusProcess
+        command: []
+        running: false
+        onExited: root.startNextTelegramComposerFocusRequest()
+    }
+
     function notificationBodyImageSource(notification) {
         if (!notification) return ""
 
@@ -1113,12 +1308,12 @@ Item {
 
     PanelWindow {
         id: popupWindow
-        screen: root.notificationTargetScreen()
+        screen: root.notificationPopupScreen
         // Do not map/unmap this layer surface for individual notifications.
         // KWin applies its window-level fade on map/unmap, which is visible even
         // when a card uses "none" or a pure directional slide animation.
         // Keep a tiny transparent surface mapped while the queue is idle.
-        visible: true
+        visible: ScreenTopology.surfacesReady && root.notificationPopupScreen !== null
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         // X remains absolute from the selected monitor's left edge. Y is an
@@ -1284,6 +1479,8 @@ Item {
                     property bool entryAnimationStarted: false
                     property bool exitKeepsWindowAlive: false
                     property var defaultAction: root.notificationDefaultAction(notification)
+                    property var senderDesktopEntry: defaultAction && typeof defaultAction.invoke === "function"
+                        ? null : root.notificationSenderDesktopEntry(notification)
                     property bool summaryTextHovered: false
                     property bool bodyTextHovered: false
                     property bool notificationTextFocusSessionHadFocus: false
@@ -1620,6 +1817,8 @@ Item {
                         ? Math.max(0, Math.min(1, progressValue / 100)) : 0
                     readonly property bool showsProgressTrack: timerRemainingNotification
                         ? timerRemainingStyle === "bar" : Config.notificationsShowProgress && progressValue >= 0
+                    readonly property bool summaryOnly: root.notificationHasSummary(notification)
+                        && !root.notificationHasBody(notification) && !hasNotificationImage && !showsProgressTrack
                     visible: notification !== null
                     opacity: animatedOpacity
                     // Start a timeout only while the notification is actually in the
@@ -1853,12 +2052,12 @@ Item {
                     MouseArea {
                         id: cardBodyMouseArea
                         anchors.fill: parent
-                        enabled: card.defaultAction !== null && !card.removalPending
+                        enabled: !card.removalPending
+                            && (card.defaultAction !== null || card.senderDesktopEntry !== null)
                         acceptedButtons: Qt.LeftButton
-                        onClicked: {
-                            if (card.defaultAction && typeof card.defaultAction.invoke === "function")
-                                card.defaultAction.invoke()
-                        }
+                        onClicked: root.activateNotification(
+                            card.notification, card.defaultAction, card.senderDesktopEntry
+                        )
                     }
 
                     // A secondary click dismisses only this notification. Keep the
@@ -2073,15 +2272,15 @@ Item {
                         anchors.left: summaryText.left
                         anchors.right: summaryText.right
                         anchors.top: summaryText.top
-                        height: summaryText.contentHeight
+                        height: card.summaryOnly ? summaryText.height : summaryText.contentHeight
+                        horizontalAlignment: card.summaryOnly ? Text.AlignHCenter : Text.AlignLeft
+                        verticalAlignment: card.summaryOnly ? Text.AlignVCenter : Text.AlignTop
                         z: 0
                         visible: !!((Config.textStyleOutlineSettings || ({})).notificationsSummaryFont
                             && (Config.textStyleOutlineSettings || ({})).notificationsSummaryFont.enabled === true)
                         text: summaryText.text
                         font: summaryText.font
                         color: Config.notificationsSummaryColor || Config.text
-                        horizontalAlignment: Text.AlignLeft
-                        verticalAlignment: Text.AlignTop
                         wrapMode: Text.Wrap
                         textFormat: Text.PlainText
                         outlineOnly: true
@@ -2096,8 +2295,12 @@ Item {
                         anchors.top: Config.notificationsShowAppName !== false ? appLabel.bottom : parent.top
                         anchors.topMargin: Config.notificationsShowAppName !== false
                             ? Math.round(3 * root.notificationUiScale) : card.effectiveCardPadding
+                        anchors.bottom: card.summaryOnly ? parent.bottom : undefined
+                        anchors.bottomMargin: card.summaryOnly ? card.effectiveCardPadding : 0
                         text: card.notification ? String(card.notification.summary || "") : ""
                         visible: root.notificationHasSummary(card.notification)
+                        horizontalAlignment: card.summaryOnly ? TextEdit.AlignHCenter : TextEdit.AlignLeft
+                        verticalAlignment: card.summaryOnly ? TextEdit.AlignVCenter : TextEdit.AlignTop
                         z: 1
                         color: Config.notificationsSummaryColor || Config.text
                         font.family: Config.resolveFontFamily(Config.notificationsSummaryFont)

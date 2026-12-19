@@ -61,7 +61,7 @@ qsw_assert_contains "$CHECK" 'test_settings_player_icon_style_editor.sh' 'Player
 node - "$APPLY" <<'NODE'
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = fs.readFileSync(process.argv[2], 'utf8').replace(/^\.pragma library\s*/m, '');
+const source = fs.readFileSync(process.argv[2], 'utf8').replace(/^\s*\.(?:pragma|import)\s+.*$/gm, '');
 const api = {};
 vm.runInNewContext(source, api, { filename: 'SettingsApplyTimerPlayer.js' });
 const config = {
@@ -91,7 +91,7 @@ const vm = require('node:vm');
 const schemaPath = process.argv[2];
 const defaultsPath = path.join(path.dirname(schemaPath), 'SettingsDefaults.js');
 const defaultsSource = fs.readFileSync(defaultsPath, 'utf8')
-  .replace(/^\.pragma library\s*/m, '')
+  .replace(/^\s*\.(?:pragma|import)\s+.*$/gm, '')
   .replace(/^\.import .*\s*$/gm, '');
 const defaultsApi = {
   LauncherProjects: { defaults: () => [] },
@@ -99,7 +99,7 @@ const defaultsApi = {
 };
 vm.runInNewContext(defaultsSource, defaultsApi, { filename: 'SettingsDefaults.js' });
 const source = fs.readFileSync(schemaPath, 'utf8')
-  .replace(/^\.pragma library\s*/m, '')
+  .replace(/^\s*\.(?:pragma|import)\s+.*$/gm, '')
   .replace(/^\.import .*\s*$/gm, '');
 const api = { SettingsDefaults: { value: key => defaultsApi.value(key) } };
 vm.runInNewContext(source, api, { filename: 'SettingsSchema.js' });

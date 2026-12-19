@@ -177,8 +177,9 @@ ShellRoot {
         Test.runCase("compact navigation retains shared visual/search behavior", function() {
             Test.check(tabBase.text().indexOf("Config.settingsUiSize(Config.settingsSearchMatchCountFontSize)") >= 0,
                        "match counters use shared UI scaling")
-            Test.check(tabBase.text().indexOf("ToolTip.text: root.settingsSearchMatched && root.settingsSearchMatchHint.length > 0") >= 0,
-                       "matched tabs expose the explanatory tooltip")
+            Test.check(tabBase.text().indexOf("SettingsToolTip {") >= 0
+                       && tabBase.text().indexOf("text: root.settingsSearchMatched && root.settingsSearchMatchHint.length > 0") >= 0,
+                       "matched tabs expose the explanatory tooltip through the shared primitive")
             Test.check(navigationFolder.text().indexOf("root.compactNavigation") >= 0
                        && navigationFolder.text().indexOf("Math.max(7, Config.settingsSearchMatchCountFontSize - 1)") >= 0,
                        "compact navigation retains its constrained match-count sizing")

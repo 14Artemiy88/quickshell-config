@@ -10,6 +10,7 @@ import "components/primitives" as Primitives
 import "components/notifications" as NotificationComponents
 import "components/osd"
 import "components/hotkeys"
+import "js/launcher/LauncherWallpaperPicker.js" as LauncherWallpaperPicker
 import "js/timer/TimerFinishedNotification.js" as TimerFinishedNotification
 
 ShellRoot {
@@ -24,7 +25,9 @@ ShellRoot {
     Component.onCompleted: storageCleanupProcess.running = true
     Clock { id: clock; active: Settings.loaded && (Settings.time || shell.dashboardVisible || ((shell.calendarVisible || Config.calendarAlwaysVisible) && Settings.calendar)) }
     SystemMonitor { id: monitor }
-    SystemOsd { id: systemOsd }
+    SystemOsd { id: volumeOsd; presentationMode: "volume" }
+    SystemOsd { id: mediaOsd; presentationMode: "media" }
+    SystemOsd { id: dndOsd; presentationMode: "dnd" }
     // NotificationServer is backed by a process-wide C++ singleton. Do not
     // construct it until the user session bus has answered a real method call:
     // creating it before D-Bus is ready can leave its internal name watcher
@@ -130,6 +133,10 @@ ShellRoot {
             if (!Settings.dashboard)
                 shell.dashboardVisible = false
         }
+        function onPowerWindowChanged() {
+            if (!Settings.powerWindow)
+                shell.powerWindowVisible = false
+        }
     }
 
     function hideLauncherSurface() {
@@ -188,13 +195,14 @@ ShellRoot {
     }
 
     function showPowerWindow() {
-        if (layoutEditMode || settingsMoveMode) return
+        if (!Settings.powerWindow || layoutEditMode || settingsMoveMode) return
         hideLauncherSurface()
         dashboardVisible = false
         powerWindowVisible = true
     }
 
     function togglePowerWindow() {
+        if (!Settings.powerWindow) return
         if (powerWindowVisible) {
             powerWindowVisible = false
             return
@@ -321,6 +329,56 @@ ShellRoot {
         }
     }
 
+    // Show the wallpaper target on the physical output being configured, not
+    // merely on the screen that currently hosts the Launcher surface.
+    readonly property bool launcherWallpaperTargetIndicatorActive:
+        launcherLoader.status === Loader.Ready && launcherLoader.item !== null
+        && launcherLoader.item.launcherOpen === true
+        && launcherLoader.item.mode === launcherLoader.item.modeApps
+        && launcherLoader.item.wallpaperPickerActive === true
+    readonly property string launcherWallpaperTargetIndicatorConnector:
+        shell.launcherWallpaperTargetIndicatorActive
+            ? String(launcherLoader.item.wallpaperSelectedScreenName || "") : ""
+
+    Variants {
+        id: wallpaperTargetIndicatorSurfaces
+        model: shell.launcherWallpaperTargetIndicatorActive ? Quickshell.screens : []
+
+        PanelWindow {
+            id: wallpaperTargetIndicatorSurface
+            required property var modelData
+            readonly property bool selectedWallpaperTarget:
+                LauncherWallpaperPicker.isWallpaperTargetScreen(
+                    Quickshell.screens, modelData, shell.launcherWallpaperTargetIndicatorConnector)
+            screen: modelData
+            visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(modelData) && shell.launcherWallpaperTargetIndicatorActive
+            color: Config.transparent
+            focusable: false
+            aboveWindows: true
+            exclusionMode: ExclusionMode.Ignore
+            anchors.top: true
+            anchors.bottom: true
+            anchors.left: true
+            anchors.right: true
+            WlrLayershell.layer: WlrLayer.Overlay
+            mask: Region {}
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 4
+                color: "transparent"
+                opacity: wallpaperTargetIndicatorSurface.selectedWallpaperTarget ? 1 : 0
+                Behavior on opacity {
+                    NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+                }
+                border.color: Config.accent
+                border.width: 4
+                radius: Config.scaledCornerRadius(12)
+                antialiasing: true
+            }
+        }
+    }
+
     Connections {
         target: launcherLoader.status === Loader.Ready ? launcherLoader.item : null
         function onDashboardRequested() { shell.showDashboard() }
@@ -398,7 +456,9 @@ ShellRoot {
 
     PowerWindow {
         id: powerWindow
-        open: shell.powerWindowVisible
+        open: Settings.powerWindow && shell.powerWindowVisible
+        layoutEditMode: Settings.powerWindow && shell.layoutEditMode
+        layoutEditor: moduleLayoutEditorWindow
         closeSequence: hotkeyManager.sequenceFor("powerWindow.close")
         onCloseRequested: shell.powerWindowVisible = false
     }
@@ -466,7 +526,7 @@ ShellRoot {
         return "file://" + p
     }
     property string focusedOutputName: ""
-    property var focusedOutputScreen: Quickshell.screens[0]
+    readonly property var focusedOutputScreen: ScreenTopology.resolveScreen(shell.focusedOutputName, Config.monitorName)
 
     // One Bottom layer-shell surface per monitor hosts all ordinary modules.
     // Their child Items share a single stacking context, so `z` is now a real
@@ -481,7 +541,7 @@ ShellRoot {
             property alias contentRoot: bottomSurfaceContentRoot
             property var surfaceScreen: modelData
             screen: modelData
-            visible: true
+            visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(modelData)
             color: Config.transparent
             focusable: calendarWindow && calendarWindow.keyboardEnabled && calendarWindow.screen === modelData
             exclusionMode: ExclusionMode.Ignore
@@ -506,7 +566,6 @@ ShellRoot {
                 Region { item: volumesWindow.screen === modelData ? volumesWindow.surfaceInputItem : null }
                 Region { item: playerWindow.screen === modelData ? playerWindow.surfaceInputItem : null }
                 Region { item: cavaWindow.screen === modelData ? cavaWindow.surfaceInputItem : null }
-                Region { item: networksWindow.screen === modelData ? networksWindow.surfaceInputItem : null }
             }
 
             BackgroundEffect.blurRegion: Region {
@@ -524,7 +583,6 @@ ShellRoot {
                 Region { item: volumesWindow.screen === modelData ? volumesWindow.surfaceBlurItem : null; radius: Math.max(0, volumesWindow.backgroundBlurRadius) }
                 Region { item: playerWindow.screen === modelData ? playerWindow.surfaceBlurItem : null; radius: Math.max(0, playerWindow.backgroundBlurRadius) }
                 Region { item: cavaWindow.screen === modelData ? cavaWindow.surfaceBlurItem : null; radius: Math.max(0, cavaWindow.backgroundBlurRadius) }
-                Region { item: networksWindow.screen === modelData ? networksWindow.surfaceBlurItem : null; radius: Math.max(0, networksWindow.backgroundBlurRadius) }
             }
 
             Item {
@@ -659,6 +717,10 @@ ShellRoot {
             entries: weatherLoader.item ? weatherLoader.item.day : []
             hourly: true
             weatherService: weatherLoader.item
+            onSettingsRequested: {
+                shell.showSettings()
+                settingsWidget.openWeatherSettings()
+            }
         }
 }
     BottomWidget {
@@ -678,6 +740,10 @@ ShellRoot {
             entries: weatherLoader.item ? weatherLoader.item.week : []
             hourly: false
             weatherService: weatherLoader.item
+            onSettingsRequested: {
+                shell.showSettings()
+                settingsWidget.openWeatherSettings()
+            }
         }
 }
     BottomWidget {
@@ -701,7 +767,7 @@ ShellRoot {
         // options are open. The card is stacked above the outside-click catcher.
         PanelWindow {
             id: timerOptionsOverlay
-            visible: Settings.timer
+            visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(timerWindow.screen) && Settings.timer
             screen: timerWindow.screen
             color: Config.transparent
             focusable: timerOptionsPopup.commentMode || timerOptionsPopup.durationMode || timerOptionsPopup.colorMode
@@ -730,8 +796,11 @@ ShellRoot {
                     // so route clicks landing on a row back to TimerWidget
                     // instead of swallowing them as outside clicks.
                     var timerFile = timerOptionsOverlay.timerFileAtOverlayPoint(mouse.x, mouse.y)
-                    if (timerFile !== "" && mouse.button === Qt.LeftButton) {
-                        timerWidget.requestOptionsForFile(timerFile)
+                    if (timerFile !== "") {
+                        // The same configurable dispatcher handles row and
+                        // overlay-routed clicks, so button remapping behaves
+                        // identically while the options card is open.
+                        timerWidget.performTimerMouseAction(mouse.button, timerFile)
                         return
                     }
                     timerOptionsOverlay.closeForOptions()
@@ -835,8 +904,8 @@ ShellRoot {
 
         PanelWindow {
             id: timerFinishedPopup
-            visible: shell.timerFinishedVisible
-            screen: shell.focusedOutputScreen || Quickshell.screens[0]
+            visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(shell.focusedOutputScreen) && shell.timerFinishedVisible
+            screen: shell.focusedOutputScreen
             color: Config.transparent
             focusable: true
             exclusionMode: ExclusionMode.Ignore
@@ -961,14 +1030,8 @@ ShellRoot {
             try {
                 const data = JSON.parse(focusedOutputCollector.text)
                 shell.focusedOutputName = data.name || ""
-                shell.focusedOutputScreen = Quickshell.screens.find(s =>
-                    s.name === shell.focusedOutputName ||
-                    s.model === shell.focusedOutputName ||
-                    s.toString() === shell.focusedOutputName
-                ) || Quickshell.screens[0]
             } catch (e) {
                 shell.focusedOutputName = ""
-                shell.focusedOutputScreen = Quickshell.screens[0]
             }
         }
     }
@@ -1049,7 +1112,7 @@ ShellRoot {
             animationStyle: Config.animationCalendarVisibilityStyle
             animationProfile: Config.animationCalendarVisibilityProfile
             duration: Config.animationCalendarVisibilityStyle === "none" ? 0 : Config.animationDuration(Config.animationCalendarVisibilityStyle === "fade" ? Config.animationCalendarFadeDuration : Config.animationCalendarSlideDuration, "appearance")
-            CalendarWidget { id: calendarNotesWidget; anchors.fill: parent; date: clock.now; open: true }
+            CalendarWidget { id: calendarNotesWidget; anchors.fill: parent; date: clock.now; open: Settings.calendar && (shell.calendarVisible || Config.calendarAlwaysVisible) }
         }
     }
 
@@ -1082,7 +1145,7 @@ ShellRoot {
             anchors.fill: parent
             anchors.margins: 0
             dashboardActive: Settings.dashboard && shell.dashboardVisible
-            onMediaTrackChanged: function(snapshot) { systemOsd.showMediaOsd(snapshot) }
+            onMediaTrackChanged: function(snapshot) { mediaOsd.showMediaOsd(snapshot) }
             onMopidyToggleRequested: {
                 if (Settings.mopidy && Config.mopidyToggleWithPlayerRightClick) {
                     if (shell.mopidyVisible) {
@@ -1133,7 +1196,7 @@ ShellRoot {
         id: mopidyTopHoverWindow
         // The invisible hover strip is only needed while the Mopidy module itself
         // is available; otherwise it would remain an input-blocking surface too.
-        visible: Settings.mopidy && (!Config.mopidyToggleWithPlayerRightClick || shell.mopidyVisible) && Config.mopidyHideTopPanel && !shell.mopidyTopReveal
+        visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(mopidyWindow.screen) && Settings.mopidy && (!Config.mopidyToggleWithPlayerRightClick || shell.mopidyVisible) && Config.mopidyHideTopPanel && !shell.mopidyTopReveal
         screen: mopidyWindow.screen
         implicitWidth: Math.round(Settings.geometry.mopidy[2] * Config.moduleUiScale())
         implicitHeight: Math.round(Config.mopidyTopPanelHoverHeight * Config.moduleUiScale())
@@ -1184,25 +1247,25 @@ ShellRoot {
             }
         }
 }
-    BottomWidget {
+    WidgetWindow {
         id: networksWindow
         layoutEditor: moduleLayoutEditorWindow
         moduleName: "networks"
-        surfaceHost: shell.bottomSurfaceContentForScreen(networksWindow.screen)
         visibilityAnimationStyle: Config.animationNetworkVisibilityStyle
         visibilityAnimationProfile: Config.animationNetworkVisibilityProfile
         layoutEditMode: shell.layoutEditMode
         moduleEnabled: Settings.networks
+        // Networks already animates its implicit height; do not add the
+        // WidgetWindow's generic size Behavior on top of that timeline.
+        animateContentHeight: false
         manageInputMask: true
         inputMaskEnabled: Config.networksAlwaysVisible || shell.networksVisible || networksVisibility.running || shell.layoutEditMode
-        backgroundBlurVisible: Config.networksAlwaysVisible || shell.networksVisible || networksVisibility.running
+        backgroundBlurVisible: Config.networksAlwaysVisible || shell.networksVisible || networksVisibility.running || shell.layoutEditMode
         backgroundBlurItem: networksVisibility.blurRegionItem
         offsetX: Settings.geometryForLayout("networks")[0]
         offsetY: Settings.geometryForLayout("networks")[1]
         contentWidth: Settings.geometry.networks[2]
         contentHeight: networksContent.implicitHeight
-        // Keep the selector below normal application windows like other widgets.
-        // Layout editing still promotes it to the top layer temporarily.
         Primitives.AnimatedVisibility {
             id: networksVisibility
             anchors.fill: parent
@@ -1210,6 +1273,9 @@ ShellRoot {
             animationStyle: Config.animationNetworkVisibilityStyle
             animationProfile: Config.animationNetworkVisibilityProfile
             duration: Config.animationNetworkVisibilityDuration
+            // A moderate reveal distance keeps the slide perceptible without
+            // moving the selector an entire panel height away from its anchor.
+            slideDistanceY: Math.min(64, networksWindow.animatedContentHeight)
             Networks {
                 id: networksContent
                 anchors.fill: parent
@@ -1235,8 +1301,10 @@ ShellRoot {
         editWlrLayer: WlrLayer.Overlay
         // Keep the transparent overlay surface alive to avoid compositor-owned
         // fade-in/out animations; an empty mask passes all input through while
-        // the settings content is closed.
-        visible: true
+        // the settings content is closed. During output recovery the shared
+        // WidgetWindow gate is repeated here because this instance overrides
+        // the component's default visible binding.
+        visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(settingsWindow.resolvedWindowScreen)
         manageInputMask: true
         inputMaskEnabled: shell.settingsVisible || settingsVisibility.running
         backgroundBlurVisible: shell.settingsVisible || settingsVisibility.running

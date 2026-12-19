@@ -5,6 +5,8 @@ WIDGET="$ROOT/components/settings/SettingsWidget.qml"
 NAV="$ROOT/components/settings/SettingsNavigation.qml"
 CONTENT="$ROOT/components/settings/SettingsPageContent.qml"
 CONTROLLER="$ROOT/components/settings/SettingsSearchController.qml"
+ROUTING="$ROOT/js/settings/SettingsSearchRouting.js"
+REGISTRY="$ROOT/js/settings/SettingsPageRegistry.js"
 PLAYER_PAGE="$ROOT/components/settings/pages/SettingsPlayerPage.qml"
 MOPIDY_PAGE="$ROOT/components/settings/pages/SettingsMopidyPage.qml"
 fail() { echo "Settings search UI: FAIL: $*" >&2; exit 1; }
@@ -31,6 +33,12 @@ grep -Fq 'function rebuildSettingsSearchIndex()' "$CONTROLLER" || fail 'search i
 grep -Fq 'navigationGroupLabel: navigationGroupLabel' "$CONTROLLER" || fail 'search index does not retain the navigation group label'
 grep -Fq 'SettingsSearch.search(root.settingsSearchIndex, root.settingsSearchQuery, root.settingsSearchIndex.length)' "$CONTROLLER" || fail 'in-place search does not retain a broad match set'
 grep -Fq 'function settingsSearchSubTabHasMatches(pageId, subTabIndex)' "$CONTROLLER" || fail 'subtab breadcrumb highlighting is missing'
+grep -Fq 'return SettingsSearchRouting.subTabIndex(item, pageRoot)' "$CONTROLLER" || fail 'search controller does not use the shared subtab route resolver'
+grep -Fq 'return SettingsSearchRouting.groupHeading(item, pageRoot)' "$CONTROLLER" || fail 'search controller does not retain a searchable SettingsGroup root heading'
+grep -Fq 'pageRoot.settingsSearchSubTabIndex' "$ROUTING" || fail 'SettingsGroup page roots lose their subtab search route'
+grep -Fq 'pageRoot.heading' "$ROUTING" || fail 'SettingsGroup page roots lose their heading search context'
+grep -Fq 'launcherSearch: [' "$REGISTRY" || fail 'Launcher Search subtab search metadata is missing'
+grep -Fq '"Обои"' "$REGISTRY" || fail 'Launcher Search Wallpapers subtab is absent from search metadata'
 grep -Fq 'function applySettingsSearchHighlights()' "$CONTROLLER" || fail 'matching controls and ancestor sections are not outlined'
 grep -Fq 'settingsSearchMatched: root.host.settingsSearchPageHasMatches(parent.modelData.id)' "$NAV" || fail 'matching page tabs are not outlined'
 grep -Fq 'settingsSearchMatched: root.host && root.host.settingsSearchSubTabHasMatches(root.host.currentPageId, index)' "$ROOT/components/settings/SettingsPageHost.qml" || fail 'matching page subtabs are not outlined'

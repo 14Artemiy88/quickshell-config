@@ -49,7 +49,7 @@ ShellRoot {
 
         // Port of test_dashboard_weather_wind_speed_validation.sh.
         Test.runCase("dashboard weather wind speed", function() {
-            var valid = [[0,"0"],[2,"2"],[2.5,"2.5"],["  3.7  ","3.7"],["3,7","3,7"],[".5",".5"],[",5",",5"],["0004.20","0004.20"]]
+            var valid = [[0,"0"],[2,"2"],[2.5,"2.5"],["  3.7  ","3.7"],["3,7","3,7"],[".5","0.5"],[",5","0,5"],["0004.20","4.2"],[8.56,"8.6"]]
             for (var i = 0; i < valid.length; ++i)
                 Test.same(DashboardCards.normalizeWeatherWindSpeed(valid[i][0]), valid[i][1], "valid wind speed " + String(valid[i][0]))
             var invalid = [undefined,null,""," ",-1,"-0.1","NaN","Infinity","-Infinity","3 m/s","windy","1e2","0x10","1,2.3","1..2",{},[],true]
@@ -117,7 +117,7 @@ ShellRoot {
                        "coercive timestamp comparison is absent")
         })
 
-        // Port of test_weather_icon_code_validation.sh.
+        // Provider-neutral monochrome SVG weather icon mapping and identifier validation.
         Test.runCase("weather icon code", function() {
             var valid = [["d_4","d_4"],["n_3","n_3"],["day-cloudy","day-cloudy"],["0","0"],[0,"0"],[4,"4"],["  d_4  ","d_4"],["A_B-9","A_B-9"]]
             for (var i = 0; i < valid.length; ++i)
@@ -128,24 +128,25 @@ ShellRoot {
             var dashboard = dashboardSource.text()
             var weatherNow = weatherNowSource.text()
             var forecast = forecastSource.text()
-            Test.check(dashboard.indexOf("DashboardCards.normalizeWeatherIconCode(root.weatherData && root.weatherData.icon)") >= 0,
-                       "Dashboard normalizes API icon data")
+            Test.check(dashboard.indexOf("weatherIconCode: modelData.id === \"weather\"") >= 0,
+                       "Dashboard passes provider icon identifiers to the shared component")
             Test.check(weatherNow.indexOf("DashboardCards.normalizeWeatherIconCode(root.weather && root.weather.icon)") >= 0,
-                       "Weather Now uses same icon normalizer")
+                       "Weather Now uses the shared icon normalizer")
             Test.check(forecast.indexOf("DashboardCards.normalizeWeatherIconCode(root.entry && root.entry.icon)") >= 0,
-                       "forecast uses same icon normalizer")
-            Test.check(dashboard.indexOf('String(root.weatherData.icon) + ".png"') < 0,
-                       "Dashboard does not concatenate raw icon input")
-            Test.check(weatherNow.indexOf('root.weather.icon + ".png"') < 0,
-                       "Weather Now does not concatenate raw icon input")
-            Test.check(forecast.indexOf('(root.entry.icon || "") + ".png"') < 0,
-                       "forecast does not concatenate raw icon input")
-            Test.check(forecast.indexOf("Image {\n        id: forecastIconImage") >= 0,
-                       "forecast image remains a direct Image element")
-            Test.check(forecast.indexOf("forecastIconImage.status !== Image.Ready") >= 0 && forecast.indexOf('text: "☁"') >= 0,
-                       "forecast cloud fallback remains present")
-            Test.check(weatherNow.indexOf("weatherNowIconImage.status !== Image.Ready") >= 0 && weatherNow.indexOf('text: "☁"') >= 0,
-                       "Weather Now cloud fallback remains present")
+                       "forecast uses the same icon normalizer")
+            Test.check(dashboard.indexOf("WeatherIcon {") >= 0 && weatherNow.indexOf("WeatherIcon {") >= 0
+                       && forecast.indexOf("WeatherIcon {") >= 0,
+                       "all weather surfaces use the same monochrome SVG component")
+            Test.check(forecast.indexOf("forecastIconImage") < 0 && weatherNow.indexOf("weatherNowIconImage") < 0,
+                       "provider-specific image/fallback pairs are removed")
+            Test.same(DashboardCards.weatherIconAssetName("wmo-61", ""), "rain",
+                      "Open-Meteo light rain maps to the shared rain SVG")
+            Test.same(DashboardCards.weatherIconAssetName("d_2", ""), "partly-cloudy-day",
+                      "Gismeteo daytime partly cloudy maps to the shared SVG")
+            Test.same(DashboardCards.weatherIconAssetName("n_2", ""), "cloudy",
+                      "Gismeteo nighttime cloud code maps to the shared cloud SVG")
+            Test.same(DashboardCards.weatherIconAssetName("n_0", ""), "clear-night",
+                      "Gismeteo night icons retain night semantics")
         })
 
         Test.finish("dashboard-validators", 6)

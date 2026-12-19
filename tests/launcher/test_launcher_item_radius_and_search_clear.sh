@@ -34,9 +34,13 @@ fi
 # Every top-level launcher list delegate plus the shared moving selection frame use the common radius setting.
 qsw_assert_count "$LAUNCHER" 'radius: Config.scaledCornerRadius(Config.launcherItemRadius)' 11 'all launcher list delegates share configured radius'
 
-# Closing clears the query; switching tabs must preserve it.
-qsw_assert_section_contains "$LAUNCHER" 'function hideLauncher() {' 'function setMode(newMode) {' 'searchField.text = ""' 'launcher close clears search'
-qsw_assert_section_before "$LAUNCHER" 'function hideLauncher() {' 'function setMode(newMode) {' 'searchField.text = ""' 'root.launcherOpen = false' 'search clears before launcher becomes hidden'
+# Keep the query during the exit animation and clear only after the surface is closed.
+qsw_assert_contains "$LAUNCHER" 'property bool searchResetPendingAfterClose: false' 'launcher close tracks a pending search reset'
+qsw_assert_section_contains "$LAUNCHER" 'function resetLauncherSearchAfterClose() {' 'function handleLauncherSurfaceGeometryChanged() {' 'root.launcherOpen || root.keepWindowDuringClose' 'search reset waits until the surface is fully closed'
+qsw_assert_section_contains "$LAUNCHER" 'id: closeWindowTimer' 'property bool launcherSessionHadFocus' 'root.keepWindowDuringClose = false' 'Qt.callLater(root.resetLauncherSearchAfterClose)' 'search reset follows the exit transition'
+qsw_assert_section_contains "$LAUNCHER" 'function hideLauncher() {' 'function toggleLauncher() {' 'root.searchResetPendingAfterClose = true' 'hide marks the query for deferred reset'
+qsw_assert_section_not_contains "$LAUNCHER" 'function hideLauncher() {' 'function toggleLauncher()' 'searchField.text = ""' 'hide does not clear query during the exit animation'
+qsw_assert_section_contains "$LAUNCHER" 'onLauncherOpenChanged: {' 'function handleLauncherSurfaceGeometryChanged()' 'root.searchResetPendingAfterClose = false' 'reopening during close cancels pending search reset'
 qsw_assert_section_contains "$LAUNCHER" 'function setMode(newMode) {' 'function activeListForMode' 'Keep a single query while switching tabs' 'tab switching documents query preservation'
 qsw_assert_section_not_contains "$LAUNCHER" 'function setMode(newMode) {' 'function activeListForMode' 'searchField.text = ""' 'tab switching must not clear search'
 

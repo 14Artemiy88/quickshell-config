@@ -25,6 +25,6 @@ grep -Fq 'acceptedButtons: Qt.NoButton' "$LIST" || fail "hourly wheel handler mu
 source "$ROOT/tests/lib/assertions.sh"
 qsw_assert_delimiter_balance "$LIST" 'WeatherList QML delimiter balance'
 qsw_assert_delimiter_balance "$ITEM" 'WeatherForecastItem QML delimiter balance'
-qsw_assert_count "$ITEM" 'Image {' 1 'forecast icon remains a direct Image element'
+qsw_assert_count "$ITEM" 'WeatherIcon {' 1 'forecast icon uses the direct shared monochrome SVG component'
 qsw_assert_count "$ITEM" 'MorphGeometry {' 2 'high/low temperature MorphGeometry nodes remain'
 printf 'Weather list adaptive presentation bindings and QML delimiter structure: OK\n'

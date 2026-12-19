@@ -20,12 +20,152 @@ PanelWindow {
     property string selectedActionId: ""
     property bool visibilityAnimationReady: false
     property bool keepPanelDuringClose: false
+    property bool layoutEditMode: false
+    property var layoutEditor: null
+    property bool layoutDragging: false
+    property bool layoutDragHidden: false
+    property real layoutDragPressX: 0
+    property real layoutDragPressY: 0
+    property real layoutDragBaseGlobalX: 0
+    property real layoutDragBaseGlobalY: 0
+    readonly property var panelGeometry: Settings.geometry.powerWindow || [-999999, -999999, 560, 0]
+    readonly property string configuredMonitorName: String((Settings.moduleMonitors || {}).powerWindow || Config.monitorName || "")
+    readonly property var targetScreen: ScreenTopology.resolveScreen(root.configuredMonitorName, Config.monitorName)
+    readonly property bool moduleEnabled: Settings.powerWindow !== false
     readonly property string visibilityAnimationStyle: DashboardAnimation.resolveVisibilityStyle(
         Config.animationPowerWindowVisibilityStyle, panel.targetX, panel.width, root.width)
     readonly property int visibilityAnimationDuration: DashboardAnimation.transitionDuration(
         root.visibilityAnimationStyle, Config.animationPowerWindowVisibilityDuration)
     readonly property string visibilityAnimationProfile: Config.animationPowerWindowVisibilityProfile
     signal closeRequested()
+
+    function resolvedPanelWidth(availableWidth) {
+        var configured = Number(root.panelGeometry[2])
+        if (!isFinite(configured) || configured <= 0) configured = 560
+        return Math.max(1, Math.min(Math.max(1, Number(availableWidth) - 32), Math.max(320, Math.min(1000, configured))))
+    }
+
+    function resolvedPanelHeight(availableHeight) {
+        var configured = Number(root.panelGeometry[3])
+        var desired = isFinite(configured) && configured > 0
+            ? Math.max(240, Math.min(1200, configured))
+            : PowerWindowActions.panelHeight(root.actions.length, root.pendingAction !== "")
+        return Math.max(1, Math.min(Math.max(1, Number(availableHeight) - 32), desired))
+    }
+
+    function resolvedPanelX() {
+        var value = Number(root.panelGeometry[0])
+        if (!isFinite(value) || value < -10000)
+            return Math.max(0, (root.width - panel.width) / 2)
+        return Math.max(0, Math.min(Math.max(0, root.width - panel.width), value))
+    }
+
+    function resolvedPanelY() {
+        var value = Number(root.panelGeometry[1])
+        if (!isFinite(value) || value < -10000)
+            return Math.max(0, (root.height - panel.height) / 2)
+        return Math.max(0, Math.min(Math.max(0, root.height - panel.height), value))
+    }
+
+    function findScreenForGlobalPoint(globalX, globalY) {
+        if (!ScreenTopology.surfacesReady) return null
+        var nearest = null
+        var nearestDistance = Number.POSITIVE_INFINITY
+        for (var i = 0; i < Quickshell.screens.length; ++i) {
+            var candidate = Quickshell.screens[i]
+            if (!candidate) continue
+            var sx = Number(candidate.x || 0)
+            var sy = Number(candidate.y || 0)
+            var sw = Number(candidate.width || 0)
+            var sh = Number(candidate.height || 0)
+            if (globalX >= sx && globalX < sx + sw && globalY >= sy && globalY < sy + sh)
+                return candidate
+            var cx = Math.max(sx, Math.min(globalX, sx + sw))
+            var cy = Math.max(sy, Math.min(globalY, sy + sh))
+            var dx = globalX - cx
+            var dy = globalY - cy
+            var distance = dx * dx + dy * dy
+            if (distance < nearestDistance) {
+                nearestDistance = distance
+                nearest = candidate
+            }
+        }
+        return nearest || ScreenTopology.firstScreen()
+    }
+
+    function beginLayoutDrag(mouse) {
+        if (!root.layoutEditMode || root.layoutDragging || !root.layoutEditor || !root.screen)
+            return
+        root.layoutDragPressX = Number(mouse.x)
+        root.layoutDragPressY = Number(mouse.y)
+        root.layoutDragBaseGlobalX = Number(root.screen.x || 0) + Number(panel.x || 0)
+        root.layoutDragBaseGlobalY = Number(root.screen.y || 0) + Number(panel.y || 0)
+        root.layoutDragging = true
+        root.layoutDragHidden = false
+        Settings.beginGeometryDrag("powerWindow")
+        root.layoutEditor.beginProxyDrag(
+            "Окно питания", root.layoutDragBaseGlobalX, root.layoutDragBaseGlobalY,
+            panel.width, panel.height
+        )
+        panel.grabToImage(function(result) {
+            if (!root.layoutDragging) return
+            root.layoutDragHidden = true
+            if (root.layoutEditor) root.layoutEditor.setProxySource(result.url)
+        }, Qt.size(Math.max(1, Math.round(panel.width)), Math.max(1, Math.round(panel.height))))
+    }
+
+    function updateLayoutDrag(mouse) {
+        if (!root.layoutEditMode || !root.layoutDragging || !root.layoutEditor) return
+        var globalX = root.layoutDragBaseGlobalX + Number(mouse.x) - root.layoutDragPressX
+        var globalY = root.layoutDragBaseGlobalY + Number(mouse.y) - root.layoutDragPressY
+        Settings.updateGeometryDrag(
+            "powerWindow",
+            globalX - Number(root.screen && root.screen.x || 0),
+            globalY - Number(root.screen && root.screen.y || 0)
+        )
+        root.layoutEditor.updateProxyDrag(globalX, globalY, panel.width, panel.height)
+    }
+
+    function finishLayoutDrag(mouseX, mouseY) {
+        if (!root.layoutDragging) return
+        var globalX = root.layoutDragBaseGlobalX + Number(mouseX) - root.layoutDragPressX
+        var globalY = root.layoutDragBaseGlobalY + Number(mouseY) - root.layoutDragPressY
+        var targetScreen = root.findScreenForGlobalPoint(
+            globalX + panel.width / 2, globalY + panel.height / 2
+        )
+        var monitorName = ScreenTopology.screenStorageName(targetScreen)
+        if (!targetScreen || !ScreenTopology.isCurrentScreen(targetScreen) || !monitorName) {
+            root.cancelLayoutDrag()
+            return
+        }
+        if (root.layoutEditor) root.layoutEditor.endProxyDrag()
+        Settings.endGeometryDrag(
+            "powerWindow", monitorName,
+            globalX - Number(targetScreen.x || 0),
+            globalY - Number(targetScreen.y || 0)
+        )
+        root.layoutDragging = false
+        root.layoutDragHidden = false
+    }
+
+    function cancelLayoutDrag() {
+        if (!root.layoutDragging) return
+        if (root.layoutEditor) root.layoutEditor.endProxyDrag()
+        Settings.cancelGeometryDrag("powerWindow")
+        root.layoutDragging = false
+        root.layoutDragHidden = false
+    }
+
+    onLayoutEditModeChanged: {
+        if (!root.layoutEditMode) root.cancelLayoutDrag()
+    }
+
+    Connections {
+        target: ScreenTopology
+        function onSurfacesReadyChanged() {
+            if (!ScreenTopology.surfacesReady) root.cancelLayoutDrag()
+        }
+    }
 
     // Keep Escape inside this PanelWindow. The ShellRoot-level ApplicationShortcut
     // cannot reliably receive keys while this layer owns exclusive keyboard focus.
@@ -204,17 +344,25 @@ PanelWindow {
         return true
     }
 
-    visible: Settings.loaded && (root.open || root.keepPanelDuringClose)
+    visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(root.targetScreen)
+        && Settings.loaded && root.moduleEnabled && (root.open || root.keepPanelDuringClose || root.layoutEditMode)
+    screen: root.targetScreen
     color: Config.transparent
-    focusable: root.open
-    WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    focusable: root.open && !root.layoutEditMode
+    WlrLayershell.keyboardFocus: root.open && !root.layoutEditMode ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.layer: root.layoutEditMode ? WlrLayer.Top : WlrLayer.Overlay
     exclusionMode: ExclusionMode.Ignore
     anchors.left: true
     anchors.right: true
     anchors.top: true
     anchors.bottom: true
-    WlrLayershell.layer: WlrLayer.Overlay
-    mask: Region { item: root.open ? inputSurface : null }
+    mask: Region { item: root.layoutEditMode ? powerWindowEditInputRegion : (root.open ? inputSurface : null) }
+
+    BackgroundEffect.blurRegion: Region {
+        item: root.moduleEnabled && Settings.moduleBlurEnabled.powerWindow === true
+            && (root.open || root.keepPanelDuringClose || root.layoutEditMode) ? panel : null
+        radius: Math.max(0, Config.backgroundBlurRadius)
+    }
 
     Timer {
         id: visibilityAnimationReadyTimer
@@ -257,6 +405,7 @@ PanelWindow {
 
         Rectangle {
             anchors.fill: parent
+            visible: Config.powerWindowBackdropEnabled !== false
             color: "#66000000"
             opacity: root.open ? 1 : 0
             Behavior on opacity {
@@ -272,27 +421,27 @@ PanelWindow {
 
         MouseArea {
             anchors.fill: parent
+            enabled: root.open && !root.layoutEditMode
             onClicked: root.closeRequested()
         }
 
         Rectangle {
             id: panel
-            readonly property real targetX: Math.max(0, (parent.width - width) / 2)
-            readonly property real targetY: Math.max(0, (parent.height - height) / 2)
+            readonly property real targetX: root.resolvedPanelX()
+            readonly property real targetY: root.resolvedPanelY()
             readonly property real hiddenX: DashboardAnimation.hiddenX(
                 root.visibilityAnimationStyle, targetX, width, parent.width, 16)
             readonly property real hiddenY: DashboardAnimation.hiddenY(
                 root.visibilityAnimationStyle, targetY, height, parent.height, 16)
             readonly property int visibilityDuration: root.visibilityAnimationDuration
-            visible: root.open || root.keepPanelDuringClose
-            width: Math.max(1, Math.min(Math.max(1, parent.width - 32), 560))
-            height: Math.max(1, Math.min(Math.max(1, parent.height - 32),
-                PowerWindowActions.panelHeight(root.actions.length, root.pendingAction !== "")))
-            x: root.open && root.visibilityAnimationReady ? targetX : hiddenX
-            y: root.open && root.visibilityAnimationReady ? targetY : hiddenY
-            opacity: root.open
+            visible: root.open || root.keepPanelDuringClose || root.layoutEditMode
+            width: root.resolvedPanelWidth(parent.width)
+            height: root.resolvedPanelHeight(parent.height)
+            x: root.layoutEditMode ? targetX : (root.open && root.visibilityAnimationReady ? targetX : hiddenX)
+            y: root.layoutEditMode ? targetY : (root.open && root.visibilityAnimationReady ? targetY : hiddenY)
+            opacity: root.layoutDragHidden ? 0 : (root.layoutEditMode ? 1 : (root.open
                 ? (root.visibilityAnimationReady ? 1 : (DashboardAnimation.usesFade(root.visibilityAnimationStyle) ? 0 : 1))
-                : (DashboardAnimation.usesFade(root.visibilityAnimationStyle) ? 0 : 1)
+                : (DashboardAnimation.usesFade(root.visibilityAnimationStyle) ? 0 : 1)))
             Behavior on x {
                 enabled: root.visibilityAnimationReady && (root.open || root.keepPanelDuringClose)
                 NumberAnimation {
@@ -319,9 +468,9 @@ PanelWindow {
                 }
             }
             radius: Config.scaledCornerRadius(Config.frameRadius + 10)
-            color: Config.settingsBackground
+            color: Settings.moduleBackgrounds.powerWindow !== false ? Config.settingsBackground : Config.transparent
             border.color: Config.settingsBorder
-            border.width: Config.cardBordersEnabled ? Config.frameBorderWidth : 0
+            border.width: Settings.moduleFrames.powerWindow !== false && Config.cardBordersEnabled ? Config.frameBorderWidth : 0
 
             MouseArea {
                 anchors.fill: parent
@@ -560,6 +709,74 @@ PanelWindow {
                     }
                 }
             }
+
+
+        }
+
+        Item {
+            id: powerWindowEditInputRegion
+            x: panel.x
+            y: panel.y
+            width: panel.width
+            height: panel.height
+        }
+
+        Item {
+            id: layoutEditVisual
+            x: panel.x
+            y: panel.y
+            width: panel.width
+            height: panel.height
+            visible: root.layoutEditMode && !root.layoutDragHidden
+            z: 1000
+
+            Rectangle {
+                anchors.fill: parent
+                visible: !root.layoutDragHidden
+                color: "transparent"
+                border.color: Config.accent
+                border.width: Math.max(2, Config.frameBorderWidth + 1)
+                radius: Config.scaledCornerRadius(Config.frameRadius + 10)
+                antialiasing: true
+            }
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.top: parent.top
+                anchors.margins: 7
+                visible: !root.layoutDragHidden
+                width: powerWindowEditLabel.implicitWidth + 14
+                height: powerWindowEditLabel.implicitHeight + 8
+                radius: Config.scaledCornerRadius(4)
+                color: Config.accent
+                Text {
+                    id: powerWindowEditLabel
+                    anchors.centerIn: parent
+                    text: "ОКНО ПИТАНИЯ"
+                    color: Config.black
+                    font.family: Config.settingsFontFamily
+                    font.pixelSize: Config.settingsUiSize(11)
+                    font.bold: true
+                }
+            }
+        }
+
+        MouseArea {
+            id: layoutEditDragArea
+            x: panel.x
+            y: panel.y
+            width: panel.width
+            height: panel.height
+            visible: root.layoutEditMode
+            z: 1001
+            acceptedButtons: Qt.LeftButton
+            preventStealing: true
+            onPressed: function(mouse) { root.beginLayoutDrag(mouse) }
+            onPositionChanged: function(mouse) {
+                if (pressed) root.updateLayoutDrag(mouse)
+            }
+            onReleased: function(mouse) { root.finishLayoutDrag(mouse.x, mouse.y) }
+            onCanceled: root.cancelLayoutDrag()
         }
     }
 

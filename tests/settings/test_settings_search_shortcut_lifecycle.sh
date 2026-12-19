@@ -20,7 +20,7 @@ qsw_assert_contains "$WIDGET" 'function endSettingsSearchSession()' 'closing Set
 qsw_assert_contains "$WIDGET" 'onSettingsActiveChanged: {' 'Settings close transition clears search state'
 qsw_assert_contains "$NAV" 'root.host ? root.host.settingsSearchVisible : Config.settingsSearchVisible' 'navigation uses effective search visibility'
 qsw_assert_contains "$NAV" 'root.host.finishTemporarySettingsSearchIfIdle()' 'focus loss evaluates whether temporary row can collapse'
-qsw_assert_contains "$QML" 'Test.finish("settings-search-integration", 6)' 'QML integration suite registers the new lifecycle case'
+qsw_assert_contains "$QML" 'Test.finish("settings-search-integration", 7)' 'QML integration suite registers the new lifecycle case'
 
 qsw_assert_delimiter_balance "$WIDGET" 'SettingsWidget QML delimiters'
 qsw_assert_delimiter_balance "$NAV" 'SettingsNavigation QML delimiters'

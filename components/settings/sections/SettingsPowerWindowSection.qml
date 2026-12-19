@@ -48,6 +48,36 @@ Column {
     }
 
     SettingsGroup {
+        id: powerWindowBackdropGroup
+        width: root.width
+        showFrame: true
+        heading: "Фон рабочего стола"
+        padding: 10
+        changeKeys: ({ keys: ["powerWindowBackdropEnabled"] })
+        contentSpacing: 6
+
+        SettingsDescription {
+            width: parent.width
+            text: "Затемнение всего экрана за окном питания. Не влияет на фон самой панели, её рамку или размытие."
+        }
+
+        SettingsCheckBox {
+            width: parent.width
+            height: 24
+            text: "Показывать общий фон"
+            checked: Config.powerWindowBackdropEnabled !== false
+            settingsSearchable: true
+            settingsSearchId: "power-window-backdrop-enabled"
+            settingsSearchLabel: "Общий фон окна питания"
+            settingsSearchKeywords: "окно питания затемнение рабочего стола фон экран backdrop overlay затемнять"
+            onToggled: {
+                Config.powerWindowBackdropEnabled = checked
+                root.settings.save()
+            }
+        }
+    }
+
+    SettingsGroup {
         id: powerWindowActionsGroup
         width: root.width
         showFrame: true
