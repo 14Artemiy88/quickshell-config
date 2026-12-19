@@ -315,7 +315,7 @@ weather_valid_coordinate() {
     local value="$1" minimum="$2" maximum="$3"
     [[ "$value" =~ ^-?[0-9]{1,3}([.][0-9]{1,5})?$ ]] || return 1
     jq -en --arg value "$value" --argjson minimum "$minimum" --argjson maximum "$maximum" \
-        'try ($value | tonumber) as $n | ($n >= $minimum and $n <= $maximum) catch false' >/dev/null
+        '($value | tonumber) as $n | ($n >= $minimum and $n <= $maximum)' >/dev/null
 }
 
 case "$provider" in
@@ -325,7 +325,7 @@ case "$provider" in
         if ! weather_valid_coordinate "$fallback_latitude" -90 90 \
             || ! weather_valid_coordinate "$fallback_longitude" -180 180 \
             || ! jq -en --arg latitude "$fallback_latitude" --arg longitude "$fallback_longitude" \
-                'try ((($latitude | tonumber) != 0) or (($longitude | tonumber) != 0)) catch false' >/dev/null; then
+                '((($latitude | tonumber) != 0) or (($longitude | tonumber) != 0))' >/dev/null; then
             echo "weather: $provider requires valid non-default Open-Meteo latitude and longitude" >&2
             exit 2
         fi
