@@ -104,6 +104,23 @@ ShellRoot {
                       "unknown persisted page IDs fall back to Interface")
             Test.same(ApplyCore.normalizeSettingsLastActivePageId("weather"), "weather",
                       "valid persisted page IDs remain unchanged")
+            Test.same(ApplyCore.normalizeSettingsLastActivePageId("bar"), "bar",
+                      "the new standalone Bar page is a valid persisted active page")
+            Test.check(ApplyCore.SETTINGS_TAB_IDS.indexOf("bar") >= 0,
+                       "Bar is included in the fallback page-ID registry")
+            Test.same(ApplyCore.DEFAULT_SETTINGS_TAB_LABELS.bar, "Bar",
+                      "Bar keeps its label in the fallback settings metadata")
+            Test.check(order.pagesByGroup.bar.indexOf("bar") >= 0,
+                       "the defensive navigation fallback includes the standalone Bar page")
+            Test.check(order.groupOrder.indexOf("bar") === order.groupOrder.indexOf("launcher") + 1,
+                       "fallback navigation places Bar beside Launcher")
+            var v2268Navigation = ApplyCore.fallbackNavigationOrder({
+                groupOrder: ["general", "appearance", "modules", "dashboard", "launcher", "notifications"],
+                pagesByGroup: { general: ["general", "hotkeys"], launcher: ["launcher"] }
+            })
+            Test.same(v2268Navigation.groupOrder.join(","),
+                      "general,appearance,modules,dashboard,launcher,bar,notifications",
+                      "fallback navigation migrates a v2268 custom order without losing its relative order")
             Test.check(applyCore.text().indexOf('return SETTINGS_TAB_IDS.indexOf(pageId) >= 0 ? pageId : "interface"') >= 0,
                        "production page normalizer uses the same Interface fallback")
             var payload = Persistence.payloadObject({ profileDefaults: {}, snapshotObject: function() { return ({}) },

@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+callback_file="${QS_GMAIL_CALLBACK_FILE:-}"
+expected_port="${QS_GMAIL_CALLBACK_PORT:-}"
+expected_state="${QS_GMAIL_EXPECTED_STATE:-}"
+[[ -n "$callback_file" && "$expected_port" =~ ^[0-9]{1,5}$ && -n "$expected_state" ]] || exit 1
+
+request_line=''
+IFS= read -r request_line || exit 1
+[[ "$request_line" == GET\ /\?*\ HTTP/1.1* || "$request_line" == GET\ /\?*\ HTTP/1.0* ]] || exit 1
+
+host=''
+while IFS= read -r header; do
+    header="${header%$'\r'}"
+    [[ -z "$header" ]] && break
+    case "$header" in
+        [Hh][Oo][Ss][Tt]:*) host="${header#*:}"; host="${host# }" ;;
+    esac
+done
+[[ "$host" == "127.0.0.1:$expected_port" ]] || exit 1
+
+url_decode() {
+    local input="${1//+/ }" output='' byte hex index=0
+    while (( index < ${#input} )); do
+        byte="${input:index:1}"
+        if [[ "$byte" == '%' && $((index + 2)) -lt ${#input} ]]; then
+            hex="${input:index+1:2}"
+            if [[ "$hex" =~ ^[0-9A-Fa-f]{2}$ ]]; then
+                printf -v byte '%b' "\\x$hex"
+                index=$((index + 3))
+            else
+                index=$((index + 1))
+            fi
+        else
+            index=$((index + 1))
+        fi
+        output+="$byte"
+    done
+    printf '%s' "$output"
+}
+
+target="${request_line#GET }"
+target="${target%% HTTP/*}"
+query="${target#*\?}"
+code=''
+state=''
+error=''
+IFS='&' read -r -a pairs <<< "$query"
+for pair in "${pairs[@]}"; do
+    key="${pair%%=*}"
+    value=''
+    [[ "$pair" == *=* ]] && value="${pair#*=}"
+    key=$(url_decode "$key")
+    value=$(url_decode "$value")
+    case "$key" in
+        code) code="$value" ;;
+        state) state="$value" ;;
+        error) error="$value" ;;
+    esac
+done
+
+valid=false
+if [[ "$state" == "$expected_state" && -n "$code" && -z "$error" && ${#code} -le 2048 ]]; then
+    stage="${callback_file}.tmp"
+    printf '%s' "$code" | jq -Rs --arg state "$state" '{code:.,state:$state}' > "$stage"
+    chmod 600 "$stage"
+    mv -f -- "$stage" "$callback_file"
+    valid=true
+elif [[ "$state" == "$expected_state" && -n "$error" ]]; then
+    stage="${callback_file}.tmp"
+    printf '%s' "$error" | jq -Rs --arg state "$state" '{error:.,state:$state}' > "$stage"
+    chmod 600 "$stage"
+    mv -f -- "$stage" "$callback_file"
+    valid=true
+fi
+
+if [[ "$valid" == true ]]; then
+    body='<!doctype html><meta charset="utf-8"><title>Quickshell Gmail</title><p>Authorization processed. You can return to Quickshell.</p>'
+    printf 'HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: %s\r\n\r\n%s' "${#body}" "$body"
+else
+    body='<!doctype html><meta charset="utf-8"><title>Quickshell Gmail</title><p>Authorization could not be verified. Return to Quickshell and try again.</p>'
+    printf 'HTTP/1.1 400 Bad Request\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: %s\r\n\r\n%s' "${#body}" "$body"
+fi

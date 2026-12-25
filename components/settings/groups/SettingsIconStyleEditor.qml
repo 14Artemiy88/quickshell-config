@@ -17,6 +17,12 @@ Item {
     // Optional per-variant Glyph/font rows for one dynamic icon family. Shared
     // size/color/offset/visibility controls below apply to every variant.
     property var iconVariants: []
+    // Optional readers/writers let dynamic icon variants persist in structured
+    // profile maps instead of requiring one static Config property per variant.
+    property var iconVariantValueReader: null
+    property var iconVariantValueWriter: null
+    property var fontVariantValueReader: null
+    property var fontVariantValueWriter: null
     property int iconVariantLabelWidth: 130
     property int iconVariantFontWidth: 194
     property int iconVariantColumnSpacing: 6
@@ -61,8 +67,11 @@ Item {
 
     property int sizeMinimum: 6
     property int sizeMaximum: 64
-    property int offsetMinimum: -20
-    property int offsetMaximum: 20
+    property real offsetMinimum: -20
+    property real offsetMaximum: 20
+    property bool showResetButton: false
+    property int resetButtonWidth: 30
+    property string resetTooltip: "Сбросить настройки иконки к значениям профиля"
     property int iconMaxLength: 32
     property string searchPrefix: ""
     property string iconSearchId: ""
@@ -95,6 +104,7 @@ Item {
         + (root.showOffsetXColumn ? root.offsetWidth : 0)
         + (root.showOffsetYColumn ? root.offsetWidth : 0)
         + (root.showEnabledColumn ? root.enabledWidth : 0)
+        + (root.showResetButton ? root.resetButtonWidth : 0)
 
     onExternalValueRevisionChanged: {
         if (iconField && !iconField.activeFocus)
@@ -133,6 +143,41 @@ Item {
         root.targetObject[propertyName] = value
         if (root.saveOnEdit && root.settingsObject && root.settingsObject.save)
             root.settingsObject.save()
+        return true
+    }
+
+    readonly property bool canResetStyle: !!root.settingsObject
+        && String(root.settingsObject.activeProfile || "").length > 0
+        && !!root.settingsObject.profiles
+        && Object.prototype.hasOwnProperty.call(root.settingsObject.profiles, root.settingsObject.activeProfile)
+
+    function resetIconStyle() {
+        if (!root.targetObject || !root.settingsObject || !root.canResetStyle) {
+            if (root.settingsObject && root.settingsObject.resetUnavailable)
+                root.settingsObject.resetUnavailable("Сначала сохраните профиль")
+            return false
+        }
+
+        var profile = typeof root.settingsObject.expandedProfileData === "function"
+            ? root.settingsObject.expandedProfileData(root.settingsObject.activeProfile) : null
+        if (!profile) {
+            if (root.settingsObject.resetUnavailable)
+                root.settingsObject.resetUnavailable("Не удалось получить настройки активного профиля")
+            return false
+        }
+
+        var properties = [root.iconProperty, root.sizeProperty, root.colorProperty,
+            root.offsetXProperty, root.offsetYProperty, root.enabledProperty]
+        var profileDefaults = root.settingsObject.profileDefaults || ({})
+        for (var i = 0; i < properties.length; ++i) {
+            var propertyName = String(properties[i] || "").trim()
+            if (!propertyName) continue
+            var value = profile[propertyName]
+            if (value === undefined) value = profileDefaults[propertyName]
+            if (value !== undefined) root.targetObject[propertyName] = value
+        }
+
+        if (root.saveOnEdit && root.settingsObject.save) root.settingsObject.save()
         return true
     }
 
@@ -197,6 +242,10 @@ Item {
                     targetObject: root.targetObject
                     settingsObject: root.settingsObject
                     variant: modelData
+                    iconValueReader: root.iconVariantValueReader
+                    iconValueWriter: root.iconVariantValueWriter
+                    fontValueReader: root.fontVariantValueReader
+                    fontValueWriter: root.fontVariantValueWriter
                     labelWidth: root.iconVariantLabelWidth
                     iconWidth: root.iconWidth
                     fontWidth: root.iconVariantFontWidth
@@ -273,6 +322,17 @@ Item {
                 width: root.showEnabledColumn ? root.enabledWidth : 0
                 height: parent.height
                 text: "Вкл."
+                color: Config.textMuted
+                font.family: Config.settingsFontFamily
+                font.pixelSize: Config.settingsUiSize(root.fieldFontSize)
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+            Text {
+                visible: root.showResetButton
+                width: root.showResetButton ? root.resetButtonWidth : 0
+                height: parent.height
+                text: "Сброс"
                 color: Config.textMuted
                 font.family: Config.settingsFontFamily
                 font.pixelSize: Config.settingsUiSize(root.fieldFontSize)
@@ -401,7 +461,7 @@ Item {
                 compact: true
                 fieldWidth: parent.width
                 fieldFontSize: root.fieldFontSize
-                inputMethodHints: Qt.ImhFormattedNumbersOnly
+                inputMethodHints: Qt.ImhNone
                 targetObject: root.targetObject
                 targetProperty: root.offsetXProperty
                 settingsObject: root.settingsObject
@@ -428,7 +488,7 @@ Item {
                 compact: true
                 fieldWidth: parent.width
                 fieldFontSize: root.fieldFontSize
-                inputMethodHints: Qt.ImhFormattedNumbersOnly
+                inputMethodHints: Qt.ImhNone
                 targetObject: root.targetObject
                 targetProperty: root.offsetYProperty
                 settingsObject: root.settingsObject
@@ -456,6 +516,15 @@ Item {
                 checked: root.currentValue(root.enabledProperty, false) === true
                 onClicked: root.writeValue(root.enabledProperty, checked)
             }
+        }
+
+        SettingsResetButton {
+            width: root.showResetButton ? root.resetButtonWidth : 0
+            height: root.rowHeight
+            enabled: root.showResetButton
+            actionAvailable: root.canResetStyle
+            tooltip: root.resetTooltip
+            onClicked: root.resetIconStyle()
         }
         }
     }

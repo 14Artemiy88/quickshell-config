@@ -50,6 +50,14 @@ if [ ! -f "$USER_DATA/calendar-notes.json" ]; then
 fi
 
 cp -a "$SOURCE_DIR"/. "$TARGET"/
+# KDE Plasma restricts its native running-window protocol to applications that
+# declare the interface in their installed desktop entry. Register Quickshell
+# itself when installing inside a KDE session; other desktops are unaffected.
+if [ -x "$TARGET/scripts/bar_plasma_access" ]; then
+    if ! "$TARGET/scripts/bar_plasma_access" install; then
+        printf '%s\n' 'WARNING: Bar running-application access could not be registered; see the message above.' >&2
+    fi
+fi
 printf 'Installed code to %s\n' "$TARGET"
 printf 'User settings: %s/settings.json\n' "$USER_CONFIG"
 printf 'Calendar notes: %s/calendar-notes.json\n' "$USER_DATA"

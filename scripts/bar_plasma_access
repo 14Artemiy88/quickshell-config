@@ -1,0 +1,102 @@
+#!/bin/sh
+set -eu
+
+ACTION="${1:-install}"
+DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+APPLICATIONS_DIR="$DATA_HOME/applications"
+DESKTOP_FILE="$APPLICATIONS_DIR/org.quickshell.widgets.desktop"
+
+is_kde_session() {
+    desktop="$(printf '%s %s' "${XDG_CURRENT_DESKTOP:-}" "${XDG_SESSION_DESKTOP:-}" | tr '[:upper:]' '[:lower:]')"
+    case "$desktop" in
+        *kde*|*plasma*) return 0 ;;
+    esac
+    [ "$(printf '%s' "${KDE_FULL_SESSION:-}" | tr '[:upper:]' '[:lower:]')" = "true" ]
+}
+
+refresh_service_cache() {
+    if command -v kbuildsycoca6 >/dev/null 2>&1; then
+        if ! kbuildsycoca6 --noincremental >/dev/null 2>&1; then
+            printf '%s\n' 'Bar: warning: kbuildsycoca6 could not refresh KDE application metadata.' >&2
+        fi
+    else
+        printf '%s\n' 'Bar: warning: kbuildsycoca6 is unavailable; KDE may need a session restart to refresh application metadata.' >&2
+    fi
+}
+
+install_permission() {
+    is_kde_session || return 0
+
+    binary="${QUICKSHELL_BIN:-}"
+    if [ -z "$binary" ]; then
+        binary="$(command -v quickshell 2>/dev/null || command -v qs 2>/dev/null || true)"
+    fi
+    [ -n "$binary" ] || {
+        printf '%s\n' 'Bar: cannot register the KWin window-list permission: quickshell/qs was not found in PATH.' >&2
+        return 1
+    }
+    case "$binary" in
+        /*) ;;
+        *)
+            binary="$(command -v "$binary" 2>/dev/null || true)"
+            [ -n "$binary" ] || {
+                printf '%s\n' 'Bar: the configured Quickshell executable could not be resolved.' >&2
+                return 1
+            }
+            ;;
+    esac
+    if command -v readlink >/dev/null 2>&1; then
+        resolved="$(readlink -f -- "$binary" 2>/dev/null || true)"
+        [ -z "$resolved" ] || binary="$resolved"
+    fi
+    [ -x "$binary" ] || {
+        printf 'Bar: Quickshell executable is not executable: %s\n' "$binary" >&2
+        return 1
+    }
+
+    mkdir -p "$APPLICATIONS_DIR"
+    escaped_binary="$(printf '%s' "$binary" | sed 's/\\/\\\\/g; s/"/\\"/g; s/%/%%/g')"
+    temporary="$DESKTOP_FILE.tmp.$$"
+    trap 'rm -f -- "$temporary"' EXIT HUP INT TERM
+    {
+        printf '%s\n' '[Desktop Entry]' \
+            'Type=Application' \
+            'Name=Quickshell Widgets' \
+            'Comment=Allows Quickshell Widgets Bar to read running application state in KDE Plasma' \
+            'Icon=org.quickshell' \
+            'NoDisplay=true' \
+            'Terminal=false'
+        printf 'Exec="%s"\n' "$escaped_binary"
+        printf '%s\n' 'X-KDE-Wayland-Interfaces=org_kde_plasma_window_management'
+    } > "$temporary"
+    chmod 644 "$temporary"
+    mv -f -- "$temporary" "$DESKTOP_FILE"
+    trap - EXIT HUP INT TERM
+    refresh_service_cache
+    printf 'Bar: registered KWin window-list access for %s\n' "$binary"
+    printf '%s\n' 'Bar: restart Quickshell. If the running-app list remains empty, log out and back in once so KWin reloads the application permission metadata.'
+}
+
+remove_permission() {
+    rm -f -- "$DESKTOP_FILE"
+    refresh_service_cache
+    printf 'Bar: removed KWin window-list permission entry %s\n' "$DESKTOP_FILE"
+}
+
+case "$ACTION" in
+    install) install_permission ;;
+    remove) remove_permission ;;
+    status)
+        if [ -f "$DESKTOP_FILE" ]; then
+            printf 'installed: %s\n' "$DESKTOP_FILE"
+            grep -E '^(Exec|X-KDE-Wayland-Interfaces)=' "$DESKTOP_FILE" || true
+        else
+            printf '%s\n' 'not installed'
+            exit 1
+        fi
+        ;;
+    *)
+        printf 'Usage: %s [install|remove|status]\n' "$0" >&2
+        exit 2
+        ;;
+esac

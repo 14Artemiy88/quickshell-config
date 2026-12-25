@@ -43,6 +43,13 @@ function load(relativePath, extra = {}) {
   const source = fs.readFileSync(path.join(root, relativePath), 'utf8')
     .replace(/^\.pragma library\s*/m, '')
     .replace(/^\.import .*$/gm, '');
+  if (relativePath === 'js/settings/SettingsSchema.js' && !extra.BarSettings) {
+    const barSource = fs.readFileSync(path.join(root, 'js/bar/BarSettings.js'), 'utf8')
+      .replace(/^\.pragma library\s*/m, '');
+    const barApi = {};
+    vm.runInNewContext(barSource, barApi, { filename: 'js/bar/BarSettings.js' });
+    extra = { ...extra, BarSettings: barApi };
+  }
   const sandbox = {
     SettingsDefaults: { value: key => ({
       animationPowerWindowVisibilityStyle: "auto",

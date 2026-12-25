@@ -310,12 +310,13 @@ var STORAGE_FORMAT = "profile-overrides-v1"
 // profileOverrides contains only deliberate differences from that profile.
 
 function fallbackNavigationOrder(source) {
-    var groupOrder = ["appearance", "modules", "dashboard", "launcher", "notifications", "general"]
+    var groupOrder = ["appearance", "modules", "dashboard", "launcher", "bar", "notifications", "general"]
     var defaults = {
         appearance: ["themes", "interface", "settingsWindow"],
         modules: ["modules", "time", "timers", "player", "mopidy", "weather", "cava", "cpuRam", "network", "volume", "osd", "calendar"],
         dashboard: ["dashboard"],
         launcher: ["launcher", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications"],
+        bar: ["bar"],
         notifications: ["notifications", "notificationsDnd"],
         general: ["general", "hotkeys", "powerWindow"]
     }
@@ -350,6 +351,22 @@ function fallbackNavigationOrder(source) {
     for (var dg = 0; dg < groupOrder.length; ++dg)
         if (!seenGroups[groupOrder[dg]]) result.groupOrder.push(groupOrder[dg])
     var savedPages = input.pagesByGroup && typeof input.pagesByGroup === "object" && !Array.isArray(input.pagesByGroup) ? input.pagesByGroup : {}
+    var barAssignedOutsideDefaultGroup = standaloneCandidateSet.bar === true
+    for (var savedPageGroupId in savedPages) {
+        if (savedPageGroupId === "bar" || !Object.prototype.hasOwnProperty.call(savedPages, savedPageGroupId)) continue
+        var savedPageGroupItems = Array.isArray(savedPages[savedPageGroupId]) ? savedPages[savedPageGroupId] : []
+        if (savedPageGroupItems.indexOf("bar") >= 0) { barAssignedOutsideDefaultGroup = true; break }
+    }
+    if (savedGroups.indexOf("bar") < 0) {
+        var missingBarIndex = result.groupOrder.indexOf("bar")
+        if (missingBarIndex >= 0) {
+            result.groupOrder.splice(missingBarIndex, 1)
+            if (!barAssignedOutsideDefaultGroup) {
+                var launcherGroupIndex = result.groupOrder.indexOf("launcher")
+                result.groupOrder.splice(launcherGroupIndex >= 0 ? launcherGroupIndex + 1 : result.groupOrder.length, 0, "bar")
+            }
+        }
+    }
     var validPages = {}
     for (var validGroupIndex = 0; validGroupIndex < groupOrder.length; ++validGroupIndex) {
         var validGroupId = groupOrder[validGroupIndex]
@@ -618,7 +635,7 @@ function expandStoredSettings(owner, stored) {
             navigationGroupState = clone(requestedProfile.settingsNavigationCollapsedGroups)
     }
     if (navigationGroupState === undefined)
-        navigationGroupState = { appearance: false, modules: false, dashboard: false, launcher: false, notifications: false, general: false }
+        navigationGroupState = { appearance: false, modules: false, dashboard: false, launcher: false, bar: false, notifications: false, general: false }
     if ((invalidProfileEntriesMigrationPending || invalidProfileOverridesMigrationPending
             || hasLegacyNavigationState || navigationOrderMigrationPending
             || osdOverrideMigrationPending || osdProfileMigrationPending
@@ -1131,7 +1148,13 @@ function expandRootReplacementPaths(owner, scope, argument, path, current, outpu
         if (scope === "moduleRow") {
             var rowName = String(argument || "")
             var rowNames = Array.isArray(owner && owner.moduleOverviewNames)
-                ? owner.moduleOverviewNames : (Array.isArray(owner && owner.moduleNames) ? owner.moduleNames.concat(["launcher"]) : ["launcher"])
+                ? owner.moduleOverviewNames : (Array.isArray(owner && owner.moduleNames) ? owner.moduleNames.concat(["launcher", "bar"]) : ["launcher", "bar"])
+            if (rowName === "bar") {
+                if (rowNames.indexOf(rowName) >= 0
+                        && ["modules", "moduleFrames", "moduleBackgrounds", "moduleBlurEnabled", "moduleMonitors", "geometry"].indexOf(root) >= 0)
+                    output.push([root, "bar"])
+                return
+            }
             if (rowNames.indexOf(rowName) >= 0
                     && !(root === "modules" && rowName === "launcher")
                     && !(root === "moduleBlurEnabled" && rowName === "settings"))
@@ -1157,7 +1180,7 @@ function expandRootReplacementPaths(owner, scope, argument, path, current, outpu
         }
         if (scope === "modules" && currentMap) {
             var overviewNames = Array.isArray(owner && owner.moduleOverviewNames)
-                ? owner.moduleOverviewNames : (Array.isArray(owner && owner.moduleNames) ? owner.moduleNames.concat(["launcher"]) : ["launcher"])
+                ? owner.moduleOverviewNames : (Array.isArray(owner && owner.moduleNames) ? owner.moduleNames.concat(["launcher", "bar"]) : ["launcher", "bar"])
             for (var m = 0; m < overviewNames.length; ++m) {
                 var overviewName = String(overviewNames[m])
                 if (root === "modules" && overviewName === "launcher") continue

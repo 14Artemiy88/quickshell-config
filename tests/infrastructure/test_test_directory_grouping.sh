@@ -6,11 +6,11 @@ QML="$TESTS/qml"
 CHECK="$ROOT/CHECK.sh"
 fail() { printf 'Test directory grouping: %s\n' "$1" >&2; exit 1; }
 expected_groups=(
-  animation appearance audio calendar dashboard hotkeys infrastructure launcher mopidy mouse
+  animation appearance audio bar calendar dashboard gmail hotkeys infrastructure launcher mopidy mouse
   notifications osd player runtime settings shared-ui storage system-monitor time timer weather
 )
 expected_qml_groups=(
-  animation appearance audio calendar dashboard hotkeys launcher mopidy notifications osd
+  animation appearance audio bar calendar dashboard hotkeys launcher mopidy notifications osd
   player settings shared-ui system-monitor timer weather
 )
 

@@ -1,8 +1,33 @@
 .pragma library
 
-var ACTION_IDS = ["lock", "suspend", "reboot", "poweroff"]
+var ACTION_IDS = ["lock", "suspend", "hibernate", "reboot", "poweroff"]
+
+function isLegacyFullActionSet(values) {
+    var legacy = ["lock", "suspend", "reboot", "poweroff"]
+    if (!Array.isArray(values) || values.length !== legacy.length) return false
+    var seen = []
+    for (var i = 0; i < values.length; ++i) {
+        var id = String(values[i])
+        if (legacy.indexOf(id) < 0 || seen.indexOf(id) >= 0) return false
+        seen.push(id)
+    }
+    return seen.length === legacy.length
+}
+
+function isLegacyDefaultActionOrder(values) {
+    var legacy = ["lock", "suspend", "reboot", "poweroff"]
+    if (!Array.isArray(values) || values.length !== legacy.length) return false
+    for (var i = 0; i < legacy.length; ++i)
+        if (String(values[i]) !== legacy[i]) return false
+    return true
+}
 
 function normalizeEnabledActions(values) {
+    if (isLegacyFullActionSet(values)) {
+        var migrated = values.map(function(value) { return String(value) })
+        migrated.push("hibernate")
+        return migrated
+    }
     var source = Array.isArray(values) ? values : ACTION_IDS
     var result = []
     for (var i = 0; i < source.length; ++i) {
@@ -16,6 +41,7 @@ function normalizeEnabledActions(values) {
 }
 
 function normalizeActionOrder(values) {
+    if (isLegacyDefaultActionOrder(values)) return ACTION_IDS.slice()
     var source = Array.isArray(values) ? values : ACTION_IDS
     var result = []
     for (var i = 0; i < source.length; ++i) {
@@ -60,6 +86,7 @@ function orderItems(enabledValues) {
     return [
         { id: "lock", label: enabled.indexOf("lock") >= 0 ? "Блокировка" : "Блокировка (отключена)" },
         { id: "suspend", label: enabled.indexOf("suspend") >= 0 ? "Спящий режим" : "Спящий режим (отключён)" },
+        { id: "hibernate", label: enabled.indexOf("hibernate") >= 0 ? "Гибернация" : "Гибернация (отключена)" },
         { id: "reboot", label: enabled.indexOf("reboot") >= 0 ? "Перезагрузка" : "Перезагрузка (отключена)" },
         { id: "poweroff", label: enabled.indexOf("poweroff") >= 0 ? "Выключение" : "Выключение (отключено)" }
     ]
@@ -95,5 +122,5 @@ function cardPreferredWidth(panelWidth, actionCount) {
 function panelHeight(actionCount, confirmationPending) {
     var count = Number(actionCount)
     if (!isFinite(count) || count < 1) count = 1
-    return (count <= 2 ? 300 : 410) + (confirmationPending === true ? 60 : 0)
+    return (count <= 2 ? 300 : (count <= 4 ? 410 : 480)) + (confirmationPending === true ? 60 : 0)
 }

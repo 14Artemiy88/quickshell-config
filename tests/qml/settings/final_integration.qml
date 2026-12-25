@@ -33,8 +33,8 @@ ShellRoot {
             var pages = Registry.pageMetadataCatalog()
             var groups = Registry.navigationGroupDefinitions()
             var rows = Registry.navigationItemsForOrder(pages.map(function(page) { return page.id }), ({}))
-            Test.same(pages.length, 28, "the page catalog retains 28 stable pages")
-            Test.same(groups.length, 6, "six navigation groups remain canonical")
+            Test.same(pages.length, 29, "the page catalog retains 29 stable pages")
+            Test.same(groups.length, 7, "seven navigation groups remain canonical")
             Test.same(rows.length, pages.length, "navigation emits one row per stable page")
             var seen = ({})
             for (var i = 0; i < rows.length; ++i) {
@@ -50,7 +50,7 @@ ShellRoot {
                 for (var t = 0; t < pages[p].subTabs.length; ++t)
                     Test.check(Array.isArray(pages[p].subTabs[t].keywords), pages[p].id + " subtab " + t + " has keyword metadata")
             }
-            Test.same(subTabCount, 72, "all 72 visible subtabs remain represented in metadata")
+            Test.same(subTabCount, 77, "all 77 visible subtabs remain represented in metadata")
             Test.check(navigationController.text().indexOf("SettingsPageRegistry.navigationItemsForOrder(") >= 0,
                        "the navigation controller consumes canonical registry rows")
             Test.check(widget.text().indexOf("Config.settingsNavigationCollapsedGroups") >= 0,

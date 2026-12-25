@@ -188,16 +188,19 @@ ShellRoot {
         })
 
         Test.runCase("collapsed group schema preserves booleans and sidebar primitives share selection wiring", function() {
-            var current = { appearance: true, modules: false, dashboard: true, launcher: true, notifications: false, general: true }
+            var current = { appearance: true, modules: false, dashboard: true, launcher: true, bar: false, notifications: false, general: true }
             Test.deepSame(SettingsSchema.normalizeSettingsNavigationCollapsedGroups({}, current), current,
                           "missing values preserve current UI preference")
             Test.deepSame(SettingsSchema.normalizeSettingsNavigationCollapsedGroups({ modules: true, stale: true }, current),
-                          { appearance: true, modules: true, dashboard: true, launcher: true, notifications: false, general: true },
-                          "known booleans override current values and unknown IDs disappear")
+                          { appearance: true, modules: true, dashboard: true, launcher: true, bar: false, notifications: false, general: true },
+                          "known booleans override current values, missing Bar state is preserved, and unknown IDs disappear")
+            Test.deepSame(SettingsSchema.normalizeSettingsNavigationCollapsedGroups({ bar: true }, current),
+                          { appearance: true, modules: false, dashboard: true, launcher: true, bar: true, notifications: false, general: true },
+                          "the standalone Bar group's collapsed state is persisted")
             Test.same(SettingsSchema.normalizeSettingsNavigationCollapsedGroups({ dashboard: true }, {}).dashboard, true,
                       "Dashboard collapse state is accepted instead of being discarded")
             Test.deepSame(SettingsSchema.normalizeSettingsNavigationCollapsedGroups({ appearance: "yes", modules: 1 }, {}),
-                          { appearance: false, modules: false, dashboard: false, launcher: false, notifications: false, general: false },
+                          { appearance: false, modules: false, dashboard: false, launcher: false, bar: false, notifications: false, general: false },
                           "malformed values default to expanded")
             Test.check(navigationSource.text().indexOf("SettingsSubTab {") >= 0, "sidebar pages use the shared tab primitive")
             Test.check(navigationSource.text().indexOf("SettingsNavigationFolder {") >= 0, "multi-page groups use folder primitive")

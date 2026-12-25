@@ -31,8 +31,14 @@ for signature in 'function refreshQueue()' 'function refreshMopidyStatus()'; do
     grep -Fq 'root.resumePollPending' <<< "$function_block" \
         || fail "$signature does not coalesce regular timer ticks with resume refresh"
 done
-[[ "$(grep -Fc 'onExited: { if (!root.shuttingDown) root.maybeRunResumePolls() }' "$qml")" -eq 2 ]] \
-    || fail 'each poll process must unblock the pending wake refresh without scheduling during shutdown'
+[[ "$(grep -Fc 'onExited: { if (!root.shuttingDown) root.maybeRunResumePolls() }' "$qml")" -eq 1 ]] \
+    || fail 'the Mopidy status poll must retain its shutdown-safe resume callback'
+queue_exit_block="$(sed -n '/id: queueProcess/,/id: queueReorderProcess/p' "$qml")"
+grep -Fq 'root.maybeRunResumePolls()' <<< "$queue_exit_block" \
+    || fail 'the queue poll no longer unblocks a pending wake refresh'
+grep -Fq 'if (root.queueRefreshPending && !root.externalDropBusy' <<< "$queue_exit_block" \
+    || fail 'the queue poll does not drain deferred refreshes after an external drop'
+
 
 disable_block="$(sed -n '/function onMopidyChanged()/,/function onLoadedChanged()/p' "$qml")"
 grep -Fq 'root.resumePollPending = false' <<< "$disable_block" \

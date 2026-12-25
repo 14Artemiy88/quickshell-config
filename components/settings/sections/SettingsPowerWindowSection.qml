@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../../.."
 import "../primitives"
+import "../groups"
 import "../../../js/power/PowerWindowActions.js" as PowerWindowActions
 
 Column {
@@ -11,6 +12,7 @@ Column {
     readonly property var powerActionDefinitions: [
         { id: "lock", label: "Блокировка" },
         { id: "suspend", label: "Спящий режим" },
+        { id: "hibernate", label: "Гибернация" },
         { id: "reboot", label: "Перезагрузка" },
         { id: "poweroff", label: "Выключение" }
     ]
@@ -130,6 +132,88 @@ Column {
             settingsSearchLabel: "Порядок кнопок питания"
             settingsSearchKeywords: "сортировка порядок расположение перетаскивание кнопок питание"
             onReordered: function(nextOrderIds) { root.setPowerActionOrder(nextOrderIds) }
+        }
+    }
+
+
+    SettingsGroup {
+        id: powerWindowIconsGroup
+        width: root.width
+        showFrame: true
+        settings: root.settings
+        heading: "Иконки действий"
+        padding: 10
+        contentSpacing: 6
+        changeKeys: ({ prefixes: ["powerWindowLockIcon", "powerWindowSuspendIcon", "powerWindowHibernateIcon", "powerWindowRebootIcon", "powerWindowPoweroffIcon"] })
+
+        Row {
+            width: parent.width
+            height: 22
+            spacing: 4
+            Text { width: 100; height: parent.height; text: "" }
+            Text { width: 48; height: parent.height; text: "Glyph"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            Text { width: 46; height: parent.height; text: "Размер"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            Text { width: 104; height: parent.height; text: "Цвет"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            Text { width: 42; height: parent.height; text: "X"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            Text { width: 42; height: parent.height; text: "Y"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            Text { width: 42; height: parent.height; text: "Вкл."; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            Text { width: 30; height: parent.height; text: "Сброс"; color: Config.textMuted; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(10); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+        }
+
+        SettingsIconStyleEditor {
+            width: parent.width; sectionLabel: "Блокировка"
+            iconProperty: "powerWindowLockIcon"; sizeProperty: "powerWindowLockIconSize"; colorProperty: "powerWindowLockIconColor"
+            offsetXProperty: "powerWindowLockIconX"; offsetYProperty: "powerWindowLockIconY"; enabledProperty: "powerWindowLockIconEnabled"
+            targetObject: Config; settingsObject: root.settings; showResetButton: true
+            labelWidth: 100; iconWidth: 48; sizeWidth: 46; colorWidth: 104; offsetWidth: 42; enabledWidth: 42; resetButtonWidth: 30; offsetMinimum: -Infinity; offsetMaximum: Infinity; columnSpacing: 4
+            sizeMinimum: 8; sizeMaximum: 48; colorFallback: Config.accent
+            colorAllowAlpha: false; colorAllowTransparent: false; iconFallback: "󰌾"
+            searchPrefix: "power-window-lock-icon"; searchKeywords: "окно питания блокировка lock icon glyph"
+        }
+        SettingsIconStyleEditor {
+            width: parent.width; sectionLabel: "Спящий режим"
+            iconProperty: "powerWindowSuspendIcon"; sizeProperty: "powerWindowSuspendIconSize"; colorProperty: "powerWindowSuspendIconColor"
+            offsetXProperty: "powerWindowSuspendIconX"; offsetYProperty: "powerWindowSuspendIconY"; enabledProperty: "powerWindowSuspendIconEnabled"
+            targetObject: Config; settingsObject: root.settings; showResetButton: true
+            labelWidth: 100; iconWidth: 48; sizeWidth: 46; colorWidth: 104; offsetWidth: 42; enabledWidth: 42; resetButtonWidth: 30; offsetMinimum: -Infinity; offsetMaximum: Infinity; columnSpacing: 4
+            sizeMinimum: 8; sizeMaximum: 48; colorFallback: Config.accent
+            colorAllowAlpha: false; colorAllowTransparent: false; iconFallback: "󰤄"
+            searchPrefix: "power-window-suspend-icon"; searchKeywords: "окно питания сон приостановка suspend icon glyph"
+        }
+        SettingsIconStyleEditor {
+            width: parent.width; sectionLabel: "Гибернация"
+            iconProperty: "powerWindowHibernateIcon"; sizeProperty: "powerWindowHibernateIconSize"; colorProperty: "powerWindowHibernateIconColor"
+            offsetXProperty: "powerWindowHibernateIconX"; offsetYProperty: "powerWindowHibernateIconY"; enabledProperty: "powerWindowHibernateIconEnabled"
+            targetObject: Config; settingsObject: root.settings; showResetButton: true
+            labelWidth: 100; iconWidth: 48; sizeWidth: 46; colorWidth: 104; offsetWidth: 42; enabledWidth: 42; resetButtonWidth: 30; offsetMinimum: -Infinity; offsetMaximum: Infinity; columnSpacing: 4
+            sizeMinimum: 8; sizeMaximum: 48; colorFallback: Config.accent
+            colorAllowAlpha: false; colorAllowTransparent: false; iconFallback: "󰒲"
+            searchPrefix: "power-window-hibernate-icon"; searchKeywords: "окно питания гибернация hibernate icon glyph"
+        }
+        SettingsIconStyleEditor {
+            width: parent.width; sectionLabel: "Перезагрузка"
+            iconProperty: "powerWindowRebootIcon"; sizeProperty: "powerWindowRebootIconSize"; colorProperty: "powerWindowRebootIconColor"
+            offsetXProperty: "powerWindowRebootIconX"; offsetYProperty: "powerWindowRebootIconY"; enabledProperty: "powerWindowRebootIconEnabled"
+            targetObject: Config; settingsObject: root.settings; showResetButton: true
+            labelWidth: 100; iconWidth: 48; sizeWidth: 46; colorWidth: 104; offsetWidth: 42; enabledWidth: 42; resetButtonWidth: 30; offsetMinimum: -Infinity; offsetMaximum: Infinity; columnSpacing: 4
+            sizeMinimum: 8; sizeMaximum: 48; colorFallback: Config.accent
+            colorAllowAlpha: false; colorAllowTransparent: false; iconFallback: "󰜉"
+            searchPrefix: "power-window-reboot-icon"; searchKeywords: "окно питания перезагрузка reboot icon glyph"
+        }
+        SettingsIconStyleEditor {
+            width: parent.width; sectionLabel: "Выключение"
+            iconProperty: "powerWindowPoweroffIcon"; sizeProperty: "powerWindowPoweroffIconSize"; colorProperty: "powerWindowPoweroffIconColor"
+            offsetXProperty: "powerWindowPoweroffIconX"; offsetYProperty: "powerWindowPoweroffIconY"; enabledProperty: "powerWindowPoweroffIconEnabled"
+            targetObject: Config; settingsObject: root.settings; showResetButton: true
+            labelWidth: 100; iconWidth: 48; sizeWidth: 46; colorWidth: 104; offsetWidth: 42; enabledWidth: 42; resetButtonWidth: 30; offsetMinimum: -Infinity; offsetMaximum: Infinity; columnSpacing: 4
+            sizeMinimum: 8; sizeMaximum: 48; colorFallback: Config.accent
+            colorAllowAlpha: false; colorAllowTransparent: false; iconFallback: "󰐥"
+            searchPrefix: "power-window-poweroff-icon"; searchKeywords: "окно питания выключение poweroff icon glyph"
+        }
+        SettingsDescription {
+            width: parent.width
+            text: "Для каждого действия можно отдельно изменить Glyph, размер, цвет и смещение или скрыть иконку."
+            color: Config.textMuted
         }
     }
 

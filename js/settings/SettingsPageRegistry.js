@@ -9,6 +9,7 @@ var NAVIGATION_GROUPS = [
     { id: "modules", label: "Модули", symbol: "▦", description: "Настройки и поведение встроенных модулей." },
     { id: "dashboard", label: "Dashboard", symbol: "▣", description: "Состав, порядок и размеры карточек панели." },
     { id: "launcher", label: "Лаунчер", symbol: "⌕", description: "Поиск, вкладки, действия и оформление лаунчера." },
+    { id: "bar", label: "Bar", symbol: "▤", description: "Индикаторы состояния системы и список запущенных приложений." },
     { id: "notifications", label: "Уведомления", symbol: "◉", description: "Уведомления, история и режим Не беспокоить." },
     { id: "general", label: "Общие", symbol: "⚙", description: "Общие параметры, профили, хранение данных, горячие клавиши и питание." }
 ]
@@ -21,7 +22,7 @@ var TAB_DEFINITIONS = [
     { id: "interface", defaultLabel: "Интерфейс", groupId: "appearance", description: "Шрифты, масштаб модулей, размытие фона, рамки и скругления.", keywords: ["масштаб интерфейса", "масштаб шрифта", "шрифты модулей", "рамки", "скругления", "блюр", "размытие фона", "типографика", "внешний вид интерфейса"] },
     { id: "general", defaultLabel: "Общие", groupId: "general", description: "Профили настроек и пути хранения данных.", keywords: ["общие параметры", "настройки оболочки", "профили", "пресеты", "хранилище", "пути файлов", "каталог данных"] },
     { id: "hotkeys", defaultLabel: "Горячие клавиши", groupId: "general", description: "Глобальные и контекстные сочетания для Лаунчера, окна настроек, Dashboard и открытия окна питания.", keywords: ["hotkeys", "hotkey", "shortcuts", "shortcut", "keybinds", "keybindings", "сочетания клавиш", "горячие клавиши", "назначение клавиш", "комбинации клавиш", "вкладки лаунчера", "переключение вкладок", "alt+1", "ctrl+0", "открыть лаунчер", "открыть настройки", "открыть dashboard", "открыть окно питания", "закрыть окно питания", "dnd", "не беспокоить", "переключить режим тишины"] },
-    { id: "powerWindow", defaultLabel: "Окно питания", groupId: "general", description: "Настройка доступных действий и порядка кнопок отдельного окна питания.", keywords: ["power window", "power menu", "питание", "окно питания", "кнопки питания", "блокировка", "спящий режим", "сон", "выключение компьютера", "завершение работы", "перезагрузка компьютера", "порядок кнопок", "видимость действий"] },
+    { id: "powerWindow", defaultLabel: "Окно питания", groupId: "general", description: "Настройка действий, порядка и иконок отдельного окна питания.", keywords: ["power window", "power menu", "питание", "окно питания", "кнопки питания", "блокировка", "спящий режим", "сон", "гибернация", "hibernate", "выключение компьютера", "завершение работы", "перезагрузка компьютера", "порядок кнопок", "видимость действий", "иконки действий", "иконка гибернации"] },
     { id: "timers", defaultLabel: "Таймеры", groupId: "modules", description: "Поведение таймеров, оформление, кнопки, подписи и анимации.", keywords: ["обратный отсчет", "отсчет времени", "секундомер", "таймер обратного отсчета", "завершение таймера"] },
     { id: "player", defaultLabel: "Плеер", groupId: "modules", description: "Подключение плеера, метаданные, прогресс, обложка и анимации.", keywords: ["медиаплеер", "музыкальный плеер", "воспроизведение", "трек", "композиция", "музыка", "media player", "обложка трека"] },
     { id: "mopidy", defaultLabel: "Mopidy", groupId: "modules", description: "Настройки Mopidy, отображение состояния, времени и иконок.", keywords: ["музыкальный сервер", "сервер музыки", "управление музыкой", "mopidy server"] },
@@ -33,6 +34,7 @@ var TAB_DEFINITIONS = [
     { id: "osd", defaultLabel: "OSD", groupId: "modules", description: "Экранные индикаторы громкости, плеера и режима Не беспокоить.", keywords: ["osd", "экранный индикатор", "всплывающий индикатор", "громкость", "mute", "медиа", "плеер", "dnd", "не беспокоить"] },
     { id: "calendar", defaultLabel: "Календарь", groupId: "modules", description: "Разметка календаря, цвета, заметки и метки событий.", keywords: ["даты", "события", "календарные заметки", "расписание", "планировщик", "напоминания"] },
     { id: "launcher", defaultLabel: "Общее", groupId: "launcher", description: "Общее поведение лаунчера, навигация, оформление и поиск.", keywords: ["запуск приложений", "меню приложений", "панель запуска", "запускалка", "поиск приложений"] },
+    { id: "bar", defaultLabel: "Bar", groupId: "bar", description: "Индикаторы состояния системы, раскладка клавиатуры, обновления, Gmail и список запущенных приложений.", keywords: ["информационная панель", "индикаторы", "запущенные приложения", "свернутые окна", "свёрнутые окна", "раскладка клавиатуры", "язык ввода", "gmail", "непрочитанные письма", "обновления", "taskbar", "панель задач"] },
     { id: "launcherSearch", defaultLabel: "Поиск", groupId: "launcher", description: "Источники поиска лаунчера, приложения, действия и схемы.", keywords: ["поиск приложений", "поиск команд", "поиск файлов", "поиск в интернете", "калькулятор", "веб поиск", "nix search"] },
     { id: "launcherTabs", defaultLabel: "Вкладки", groupId: "launcher", description: "Состав, порядок и оформление вкладок лаунчера.", keywords: ["вкладки лаунчера", "разделы лаунчера", "категории лаунчера", "табы"] },
     { id: "launcherProjects", defaultLabel: "Проекты", groupId: "launcher", description: "Проекты и связанные с ними элементы лаунчера.", keywords: ["рабочие проекты", "проекты лаунчера", "наборы проектов"] },
@@ -48,6 +50,7 @@ var TAB_DEFINITIONS = [
 var OTHER_PAGE_DEFINITIONS = [
     { id: "time", saveScope: "clock", subTabs: [] },
     { id: "dashboard", saveScope: "dashboard", subTabs: [] },
+    { id: "bar", saveScope: "bar", subTabs: [] },
     { id: "general", saveScope: "", subTabs: ["Профили", "Хранилища"] },
     { id: "hotkeys", saveScope: "hotkeys", subTabs: ["Лаунчер", "Окно настроек", "Dashboard", "Окно питания"] },
     { id: "powerWindow", saveScope: "powerWindow", subTabs: [] },
@@ -269,6 +272,32 @@ function normalizeNavigationOrder(source) {
 
     var savedPages = input.pagesByGroup && typeof input.pagesByGroup === "object" && !Array.isArray(input.pagesByGroup)
         ? input.pagesByGroup : {}
+    var barAssignedOutsideDefaultGroup = candidateStandaloneSet.bar === true
+    for (var savedPageGroupId in savedPages) {
+        if (savedPageGroupId === "bar" || !Object.prototype.hasOwnProperty.call(savedPages, savedPageGroupId))
+            continue
+        var savedPageGroupItems = Array.isArray(savedPages[savedPageGroupId]) ? savedPages[savedPageGroupId] : []
+        if (savedPageGroupItems.indexOf("bar") >= 0) {
+            barAssignedOutsideDefaultGroup = true
+            break
+        }
+    }
+
+    // v2268 stored Bar preferences inside Modules, so older user-customized
+    // navigation snapshots have no Bar top-level group yet. Preserve every
+    // existing group position, but insert the newly promoted page beside the
+    // Launcher rather than appending it after General. A user-customized Bar
+    // membership (another folder or a standalone slot) always wins.
+    if (savedGroupOrder.indexOf("bar") < 0) {
+        var missingBarIndex = result.groupOrder.indexOf("bar")
+        if (missingBarIndex >= 0) {
+            result.groupOrder.splice(missingBarIndex, 1)
+            if (!barAssignedOutsideDefaultGroup) {
+                var launcherGroupIndex = result.groupOrder.indexOf("launcher")
+                result.groupOrder.splice(launcherGroupIndex >= 0 ? launcherGroupIndex + 1 : result.groupOrder.length, 0, "bar")
+            }
+        }
+    }
     var seenPages = {}
     for (var pageGroupIndex = 0; pageGroupIndex < defaults.groupOrder.length; ++pageGroupIndex) {
         var pageGroupId = defaults.groupOrder[pageGroupIndex]

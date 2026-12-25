@@ -112,6 +112,7 @@ Item {
         case "themes": settings.resetThemesSettings(); break
         case "time": settings.resetClockSettings(); break
         case "dashboard": settings.resetDashboardSettings(); break
+        case "bar": settings.resetBarSettings(); break
         case "interface": settings.resetGeneralSettings(); break
         case "hotkeys": settings.resetHotkeysSettings(); break
         case "powerWindow": settings.resetPowerWindowSettings(); break

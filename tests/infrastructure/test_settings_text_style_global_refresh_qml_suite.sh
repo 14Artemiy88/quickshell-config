@@ -14,11 +14,11 @@ CHECK="$ROOT/CHECK.sh"
     echo 'Text-style global-refresh QML suite sources are missing' >&2
     exit 1
 }
-[[ "$(grep -c 'Test\.runCase(' "$SUITE" || true)" -eq 3 ]] || {
-    echo 'Text-style global-refresh suite must contain three cases' >&2
+[[ "$(grep -c 'Test\.runCase(' "$SUITE" || true)" -eq 4 ]] || {
+    echo 'Text-style global-refresh suite must contain four cases' >&2
     exit 1
 }
-grep -Fq 'Test.finish("settings-text-style-global-refresh", 3)' "$SUITE" || {
+grep -Fq 'Test.finish("settings-text-style-global-refresh", 4)' "$SUITE" || {
     echo 'Text-style global-refresh suite case count is not finalized' >&2
     exit 1
 }
@@ -50,6 +50,14 @@ grep -Fq 'field.text = next' "$FIELD" || {
     echo 'Font field does not synchronize externally changed values' >&2
     exit 1
 }
+grep -Fq 'onTextEdited: root.draftValue = text' "$FIELD" || {
+    echo 'Font field does not keep typed text in its draft owner' >&2
+    exit 1
+}
+! grep -Fq 'Binding {' "$FIELD" || {
+    echo 'Font field must not swap TextField.text bindings on focus' >&2
+    exit 1
+}
 registered="$(grep -Fxc 'run_test "$ROOT/tests/infrastructure/test_settings_text_style_global_refresh_qml_suite.sh"' "$CHECK" || true)"
 [[ "$registered" -eq 1 ]] || {
     echo 'Text-style global-refresh QML suite must be registered exactly once' >&2
@@ -70,4 +78,4 @@ else
     }
     printf 'SKIP: text-style global-refresh QML suite not executed: %s\n' "$binary"
 fi
-printf 'Text-style global-refresh suite: three global Reset/profile cases registered: OK\n'
+printf 'Text-style global-refresh suite: four global Reset/profile/font-draft cases registered: OK\n'

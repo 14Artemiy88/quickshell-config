@@ -88,24 +88,84 @@ SECRETS_BACKUP="$QS_CONFIG_DIR/.secrets.json.bak"
 secret_token() {
     if is_json_object "$SECRETS"; then jq -r 'if (.weatherToken | type) == "string" then .weatherToken else "" end' "$SECRETS"; else printf ''; fi
 }
-write_secret_token() {
-    local value="${1:-}" stage
-    # Settings.save() is used by many ordinary controls. A full UI snapshot
-    # includes the current token even when it was not edited; do not rewrite
-    # the machine-local secret or its backup unless the value actually changed.
-    if is_json_object "$SECRETS" && jq -e --arg token "$value" \
-        '(.weatherToken | type) == "string" and .weatherToken == $token' \
-        "$SECRETS" >/dev/null 2>&1; then
-        return 0
-    fi
+publish_secret_document() {
+    local json="$1" backup="${2:-true}" stage
+    jq -e 'type == "object"' >/dev/null 2>&1 <<< "$json" || return 1
     mkdir -p "$QS_CONFIG_DIR"
     stage=$(mktemp "$QS_CONFIG_DIR/.secrets.json.XXXXXX") || return 1
-    chmod 600 "$stage" || { rm -f -- "$stage"; return 1; }
-    if ! jq -n --arg token "$value" '{weatherToken:$token}' > "$stage"; then rm -f -- "$stage"; return 1; fi
-    if is_json_object "$SECRETS"; then
+    if ! printf '%s\n' "$json" > "$stage" || ! chmod 600 "$stage"; then
+        rm -f -- "$stage"
+        return 1
+    fi
+    if [[ "$backup" == true ]] && is_json_object "$SECRETS"; then
         cp -- "$SECRETS" "$SECRETS_BACKUP.tmp" && chmod 600 "$SECRETS_BACKUP.tmp" && mv -f -- "$SECRETS_BACKUP.tmp" "$SECRETS_BACKUP" || { rm -f -- "$stage" "$SECRETS_BACKUP.tmp"; return 1; }
     fi
     mv -f -- "$stage" "$SECRETS"
+}
+
+write_secret_token() {
+    local value="${1:-}" json
+    # Secrets are shared by independent integrations. Updating the weather
+    # token must preserve OAuth credentials and keep them out of jq argv.
+    if is_json_object "$SECRETS" && printf '%s' "$value" | jq -e -Rs --slurpfile current "$SECRETS" \
+        '(($current[0].weatherToken // "") == .)' >/dev/null 2>&1; then
+        return 0
+    fi
+    if is_json_object "$SECRETS"; then
+        json=$(printf '%s' "$value" | jq -Rs --slurpfile current "$SECRETS" '($current[0] + {weatherToken:.})') || return 1
+    else
+        json=$(printf '%s' "$value" | jq -Rs '{weatherToken:.}') || return 1
+    fi
+    publish_secret_document "$json"
+}
+
+write_gmail_client_id() {
+    local value="${1:-}" json
+    local LC_ALL=C
+    [[ ${#value} -ge 20 && ${#value} -le 512 && "$value" =~ ^[A-Za-z0-9._-]+$ ]] || {
+        printf 'settings: invalid Gmail OAuth client ID\n' >&2
+        return 2
+    }
+    if is_json_object "$SECRETS" && jq -e --arg clientId "$value" '.gmail.clientId == $clientId' "$SECRETS" >/dev/null 2>&1; then return 0; fi
+    json=$(jq -n --slurpfile current "$SECRETS" --arg clientId "$value" \
+        '($current[0] // {}) | .gmail = (((.gmail | if type == "object" then . else {} end)) + {clientId:$clientId})') || return 1
+    publish_secret_document "$json"
+}
+
+
+write_gmail_client_secret() {
+    local value json
+    value=$(cat) || return 1
+    # This is a per-user Desktop OAuth credential. Read it over stdin and keep
+    # it out of process argv, shell history, and settings/profile snapshots.
+    if ! printf '%s' "$value" | jq -e -Rs 'length >= 8 and length <= 512 and (explode | all(. >= 33 and . <= 126))' >/dev/null 2>&1; then
+        printf 'settings: invalid Gmail OAuth client secret\n' >&2
+        return 2
+    fi
+    if is_json_object "$SECRETS" && printf '%s' "$value" | jq -e -Rs --slurpfile current "$SECRETS" \
+        '($current[0].gmail.clientSecret // "") == .' >/dev/null 2>&1; then
+        return 0
+    fi
+    json=$(printf '%s' "$value" | jq -Rs --slurpfile current "$SECRETS" \
+        '($current[0] // {}) as $saved | . as $clientSecret | $saved |
+         .gmail = (((.gmail | if type == "object" then . else {} end)) + {clientSecret:$clientSecret})') || return 1
+    publish_secret_document "$json"
+}
+
+write_gmail_credentials() {
+    local payload client_id json
+    payload=$(cat) || return 1
+    jq -e 'type == "object" and (.clientId | type == "string") and (.refreshToken | type == "string") and (.clientId | length >= 20 and length <= 512) and (.refreshToken | length >= 20 and length <= 4096) and ((.clientId + .refreshToken) | explode | all(. >= 32 and . != 127))' \
+        >/dev/null 2>&1 <<< "$payload" || {
+        printf 'settings: invalid Gmail credential payload\n' >&2
+        return 2
+    }
+    client_id=$(jq -r '.clientId' <<< "$payload")
+    json=$(jq -s --slurpfile current "$SECRETS" --arg clientId "$client_id" \
+        '($current[0] // {}) as $saved | .[0].refreshToken as $refreshToken |
+         ($saved | .gmail = (((.gmail | if type == "object" then . else {} end)) + {clientId:$clientId,refreshToken:$refreshToken}))' \
+        <<< "$payload") || return 1
+    publish_secret_document "$json"
 }
 ensure_secret_migrated() {
     local old_token='' clean='' stage
@@ -542,8 +602,41 @@ case "${1:-get}" in
     ensure_secret_migrated
     write_secret_token "${2:-}"
     ;;
+  gmail-client-id)
+    ensure_settings_usable
+    ensure_profiles_usable
+    ensure_secret_migrated
+    write_gmail_client_id "${2:-}"
+    ;;
+  gmail-client-secret)
+    ensure_settings_usable
+    ensure_profiles_usable
+    ensure_secret_migrated
+    write_gmail_client_secret
+    ;;
+  gmail-store)
+    ensure_settings_usable
+    ensure_profiles_usable
+    ensure_secret_migrated
+    write_gmail_credentials
+    ;;
+  gmail-clear)
+    ensure_settings_usable
+    ensure_profiles_usable
+    ensure_secret_migrated
+    json=$(jq -n --slurpfile current "$SECRETS" '($current[0] // {}) | del(.gmail)')
+    # A normal secret update snapshots the previous document for recovery.
+    # Disconnect is different: it must not preserve the revoked refresh token
+    # in that backup. Publish without rolling the old document forward, then
+    # scrub any pre-existing backup atomically as well.
+    publish_secret_document "$json" false
+    if is_json_object "$SECRETS_BACKUP"; then
+      backup_stage=$(mktemp "$QS_CONFIG_DIR/.secrets-backup-scrub.XXXXXX") || exit 1
+      jq 'del(.gmail)' "$SECRETS_BACKUP" > "$backup_stage" && chmod 600 "$backup_stage" && mv -f -- "$backup_stage" "$SECRETS_BACKUP" || { rm -f -- "$backup_stage"; exit 1; }
+    fi
+    ;;
   *)
-    echo "Usage: $0 {get|set-json|set-json-ui|token}" >&2
+    echo "Usage: $0 {get|set-json|set-json-ui|token|gmail-client-id|gmail-client-secret|gmail-store|gmail-clear}" >&2
     exit 1
     ;;
 esac

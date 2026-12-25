@@ -57,6 +57,14 @@ ShellRoot {
             Test.check(source.indexOf('screen: modelData') >= 0, "each PanelWindow is assigned its monitor")
             Test.check(source.indexOf('backgroundBlurItem: networksVisibility.blurRegionItem') >= 0, "Networks uses a dedicated blur region for its animated content")
             Test.check(source.indexOf('surfaceHost: shell.bottomSurfaceContentForScreen(networksWindow.screen)') < 0, "Networks is no longer attached to the shared Bottom surface")
+            var calendarStart = source.indexOf('WidgetWindow {\n        id: calendarWindow')
+            var calendarEnd = source.indexOf('id: volumesWindow', calendarStart)
+            var calendarBlock = calendarStart >= 0 && calendarEnd > calendarStart
+                ? source.slice(calendarStart, calendarEnd) : ""
+            Test.check(calendarBlock.indexOf('Primitives.AnimatedVisibility {') >= 0, "Calendar visibility moves within its dedicated WidgetWindow")
+            Test.check(calendarBlock.indexOf('backgroundBlurItem: calendarVisibility.blurRegionItem') >= 0, "Calendar blur follows the locally animated content")
+            Test.check(calendarBlock.indexOf('normalWlrLayer: WlrLayer.Bottom') >= 0, "Calendar remains below normal applications")
+            Test.check(source.indexOf('calendarWindow.screen === modelData') < 0, "Calendar no longer exports stale shared-surface input/blur regions")
             Test.check(source.indexOf('WlrLayer.Top : WlrLayer.Bottom') >= 0, "shared surface keeps the Bottom layer outside edit mode")
         })
 

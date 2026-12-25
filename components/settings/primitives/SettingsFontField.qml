@@ -24,6 +24,10 @@ Item {
     property bool saveOnEdit: false
     property string externalValueRevision: ""
     property string lastCommittedValue: ""
+    // The draft is the single owner of the visible input text. Avoid toggling a
+    // TextField.text Binding on focus: restoring that binding could resurrect
+    // a pre-Reset value after the field is focused again.
+    property string draftValue: ""
     property bool initialized: false
     property int labelWidth: 210
     property int fieldWidth: 160
@@ -52,11 +56,13 @@ Item {
     function commit(raw) {
         var family = root.normalizedFamily(raw)
 
+        root.draftValue = family
+        root.lastCommittedValue = family
+        field.text = family
+
         if (root.targetObject && root.targetProperty !== "")
             root.targetObject[root.targetProperty] = family
 
-        field.text = family
-        root.lastCommittedValue = family
         root.valueEdited(family)
 
         if (
@@ -73,12 +79,15 @@ Item {
         // The editor value is profile-backed. Always replace stale local text
         // after Reset/profile changes, including while the field has focus.
         var next = root.normalizedFamily(root.value)
-        field.text = next
+        root.draftValue = next
         root.lastCommittedValue = next
+        field.text = next
     }
 
     Component.onCompleted: {
-        root.lastCommittedValue = root.normalizedFamily(root.value)
+        root.draftValue = root.normalizedFamily(root.value)
+        root.lastCommittedValue = root.draftValue
+        field.text = root.draftValue
         root.initialized = true
     }
 
@@ -112,7 +121,6 @@ Item {
             id: field
             width: root.fieldWidth
             height: root.fieldHeight
-            text: String(root.value || "")
             color: Config.text
             selectionColor: Config.accent
             selectedTextColor: Config.black
@@ -124,23 +132,14 @@ Item {
             activeFocusOnTab: true
             selectByMouse: true
 
-            Binding {
-                target: field
-                property: "text"
-                value: String(root.value || "")
-                when: !field.activeFocus
-            }
-
-            onActiveFocusChanged: {
-                if (activeFocus) root.syncFromValue()
-            }
+            onTextEdited: root.draftValue = text
 
             onEditingFinished: {
                 var next = root.normalizedFamily(text)
                 if (next !== root.lastCommittedValue)
                     root.commit(next)
                 else
-                    field.text = root.normalizedFamily(root.value)
+                    root.syncFromValue()
             }
         }
 

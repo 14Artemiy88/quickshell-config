@@ -45,7 +45,7 @@ done
 qsw_assert_delimiter_balance "$WINDOW" 'SettingsWindowSection QML delimiters'
 qsw_assert_delimiter_balance "$HANDLE" 'DragReorderHandle QML delimiters'
 
-expected_cases=(6 8 8 4 4)
+expected_cases=(7 8 8 4 4)
 suites=("$REGISTRY" "$NORMALIZATION" "$MODELS" "$COMPATIBILITY" "$HELPERS")
 for index in "${!suites[@]}"; do
     suite="${suites[$index]}"
@@ -56,7 +56,7 @@ for index in "${!suites[@]}"; do
         exit 1
     }
 done
-grep -Fq 'Test.finish("settings-navigation-registry", 6)' "$REGISTRY"
+grep -Fq 'Test.finish("settings-navigation-registry", 7)' "$REGISTRY"
 grep -Fq 'Test.finish("settings-navigation-normalization", 8)' "$NORMALIZATION"
 grep -Fq 'Test.finish("settings-navigation-models", 8)' "$MODELS"
 grep -Fq 'Test.finish("settings-navigation-order-compatibility", 4)' "$COMPATIBILITY"
@@ -76,4 +76,4 @@ else
     [[ "$status" -eq 77 ]] || { printf 'Unexpected QML runtime resolution failure (%s): %s\n' "$status" "$binary" >&2; exit 1; }
     printf 'SKIP: Settings navigation QML suites not executed: %s\n' "$binary"
 fi
-printf 'Settings navigation order QML suites: 30 cases, standalone drag-handle enablement, mixed folder/tab persistence and active-tab appearance and Modules Order subtab routing guarded: OK\n'
+printf 'Settings navigation order QML suites: 31 cases, Bar standalone routing and v2268 migration, standalone drag-handle enablement, mixed folder/tab persistence and Modules Order subtab routing guarded: OK\n'

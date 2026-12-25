@@ -7,8 +7,10 @@ Shell regression tests are grouped by the subsystem or shared area they exercise
 | `animation/` | Animation lifecycle, transitions, geometry, and motion behavior |
 | `appearance/` | Global appearance, borders, fonts, color, and scale behavior |
 | `audio/` | Audio/volume, CAVA, and shared media-control contracts |
+| `bar/` | Informational Bar status providers, keyboard-layout events, package-update counts, KDE Plasma TaskManager window models, profile-backed widget ordering, animated layout geometry, shared module geometry/Smart Editing integration, and the KWin desktop-entry permission helper for running-application lists |
 | `calendar/` | Calendar presentation, navigation, read-only note viewing, right-click note editing, marked dates, and date state |
 | `dashboard/` | Dashboard cards, adaptive layouts, history, and media integration |
+| `gmail/` | Gmail OAuth authorization, token refresh, unread-count API polling, cached status, and local credential security |
 | `hotkeys/` | Hotkey routing, KDE lifecycle, and keyboard interaction |
 | `infrastructure/` | CI, CHECK runner, test inventory, and shared QML runtime/staging contracts |
 | `launcher/` | Launcher search, navigation, actions, projects, wallpaper behavior, monitor identity, and display hotplug |
@@ -26,7 +28,7 @@ Shell regression tests are grouped by the subsystem or shared area they exercise
 | `timer/` | Timer presentation, controls, options-popup selection/switching, state, daemon, presets, and persistent schedule |
 | `weather/` | Weather providers, cache, validation, presentation, monochrome accent/custom-tinted SVG icon mapping, settings navigation from provider placeholders, compact attribution links, and settings |
 
-QML functional suites are grouped independently under `qml/<subsystem>/`. OSD suites live in `qml/osd/`; Mopidy QML suites live in `qml/mopidy/`, separate from the volume/audio suites in `qml/audio/`; Launcher wallpaper preference/session restore, monitor-resolution/hotplug, and live-screen focus migration coverage lives in `qml/launcher/`; Player per-backend cover visibility and legacy-profile normalization coverage lives in `qml/player/`. The `qml/lib/` directory contains shared assertion helpers and text utilities (`includesText`, `countLiteral`). Every suite imports the helper through `../lib/TestAssertions.js`, resets its counters with one `Test.begin()`, and reports a stable result from `Test.finish()`. Keep scenario-specific fixtures local; share a fixture only when its data shape and semantics are genuinely identical. QML suites are named after the behavior they cover; release versions and temporary migration batch names are not part of test paths or result markers. Shell test filenames follow the same behavior-first naming rule.
+QML functional suites are grouped independently under `qml/<subsystem>/`. Bar model and provider lifecycle suites live in `qml/bar/`; OSD suites live in `qml/osd/`; Mopidy QML suites live in `qml/mopidy/`, separate from the volume/audio suites in `qml/audio/`; Launcher wallpaper preference/session restore, monitor-resolution/hotplug, and live-screen focus migration coverage lives in `qml/launcher/`; Player per-backend cover visibility and legacy-profile normalization coverage lives in `qml/player/`. The `qml/lib/` directory contains shared assertion helpers and text utilities (`includesText`, `countLiteral`). Every suite imports the helper through `../lib/TestAssertions.js`, resets its counters with one `Test.begin()`, and reports a stable result from `Test.finish()`. Keep scenario-specific fixtures local; share a fixture only when its data shape and semantics are genuinely identical. QML suites are named after the behavior they cover; release versions and temporary migration batch names are not part of test paths or result markers. Shell test filenames follow the same behavior-first naming rule.
 
 Run the complete registered suite with:
 

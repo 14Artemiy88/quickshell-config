@@ -410,6 +410,12 @@ function apply(Config, o, legacyTimerIconOrder) {
         if (o.mopidyVolumeStep !== undefined) Config.mopidyVolumeStep = Math.max(1, Math.min(20, Number(o.mopidyVolumeStep) || Config.mopidyVolumeStep))
         if (o.mopidyEmptyQueueText !== undefined) Config.mopidyEmptyQueueText = String(o.mopidyEmptyQueueText)
         if (o.mopidyUnavailableText !== undefined) Config.mopidyUnavailableText = String(o.mopidyUnavailableText)
+        if (o.mopidyDropAddText !== undefined) Config.mopidyDropAddText = String(o.mopidyDropAddText)
+        if (o.mopidyDropReplaceText !== undefined) Config.mopidyDropReplaceText = String(o.mopidyDropReplaceText)
+        if (o.mopidyDropAddFont !== undefined) Config.mopidyDropAddFont = String(o.mopidyDropAddFont)
+        if (o.mopidyDropAddFontSize !== undefined) Config.mopidyDropAddFontSize = Math.max(6, Math.min(100, Number(o.mopidyDropAddFontSize) || Config.mopidyDropAddFontSize))
+        if (o.mopidyDropReplaceFont !== undefined) Config.mopidyDropReplaceFont = String(o.mopidyDropReplaceFont)
+        if (o.mopidyDropReplaceFontSize !== undefined) Config.mopidyDropReplaceFontSize = Math.max(6, Math.min(100, Number(o.mopidyDropReplaceFontSize) || Config.mopidyDropReplaceFontSize))
         if (o.mopidyStatusFont !== undefined) Config.mopidyStatusFont = String(o.mopidyStatusFont)
         if (o.mopidyStatusFontSize !== undefined) Config.mopidyStatusFontSize = Math.max(8, Math.min(100, Number(o.mopidyStatusFontSize) || Config.mopidyStatusFontSize))
         if (o.mopidyStatusLongFontSize !== undefined) Config.mopidyStatusLongFontSize = Math.max(6, Math.min(100, Number(o.mopidyStatusLongFontSize) || Config.mopidyStatusLongFontSize))
@@ -419,8 +425,9 @@ function apply(Config, o, legacyTimerIconOrder) {
         if (o.mopidyVolumePercentFontSize !== undefined) Config.mopidyVolumePercentFontSize = Math.max(6, Math.min(40, Number(o.mopidyVolumePercentFontSize) || Config.mopidyVolumePercentFontSize))
 
         // Shared five-field text styles for Mopidy queue/library labels, state text,
-        // and the volume percentage. Empty colors preserve contextual colors.
-        var mopidyTextStyleRoles = ["mopidyAlbum", "mopidyTrack", "mopidyArtist", "mopidyDuration", "mopidyStatus", "mopidyVolumePercent"]
+        // external drop captions, and the volume percentage. Empty colors use each
+        // consumer's configured fallback color.
+        var mopidyTextStyleRoles = ["mopidyAlbum", "mopidyTrack", "mopidyArtist", "mopidyDuration", "mopidyStatus", "mopidyVolumePercent", "mopidyDropAdd", "mopidyDropReplace"]
         for (var mts = 0; mts < mopidyTextStyleRoles.length; ++mts) {
             var mopidyRole = mopidyTextStyleRoles[mts]
             var mopidyColorKey = mopidyRole + "Color"

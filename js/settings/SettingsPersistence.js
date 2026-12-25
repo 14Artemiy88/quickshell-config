@@ -1,9 +1,10 @@
 .pragma library
 .import "../power/PowerWindowActions.js" as PowerWindowActions
+.import "../bar/BarSettings.js" as BarSettings
 
 var STORAGE_FORMAT = "profile-overrides-v1"
 var PROFILE_STORAGE_FORMAT = "sparse-v1"
-var SETTINGS_SCHEMA_VERSION = 7
+var SETTINGS_SCHEMA_VERSION = 8
 
 function normalizeDashboardColumnsMode(value) {
     var mode = String(value === undefined || value === null ? "" : value)
@@ -210,10 +211,12 @@ function snapshotObject(owner, config) {
 
         var modules = {}
         for (var i=0; i<owner.moduleNames.length; ++i) modules[owner.moduleNames[i]] = owner[owner.moduleNames[i]]
+        modules.bar = !!owner.bar
         var colors = {}
         for (var j=0; j<owner.colorNames.length; ++j) colors[owner.colorNames[j]] = String(config[owner.colorNames[j]])
         return {
             weatherToken: String(owner.weatherToken || "").trim(),
+            barSettings: BarSettings.normalize(owner.barSettings),
             font: config.font, fontSize: config.fontSize, fontScale: config.fontScale, uiScale: config.uiScale,
             settingsFont: config.settingsFont, settingsFontSize: config.settingsFontSize,
             settingsFontScale: config.settingsFontScale, settingsUiScale: config.settingsUiScale,
@@ -240,6 +243,36 @@ function snapshotObject(owner, config) {
             powerWindowBackdropEnabled: config.powerWindowBackdropEnabled !== false,
             powerWindowEnabledActions: PowerWindowActions.normalizeEnabledActions(config.powerWindowEnabledActions),
             powerWindowActionOrder: PowerWindowActions.normalizeActionOrder(config.powerWindowActionOrder),
+            powerWindowLockIcon: config.powerWindowLockIcon,
+            powerWindowLockIconSize: config.powerWindowLockIconSize,
+            powerWindowLockIconColor: String(config.powerWindowLockIconColor || ""),
+            powerWindowLockIconX: config.powerWindowLockIconX,
+            powerWindowLockIconY: config.powerWindowLockIconY,
+            powerWindowLockIconEnabled: config.powerWindowLockIconEnabled,
+            powerWindowSuspendIcon: config.powerWindowSuspendIcon,
+            powerWindowSuspendIconSize: config.powerWindowSuspendIconSize,
+            powerWindowSuspendIconColor: String(config.powerWindowSuspendIconColor || ""),
+            powerWindowSuspendIconX: config.powerWindowSuspendIconX,
+            powerWindowSuspendIconY: config.powerWindowSuspendIconY,
+            powerWindowSuspendIconEnabled: config.powerWindowSuspendIconEnabled,
+            powerWindowHibernateIcon: config.powerWindowHibernateIcon,
+            powerWindowHibernateIconSize: config.powerWindowHibernateIconSize,
+            powerWindowHibernateIconColor: String(config.powerWindowHibernateIconColor || ""),
+            powerWindowHibernateIconX: config.powerWindowHibernateIconX,
+            powerWindowHibernateIconY: config.powerWindowHibernateIconY,
+            powerWindowHibernateIconEnabled: config.powerWindowHibernateIconEnabled,
+            powerWindowRebootIcon: config.powerWindowRebootIcon,
+            powerWindowRebootIconSize: config.powerWindowRebootIconSize,
+            powerWindowRebootIconColor: String(config.powerWindowRebootIconColor || ""),
+            powerWindowRebootIconX: config.powerWindowRebootIconX,
+            powerWindowRebootIconY: config.powerWindowRebootIconY,
+            powerWindowRebootIconEnabled: config.powerWindowRebootIconEnabled,
+            powerWindowPoweroffIcon: config.powerWindowPoweroffIcon,
+            powerWindowPoweroffIconSize: config.powerWindowPoweroffIconSize,
+            powerWindowPoweroffIconColor: String(config.powerWindowPoweroffIconColor || ""),
+            powerWindowPoweroffIconX: config.powerWindowPoweroffIconX,
+            powerWindowPoweroffIconY: config.powerWindowPoweroffIconY,
+            powerWindowPoweroffIconEnabled: config.powerWindowPoweroffIconEnabled,
             dashboardVisibleCards: normalizeDashboardCards(config.dashboardVisibleCards, config.dashboardCardOrder),
             dashboardCardOrder: normalizeDashboardCardOrder(config.dashboardCardOrder),
             dashboardColumnsMode: normalizeDashboardColumnsMode(config.dashboardColumnsMode),
@@ -545,7 +578,7 @@ function snapshotObject(owner, config) {
             mopidyStopIcon: config.mopidyStopIcon, mopidyStopIconSize: config.mopidyStopIconSize, mopidyStopIconColor: config.mopidyStopIconColor, mopidyStopIconX: config.mopidyStopIconX, mopidyStopIconY: config.mopidyStopIconY,
             mopidyRefreshIcon: config.mopidyRefreshIcon, mopidyRefreshIconSize: config.mopidyRefreshIconSize, mopidyRefreshIconColor: config.mopidyRefreshIconColor, mopidyRefreshIconX: config.mopidyRefreshIconX, mopidyRefreshIconY: config.mopidyRefreshIconY,
             mopidyClearIcon: config.mopidyClearIcon, mopidyClearIconSize: config.mopidyClearIconSize, mopidyClearIconColor: config.mopidyClearIconColor, mopidyClearIconX: config.mopidyClearIconX, mopidyClearIconY: config.mopidyClearIconY, mopidyControlIconColor: config.mopidyControlIconColor, mopidyShowStopIcon: config.mopidyShowStopIcon, mopidyShowRefreshIcon: config.mopidyShowRefreshIcon, mopidyShowClearIcon: config.mopidyShowClearIcon, mopidyShowQueueTotalDuration: config.mopidyShowQueueTotalDuration, mopidyQueueDurationMode: config.mopidyQueueDurationMode, mopidyQueueDurationFont: config.mopidyQueueDurationFont, mopidyQueueDurationFontSize: config.mopidyQueueDurationFontSize, mopidyQueueDurationColor: config.mopidyQueueDurationColor, mopidyQueueDurationX: config.mopidyQueueDurationX, mopidyQueueDurationY: config.mopidyQueueDurationY, mopidyQueueDurationAlignment: config.mopidyQueueDurationAlignment, mopidyShowAlbumRemaining: config.mopidyShowAlbumRemaining, mopidyShowTrackRemaining: config.mopidyShowTrackRemaining, mopidyShuffleIcon: config.mopidyShuffleIcon, mopidyShuffleIconSize: config.mopidyShuffleIconSize, mopidyShuffleIconColor: config.mopidyShuffleIconColor, mopidyShuffleIconX: config.mopidyShuffleIconX, mopidyShuffleIconY: config.mopidyShuffleIconY, mopidyShowShuffleIcon: config.mopidyShowShuffleIcon, mopidyRepeatIcon: config.mopidyRepeatIcon, mopidyRepeatIconSize: config.mopidyRepeatIconSize, mopidyRepeatIconColor: config.mopidyRepeatIconColor, mopidyRepeatIconX: config.mopidyRepeatIconX, mopidyRepeatIconY: config.mopidyRepeatIconY, mopidyShowRepeatIcon: config.mopidyShowRepeatIcon, mopidyOpenAddIcon: config.mopidyOpenAddIcon, mopidyOpenAddIconSize: config.mopidyOpenAddIconSize, mopidyOpenAddIconColor: config.mopidyOpenAddIconColor, mopidyOpenAddIconX: config.mopidyOpenAddIconX, mopidyOpenAddIconY: config.mopidyOpenAddIconY, mopidyShowOpenAddIcon: config.mopidyShowOpenAddIcon, mopidyAddIcon: config.mopidyAddIcon, mopidyAddIconSize: config.mopidyAddIconSize, mopidyAddIconColor: config.mopidyAddIconColor, mopidyAddIconX: config.mopidyAddIconX, mopidyAddIconY: config.mopidyAddIconY, mopidyShowAddIcon: config.mopidyShowAddIcon, mopidySwitchPlaylistIcon: config.mopidySwitchPlaylistIcon, mopidySwitchPlaylistIconSize: config.mopidySwitchPlaylistIconSize, mopidySwitchPlaylistIconColor: config.mopidySwitchPlaylistIconColor, mopidySwitchPlaylistIconX: config.mopidySwitchPlaylistIconX, mopidySwitchPlaylistIconY: config.mopidySwitchPlaylistIconY, mopidyShowSwitchPlaylistIcon: config.mopidyShowSwitchPlaylistIcon, mopidyPlaylistDeleteIcon: config.mopidyPlaylistDeleteIcon, mopidyPlaylistDeleteIconSize: config.mopidyPlaylistDeleteIconSize, mopidyPlaylistDeleteIconColor: config.mopidyPlaylistDeleteIconColor, mopidyPlaylistDeleteIconX: config.mopidyPlaylistDeleteIconX, mopidyPlaylistDeleteIconY: config.mopidyPlaylistDeleteIconY, mopidyShowPlaylistDeleteIcon: config.mopidyShowPlaylistDeleteIcon,
-            mopidyEmptyQueueText: config.mopidyEmptyQueueText, mopidyUnavailableText: config.mopidyUnavailableText, mopidyStatusFont: config.mopidyStatusFont, mopidyStatusFontSize: config.mopidyStatusFontSize, mopidyStatusColor: config.mopidyStatusColor, mopidyStatusX: config.mopidyStatusX, mopidyStatusY: config.mopidyStatusY, mopidyStatusLongFontSize: config.mopidyStatusLongFontSize, mopidyStatusWidth: config.mopidyStatusWidth,
+            mopidyEmptyQueueText: config.mopidyEmptyQueueText, mopidyUnavailableText: config.mopidyUnavailableText, mopidyDropAddText: config.mopidyDropAddText, mopidyDropReplaceText: config.mopidyDropReplaceText, mopidyDropAddFont: config.mopidyDropAddFont, mopidyDropAddFontSize: config.mopidyDropAddFontSize, mopidyDropAddColor: config.mopidyDropAddColor, mopidyDropAddX: config.mopidyDropAddX, mopidyDropAddY: config.mopidyDropAddY, mopidyDropReplaceFont: config.mopidyDropReplaceFont, mopidyDropReplaceFontSize: config.mopidyDropReplaceFontSize, mopidyDropReplaceColor: config.mopidyDropReplaceColor, mopidyDropReplaceX: config.mopidyDropReplaceX, mopidyDropReplaceY: config.mopidyDropReplaceY, mopidyStatusFont: config.mopidyStatusFont, mopidyStatusFontSize: config.mopidyStatusFontSize, mopidyStatusColor: config.mopidyStatusColor, mopidyStatusX: config.mopidyStatusX, mopidyStatusY: config.mopidyStatusY, mopidyStatusLongFontSize: config.mopidyStatusLongFontSize, mopidyStatusWidth: config.mopidyStatusWidth,
             mopidyVolumeIcon: config.mopidyVolumeIcon, mopidyMutedIcon: config.mopidyMutedIcon,
             mopidyVolumeIconSize: config.mopidyVolumeIconSize, mopidyVolumeIconColor: config.mopidyVolumeIconColor, mopidyVolumeIconX: config.mopidyVolumeIconX, mopidyVolumeIconY: config.mopidyVolumeIconY,
             mopidyMutedIconSize: config.mopidyMutedIconSize, mopidyMutedIconColor: config.mopidyMutedIconColor, mopidyMutedIconX: config.mopidyMutedIconX, mopidyMutedIconY: config.mopidyMutedIconY,
@@ -693,7 +726,7 @@ function payloadObject(owner, config, currentSnapshot) {
         profileStorageFormat: PROFILE_STORAGE_FORMAT,
         activeProfile: owner.activeProfile || "",
         customThemes: owner.customThemes || {},
-        settingsNavigationCollapsedGroups: cloneValue(config.settingsNavigationCollapsedGroups || { appearance: false, modules: false, dashboard: false, launcher: false, notifications: false, general: false }),
+        settingsNavigationCollapsedGroups: cloneValue(config.settingsNavigationCollapsedGroups || { appearance: false, modules: false, dashboard: false, launcher: false, bar: false, notifications: false, general: false }),
         settingsLastActivePageId: String(config.settingsLastActivePageId || "interface"),
         profileOverrides: overrides,
         managedKeys: managedKeys,

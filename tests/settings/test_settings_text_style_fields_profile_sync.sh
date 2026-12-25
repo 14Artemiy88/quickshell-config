@@ -36,7 +36,9 @@ qsw_assert_contains "$COLOR" 'onTextEdited: userEdited = true' 'color input dist
 qsw_assert_contains "$COLOR" 'if (!userEdited)' 'color field never commits text after focus alone'
 qsw_assert_contains "$COLOR" 'field.userEdited = false' 'color reset clears stale edit state'
 qsw_assert_contains "$FONT" 'root.lastCommittedValue = next' 'font field updates its committed baseline on external reset'
-qsw_assert_contains "$FONT" 'if (activeFocus) root.syncFromValue()' 'font always takes the authoritative value on focus gain'
+qsw_assert_contains "$FONT" 'onTextEdited: root.draftValue = text' 'font field keeps edits in its single visible draft value'
+qsw_assert_not_contains "$FONT" 'Binding {' 'font field does not swap text bindings during focus changes'
+qsw_assert_not_contains "$FONT" 'onActiveFocusChanged:' 'focus changes cannot restore stale font text'
 qsw_assert_contains "$NUMBER" 'if (activeFocus) root.syncFromValue()' 'size and coordinate fields take the authoritative value on focus gain'
 qsw_assert_contains "$COLOR" 'if (activeFocus) root.syncFromValue()' 'color field takes the authoritative value on focus gain'
 

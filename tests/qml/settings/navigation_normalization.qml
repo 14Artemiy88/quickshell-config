@@ -34,8 +34,8 @@ ShellRoot {
             Test.same(malformed.pagesByGroup.modules.indexOf("modules"), -1, "duplicate page is omitted from later group")
             var all = []
             for (var key in malformed.pagesByGroup) all = all.concat(malformed.pagesByGroup[key])
-            Test.same(all.length, 28, "normalization retains all 28 canonical pages")
-            Test.same(new Set(all).size, 28, "every canonical page occurs exactly once")
+            Test.same(all.length, 29, "normalization retains all 29 canonical pages")
+            Test.same(new Set(all).size, 29, "every canonical page occurs exactly once")
         })
 
         Test.runCase("direct drop on a standalone row resolves to that row's final order index", function() {

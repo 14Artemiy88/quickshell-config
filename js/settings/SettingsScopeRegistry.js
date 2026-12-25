@@ -102,6 +102,7 @@ function profileSavePathMatches(owner, scope, argument, path) {
         return false
     }
     if (scope === "all") return true
+    if (scope === "bar") return root === "barSettings"
     if (scope === "themes") return root === "activeTheme" || root === "colors"
     if (scope === "colors") {
         if (root !== "colors") return false
@@ -114,8 +115,15 @@ function profileSavePathMatches(owner, scope, argument, path) {
         // settings merely because they belong to the same module.
         var rowName = String(argument || "")
         var rowNames = Array.isArray(owner && owner.moduleOverviewNames)
-            ? owner.moduleOverviewNames : (Array.isArray(owner && owner.moduleNames) ? owner.moduleNames.concat(["launcher"]) : ["launcher"])
+            ? owner.moduleOverviewNames : (Array.isArray(owner && owner.moduleNames) ? owner.moduleNames.concat(["launcher", "bar"]) : ["launcher", "bar"])
         if (rowNames.indexOf(rowName) < 0) return false
+        // Bar has a dedicated top-level surface, but its position and visual
+        // capsule options are edited by the same Modules overview row as other
+        // modules. Detailed Bar provider settings remain in their own page.
+        if (rowName === "bar") {
+            return ["modules", "moduleFrames", "moduleBackgrounds", "moduleBlurEnabled", "moduleMonitors", "geometry"].indexOf(root) >= 0
+                && path.length >= 2 && child === "bar"
+        }
         if (["modules", "moduleFrames", "moduleBackgrounds", "moduleBlurEnabled", "moduleMonitors", "geometry"].indexOf(root) >= 0) {
             if (path.length < 2 || child !== rowName) return false
             if (root === "modules" && rowName === "launcher") return false
@@ -129,7 +137,7 @@ function profileSavePathMatches(owner, scope, argument, path) {
     if (scope === "modules") {
         if (root === "moduleBottomOrder") return true
         var overviewNames = Array.isArray(owner && owner.moduleOverviewNames)
-            ? owner.moduleOverviewNames : (Array.isArray(owner && owner.moduleNames) ? owner.moduleNames.concat(["launcher"]) : ["launcher"])
+            ? owner.moduleOverviewNames : (Array.isArray(owner && owner.moduleNames) ? owner.moduleNames.concat(["launcher", "bar"]) : ["launcher", "bar"])
         if (["modules", "moduleFrames", "moduleBackgrounds", "moduleBlurEnabled", "moduleMonitors", "geometry"].indexOf(root) >= 0) {
             // A root replacement is expanded to visible row children below;
             // ordinary leaf diffs must match one of those rows exactly.

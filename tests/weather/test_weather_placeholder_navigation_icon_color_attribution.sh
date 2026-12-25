@@ -71,7 +71,7 @@ qsw_assert_contains "$PERSIST" 'weatherIconColor: config.weatherIconColor' 'Prof
 qsw_assert_contains "$RESETS" '"weatherIconColor"' 'Weather Reset restores the icon color'
 qsw_assert_contains "$SUBTABS" 'weatherManualRefreshCooldownSeconds", "weatherIconColor"' 'Icon color belongs to Weather > Общие save scope'
 qsw_assert_contains "$SUBTABS" 'exclude: ["weatherIconColor"]' 'Icon color is excluded from Weather > Сейчас save scope'
-qsw_assert_contains "$PERSIST" 'var SETTINGS_SCHEMA_VERSION = 7' 'Settings schema includes the new persisted icon color'
+qsw_assert_contains "$PERSIST" 'var SETTINGS_SCHEMA_VERSION = 8' 'Settings schema includes the new persisted icon color'
 
 for file in "$LIST" "$NOW" "$ICON" "$WIDGET" "$SECTION" "$SHELL" "$ROOT/components/WeatherAttributionLink.qml"; do
     qsw_assert_delimiter_balance "$file" "QML delimiter balance: $(basename "$file")"

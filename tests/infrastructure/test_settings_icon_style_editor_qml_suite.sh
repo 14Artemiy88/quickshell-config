@@ -11,11 +11,11 @@ CHECK="$ROOT/CHECK.sh"
     echo 'Shared icon-style QML suite sources are missing' >&2
     exit 1
 }
-[[ "$(grep -c 'Test\.runCase(' "$SUITE" || true)" -eq 4 ]] || {
-    echo 'Shared icon-style QML suite must contain four cases' >&2
+[[ "$(grep -c 'Test\.runCase(' "$SUITE" || true)" -eq 6 ]] || {
+    echo 'Shared icon-style QML suite must contain six cases' >&2
     exit 1
 }
-grep -Fq 'Test.finish("settings-icon-style-editor", 4)' "$SUITE" || {
+grep -Fq 'Test.finish("settings-icon-style-editor", 6)' "$SUITE" || {
     echo 'Shared icon-style QML suite case count is not finalized' >&2
     exit 1
 }
@@ -47,4 +47,4 @@ else
     }
     printf 'SKIP: shared icon-style QML suite not executed: %s\n' "$binary"
 fi
-printf 'Shared icon-style QML suite: four icon-style binding/write/profile cases registered: OK\n'
+printf 'Shared icon-style QML suite: six icon-style binding/write/profile/reset cases registered: OK\n'

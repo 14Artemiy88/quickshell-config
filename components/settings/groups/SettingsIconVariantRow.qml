@@ -11,6 +11,10 @@ Item {
     property var targetObject: Config
     property var settingsObject: Settings
     property var variant: ({})
+    property var iconValueReader: null
+    property var iconValueWriter: null
+    property var fontValueReader: null
+    property var fontValueWriter: null
     property int labelWidth: 130
     property int iconWidth: 54
     property int fontWidth: 194
@@ -26,12 +30,20 @@ Item {
     readonly property string fontProperty: String(root.variant && root.variant.fontProperty || "")
     readonly property string iconValue: {
         var revision = root.externalValueRevision
+        if (typeof root.iconValueReader === "function") {
+            var customValue = root.iconValueReader(root.variant)
+            return customValue === undefined || customValue === null ? "" : String(customValue)
+        }
         if (!root.targetObject || !root.iconProperty) return ""
         var value = root.targetObject[root.iconProperty]
         return value === undefined || value === null ? "" : String(value)
     }
     readonly property string fontValue: {
         var revision = root.externalValueRevision
+        if (typeof root.fontValueReader === "function") {
+            var customValue = root.fontValueReader(root.variant)
+            return customValue === undefined || customValue === null ? "" : String(customValue)
+        }
         if (!root.targetObject || !root.fontProperty) return ""
         var value = root.targetObject[root.fontProperty]
         return value === undefined || value === null ? "" : String(value)
@@ -77,7 +89,7 @@ Item {
             activeFocusOnTab: true
             selectByMouse: true
             settingsSearchId: root.searchPrefix + "-glyph"
-            settingsSearchLabel: "Glyph направления ветра: " + String(root.variant && root.variant.label || "")
+            settingsSearchLabel: "Glyph: " + String(root.variant && root.variant.label || "")
             settingsSearchKeywords: root.searchKeywords + " icon glyph symbol значок иконка символ"
             background: Rectangle {
                 color: "transparent"
@@ -92,8 +104,12 @@ Item {
                 when: !iconField.activeFocus
             }
             onEditingFinished: {
-                if (root.targetObject && root.iconProperty) {
-                    var next = root.normalizedIcon(text)
+                var next = root.normalizedIcon(text)
+                if (typeof root.iconValueWriter === "function") {
+                    root.iconValueWriter(root.variant, next)
+                    text = next
+                    root.save()
+                } else if (root.targetObject && root.iconProperty) {
                     root.targetObject[root.iconProperty] = next
                     text = next
                     root.save()
@@ -107,15 +123,21 @@ Item {
             compact: true
             fieldWidth: Math.max(80, root.fontWidth - 38)
             fieldFontSize: root.fieldFontSize
-            value: root.fontValue
-            targetObject: root.targetObject
+            targetObject: typeof root.fontValueWriter === "function" ? null : root.targetObject
             targetProperty: root.fontProperty
             settingsObject: root.settingsObject
+            value: root.fontValue
             saveOnEdit: root.saveOnEdit
             externalValueRevision: root.externalValueRevision
             settingsSearchId: root.searchPrefix + "-font"
-            settingsSearchLabel: "Шрифт Glyph направления ветра: " + String(root.variant && root.variant.label || "")
+            settingsSearchLabel: "Шрифт Glyph: " + String(root.variant && root.variant.label || "")
             settingsSearchKeywords: root.searchKeywords + " font шрифт family семейство"
+            onValueEdited: function(value) {
+                if (typeof root.fontValueWriter === "function") {
+                    root.fontValueWriter(root.variant, value)
+                    root.save()
+                }
+            }
         }
     }
 }

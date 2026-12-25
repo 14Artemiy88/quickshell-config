@@ -94,4 +94,112 @@ Column {
                 SettingsNumberField { width: 72; height: 30; value: Config.mopidyStatusWidth; minimum: 80; maximum: 600; step: 1; wheelStep: 1; decimals: 0; compact: true; fieldWidth: 72; fieldFontSize: 11; inputMethodHints: Qt.ImhDigitsOnly; targetObject: Config; targetProperty: "mopidyStatusWidth"; settingsObject: root.settings; saveOnEdit: true }
             }
     }
+
+    SettingsTextGroup {
+        visible: host && host.currentPageId === "mopidy"
+        width: parent.width
+        settings: root.settings
+        heading: "Подписи перетаскивания файлов"
+        settingsSearchSubTabIndex: 3
+        changeKeys: ({ keys: ["mopidyDropAddText", "mopidyDropReplaceText", "mopidyDropAddFont", "mopidyDropAddFontSize", "mopidyDropAddColor", "mopidyDropAddX", "mopidyDropAddY", "mopidyDropReplaceFont", "mopidyDropReplaceFontSize", "mopidyDropReplaceColor", "mopidyDropReplaceX", "mopidyDropReplaceY"] })
+
+        SettingsRow {
+            label: "Текст добавления"
+            controlSpacing: 8
+            width: parent.width
+            height: 34
+            spacing: 8
+            SettingsTextField {
+                id: mopidyDropAddTextField
+                width: 180
+                height: 30
+                text: Config.mopidyDropAddText
+                color: Config.text
+                activeFocusOnTab: true
+                font.family: Config.settingsFontFamily
+                font.pixelSize: Config.settingsUiSize(11)
+                background: Rectangle {
+                    color: "transparent"
+                    border.color: (mopidyDropAddTextField.activeFocus || mopidyDropAddTextField.pointerHovered) ? Config.accent : Config.baseColor
+                    border.width: (Config.inputBordersEnabled || mopidyDropAddTextField.activeFocus) ? 1 : 0
+                    radius: Config.scaledCornerRadius(Config.settingsUiSize(4))
+                }
+                onEditingFinished: { Config.mopidyDropAddText = text; settings.save() }
+                Connections { target: Config; function onMopidyDropAddTextChanged() { mopidyDropAddTextField.text = Config.mopidyDropAddText } }
+            }
+        }
+
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Текст добавления"
+            showColumnHeaders: true
+            targetObject: Config
+            settingsObject: root.settings
+            fontFamilyProperty: "mopidyDropAddFont"
+            fontSizeProperty: "mopidyDropAddFontSize"
+            colorProperty: "mopidyDropAddColor"
+            offsetXProperty: "mopidyDropAddX"
+            offsetYProperty: "mopidyDropAddY"
+            colorFallback: Config.text
+            fontPlaceholderText: "Системный шрифт"
+            fontSizeMinimum: 6
+            fontSizeMaximum: 100
+            offsetXMinimum: -100
+            offsetXMaximum: 100
+            offsetYMinimum: -100
+            offsetYMaximum: 100
+            searchPrefix: "mopidy-drop-add-text"
+            searchKeywords: "mopidy перетаскивание файлов добавить drop add подпись текст шрифт размер цвет положение"
+        }
+
+        SettingsRow {
+            label: "Текст замены"
+            controlSpacing: 8
+            width: parent.width
+            height: 34
+            spacing: 8
+            SettingsTextField {
+                id: mopidyDropReplaceTextField
+                width: 180
+                height: 30
+                text: Config.mopidyDropReplaceText
+                color: Config.text
+                activeFocusOnTab: true
+                font.family: Config.settingsFontFamily
+                font.pixelSize: Config.settingsUiSize(11)
+                background: Rectangle {
+                    color: "transparent"
+                    border.color: (mopidyDropReplaceTextField.activeFocus || mopidyDropReplaceTextField.pointerHovered) ? Config.accent : Config.baseColor
+                    border.width: (Config.inputBordersEnabled || mopidyDropReplaceTextField.activeFocus) ? 1 : 0
+                    radius: Config.scaledCornerRadius(Config.settingsUiSize(4))
+                }
+                onEditingFinished: { Config.mopidyDropReplaceText = text; settings.save() }
+                Connections { target: Config; function onMopidyDropReplaceTextChanged() { mopidyDropReplaceTextField.text = Config.mopidyDropReplaceText } }
+            }
+        }
+
+        SettingsTextStyleEditor {
+            width: parent.width
+            sectionLabel: "Текст замены"
+            showColumnHeaders: true
+            targetObject: Config
+            settingsObject: root.settings
+            fontFamilyProperty: "mopidyDropReplaceFont"
+            fontSizeProperty: "mopidyDropReplaceFontSize"
+            colorProperty: "mopidyDropReplaceColor"
+            offsetXProperty: "mopidyDropReplaceX"
+            offsetYProperty: "mopidyDropReplaceY"
+            colorFallback: Config.text
+            fontPlaceholderText: "Системный шрифт"
+            fontSizeMinimum: 6
+            fontSizeMaximum: 100
+            offsetXMinimum: -100
+            offsetXMaximum: 100
+            offsetYMinimum: -100
+            offsetYMaximum: 100
+            searchPrefix: "mopidy-drop-replace-text"
+            searchKeywords: "mopidy перетаскивание файлов заменить плейлист replace drop подпись текст шрифт размер цвет положение"
+        }
+    }
+
 }

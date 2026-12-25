@@ -8,6 +8,8 @@ MODULES="$ROOT/components/settings/sections/SettingsModulesSection.qml"
 HOST="$ROOT/components/settings/SettingsPageHost.qml"
 HEADING="$ROOT/components/settings/primitives/SettingsPageHeading.qml"
 COLORS="$ROOT/components/settings/sections/SettingsColorsSection.qml"
+BAR="$ROOT/components/settings/sections/SettingsBarSection.qml"
+REGISTRY="$ROOT/js/settings/SettingsPageRegistry.js"
 SETTINGS="$ROOT/Settings.qml"
 PROFILES="$ROOT/js/settings/SettingsProfiles.js"
 
@@ -32,7 +34,9 @@ qsw_assert_contains "$HOST" 'SettingsPageHeading {' 'page host uses shared headi
 qsw_assert_contains "$HEADING" 'SettingsSaveButton {' 'shared heading uses save primitive'
 qsw_assert_contains "$HEADING" 'iconText: "󰆔"' 'shared save icon'
 qsw_assert_contains "$HEADING" 'Сохранить изменения этого раздела в активный профиль' 'scoped save tooltip'
-qsw_assert_contains "$MODULES" 'saveScope: "modules"' 'Modules page save scope'
+qsw_assert_contains "$MODULES" 'saveScope: "modules"' 'Modules page has its own save scope'
+qsw_assert_contains "$BAR" 'changeKeys: ({ keys: ["barSettings"] })' 'Bar page owns its settings changes'
+qsw_assert_contains "$REGISTRY" '{ id: "bar", saveScope: "bar", subTabs: [] }' 'Bar is registered as a standalone scoped page'
 qsw_assert_contains "$MODULES" 'host.profileController.saveScope("moduleRow", moduleRow.moduleName)' 'module row saves its own scope'
 qsw_assert_contains "$MODULES" 'host.profileController.saveScope("moduleRow", "launcher")' 'Launcher module row saves Launcher scope'
 qsw_assert_contains "$COLORS" 'saveScope: "themes"' 'Themes page save scope'

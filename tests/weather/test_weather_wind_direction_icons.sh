@@ -105,7 +105,11 @@ const vm = require('node:vm');
 const source = fs.readFileSync(process.argv[2], 'utf8')
   .replace(/^\.pragma library\s*/m, '')
   .replace(/^\.import .*$/gm, '');
-const api = { SettingsDefaults: { value: () => 0 } };
+const barSettingsSource = fs.readFileSync(require('node:path').join(require('node:path').dirname(process.argv[2]), '../bar/BarSettings.js'), 'utf8')
+  .replace(/^\.pragma library\s*/m, '');
+const barSettingsApi = {};
+vm.runInNewContext(barSettingsSource, barSettingsApi, { filename: 'BarSettings.js' });
+const api = { SettingsDefaults: { value: () => 0 }, BarSettings: barSettingsApi };
 vm.runInNewContext(source, api, { filename: 'SettingsSchema.js' });
 const legacy = api.normalizeProfile({ weatherWindArrowGap: 40 }, false);
 if (legacy.weatherArrowOffsetX !== 2 || Object.prototype.hasOwnProperty.call(legacy, 'weatherWindArrowGap'))

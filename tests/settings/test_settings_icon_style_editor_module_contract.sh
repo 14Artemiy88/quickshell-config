@@ -28,6 +28,15 @@ for file in "${consumers[@]}"; do
             qsw_assert_all_brace_blocks_contain "$file" 'SettingsIconStyleEditor {' "$property:" "Weather direction-family editor exposes $property"
         done
         qsw_assert_count "$file" 'SettingsIconStyleEditor {' 1 'Weather has one shared dynamic direction-family editor'
+    elif [[ "${file##*/}" == "SettingsBarSection.qml" ]]; then
+        # Bar dynamically builds icon/font variants from KDE's configured
+        # layouts, while Gmail remains a normal icon role.
+        qsw_assert_contains "$file" 'iconVariants: root.keyboardIconVariants' 'Bar keyboard editor is supplied with dynamic layout variants'
+        qsw_assert_contains "$file" 'iconVariantValueWriter: function(variant, glyph)' 'Bar writes a keyboard glyph through the shared variant primitive'
+        qsw_assert_contains "$file" 'fontVariantValueWriter: function(variant, fontFamily)' 'Bar writes a per-layout font through the shared variant primitive'
+        qsw_assert_all_brace_blocks_contain "$file" 'SettingsIconStyleEditor {' 'targetObject:' 'Bar editors have an explicit style target'
+        qsw_assert_all_brace_blocks_contain "$file" 'SettingsIconStyleEditor {' 'settingsObject:' 'Bar editors have an explicit persistence owner'
+        qsw_assert_count "$file" 'SettingsIconStyleEditor {' 2 'Bar has one dynamic keyboard editor and one Gmail editor'
     elif [[ "${file##*/}" == "SettingsWindowSection.qml" ]]; then
         # The help marker is shown/hidden by the global comments toggle, so it
         # deliberately has no second per-icon enabled checkbox.
@@ -50,6 +59,10 @@ for token in \
     'property string iconProperty:' \
     'property string fontProperty:' \
     'root.targetObject[root.iconProperty] = next' \
+    'typeof root.iconValueReader === "function"' \
+    'root.iconValueWriter(root.variant, next)' \
+    'typeof root.fontValueReader === "function"' \
+    'root.fontValueWriter(root.variant, value)' \
     'externalValueRevision: root.externalValueRevision' \
     'root.settingsObject.save()'; do
     qsw_assert_contains "$VARIANT_ROW" "$token" "Weather variant row contract: $token"

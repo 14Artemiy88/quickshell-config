@@ -12,7 +12,8 @@ RESETS="$ROOT/js/settings/SettingsResets.js"
 SCOPE="$ROOT/js/settings/SettingsScopeRegistry.js"
 for token in \
     'readonly property string outlineStyleId: root.fontFamilyProperty.trim()' \
-    'readonly property bool hasOutlineSettings: root.outlineStyleId.length > 0 && root.hasAnyBaseTextProperty' \
+    'readonly property bool hasOutlineSettings: root.showOutlineSettings
+        && root.outlineStyleId.length > 0 && root.hasAnyBaseTextProperty' \
     'property string outlineEnabledLabel: "Обводка"' \
     'checked: root.currentOutlineValue("enabled") === true' \
     'onToggled: root.setOutlineValue("enabled", checked)' \

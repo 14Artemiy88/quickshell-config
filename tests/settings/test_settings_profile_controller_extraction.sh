@@ -8,6 +8,8 @@ CONTENT="$ROOT/components/settings/SettingsPageContent.qml"
 WINDOW="$ROOT/components/settings/sections/SettingsWindowSection.qml"
 GENERAL="$ROOT/components/settings/sections/SettingsGeneralSection.qml"
 MODULES="$ROOT/components/settings/sections/SettingsModulesSection.qml"
+BAR="$ROOT/components/settings/sections/SettingsBarSection.qml"
+REGISTRY="$ROOT/js/settings/SettingsPageRegistry.js"
 COLORS="$ROOT/components/settings/sections/SettingsColorsSection.qml"
 HEADING="$ROOT/components/settings/primitives/SettingsPageHeading.qml"
 PROFILES="$ROOT/js/settings/SettingsProfiles.js"
@@ -38,6 +40,8 @@ grep -Fq 'host.profileController.loadProfile(profileCombo.currentText)' "$GENERA
 grep -Fq 'host.profileController.deleteProfile(deletingName)' "$GENERAL"
 ! grep -Eq 'profileCombo|profileNameField|profileController|activeProfile' "$WINDOW"
 grep -Fq 'saveScope: "modules"' "$MODULES"
+grep -Fq '{ id: "bar", saveScope: "bar", subTabs: [] }' "$REGISTRY"
+grep -Fq 'changeKeys: ({ keys: ["barSettings"] })' "$BAR"
 grep -Fq 'host.profileController.saveScope("moduleRow", moduleRow.moduleName)' "$MODULES"
 grep -Fq 'saveScope: "themes"' "$COLORS"
 grep -Fq 'host.profileController.saveScope("colors", modelData.colors)' "$COLORS"
@@ -51,7 +55,7 @@ grep -Fq 'return SettingsProfiles.saveProfileScope(root, name, scope, argument)'
 
 
 source "$ROOT/tests/lib/assertions.sh"
-for file in "$WIDGET" "$CONTROLLER" "$HOST" "$WINDOW" "$GENERAL" "$MODULES" "$COLORS" "$HEADING"; do
+for file in "$WIDGET" "$CONTROLLER" "$HOST" "$WINDOW" "$GENERAL" "$MODULES" "$BAR" "$COLORS" "$HEADING"; do
     qsw_assert_delimiter_balance "$file" "Settings profile-controller QML delimiters: ${file#$ROOT/}"
 done
 

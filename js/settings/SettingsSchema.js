@@ -1,6 +1,7 @@
 .pragma library
 
 .import "SettingsDefaults.js" as SettingsDefaults
+.import "../bar/BarSettings.js" as BarSettings
 .import "../timer/TimerMouseActions.js" as TimerMouseActions
 
 // Keep old settings readable while new snapshots contain only canonical fields.
@@ -286,6 +287,70 @@ function normalizePowerWindowVisibilitySettings(p, isSparse) {
     delete p.powerWindowButtonAnimationStagger
 }
 
+
+function normalizePowerWindowIconSettings(profile, isSparse) {
+    var roles = [
+        { name: "Lock", icon: "󰌾" },
+        { name: "Suspend", icon: "󰤄" },
+        { name: "Hibernate", icon: "󰒲" },
+        { name: "Reboot", icon: "󰜉" },
+        { name: "Poweroff", icon: "󰐥" }
+    ]
+    for (var i = 0; i < roles.length; ++i) {
+        var prefix = "powerWindow" + roles[i].name + "Icon"
+        if (profile[prefix] !== undefined) {
+            if (typeof profile[prefix] === "string") {
+                var glyph = profile[prefix].replace(/[\r\n\t]/g, " ").trim().slice(0, 32)
+                profile[prefix] = glyph || roles[i].icon
+            } else if (isSparse) delete profile[prefix]
+            else profile[prefix] = roles[i].icon
+        } else if (!isSparse) profile[prefix] = roles[i].icon
+
+        var sizeKey = prefix + "Size"
+        if (profile[sizeKey] !== undefined) {
+            var size = Number(profile[sizeKey])
+            if (isFinite(size)) profile[sizeKey] = Math.max(8, Math.min(48, Math.round(size)))
+            else if (isSparse) delete profile[sizeKey]
+            else profile[sizeKey] = 25
+        } else if (!isSparse) profile[sizeKey] = 25
+
+        var colorKey = prefix + "Color"
+        if (profile[colorKey] !== undefined) {
+            var rawColor = typeof profile[colorKey] === "string" ? profile[colorKey].trim() : null
+            if (rawColor === "") profile[colorKey] = ""
+            else {
+                var color = normalizeSavedColor(rawColor, isSparse ? null : "")
+                if (color === null) delete profile[colorKey]
+                else profile[colorKey] = color
+            }
+        } else if (!isSparse) profile[colorKey] = ""
+
+        var xKey = prefix + "X"
+        if (profile[xKey] !== undefined) {
+            var offsetX = Number(profile[xKey])
+            if (isFinite(offsetX)) profile[xKey] = Math.round(offsetX)
+            else if (isSparse) delete profile[xKey]
+            else profile[xKey] = 0
+        } else if (!isSparse) profile[xKey] = 0
+
+        var yKey = prefix + "Y"
+        if (profile[yKey] !== undefined) {
+            var offsetY = Number(profile[yKey])
+            if (isFinite(offsetY)) profile[yKey] = Math.round(offsetY)
+            else if (isSparse) delete profile[yKey]
+            else profile[yKey] = 0
+        } else if (!isSparse) profile[yKey] = 0
+
+        var enabledKey = prefix + "Enabled"
+        if (profile[enabledKey] !== undefined) {
+            if (typeof profile[enabledKey] !== "boolean") {
+                if (isSparse) delete profile[enabledKey]
+                else profile[enabledKey] = true
+            }
+        } else if (!isSparse) profile[enabledKey] = true
+    }
+}
+
 function normalizeCavaOutlineSettings(profile, isSparse) {
     var legacyTransparent = false
     if (profile.cavaBarOutlineColor !== undefined) {
@@ -326,6 +391,25 @@ function normalizeCavaOutlineSettings(profile, isSparse) {
 function normalizeProfile(profile, isSparse) {
     if (!profile || typeof profile !== "object" || Array.isArray(profile)) return null
     var p = JSON.parse(JSON.stringify(profile))
+
+    if (p.barSettings !== undefined) {
+        var normalizedBarSettings = BarSettings.normalize(p.barSettings)
+        if (isSparse) {
+            var sourceBarSettings = p.barSettings && typeof p.barSettings === "object" ? p.barSettings : ({})
+            var sparseBarSettings = {}
+            Object.keys(BarSettings.DEFAULTS).forEach(function(key) {
+                if (sourceBarSettings[key] !== undefined
+                        && !BarSettings.isDefaultValue(key, normalizedBarSettings[key]))
+                    sparseBarSettings[key] = normalizedBarSettings[key]
+            })
+            if (Object.keys(sparseBarSettings).length > 0) p.barSettings = sparseBarSettings
+            else delete p.barSettings
+        } else {
+            p.barSettings = normalizedBarSettings
+        }
+    } else if (!isSparse) {
+        p.barSettings = BarSettings.defaults()
+    }
 
     // OSD entrance and exit directions are independent per presentation.
     var osdTransitionPrefixes = ["volumeOsd", "playerOsd", "notificationsDndOsd"]
@@ -469,6 +553,7 @@ function normalizeProfile(profile, isSparse) {
         delete p.settingsActiveTabStyle
     normalizeLauncherEntranceSettings(p, !!isSparse)
     normalizePowerWindowVisibilitySettings(p, !!isSparse)
+    normalizePowerWindowIconSettings(p, !!isSparse)
     normalizeCavaOutlineSettings(p, !!isSparse)
 
     p.modules = migrateLegacyTopAppsMap(p.modules)
@@ -1293,6 +1378,34 @@ function normalizeProfile(profile, isSparse) {
     delete p.notificationsOffsetY
     delete p.notificationsMargin
 
+    // External file-drop target captions keep their own editable text and
+    // typography; sanitize legacy/profile values without changing normal labels.
+    var mopidyDropTextDefaults = { mopidyDropAddText: "Добавить", mopidyDropReplaceText: "Заменить плейлист" }
+    Object.keys(mopidyDropTextDefaults).forEach(function(key) {
+        if (p[key] !== undefined) {
+            if (typeof p[key] === "string") p[key] = p[key].replace(/[\r\n\t]/g, " ").slice(0, 128)
+            else if (isSparse) delete p[key]
+            else p[key] = mopidyDropTextDefaults[key]
+        } else if (!isSparse) p[key] = mopidyDropTextDefaults[key]
+    })
+    var mopidyDropTextRoles = ["mopidyDropAdd", "mopidyDropReplace"]
+    for (var mdtr = 0; mdtr < mopidyDropTextRoles.length; ++mdtr) {
+        var dropRole = mopidyDropTextRoles[mdtr]
+        var dropFontKey = dropRole + "Font"
+        var dropFontSizeKey = dropRole + "FontSize"
+        if (p[dropFontKey] !== undefined) {
+            if (typeof p[dropFontKey] === "string") p[dropFontKey] = p[dropFontKey].replace(/[\r\n\t]/g, " ").trim().slice(0, 128)
+            else if (isSparse) delete p[dropFontKey]
+            else p[dropFontKey] = "JetBrainsMono Nerd Font"
+        } else if (!isSparse) p[dropFontKey] = "JetBrainsMono Nerd Font"
+        if (p[dropFontSizeKey] !== undefined) {
+            var dropFontSize = Number(p[dropFontSizeKey])
+            if (isFinite(dropFontSize)) p[dropFontSizeKey] = Math.max(6, Math.min(100, Math.round(dropFontSize)))
+            else if (isSparse) delete p[dropFontSizeKey]
+            else p[dropFontSizeKey] = 12
+        } else if (!isSparse) p[dropFontSizeKey] = 12
+    }
+
     if (p.mopidyVolumePercentFont !== undefined) {
         if (typeof p.mopidyVolumePercentFont === "string") p.mopidyVolumePercentFont = p.mopidyVolumePercentFont.replace(/[\r\n\t]/g, " ").trim().slice(0, 128)
         else if (isSparse) delete p.mopidyVolumePercentFont
@@ -1308,7 +1421,7 @@ function normalizeProfile(profile, isSparse) {
     // Mopidy typography is now represented by the same Font/Size/Color/X/Y
     // contract as the other migrated text groups. Old full profiles receive
     // neutral positions and inherited colors; sparse profiles keep inheritance.
-    var mopidyTextStyleRoles = ["mopidyAlbum", "mopidyTrack", "mopidyArtist", "mopidyDuration", "mopidyStatus", "mopidyVolumePercent"]
+    var mopidyTextStyleRoles = ["mopidyAlbum", "mopidyTrack", "mopidyArtist", "mopidyDuration", "mopidyStatus", "mopidyVolumePercent", "mopidyDropAdd", "mopidyDropReplace"]
     for (var mts = 0; mts < mopidyTextStyleRoles.length; ++mts) {
         var mopidyRole = mopidyTextStyleRoles[mts]
         var colorKey = mopidyRole + "Color"
@@ -1665,7 +1778,7 @@ function normalizeProfiles(profiles, isSparse) {
 // Keep only the collapsible settings sidebar groups. Missing values preserve
 // the current UI preference, while malformed values fall back to expanded.
 function normalizeSettingsNavigationCollapsedGroups(source, current) {
-    var ids = ["appearance", "modules", "dashboard", "launcher", "notifications", "general"]
+    var ids = ["appearance", "modules", "dashboard", "launcher", "bar", "notifications", "general"]
     var result = ({})
     var sourceIsObject = source && typeof source === "object" && !Array.isArray(source)
     var currentIsObject = current && typeof current === "object" && !Array.isArray(current)

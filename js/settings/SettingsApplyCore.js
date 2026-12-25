@@ -1,9 +1,10 @@
 .pragma library
 
 .import "SettingsSchema.js" as Schema
+.import "SettingsDefaults.js" as SettingsDefaults
 .import "../power/PowerWindowActions.js" as PowerWindowActions
-var SETTINGS_TAB_IDS = ["modules", "time", "dashboard", "themes", "interface", "general", "hotkeys", "powerWindow", "timers", "player", "mopidy", "weather", "cava", "cpuRam", "network", "volume", "osd", "calendar", "launcher", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications", "notifications", "notificationsDnd", "settingsWindow"]
-var DEFAULT_SETTINGS_TAB_LABELS = ({modules:"Модули", time:"Часы", dashboard:"Dashboard", themes:"Темы", interface:"Интерфейс", general:"Общие", hotkeys:"Горячие клавиши", powerWindow:"Окно питания", timers:"Таймеры", player:"Плеер", mopidy:"Mopidy", weather:"Погода", cava:"CAVA", cpuRam:"CPU/RAM", network:"Сеть", volume:"Громкость", osd:"OSD", calendar:"Календарь", launcher:"Общее", launcherSearch:"Поиск", launcherTabs:"Вкладки", launcherProjects:"Проекты", launcherActions:"Действия", launcherAnimation:"Анимация", launcherApplications:"Приложения", notifications:"Уведомления", notificationsDnd:"Не беспокоить", settingsWindow:"Окно настроек"})
+var SETTINGS_TAB_IDS = ["modules", "time", "dashboard", "themes", "interface", "general", "hotkeys", "powerWindow", "timers", "player", "mopidy", "weather", "cava", "cpuRam", "network", "volume", "osd", "calendar", "launcher", "bar", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications", "notifications", "notificationsDnd", "settingsWindow"]
+var DEFAULT_SETTINGS_TAB_LABELS = ({modules:"Модули", time:"Часы", dashboard:"Dashboard", themes:"Темы", interface:"Интерфейс", general:"Общие", hotkeys:"Горячие клавиши", powerWindow:"Окно питания", timers:"Таймеры", player:"Плеер", mopidy:"Mopidy", weather:"Погода", cava:"CAVA", cpuRam:"CPU/RAM", network:"Сеть", volume:"Громкость", osd:"OSD", calendar:"Календарь", launcher:"Общее", bar:"Bar", launcherSearch:"Поиск", launcherTabs:"Вкладки", launcherProjects:"Проекты", launcherActions:"Действия", launcherAnimation:"Анимация", launcherApplications:"Приложения", notifications:"Уведомления", notificationsDnd:"Не беспокоить", settingsWindow:"Окно настроек"})
 
 function normalizeSettingsLastActivePageId(value) {
     var pageId = typeof value === "string" ? value.trim() : ""
@@ -11,12 +12,13 @@ function normalizeSettingsLastActivePageId(value) {
 }
 
 function fallbackNavigationOrder(source) {
-    var groupOrder = ["appearance", "modules", "dashboard", "launcher", "notifications", "general"]
+    var groupOrder = ["appearance", "modules", "dashboard", "launcher", "bar", "notifications", "general"]
     var defaults = {
         appearance: ["themes", "interface", "settingsWindow"],
         modules: ["modules", "time", "timers", "player", "mopidy", "weather", "cava", "cpuRam", "network", "volume", "osd", "calendar"],
         dashboard: ["dashboard"],
         launcher: ["launcher", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications"],
+        bar: ["bar"],
         notifications: ["notifications", "notificationsDnd"],
         general: ["general", "hotkeys", "powerWindow"]
     }
@@ -45,6 +47,22 @@ function fallbackNavigationOrder(source) {
     for (var dg = 0; dg < groupOrder.length; ++dg)
         if (!seenGroups[groupOrder[dg]]) result.groupOrder.push(groupOrder[dg])
     var savedPages = input.pagesByGroup && typeof input.pagesByGroup === "object" && !Array.isArray(input.pagesByGroup) ? input.pagesByGroup : {}
+    var barAssignedOutsideDefaultGroup = standaloneCandidateSet.bar === true
+    for (var savedPageGroupId in savedPages) {
+        if (savedPageGroupId === "bar" || !Object.prototype.hasOwnProperty.call(savedPages, savedPageGroupId)) continue
+        var savedPageGroupItems = Array.isArray(savedPages[savedPageGroupId]) ? savedPages[savedPageGroupId] : []
+        if (savedPageGroupItems.indexOf("bar") >= 0) { barAssignedOutsideDefaultGroup = true; break }
+    }
+    if (savedGroups.indexOf("bar") < 0) {
+        var missingBarIndex = result.groupOrder.indexOf("bar")
+        if (missingBarIndex >= 0) {
+            result.groupOrder.splice(missingBarIndex, 1)
+            if (!barAssignedOutsideDefaultGroup) {
+                var launcherGroupIndex = result.groupOrder.indexOf("launcher")
+                result.groupOrder.splice(launcherGroupIndex >= 0 ? launcherGroupIndex + 1 : result.groupOrder.length, 0, "bar")
+            }
+        }
+    }
     var validPages = {}
     for (var validIndex = 0; validIndex < SETTINGS_TAB_IDS.length; ++validIndex)
         validPages[SETTINGS_TAB_IDS[validIndex]] = true
@@ -294,6 +312,19 @@ function apply(owner, Config, o) {
         Config.powerWindowBackdropEnabled = o.powerWindowBackdropEnabled !== false
         Config.powerWindowEnabledActions = PowerWindowActions.normalizeEnabledActions(o.powerWindowEnabledActions)
         Config.powerWindowActionOrder = PowerWindowActions.normalizeActionOrder(o.powerWindowActionOrder)
+        var powerWindowIconRoles = ["Lock", "Suspend", "Hibernate", "Reboot", "Poweroff"]
+        for (var powerIconIndex = 0; powerIconIndex < powerWindowIconRoles.length; ++powerIconIndex) {
+            var powerIconPrefix = "powerWindow" + powerWindowIconRoles[powerIconIndex] + "Icon"
+            if (o[powerIconPrefix] !== undefined) {
+                var powerIconGlyph = typeof o[powerIconPrefix] === "string" ? o[powerIconPrefix].replace(/[\r\n\t]/g, " ").trim().slice(0, 32) : ""
+                Config[powerIconPrefix] = powerIconGlyph || String(SettingsDefaults.value(powerIconPrefix) || "")
+            }
+            if (o[powerIconPrefix + "Size"] !== undefined) { var powerIconSize = Number(o[powerIconPrefix + "Size"]); if (isFinite(powerIconSize)) Config[powerIconPrefix + "Size"] = Math.max(8, Math.min(48, Math.round(powerIconSize))) }
+            if (o[powerIconPrefix + "Color"] !== undefined) { var powerIconColor = typeof o[powerIconPrefix + "Color"] === "string" ? o[powerIconPrefix + "Color"].trim() : ""; Config[powerIconPrefix + "Color"] = powerIconColor === "" ? "" : Schema.normalizeSavedColor(powerIconColor, "") }
+            if (o[powerIconPrefix + "X"] !== undefined) { var powerIconX = Number(o[powerIconPrefix + "X"]); if (isFinite(powerIconX)) Config[powerIconPrefix + "X"] = Math.round(powerIconX) }
+            if (o[powerIconPrefix + "Y"] !== undefined) { var powerIconY = Number(o[powerIconPrefix + "Y"]); if (isFinite(powerIconY)) Config[powerIconPrefix + "Y"] = Math.round(powerIconY) }
+            if (o[powerIconPrefix + "Enabled"] !== undefined) Config[powerIconPrefix + "Enabled"] = o[powerIconPrefix + "Enabled"] === true
+        }
         var powerWindowStyle = String(o.animationPowerWindowVisibilityStyle || Config.animationPowerWindowVisibilityStyle)
         if (["auto", "none", "fade", "slideLeft", "slideRight", "slideUp", "slideDown"].indexOf(powerWindowStyle) >= 0)
             Config.animationPowerWindowVisibilityStyle = powerWindowStyle

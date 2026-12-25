@@ -21,6 +21,7 @@ Item {
         root.settingsObject ? Number(root.settingsObject.profilesRevision || 0) : 0
     ].join(":")
     property bool showColumnHeaders: false
+    property bool showOutlineSettings: true
     property bool showColorColumn: true
     property bool showOffsetXColumn: true
     property bool showOffsetYColumn: true
@@ -79,7 +80,8 @@ Item {
     readonly property string outlineStyleId: root.fontFamilyProperty.trim().length > 0
         ? root.fontFamilyProperty.trim()
         : (root.colorProperty.trim().length > 0 ? root.colorProperty.trim() : root.searchPrefix.trim())
-    readonly property bool hasOutlineSettings: root.outlineStyleId.length > 0 && root.hasAnyBaseTextProperty
+    readonly property bool hasOutlineSettings: root.showOutlineSettings
+        && root.outlineStyleId.length > 0 && root.hasAnyBaseTextProperty
     readonly property int outlineRowsTargetHeight: 30 + root.columnSpacing + 30
     readonly property bool hasOffsetX: root.offsetXProperty.trim().length > 0
     readonly property bool hasOffsetY: root.offsetYProperty.trim().length > 0

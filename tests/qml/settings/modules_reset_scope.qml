@@ -78,7 +78,7 @@ ShellRoot {
                     override[mapRoots[j]] = nested
                     owner.resetOverrides = override
                     Test.same(has(owner, "moduleRow", name), true,
-                        name + " row tracks " + mapRoots[j])
+                        name + " row tracks " + mapRoots[j] + " overview control")
                 }
             }
             owner.resetOverrides = { cavaBars: 42, calendarNoteMarkerStyle: "dot", playerArtworkMode: "mpris" }
@@ -408,6 +408,93 @@ ShellRoot {
             Test.same(config.launcherTitleFontSize, 21, "Launcher detail settings untouched")
         })
 
+        Test.runCase("Bar row Reset and Save own its complete geometry and appearance", function() {
+            var profile = {
+                modules: { bar: false },
+                moduleFrames: { bar: false }, moduleBackgrounds: { bar: false },
+                moduleBlurEnabled: { bar: false }, moduleMonitors: { bar: "DP-9" },
+                geometry: { bar: [1, 2, 3, 4] }
+            }
+            var owner = makeOwner(profile)
+            owner.moduleNames = Metadata.moduleNames
+            owner.moduleOverviewNames = Metadata.moduleOverviewNames
+            owner.defaultModules = Metadata.defaultModules
+            owner.bar = true
+            owner.moduleFrames = { bar: true }
+            owner.moduleBackgrounds = { bar: true }
+            owner.moduleBlurEnabled = { bar: true }
+            owner.moduleMonitors = { bar: "CURRENT" }
+            owner.geometry = { bar: [10, 20, 30, 40] }
+            var config = {}
+
+            Resets.resetModuleRow(owner, config, "bar")
+            Test.same(owner.bar, false, "Bar enablement restores from the active profile")
+            Test.same(owner.moduleFrames.bar, false, "Bar frame restores from the active profile")
+            Test.same(owner.moduleBackgrounds.bar, false, "Bar background restores from the active profile")
+            Test.same(owner.moduleBlurEnabled.bar, false, "Bar blur restores from the active profile")
+            Test.same(owner.moduleMonitors.bar, "DP-9", "Bar monitor restores from the active profile")
+            Test.deepSame(owner.geometry.bar, [1, 2, 3, 4], "Bar geometry restores from the active profile")
+            Test.same(owner.saveCount, 1, "Bar overview Reset saves once")
+
+            var migratedNavigation = Profiles.fallbackNavigationOrder({
+                groupOrder: ["general", "appearance", "modules", "dashboard", "launcher", "notifications"],
+                pagesByGroup: { general: ["general", "hotkeys"], launcher: ["launcher"] }
+            })
+            Test.same(migratedNavigation.groupOrder.join(","),
+                "general,appearance,modules,dashboard,launcher,bar,notifications",
+                "profile fallback migrates v2268 navigation beside Launcher without reordering existing groups")
+            Test.deepSame(migratedNavigation.pagesByGroup.bar, ["bar"],
+                "profile fallback adds a first-class Bar settings page")
+
+            Test.same(Profiles.profileSavePathMatches(owner, "moduleRow", "bar", ["modules", "bar"]), true,
+                "Bar row Save includes modules.bar")
+            var widgetMaps = ["moduleFrames", "moduleBackgrounds", "moduleBlurEnabled", "moduleMonitors", "geometry"]
+            for (var i = 0; i < widgetMaps.length; ++i)
+                Test.same(Profiles.profileSavePathMatches(owner, "moduleRow", "bar", [widgetMaps[i], "bar"]), true,
+                    "Bar row Save includes " + widgetMaps[i])
+
+            var snapshot = {
+                modules: { bar: false }, moduleFrames: { bar: false }, moduleBackgrounds: { bar: false },
+                moduleBlurEnabled: { bar: false }, moduleMonitors: { bar: "DP-9" }, geometry: { bar: [1, 2, 3, 4] }
+            }
+            var expanded = []
+            Profiles.expandRootReplacementPaths(owner, "moduleRow", "bar", ["geometry"], snapshot, expanded)
+            Test.same(expanded.length, 1, "Bar row root replacement generates its geometry path")
+            Test.deepSame(expanded[0], ["geometry", "bar"], "Bar row replacement selects its geometry")
+            Profiles.expandRootReplacementPaths(owner, "moduleRow", "bar", ["modules"], snapshot, expanded)
+            Test.same(expanded.length, 2, "Bar row root replacement emits enabled path after existing geometry path")
+            Test.deepSame(expanded[1], ["modules", "bar"], "Bar row replacement selects the enabled flag")
+            Test.same(Profiles.profileSavePathMatches(owner, "modules", null, ["geometry", "bar"]), true,
+                "page-level Modules Save includes Bar geometry")
+            for (var mapIndex = 0; mapIndex < widgetMaps.length; ++mapIndex)
+                Test.same(Profiles.profileSavePathMatches(owner, "modules", null, [widgetMaps[mapIndex], "bar"]), true,
+                    "page-level Modules Save includes Bar " + widgetMaps[mapIndex])
+
+            var pageOwner = makeOwner(profile)
+            pageOwner.moduleNames = Metadata.moduleNames
+            pageOwner.moduleOverviewNames = Metadata.moduleOverviewNames
+            pageOwner.defaultModules = Metadata.defaultModules
+            pageOwner.defaultGeometry = Metadata.defaultGeometry
+            pageOwner.defaultModuleFrames = Metadata.defaultModuleFrames
+            pageOwner.defaultModuleBackgrounds = Metadata.defaultModuleBackgrounds
+            pageOwner.defaultModuleBlurEnabled = Metadata.defaultModuleBlurEnabled
+            pageOwner.defaultModuleMonitors = Metadata.defaultModuleMonitors
+            pageOwner.defaultModuleBottomOrder = []
+            pageOwner.bar = true
+            pageOwner.moduleFrames = { bar: true }
+            pageOwner.moduleBackgrounds = { bar: true }
+            pageOwner.moduleBlurEnabled = { bar: true }
+            pageOwner.moduleMonitors = { bar: "CURRENT" }
+            pageOwner.geometry = { bar: [10, 20, 30, 40] }
+            Resets.resetModules(pageOwner, {})
+            Test.same(pageOwner.bar, false, "page-level Modules Reset restores Bar enablement")
+            Test.same(pageOwner.moduleFrames.bar, false, "page-level Modules Reset restores Bar frame data")
+            Test.same(pageOwner.moduleBackgrounds.bar, false, "page-level Modules Reset restores Bar background data")
+            Test.same(pageOwner.moduleBlurEnabled.bar, false, "page-level Modules Reset restores Bar blur data")
+            Test.same(pageOwner.moduleMonitors.bar, "DP-9", "page-level Modules Reset restores Bar monitor data")
+            Test.deepSame(pageOwner.geometry.bar, [1, 2, 3, 4], "page-level Modules Reset restores Bar geometry")
+        })
+
         Test.runCase("Notifications row Reset falls back to profile or defaults and rejects unknown rows", function() {
             var owner = makeOwner({})
             owner.moduleNames = Metadata.moduleNames
@@ -487,7 +574,7 @@ ShellRoot {
                 Profiles.expandRootReplacementPaths(owner, "modules", null, [mapRoots[x]], snapshot, expanded)
                 for (var y = 0; y < Metadata.moduleOverviewNames.length; ++y) {
                     var visibleName = Metadata.moduleOverviewNames[y]
-                    var expected = !(mapRoots[x] === "modules" && visibleName === "launcher")
+                    var expected = mapRoots[x] === "modules" ? visibleName !== "launcher" : visibleName !== "bar"
                     Test.same(expanded.some(function(path) { return path[1] === visibleName }), expected,
                         "root " + mapRoots[x] + " replacement expands visible row " + visibleName + " according to storage")
                 }
@@ -509,7 +596,7 @@ ShellRoot {
                 for (var j = 0; j < mapRoots.length; ++j) {
                     var root = mapRoots[j]
                     var path = [root, row]
-                    var expected = !(root === "modules" && row === "launcher")
+                    var expected = root === "modules" ? row !== "launcher" : row !== "bar"
                     Test.same(Profiles.profileSavePathMatches(owner, "moduleRow", row, path), expected,
                         row + " row Save includes its " + root + " overview value")
                     var otherRow = row === "cava" ? "player" : "cava"
@@ -754,11 +841,13 @@ ShellRoot {
             Test.includesText(source, 'canSaveScope("moduleRow", "launcher")', "Launcher Save follows the local row scope")
             Test.includesText(source, 'saveScope("moduleRow", "launcher")', "Launcher Save persists only overview fields")
             Test.includesText(source, 'settings.resetModuleRow("launcher")', "Launcher invokes the row-reset adapter")
+            Test.includesText(source, 'saveScope("moduleRow", "bar")', "Bar Save uses its dedicated row scope")
+            Test.includesText(source, 'settings.resetModuleRow("bar")', "Bar invokes its dedicated row Reset")
             Test.includesText(settingsSource.text(), 'function resetModuleRow(moduleName)', "Settings exposes the row-reset adapter")
             Test.includesText(resetFunctionsSource.text(), 'function resetModuleRow(owner, config, moduleName)', "row reset is implemented in the production reset module")
             Test.includesText(scopeRegistrySource.text(), 'if (scope === "moduleRow")', "row dirty-state logic is a production scope")
         })
 
-        Test.finish("settings-modules-reset-scope", 19)
+        Test.finish("settings-modules-reset-scope", 20)
     }
 }

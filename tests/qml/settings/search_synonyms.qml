@@ -38,7 +38,7 @@ ShellRoot {
             playerTabs = Registry.pageMetadataForId("player").subTabs
             osdTabs = Registry.pageMetadataForId("osd").subTabs
             cpuTabs = Registry.pageMetadataForId("cpuRam").subTabs
-            Test.same(pages.length, 28, "all 28 settings pages participate in synonym search")
+            Test.same(pages.length, 29, "all 29 settings pages participate in synonym search")
 
             var subtabCount = 0
             var keywordPageCount = 0
@@ -83,6 +83,8 @@ ShellRoot {
             Test.check(queryIds("музыкальный плеер").some(function(id) { return id.indexOf("player.") === 0 }), "media player synonym finds Player settings")
             Test.check(queryIds("визуализатор").some(function(id) { return id.indexOf("cava.") === 0 }), "audio visualizer synonym finds CAVA settings")
             Test.check(queryIds("всплывающие сообщения").some(function(id) { return id.indexOf("notifications.") === 0 }), "popup synonym finds Notifications settings")
+            Test.check(queryIds("панель задач").indexOf("bar/page") >= 0, "taskbar wording finds the standalone Bar settings page")
+            Test.check(queryIds("непрочитанные письма gmail").indexOf("bar/page") >= 0, "Gmail unread wording finds Bar indicator preferences")
 
             var playerRemainingId = findId(playerTabs, "Оставшееся время")
             Test.check(queryIds("время до конца").indexOf(playerRemainingId) >= 0, "remaining-time alias finds Player subtab")

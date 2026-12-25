@@ -49,7 +49,7 @@ check_features_table() {
     }
   ' "$file" || fail "Features table must be contiguous in ${file##*/}"
 }
-check_features_table "$RU" '## Возможности' 8
-check_features_table "$EN" '## Features' 8
+check_features_table "$RU" '## Возможности' 9
+check_features_table "$EN" '## Features' 9
 
 printf 'Bilingual product READMEs contain contiguous feature tables, no version history or development-doc links: OK\n'

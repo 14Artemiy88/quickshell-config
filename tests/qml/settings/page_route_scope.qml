@@ -24,11 +24,11 @@ ShellRoot {
             + mopidyPage.text() + "\n" + playerPage.text() + "\n" + launcherSection.text() + "\n" + powerWindowSection.text()
 
         Test.runCase("stable route catalog owns all shared pages and Save/Reset scopes", function() {
-            Test.same(groups.length, 6, "six navigation groups remain canonical")
-            Test.same(tabs.length, 28, "all 28 stable page IDs remain registered")
+            Test.same(groups.length, 7, "seven navigation groups remain canonical")
+            Test.same(tabs.length, 29, "all 29 stable page IDs remain registered")
             var ids = tabs.map(function(page) { return page.id })
             Test.same(new Set(ids).size, tabs.length, "page IDs remain unique")
-            Test.same(routes.length, 26, "26 pages use shared page host and route metadata")
+            Test.same(routes.length, 27, "27 pages use shared page host and route metadata")
             for (var i = 0; i < routes.length; ++i)
                 Test.same(Registry.saveScopeForPageId(routes[i].id, 0), routes[i].saveScope,
                           routes[i].id + " resolves the Save/Reset scope declared by its route")

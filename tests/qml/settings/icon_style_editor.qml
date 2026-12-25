@@ -6,6 +6,49 @@ import "../../../components/settings/groups" as SettingsGroups
 import "../lib/TestAssertions.js" as Test
 
 ShellRoot {
+    property int resetSaveCount: 0
+    property var resetProfileValues: ({
+        testIcon: "profile-glyph",
+        testIconSize: 29,
+        testIconColor: "#a6e3a1",
+        testIconX: -73,
+        testIconY: 91,
+        testIconEnabled: false
+    })
+    property var resetTarget: ({
+        testIcon: "custom-glyph",
+        testIconSize: 14,
+        testIconColor: "#f38ba8",
+        testIconX: 12,
+        testIconY: -12,
+        testIconEnabled: true
+    })
+    property var resetSettings: ({
+        activeProfile: "Test",
+        profiles: ({ Test: ({}) }),
+        profileDefaults: ({}),
+        expandedProfileData: function(name) { return name === "Test" ? root.resetProfileValues : null },
+        save: function() { root.resetSaveCount += 1 }
+    })
+
+    SettingsGroups.SettingsIconStyleEditor {
+        id: resetIconEditor
+        x: 0
+        y: 108
+        width: 520
+        sectionLabel: "Reset test"
+        targetObject: root.resetTarget
+        settingsObject: root.resetSettings
+        iconProperty: "testIcon"
+        sizeProperty: "testIconSize"
+        colorProperty: "testIconColor"
+        offsetXProperty: "testIconX"
+        offsetYProperty: "testIconY"
+        enabledProperty: "testIconEnabled"
+        showResetButton: true
+        saveOnEdit: true
+    }
+
     SettingsGroups.SettingsIconStyleEditor {
         id: iconEditor
         width: 520
@@ -77,6 +120,28 @@ ShellRoot {
             Test.same(String(iconEditor.currentValue("mopidyStopIcon", "")), "profile-icon", "current value is refreshed after Reset/profile revision")
             Test.check(iconEditor.externalValueRevision.indexOf(String(previous + 1)) >= 0, "external revision token changed")
         })
+        Test.runCase("signed icon offsets preserve negative values and exact zero", function() {
+            var previousSize = Config.fontSize
+            var previousScale = Config.fontScale
+            Config.fontSize = 12
+            Config.fontScale = 100
+            Test.same(Config.uiFontOffset(-73), -73, "negative offset remains negative and is not clamped")
+            Test.same(Config.uiFontOffset(91), 91, "positive offset remains positive and is not clamped")
+            Test.same(Config.uiFontOffset(0), 0, "zero offset does not fall back to a positive font size")
+            Config.fontSize = previousSize
+            Config.fontScale = previousScale
+        })
+        Test.runCase("one icon Reset restores only that icon to active-profile values", function() {
+            Test.same(resetIconEditor.canResetStyle, true, "Reset is available when an active profile exists")
+            Test.same(resetIconEditor.resetIconStyle(), true, "per-icon Reset succeeds")
+            Test.same(resetTarget.testIcon, "profile-glyph", "Glyph returns to active-profile value")
+            Test.same(resetTarget.testIconSize, 29, "size returns to active-profile value")
+            Test.same(resetTarget.testIconColor, "#a6e3a1", "color returns to active-profile value")
+            Test.same(resetTarget.testIconX, -73, "negative X returns without clamping")
+            Test.same(resetTarget.testIconY, 91, "positive Y returns without clamping")
+            Test.same(resetTarget.testIconEnabled, false, "visibility returns to active-profile value")
+            Test.same(root.resetSaveCount, 1, "the active profile is saved once after the reset")
+        })
         Test.runCase("Volume normal and muted icon styles expose all independent fields", function() {
             var normal = ["volumeIcon", "volumeIconSize", "volumeIconColor", "volumeIconX", "volumeIconY", "volumeIconEnabled"]
             var muted = ["volumeMutedIcon", "volumeMutedIconSize", "volumeMutedIconColor", "volumeMutedIconX", "volumeMutedIconY", "volumeMutedIconEnabled"]
@@ -85,6 +150,6 @@ ShellRoot {
             for (var j = 0; j < muted.length; ++j)
                 Test.same(volumeMutedIconEditor.currentValue(muted[j], null), Config[muted[j]], "muted icon field " + muted[j] + " is bound")
         })
-        Test.finish("settings-icon-style-editor", 4)
+        Test.finish("settings-icon-style-editor", 6)
     }
 }

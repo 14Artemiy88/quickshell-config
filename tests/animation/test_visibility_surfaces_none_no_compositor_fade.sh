@@ -49,7 +49,7 @@ done
 
 # Each surface has its own content visibility, input mask and moving blur region.
 for entry in \
-    'id: calendarWindow|moduleEnabled: Settings.calendar|backgroundBlurItem: calendarVisibility.blurRegionItem|inputMaskEnabled: shell.calendarVisible || Config.calendarAlwaysVisible || calendarVisibility.running || shell.layoutEditMode' \
+    'id: calendarWindow|moduleEnabled: Settings.calendar|backgroundBlurItem: calendarVisibility.blurRegionItem|inputMaskEnabled: Config.calendarAlwaysVisible || shell.calendarVisible || calendarVisibility.running || shell.layoutEditMode' \
     'id: mopidyWindow|moduleEnabled: Settings.mopidy|backgroundBlurItem: mopidyVisibility.blurRegionItem|inputMaskEnabled: !Config.mopidyToggleWithPlayerRightClick || shell.mopidyVisible || mopidyVisibility.running || shell.layoutEditMode' \
     'id: settingsWindow|visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(settingsWindow.resolvedWindowScreen)|backgroundBlurItem: settingsVisibility.blurRegionItem|inputMaskEnabled: shell.settingsVisible || settingsVisibility.running'; do
     IFS='|' read -r marker module_state blur mask <<<"$entry"

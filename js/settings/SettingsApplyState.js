@@ -4,6 +4,7 @@
 .import "SettingsProfiles.js" as Profiles
 .import "SettingsBottomOrder.js" as BottomOrder
 .import "SettingsThemes.js" as Themes
+.import "../bar/BarSettings.js" as BarSettings
 
 function migrateLegacyTopAppsMap(source) {
     var result = Object.assign({}, source || {})
@@ -85,9 +86,12 @@ function apply(owner, Config, o, moduleNames, defaultModuleFrames, defaultModule
         }
         var modules = migrateLegacyTopAppsMap(o.modules || {})
         for (var i=0; i<moduleNames.length; ++i) if (modules[moduleNames[i]] !== undefined) owner[moduleNames[i]] = !!modules[moduleNames[i]]
+        if (modules.bar !== undefined) owner.bar = !!modules.bar
+        if (o.barSettings !== undefined) owner.barSettings = BarSettings.normalize(o.barSettings)
         var frames = Object.assign({}, defaultModuleFrames)
         var savedFrames = migrateLegacyTopAppsMap(o.moduleFrames || {})
         for (var fi=0; fi<moduleNames.length; ++fi) if (savedFrames[moduleNames[fi]] !== undefined) frames[moduleNames[fi]] = !!savedFrames[moduleNames[fi]]
+        if (savedFrames.bar !== undefined) frames.bar = !!savedFrames.bar
         if (restoreClockFrame) {
             frames.time = true
             owner.profileMigrationPending = true
@@ -98,6 +102,7 @@ function apply(owner, Config, o, moduleNames, defaultModuleFrames, defaultModule
         var backgrounds = Object.assign({}, defaultModuleBackgrounds)
         var savedBackgrounds = migrateLegacyTopAppsMap(o.moduleBackgrounds || {})
         for (var bi=0; bi<moduleNames.length; ++bi) if (savedBackgrounds[moduleNames[bi]] !== undefined) backgrounds[moduleNames[bi]] = !!savedBackgrounds[moduleNames[bi]]
+        if (savedBackgrounds.bar !== undefined) backgrounds.bar = !!savedBackgrounds.bar
         // The launcher is a separate window, but shares the module-level background toggle.
         if (savedBackgrounds.launcher !== undefined) backgrounds.launcher = !!savedBackgrounds.launcher
         owner.moduleBackgrounds = backgrounds
@@ -106,7 +111,7 @@ function apply(owner, Config, o, moduleNames, defaultModuleFrames, defaultModule
         // switch. Prefer the new map when present; migrate old Player settings.
         var blurEnabled = Object.assign({}, defaultModuleBlurEnabled || {})
         var savedBlurEnabled = migrateLegacyTopAppsMap(o.moduleBlurEnabled || {})
-        var blurNames = moduleNames.concat(["launcher", "settings"])
+        var blurNames = moduleNames.concat(["launcher", "bar", "settings"])
         for (var bli = 0; bli < blurNames.length; ++bli) {
             var blurName = blurNames[bli]
             if (savedBlurEnabled[blurName] !== undefined)
@@ -127,6 +132,8 @@ function apply(owner, Config, o, moduleNames, defaultModuleFrames, defaultModule
         // Launcher has its own row in Modules, but uses the same monitor/geometry system.
         if (savedMonitors.launcher !== undefined && String(savedMonitors.launcher).trim() !== "")
             monitors.launcher = String(savedMonitors.launcher)
+        if (savedMonitors.bar !== undefined && String(savedMonitors.bar).trim() !== "")
+            monitors.bar = String(savedMonitors.bar)
         owner.moduleMonitors = monitors
 
         // Normalize the shared Bottom stack as a strict permutation of the

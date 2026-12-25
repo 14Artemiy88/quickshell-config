@@ -33,11 +33,11 @@ SOURCES=(
 for file in "${SOURCES[@]}"; do
     [[ -s "$file" ]] || { printf 'Missing Modules reset source: %s\n' "$file" >&2; exit 1; }
 done
-[[ "$(grep -c 'Test\.runCase(' "$SUITE" || true)" -eq 19 ]] || {
-    echo 'Modules reset-scope QML suite must contain nineteen cases' >&2
+[[ "$(grep -c 'Test\.runCase(' "$SUITE" || true)" -eq 20 ]] || {
+    echo 'Modules reset-scope QML suite must contain twenty cases' >&2
     exit 1
 }
-grep -Fq 'Test.finish("settings-modules-reset-scope", 19)' "$SUITE" || {
+grep -Fq 'Test.finish("settings-modules-reset-scope", 20)' "$SUITE" || {
     echo 'Modules reset-scope suite case count is not finalized' >&2
     exit 1
 }
@@ -59,7 +59,7 @@ qsw_assert_contains "$RESET_FUNCTIONS" 'if (overviewNames.indexOf(name) < 0) ret
 qsw_assert_contains "$ROOT/js/settings/SettingsScopeRegistry.js" 'if (root === "modules" && rowName === "launcher") return false' 'Launcher enablement is tracked as its own scalar config value'
 qsw_assert_contains "$ROOT/js/settings/SettingsScopeRegistry.js" 'if (root === "modules" && rowName === "launcher") return false' 'scoped Save/Reset excludes a nonexistent modules.launcher field'
 qsw_assert_contains "$PROFILES" 'if (root === "modules" && overviewName === "launcher") continue' 'root map replacement respects Launcher scalar storage'
-qsw_assert_contains "$METADATA" 'var moduleOverviewNames = moduleNames.concat(["launcher"])' 'the overview inventory includes each row and separate Launcher'
+qsw_assert_contains "$METADATA" 'var moduleOverviewNames = moduleNames.concat(["launcher", "bar"])' 'the overview inventory includes widget rows plus separate Launcher and Bar' 
 qsw_assert_contains "$MODULES_SECTION" 'canSaveScope("moduleRow", moduleRow.moduleName)' 'widget row Save follows the same overview-only scope as Reset'
 qsw_assert_contains "$MODULES_SECTION" 'saveScope("moduleRow", moduleRow.moduleName)' 'widget row Save persists only overview values'
 qsw_assert_contains "$MODULES_SECTION" 'canSaveScope("moduleRow", "launcher")' 'Launcher row Save is overview-scoped'
@@ -91,4 +91,4 @@ else
     }
     printf 'SKIP: Modules reset-scope QML suite not executed: %s\n' "$binary"
 fi
-printf 'Modules reset-scope QML suite: nineteen cases registered and guarded: OK\n'
+printf 'Modules reset-scope QML suite: twenty cases registered and guarded: OK\n'

@@ -184,6 +184,36 @@ QtObject {
     // Power-window composition is profile-aware: visibility is independent from order.
     property var powerWindowEnabledActions: SettingsDefaults.value("powerWindowEnabledActions")
     property var powerWindowActionOrder: SettingsDefaults.value("powerWindowActionOrder")
+    property string powerWindowLockIcon: SettingsDefaults.value("powerWindowLockIcon")
+    property int powerWindowLockIconSize: SettingsDefaults.value("powerWindowLockIconSize")
+    property string powerWindowLockIconColor: SettingsDefaults.value("powerWindowLockIconColor")
+    property int powerWindowLockIconX: SettingsDefaults.value("powerWindowLockIconX")
+    property int powerWindowLockIconY: SettingsDefaults.value("powerWindowLockIconY")
+    property bool powerWindowLockIconEnabled: SettingsDefaults.value("powerWindowLockIconEnabled")
+    property string powerWindowSuspendIcon: SettingsDefaults.value("powerWindowSuspendIcon")
+    property int powerWindowSuspendIconSize: SettingsDefaults.value("powerWindowSuspendIconSize")
+    property string powerWindowSuspendIconColor: SettingsDefaults.value("powerWindowSuspendIconColor")
+    property int powerWindowSuspendIconX: SettingsDefaults.value("powerWindowSuspendIconX")
+    property int powerWindowSuspendIconY: SettingsDefaults.value("powerWindowSuspendIconY")
+    property bool powerWindowSuspendIconEnabled: SettingsDefaults.value("powerWindowSuspendIconEnabled")
+    property string powerWindowHibernateIcon: SettingsDefaults.value("powerWindowHibernateIcon")
+    property int powerWindowHibernateIconSize: SettingsDefaults.value("powerWindowHibernateIconSize")
+    property string powerWindowHibernateIconColor: SettingsDefaults.value("powerWindowHibernateIconColor")
+    property int powerWindowHibernateIconX: SettingsDefaults.value("powerWindowHibernateIconX")
+    property int powerWindowHibernateIconY: SettingsDefaults.value("powerWindowHibernateIconY")
+    property bool powerWindowHibernateIconEnabled: SettingsDefaults.value("powerWindowHibernateIconEnabled")
+    property string powerWindowRebootIcon: SettingsDefaults.value("powerWindowRebootIcon")
+    property int powerWindowRebootIconSize: SettingsDefaults.value("powerWindowRebootIconSize")
+    property string powerWindowRebootIconColor: SettingsDefaults.value("powerWindowRebootIconColor")
+    property int powerWindowRebootIconX: SettingsDefaults.value("powerWindowRebootIconX")
+    property int powerWindowRebootIconY: SettingsDefaults.value("powerWindowRebootIconY")
+    property bool powerWindowRebootIconEnabled: SettingsDefaults.value("powerWindowRebootIconEnabled")
+    property string powerWindowPoweroffIcon: SettingsDefaults.value("powerWindowPoweroffIcon")
+    property int powerWindowPoweroffIconSize: SettingsDefaults.value("powerWindowPoweroffIconSize")
+    property string powerWindowPoweroffIconColor: SettingsDefaults.value("powerWindowPoweroffIconColor")
+    property int powerWindowPoweroffIconX: SettingsDefaults.value("powerWindowPoweroffIconX")
+    property int powerWindowPoweroffIconY: SettingsDefaults.value("powerWindowPoweroffIconY")
+    property bool powerWindowPoweroffIconEnabled: SettingsDefaults.value("powerWindowPoweroffIconEnabled")
     property string animationPowerWindowVisibilityStyle: SettingsDefaults.value("animationPowerWindowVisibilityStyle")
     property string animationPowerWindowVisibilityProfile: SettingsDefaults.value("animationPowerWindowVisibilityProfile")
     property int animationPowerWindowVisibilityDuration: SettingsDefaults.value("animationPowerWindowVisibilityDuration")
@@ -995,6 +1025,18 @@ QtObject {
     property int mopidyVolumeStep: SettingsDefaults.value("mopidyVolumeStep")
     property string mopidyEmptyQueueText: SettingsDefaults.value("mopidyEmptyQueueText")
     property string mopidyUnavailableText: SettingsDefaults.value("mopidyUnavailableText")
+    property string mopidyDropAddText: SettingsDefaults.value("mopidyDropAddText")
+    property string mopidyDropReplaceText: SettingsDefaults.value("mopidyDropReplaceText")
+    property string mopidyDropAddFont: SettingsDefaults.value("mopidyDropAddFont")
+    property int mopidyDropAddFontSize: SettingsDefaults.value("mopidyDropAddFontSize")
+    property string mopidyDropAddColor: SettingsDefaults.value("mopidyDropAddColor")
+    property int mopidyDropAddX: SettingsDefaults.value("mopidyDropAddX")
+    property int mopidyDropAddY: SettingsDefaults.value("mopidyDropAddY")
+    property string mopidyDropReplaceFont: SettingsDefaults.value("mopidyDropReplaceFont")
+    property int mopidyDropReplaceFontSize: SettingsDefaults.value("mopidyDropReplaceFontSize")
+    property string mopidyDropReplaceColor: SettingsDefaults.value("mopidyDropReplaceColor")
+    property int mopidyDropReplaceX: SettingsDefaults.value("mopidyDropReplaceX")
+    property int mopidyDropReplaceY: SettingsDefaults.value("mopidyDropReplaceY")
     property string mopidyStatusFont: SettingsDefaults.value("mopidyStatusFont")
     property int mopidyStatusFontSize: SettingsDefaults.value("mopidyStatusFontSize")
     property string mopidyStatusColor: SettingsDefaults.value("mopidyStatusColor")
@@ -1261,6 +1303,17 @@ QtObject {
         if (!isFinite(scale)) scale = 100
         scale = Math.max(75, Math.min(150, scale))
         return Math.max(6, Math.round(base * size / 12 * scale / 100))
+    }
+
+    function uiFontOffset(baseOffset) {
+        var offset = Number(baseOffset)
+        if (!isFinite(offset) || offset === 0) return 0
+        var size = Number(fontSize)
+        if (!isFinite(size) || size <= 0) size = 12
+        var scale = Number(fontScale)
+        if (!isFinite(scale)) scale = 100
+        scale = Math.max(75, Math.min(150, scale))
+        return Math.round(offset * size / 12 * scale / 100)
     }
 
     function settingsUiSize(baseSize) {

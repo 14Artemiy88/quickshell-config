@@ -13,11 +13,11 @@ CHECK="$ROOT/CHECK.sh"
     printf 'Power Window profile-compatibility QML suite or production sources are missing\n' >&2
     exit 1
 }
-[[ "$(grep -Fc 'Test.runCase(' "$SUITE" || true)" -eq 11 ]] || {
-    printf 'Power Window profile-compatibility suite must contain exactly eleven cases\n' >&2
+[[ "$(grep -Fc 'Test.runCase(' "$SUITE" || true)" -eq 12 ]] || {
+    printf 'Power Window profile-compatibility suite must contain exactly twelve cases\n' >&2
     exit 1
 }
-grep -Fq 'Test.finish("power-window-profile-compatibility", 11)' "$SUITE" || {
+grep -Fq 'Test.finish("power-window-profile-compatibility", 12)' "$SUITE" || {
     printf 'Power Window profile-compatibility suite result marker is incorrect\n' >&2
     exit 1
 }
@@ -55,4 +55,4 @@ else
     }
     printf 'SKIP: Power Window profile-compatibility runtime suite not executed: %s\n' "$binary"
 fi
-printf 'Power Window profile compatibility: eleven QML cases registered and guarded: OK\n'
+printf 'Power Window profile compatibility: twelve QML cases registered and guarded: OK\n'

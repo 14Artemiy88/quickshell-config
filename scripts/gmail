@@ -1,0 +1,396 @@
+#!/usr/bin/env bash
+set -euo pipefail
+SCRIPT_DIR="${BASH_SOURCE[0]}"
+if [[ "$SCRIPT_DIR" == */* ]]; then SCRIPT_DIR="${SCRIPT_DIR%/*}"; else SCRIPT_DIR='.'; fi
+source "$SCRIPT_DIR/gmail.d/common.sh"
+
+usage() {
+    cat <<'USAGE'
+Usage:
+  scripts/gmail client-id CLIENT_ID   Save a Google Desktop OAuth client ID
+  scripts/gmail client-secret         Save the Desktop OAuth client secret (hidden prompt)
+  scripts/gmail authorize [CLIENT_ID] Connect this Google account through the system browser
+  scripts/gmail poll                   Refresh and read the Inbox unread counters
+  scripts/gmail status                 Show the last known connection/counter state
+  scripts/gmail open                   Open the Gmail Inbox in the default browser
+  scripts/gmail disconnect             Remove local Gmail authorization
+
+The integration requests only the Gmail labels scope. It does not read message
+bodies, subjects, send mail, or change labels. OAuth setup requires socat once
+for a loopback callback; normal polling requires only jq and curl.
+USAGE
+}
+
+status_json() {
+    local credentials
+    credentials=$(gmail_credentials 2>/dev/null || printf '{}')
+    if ! jq -e '.clientId and .clientSecret and .refreshToken' <<< "$credentials" >/dev/null 2>&1; then
+        jq -cn '{state:"not_configured",connected:false,unreadCount:null,stale:false}'
+        return 0
+    fi
+    if [[ -s "$GMAIL_STATUS_CACHE" ]] && jq -e 'type == "object" and (.state | type == "string")' "$GMAIL_STATUS_CACHE" >/dev/null 2>&1; then
+        if jq -e '.state == "connected"' "$GMAIL_STATUS_CACHE" >/dev/null 2>&1; then
+            jq '. + {stale:true}' "$GMAIL_STATUS_CACHE"
+        else
+            cat -- "$GMAIL_STATUS_CACHE"
+        fi
+    else
+        jq -cn '{state:"authorization_ready",connected:false,unreadCount:null,stale:false}'
+    fi
+}
+
+gmail_publish_stale_or_error() {
+    local error="$1" api_reason="${2:-}" api_message="${3:-}" api_status="${4:-}"
+    local payload had_last_good=false
+    if [[ -s "$GMAIL_STATUS_CACHE" ]] && jq -e 'type == "object" and .state == "connected"' "$GMAIL_STATUS_CACHE" >/dev/null 2>&1; then
+        had_last_good=true
+        payload=$(jq -c --arg error "$error" --arg reason "$api_reason" --arg message "$api_message" --arg status "$api_status"             '. + {stale:true,lastError:$error}
+             + (if $reason != "" then {apiErrorReason:$reason} else {} end)
+             + (if $message != "" then {apiErrorMessage:$message} else {} end)
+             + (if ($status | test("^[0-9]{3}$")) then {apiHttpStatus:($status | tonumber)} else {} end)'             "$GMAIL_STATUS_CACHE") || return 1
+    else
+        payload=$(jq -cn --arg error "$error" --arg reason "$api_reason" --arg message "$api_message" --arg status "$api_status"             '{state:$error,connected:false,unreadCount:null,stale:false}
+             + (if $reason != "" then {apiErrorReason:$reason} else {} end)
+             + (if $message != "" then {apiErrorMessage:$message} else {} end)
+             + (if ($status | test("^[0-9]{3}$")) then {apiHttpStatus:($status | tonumber)} else {} end)') || return 1
+    fi
+    gmail_publish_status "$payload" || return 1
+    [[ "$had_last_good" == true ]]
+}
+
+# Gmail REST errors carry a machine-readable reason in error.errors[].reason.
+# Keep that reason and a short, control-free message in the status contract so
+# the future Bar can distinguish API setup, OAuth scope, policy, and quota
+# failures instead of displaying one generic permission error for every 403.
+gmail_api_error_reason() {
+    jq -r '((.error.errors // [] | map(.reason // empty) | map(select(length > 0)) | .[0])
+        // (.error.details // [] | map(.reason // .metadata.reason // empty) | map(select(length > 0)) | .[0])
+        // .error.status // "unknown") | tostring | gsub("[^A-Za-z0-9_.-]"; "") | .[0:80]' \
+        <<< "$1" 2>/dev/null || printf 'unknown\n'
+}
+
+gmail_api_error_message() {
+    jq -r '(.error.message // .error.errors[0].message // "") | tostring | explode | map(if . < 32 or . == 127 then 32 else . end) | implode | .[0:240]' <<< "$1" 2>/dev/null || true
+}
+
+poll() {
+    local access_token response_with_status api_status label messages_unread threads_unread now payload state error
+    GMAIL_ERROR=''
+    if ! gmail_get_access_token; then
+        state="${GMAIL_ERROR:-token_refresh_failed}"
+        gmail_publish_stale_or_error "$state"
+        return $?
+    fi
+    access_token="$GMAIL_ACCESS_TOKEN"
+    if ! response_with_status=$(gmail_fetch_inbox_label "$access_token"); then
+        gmail_publish_stale_or_error 'gmail_api_request_failed'
+        return $?
+    fi
+    api_status="${response_with_status##*$'\n__QS_HTTP_STATUS:'}"
+    label="${response_with_status%$'\n__QS_HTTP_STATUS:'*}"
+
+    # Access tokens can be revoked before their local expiry. A 401 invalidates
+    # the cached token, triggers one refresh, and retries the label request once.
+    if [[ "$api_status" == 401 ]]; then
+        rm -f -- "$GMAIL_ACCESS_CACHE"
+        GMAIL_ACCESS_TOKEN=''
+        GMAIL_ERROR=''
+        if ! gmail_get_access_token; then
+            state="${GMAIL_ERROR:-reauthorization_required}"
+            gmail_publish_stale_or_error "$state"
+            return $?
+        fi
+        access_token="$GMAIL_ACCESS_TOKEN"
+        if ! response_with_status=$(gmail_fetch_inbox_label "$access_token"); then
+            gmail_publish_stale_or_error 'gmail_api_request_failed'
+            return $?
+        fi
+        api_status="${response_with_status##*$'\n__QS_HTTP_STATUS:'}"
+        label="${response_with_status%$'\n__QS_HTTP_STATUS:'*}"
+    fi
+
+    if [[ "$api_status" != 200 ]]; then
+        if [[ "$api_status" == 403 ]]; then
+            local api_reason api_message
+            api_reason=$(gmail_api_error_reason "$label")
+            api_message=$(gmail_api_error_message "$label")
+            case "$api_reason" in
+                accessNotConfigured|serviceDisabled|SERVICE_DISABLED)
+                    error='gmail_api_not_enabled'
+                    printf 'Gmail: Gmail API не включён в Google Cloud project этого OAuth Client. Включи Gmail API в том же проекте и повтори scripts/gmail poll.\n' >&2
+                    ;;
+                insufficientPermissions|ACCESS_TOKEN_SCOPE_INSUFFICIENT)
+                    error='gmail_scope_not_granted'
+                    printf 'Gmail: Google не выдал приложению требуемый доступ к меткам (gmail.labels). Повтори scripts/gmail authorize после проверки OAuth consent screen.\n' >&2
+                    ;;
+                domainPolicy)
+                    error='gmail_domain_policy_blocked'
+                    printf 'Gmail: доступ к Gmail API запрещён политикой этого Google Workspace аккаунта.\n' >&2
+                    ;;
+                dailyLimitExceeded|rateLimitExceeded|userRateLimitExceeded|quotaExceeded)
+                    error='gmail_api_quota_or_rate_limit'
+                    printf 'Gmail: Google API ограничил запрос по квоте или частоте. Повтори проверку позже.\n' >&2
+                    ;;
+                *)
+                    error='gmail_api_permission_denied'
+                    ;;
+            esac
+            if [[ -n "$api_message" ]]; then
+                printf 'Gmail: ответ API (HTTP %s, %s): %s\n' "$api_status" "$api_reason" "$api_message" >&2
+            else
+                printf 'Gmail: ответ API (HTTP %s, %s).\n' "$api_status" "$api_reason" >&2
+            fi
+            gmail_publish_stale_or_error "$error" "$api_reason" "$api_message" "$api_status"
+        else
+            gmail_publish_stale_or_error 'gmail_api_request_failed' '' '' "$api_status"
+        fi
+        return $?
+    fi
+    if ! jq -e '.id == "INBOX" and (.messagesUnread | type == "number") and (.threadsUnread | type == "number") and .messagesUnread >= 0 and .threadsUnread >= 0' <<< "$label" >/dev/null 2>&1; then
+        gmail_publish_stale_or_error 'invalid_api_response'
+        return $?
+    fi
+    messages_unread=$(jq -r '.messagesUnread' <<< "$label")
+    threads_unread=$(jq -r '.threadsUnread' <<< "$label")
+    now=$(gmail_now)
+    payload=$(jq -cn --argjson messagesUnread "$messages_unread" --argjson threadsUnread "$threads_unread" --argjson checkedAt "$now" \
+        '{state:"connected",connected:true,unreadCount:$threadsUnread,unreadThreads:$threadsUnread,unreadMessages:$messagesUnread,lastCheckedAt:$checkedAt,stale:false}')
+    gmail_publish_status "$payload"
+}
+
+authorize() {
+    local client_id="${1:-}" client_secret credentials state verifier challenge port redirect_uri auth_url session_dir callback_file server_log server_pid='' attempt ready=0 readiness_attempt callback code returned_state token_response refresh_token access_token expires_in now expires_at token_cache_payload server_error=''
+    if [[ -n "$client_id" ]]; then
+        "$GMAIL_SETTINGS" gmail-client-id "$client_id" >/dev/null
+    fi
+    credentials=$(gmail_credentials 2>/dev/null || printf '{}')
+    client_id=$(jq -r '.clientId // empty' <<< "$credentials")
+    client_secret=$(jq -r '.clientSecret // empty' <<< "$credentials")
+    if [[ -z "$client_id" ]]; then
+        echo 'Gmail: сначала укажите Desktop OAuth Client ID: scripts/gmail client-id CLIENT_ID' >&2
+        return 2
+    fi
+    if [[ -z "$client_secret" ]]; then
+        echo 'Gmail: сохраните Desktop OAuth Client Secret: scripts/gmail client-secret' >&2
+        echo 'Gmail: секрет будет введён скрыто и сохранён только в локальном secrets.json.' >&2
+        return 2
+    fi
+    if ! command -v socat >/dev/null 2>&1; then
+        echo 'Gmail: для одноразового OAuth loopback callback нужен socat. Обычная работа индикатора после авторизации от него не зависит.' >&2
+        return 2
+    fi
+    command -v openssl >/dev/null 2>&1 || { echo 'Gmail: для PKCE нужен openssl.' >&2; return 2; }
+    command -v xdg-open >/dev/null 2>&1 || { echo 'Gmail: не найден xdg-open для системного браузера.' >&2; return 2; }
+
+    umask 077
+    mkdir -p "$GMAIL_CACHE_DIR"
+    session_dir=$(mktemp -d "$GMAIL_CACHE_DIR/.oauth-session.XXXXXX") || return 1
+    callback_file="$session_dir/callback.json"
+    server_log="$session_dir/socat.log"
+    state=$(openssl rand -hex 24) || { rm -rf -- "$session_dir"; return 1; }
+    verifier=$(openssl rand -hex 32) || { rm -rf -- "$session_dir"; return 1; }
+    challenge=$(printf '%s' "$verifier" | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+
+    for attempt in {1..20}; do
+        port=$((49152 + RANDOM % 16384))
+        : > "$server_log"
+        QS_GMAIL_CALLBACK_FILE="$callback_file" \
+        QS_GMAIL_CALLBACK_PORT="$port" \
+        QS_GMAIL_EXPECTED_STATE="$state" \
+            socat -T180 "TCP-LISTEN:$port,bind=127.0.0.1,reuseaddr,fork" "EXEC:$SCRIPT_DIR/gmail.d/oauth-callback" \
+            >/dev/null 2>"$server_log" &
+        server_pid=$!
+
+        # A live socat process is not proof that bind/listen succeeded. Probe
+        # the actual loopback socket with Bash's /dev/tcp, avoiding an extra
+        # runtime dependency and surfacing failures before opening the browser.
+        for readiness_attempt in {1..10}; do
+            if ! kill -0 "$server_pid" 2>/dev/null; then break; fi
+            if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+                ready=1
+                break
+            fi
+            sleep 0.05
+        done
+        if (( ready == 1 )); then break; fi
+
+        kill "$server_pid" 2>/dev/null || true
+        wait "$server_pid" 2>/dev/null || true
+        server_pid=''
+    done
+    if (( ready == 0 )); then
+        if [[ -s "$server_log" ]]; then
+            server_error=$(tr '\n' ' ' < "$server_log" | tr -d '\r')
+        else
+            server_error='socat не смог подтвердить прослушивание 127.0.0.1 на выбранных портах'
+        fi
+        rm -rf -- "$session_dir"
+        printf 'Gmail: не удалось открыть временный loopback-порт для OAuth. Причина: %s\n' "$server_error" >&2
+        return 1
+    fi
+
+    redirect_uri="http://127.0.0.1:$port"
+    auth_url="https://accounts.google.com/o/oauth2/v2/auth?client_id=$(jq -nr --arg v "$client_id" '$v|@uri')&redirect_uri=$(jq -nr --arg v "$redirect_uri" '$v|@uri')&response_type=code&scope=$(jq -nr --arg v "$GMAIL_SCOPE" '$v|@uri')&access_type=offline&prompt=consent&code_challenge=$(jq -nr --arg v "$challenge" '$v|@uri')&code_challenge_method=S256&state=$(jq -nr --arg v "$state" '$v|@uri')"
+    xdg-open "$auth_url" >/dev/null 2>&1 || {
+        kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true
+        rm -rf -- "$session_dir"
+        echo 'Gmail: не удалось открыть системный браузер.' >&2
+        return 1
+    }
+
+    printf 'Gmail: ожидаю подтверждение в браузере…\n' >&2
+    for attempt in {1..900}; do
+        [[ -s "$callback_file" ]] && break
+        if ! kill -0 "$server_pid" 2>/dev/null; then break; fi
+        sleep 0.2
+    done
+    kill "$server_pid" 2>/dev/null || true
+    wait "$server_pid" 2>/dev/null || true
+    if [[ ! -s "$callback_file" ]]; then
+        rm -rf -- "$session_dir"
+        echo 'Gmail: OAuth callback не получен (таймаут или закрыто окно авторизации).' >&2
+        return 1
+    fi
+    callback=$(<"$callback_file")
+    if [[ "$(jq -r '.state // empty' <<< "$callback")" != "$state" ]]; then
+        rm -rf -- "$session_dir"
+        echo 'Gmail: OAuth state mismatch; ответ отклонён.' >&2
+        return 1
+    fi
+    if [[ -n "$(jq -r '.error // empty' <<< "$callback")" ]]; then
+        local oauth_error
+        oauth_error=$(jq -r '.error' <<< "$callback")
+        rm -rf -- "$session_dir"
+        printf 'Gmail: Google отклонил авторизацию (%s).\n' "$oauth_error" >&2
+        return 1
+    fi
+    code=$(jq -r '.code // empty' <<< "$callback")
+    [[ -n "$code" ]] || { rm -rf -- "$session_dir"; echo 'Gmail: callback не содержит authorization code.' >&2; return 1; }
+
+    # Do not use curl --fail here: Google returns a useful JSON error body for
+    # token-exchange failures (invalid_grant, invalid_client, redirect issues).
+    # Capture the HTTP status separately so we can report that safe diagnostic
+    # without ever printing the authorization code, verifier, or token payload.
+    local token_transport_error="$session_dir/token-curl.stderr" token_http_status='' curl_status=0
+    local oauth_error='' oauth_description='' transport_description=''
+    if token_response=$(
+        {
+            printf 'url = %s\n' "$(gmail_json_quote "$GMAIL_TOKEN_ENDPOINT")"
+            printf 'request = %s\n' '"POST"'
+            printf 'header = %s\n' '"Content-Type: application/x-www-form-urlencoded"'
+            printf 'data-urlencode = %s\n' "$(gmail_curl_quote "client_id=$client_id")"
+            printf 'data-urlencode = %s\n' "$(gmail_curl_quote "client_secret=$client_secret")"
+            printf 'data-urlencode = %s\n' "$(gmail_curl_quote "code=$code")"
+            printf 'data-urlencode = %s\n' "$(gmail_curl_quote "code_verifier=$verifier")"
+            printf 'data-urlencode = %s\n' "$(gmail_curl_quote "redirect_uri=$redirect_uri")"
+            printf 'data-urlencode = %s\n' '"grant_type=authorization_code"'
+            printf 'silent\nshow-error\nmax-time = %s\n' "$GMAIL_CURL_MAX_TIME"
+        } | curl --disable --config - --connect-timeout "$GMAIL_CURL_CONNECT_TIMEOUT" \
+            --write-out $'\n__QS_HTTP_STATUS:%{http_code}' 2>"$token_transport_error"
+    ); then
+        curl_status=0
+    else
+        curl_status=$?
+    fi
+    if (( curl_status != 0 )); then
+        if [[ -s "$token_transport_error" ]]; then
+            transport_description=$(LC_ALL=C tr '\n' ' ' < "$token_transport_error" | LC_ALL=C tr -d '\000-\010\013\014\016-\037\177')
+            transport_description="${transport_description:0:240}"
+        fi
+        rm -rf -- "$session_dir"
+        if [[ -n "$transport_description" ]]; then
+            printf 'Gmail: транспортная ошибка при обмене authorization code (curl %s): %s\n' \
+                "$curl_status" "$transport_description" >&2
+        else
+            printf 'Gmail: транспортная ошибка при обмене authorization code (curl %s).\n' "$curl_status" >&2
+        fi
+        return 1
+    fi
+    if [[ "$token_response" == *$'\n__QS_HTTP_STATUS:'* ]]; then
+        token_http_status="${token_response##*$'\n__QS_HTTP_STATUS:'}"
+        token_response="${token_response%$'\n__QS_HTTP_STATUS:'*}"
+    fi
+    if [[ ! "$token_http_status" =~ ^2[0-9][0-9]$ ]]; then
+        oauth_error=$(jq -r 'if (.error | type) == "string" then .error else empty end' <<< "$token_response" 2>/dev/null || true)
+        oauth_description=$(jq -r 'if (.error_description | type) == "string" then .error_description else empty end' <<< "$token_response" 2>/dev/null || true)
+        oauth_description=$(printf '%s' "$oauth_description" | LC_ALL=C tr '\n' ' ' | LC_ALL=C tr -d '\000-\010\013\014-\037\177')
+        oauth_description="${oauth_description:0:240}"
+        rm -rf -- "$session_dir"
+        if [[ -n "$oauth_error" && -n "$oauth_description" ]]; then
+            printf 'Gmail: Google отклонил обмен authorization code (HTTP %s, %s): %s\n' \
+                "${token_http_status:-unknown}" "$oauth_error" "$oauth_description" >&2
+        elif [[ -n "$oauth_error" ]]; then
+            printf 'Gmail: Google отклонил обмен authorization code (HTTP %s, %s).\n' \
+                "${token_http_status:-unknown}" "$oauth_error" >&2
+        else
+            printf 'Gmail: Google вернул ошибку обмена authorization code (HTTP %s).\n' \
+                "${token_http_status:-unknown}" >&2
+        fi
+        return 1
+    fi
+    if ! jq -e '(.refresh_token | type == "string" and length >= 20 and length <= 4096 and (explode | all(. >= 33 and . <= 126))) and (.access_token | type == "string" and length >= 16 and length <= 4096 and (explode | all(. >= 33 and . <= 126))) and (.expires_in | type == "number")' <<< "$token_response" >/dev/null 2>&1; then
+        rm -rf -- "$session_dir"
+        echo 'Gmail: Google вернул некорректный ответ с токенами.' >&2
+        return 1
+    fi
+    refresh_token=$(jq -r '.refresh_token' <<< "$token_response")
+    access_token=$(jq -r '.access_token' <<< "$token_response")
+    expires_in=$(jq -r '.expires_in' <<< "$token_response")
+    if [[ ! "$expires_in" =~ ^[0-9]{1,8}$ ]] || (( expires_in < 60 || expires_in > 86400 )); then
+        rm -rf -- "$session_dir"
+        echo 'Gmail: Google не выдал refresh token. Повторите авторизацию с запросом offline access.' >&2
+        return 1
+    fi
+    printf '%s' "$refresh_token" | jq -Rs --arg clientId "$client_id" '{clientId:$clientId,refreshToken:.}' \
+        | "$GMAIL_SETTINGS" gmail-store || { rm -rf -- "$session_dir"; return 1; }
+    now=$(gmail_now)
+    expires_at=$((now + expires_in))
+    token_cache_payload=$(printf '%s' "$access_token" | jq -Rs --argjson expiresAt "$expires_at" '{accessToken:.,expiresAt:$expiresAt}')
+    gmail_cache_write "$GMAIL_ACCESS_CACHE" "$token_cache_payload" || { rm -rf -- "$session_dir"; return 1; }
+    rm -f -- "$GMAIL_STATUS_CACHE"
+    rm -rf -- "$session_dir"
+    printf 'Gmail: аккаунт подключён. Выполняю первый запрос счётчика…\n' >&2
+    poll
+}
+
+save_client_secret() {
+    local client_secret=''
+    if [[ -t 0 ]]; then
+        IFS= read -r -s -p 'Desktop OAuth Client Secret (ввод скрыт): ' client_secret || {
+            printf '\n' >&2
+            echo 'Gmail: ввод Client Secret отменён.' >&2
+            return 1
+        }
+        printf '\n' >&2
+    else
+        IFS= read -r client_secret || {
+            echo 'Gmail: Client Secret не получен из stdin.' >&2
+            return 1
+        }
+    fi
+    if ! printf '%s' "$client_secret" | "$GMAIL_SETTINGS" gmail-client-secret; then
+        unset client_secret
+        return 1
+    fi
+    unset client_secret
+    printf 'Gmail: Desktop OAuth Client Secret сохранён локально.\n'
+}
+
+case "${1:-status}" in
+    help|-h|--help) usage ;;
+    client-id)
+        [[ -n "${2:-}" ]] || { echo 'Gmail: client ID не указан.' >&2; exit 2; }
+        "$GMAIL_SETTINGS" gmail-client-id "$2"
+        ;;
+    client-secret) save_client_secret ;;
+    authorize) authorize "${2:-}" ;;
+    poll) poll ;;
+    status) status_json ;;
+    open) xdg-open 'https://mail.google.com/mail/u/0/#inbox' >/dev/null 2>&1 & ;;
+    disconnect)
+        "$GMAIL_SETTINGS" gmail-clear
+        rm -f -- "$GMAIL_ACCESS_CACHE" "$GMAIL_STATUS_CACHE"
+        printf '{"state":"not_configured","connected":false,"unreadCount":null}\n'
+        ;;
+    *) usage >&2; exit 2 ;;
+esac

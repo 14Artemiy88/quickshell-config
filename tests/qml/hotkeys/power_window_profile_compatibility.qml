@@ -10,10 +10,11 @@ ShellRoot {
     Component.onCompleted: {
         Test.begin()
 
-        var actionIds = ["lock", "suspend", "reboot", "poweroff"]
+        var actionIds = ["lock", "suspend", "hibernate", "reboot", "poweroff"]
         var definitions = [
             { id: "lock", title: "Блокировка" },
             { id: "suspend", title: "Спящий режим" },
+            { id: "hibernate", title: "Гибернация" },
             { id: "reboot", title: "Перезагрузка" },
             { id: "poweroff", title: "Выключение" }
         ]
@@ -60,8 +61,8 @@ ShellRoot {
             Test.deepSame(PowerActions.normalizeEnabledActions(expanded.powerWindowEnabledActions),
                           ["poweroff", "lock"], "explicit visible actions survive sparse expansion")
             Test.deepSame(PowerActions.normalizeActionOrder(expanded.powerWindowActionOrder),
-                          ["poweroff", "reboot", "lock", "suspend"],
-                          "explicit action order survives sparse expansion")
+                          ["poweroff", "reboot", "lock", "suspend", "hibernate"],
+                          "explicit action order preserves its choices and appends the new action deterministically")
             Test.same(expanded.powerWindowBackdropEnabled, false,
                       "explicitly disabled screen backdrop survives sparse expansion")
         })
@@ -73,6 +74,10 @@ ShellRoot {
         })
 
         Test.runCase("empty or invalid enabled-action selections recover safe defaults", function() {
+            Test.deepSame(PowerActions.normalizeEnabledActions(["lock", "suspend", "reboot", "poweroff"]), actionIds,
+                          "legacy canonical defaults migrate to include hibernation")
+            Test.deepSame(PowerActions.normalizeActionOrder(["lock", "suspend", "reboot", "poweroff"]), actionIds,
+                          "legacy canonical order migrates without disturbing the familiar position")
             Test.deepSame(PowerActions.normalizeEnabledActions([]), actionIds,
                           "empty array cannot leave Power Window with no actions")
             Test.deepSame(PowerActions.normalizeEnabledActions(["unknown", null]), actionIds,
@@ -81,9 +86,14 @@ ShellRoot {
                           "non-array input falls back to defaults")
         })
 
+        Test.runCase("five-action layout keeps the added card in the auto-sized window", function() {
+            Test.same(PowerActions.panelHeight(5, false), 480, "five actions reserve a third row without immediately scrolling")
+            Test.same(PowerActions.panelHeight(5, true), 540, "confirmation height remains additive")
+        })
+
         Test.runCase("partial and malformed action orders are completed deterministically", function() {
             Test.deepSame(PowerActions.normalizeActionOrder(["poweroff", "reboot", "poweroff", "old"]),
-                          ["poweroff", "reboot", "lock", "suspend"],
+                          ["poweroff", "reboot", "lock", "suspend", "hibernate"],
                           "valid user order is kept and missing actions append in canonical order")
             Test.deepSame(PowerActions.normalizeActionOrder([]), actionIds,
                           "empty action order restores canonical order")
@@ -199,6 +209,6 @@ ShellRoot {
                       "duration is capped at five seconds")
         })
 
-        Test.finish("power-window-profile-compatibility", 11)
+        Test.finish("power-window-profile-compatibility", 12)
     }
 }

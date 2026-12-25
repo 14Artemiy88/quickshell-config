@@ -255,8 +255,14 @@ ShellRoot {
                 }
             }
             var defaults = {
-                powerWindowEnabledActions: ["lock", "suspend", "reboot", "poweroff"],
-                powerWindowActionOrder: ["lock", "suspend", "reboot", "poweroff"],
+                powerWindowEnabledActions: ["lock", "suspend", "hibernate", "reboot", "poweroff"],
+                powerWindowActionOrder: ["lock", "suspend", "hibernate", "reboot", "poweroff"],
+                powerWindowHibernateIcon: "hibernate-default",
+                powerWindowHibernateIconSize: 25,
+                powerWindowHibernateIconColor: "",
+                powerWindowHibernateIconX: 0,
+                powerWindowHibernateIconY: 0,
+                powerWindowHibernateIconEnabled: true,
                 animationPowerWindowVisibilityStyle: "auto",
                 animationPowerWindowVisibilityProfile: "ease-out",
                 animationPowerWindowVisibilityDuration: 300,
@@ -265,7 +271,13 @@ ShellRoot {
             }
             var current = JSON.parse(JSON.stringify(defaults))
             current.powerWindowEnabledActions = ["lock", "reboot"]
-            current.powerWindowActionOrder = ["reboot", "lock", "suspend", "poweroff"]
+            current.powerWindowActionOrder = ["reboot", "lock", "suspend", "poweroff", "hibernate"]
+            current.powerWindowHibernateIcon = "custom-hibernate"
+            current.powerWindowHibernateIconSize = 31
+            current.powerWindowHibernateIconColor = "#89b4fa"
+            current.powerWindowHibernateIconX = 3
+            current.powerWindowHibernateIconY = -2
+            current.powerWindowHibernateIconEnabled = false
             current.animationPowerWindowVisibilityStyle = "slideRight"
             current.animationPowerWindowVisibilityProfile = "ease-in-out"
             current.animationPowerWindowVisibilityDuration = 420
@@ -293,8 +305,12 @@ ShellRoot {
             var savedProfile = Profiles.expandedProfileByName(owner, "Work")
             Test.deepSame(savedProfile.powerWindowEnabledActions, ["lock", "reboot"],
                 "profile receives the enabled-action selection")
-            Test.deepSame(savedProfile.powerWindowActionOrder, ["reboot", "lock", "suspend", "poweroff"],
+            Test.deepSame(savedProfile.powerWindowActionOrder, ["reboot", "lock", "suspend", "poweroff", "hibernate"],
                 "profile receives the action order")
+            Test.same(savedProfile.powerWindowHibernateIcon, "custom-hibernate", "profile receives the custom hibernation Glyph")
+            Test.same(savedProfile.powerWindowHibernateIconSize, 31, "profile receives the custom hibernation icon size")
+            Test.same(savedProfile.powerWindowHibernateIconColor, "#89b4fa", "profile receives the custom hibernation icon color")
+            Test.same(savedProfile.powerWindowHibernateIconEnabled, false, "profile receives the hidden-icon preference")
             Test.same(savedProfile.animationPowerWindowVisibilityStyle, "slideRight",
                 "profile receives the Power Window entrance/exit direction")
             Test.same(savedProfile.animationPowerWindowVisibilityProfile, "ease-in-out",
@@ -312,8 +328,14 @@ ShellRoot {
 
         Test.runCase("Power Window scoped Save is a no-op when only another page changed", function() {
             var defaults = {
-                powerWindowEnabledActions: ["lock", "suspend", "reboot", "poweroff"],
-                powerWindowActionOrder: ["lock", "suspend", "reboot", "poweroff"],
+                powerWindowEnabledActions: ["lock", "suspend", "hibernate", "reboot", "poweroff"],
+                powerWindowActionOrder: ["lock", "suspend", "hibernate", "reboot", "poweroff"],
+                powerWindowHibernateIcon: "default-hibernate",
+                powerWindowHibernateIconSize: 25,
+                powerWindowHibernateIconColor: "",
+                powerWindowHibernateIconX: 0,
+                powerWindowHibernateIconY: 0,
+                powerWindowHibernateIconEnabled: true,
                 animationPowerWindowVisibilityStyle: "auto",
                 animationPowerWindowVisibilityProfile: "ease-out",
                 animationPowerWindowVisibilityDuration: 300,
@@ -344,7 +366,13 @@ ShellRoot {
         Test.runCase("Power Window Reset restores profile values and preserves every unrelated setting", function() {
             var profile = {
                 powerWindowEnabledActions: ["lock", "suspend"],
-                powerWindowActionOrder: ["suspend", "lock", "reboot", "poweroff"],
+                powerWindowActionOrder: ["suspend", "lock", "reboot", "poweroff", "hibernate"],
+                powerWindowHibernateIcon: "profile-hibernate",
+                powerWindowHibernateIconSize: 34,
+                powerWindowHibernateIconColor: "#a6e3a1",
+                powerWindowHibernateIconX: -4,
+                powerWindowHibernateIconY: 5,
+                powerWindowHibernateIconEnabled: false,
                 animationPowerWindowVisibilityStyle: "slideUp",
                 animationPowerWindowVisibilityProfile: "ease-in-out",
                 animationPowerWindowVisibilityDuration: 610
@@ -352,8 +380,8 @@ ShellRoot {
             var owner = makeOwner({})
             owner.expandedProfileData = function() { return profile }
             owner.defaultConfig = {
-                powerWindowEnabledActions: ["lock", "suspend", "reboot", "poweroff"],
-                powerWindowActionOrder: ["lock", "suspend", "reboot", "poweroff"],
+                powerWindowEnabledActions: ["lock", "suspend", "hibernate", "reboot", "poweroff"],
+                powerWindowActionOrder: ["lock", "suspend", "hibernate", "reboot", "poweroff"],
                 animationPowerWindowVisibilityStyle: "auto",
                 animationPowerWindowVisibilityProfile: "ease-out",
                 animationPowerWindowVisibilityDuration: 300
@@ -361,7 +389,13 @@ ShellRoot {
             owner.save = function() { this.saveCount = Number(this.saveCount || 0) + 1 }
             var config = {
                 powerWindowEnabledActions: ["reboot", "poweroff"],
-                powerWindowActionOrder: ["poweroff", "reboot", "suspend", "lock"],
+                powerWindowActionOrder: ["poweroff", "reboot", "suspend", "lock", "hibernate"],
+                powerWindowHibernateIcon: "unsaved-hibernate",
+                powerWindowHibernateIconSize: 12,
+                powerWindowHibernateIconColor: "#f38ba8",
+                powerWindowHibernateIconX: 8,
+                powerWindowHibernateIconY: -8,
+                powerWindowHibernateIconEnabled: true,
                 animationPowerWindowVisibilityStyle: "fade",
                 animationPowerWindowVisibilityProfile: "linear",
                 animationPowerWindowVisibilityDuration: 110,
@@ -372,8 +406,14 @@ ShellRoot {
             Resets.resetPowerWindowSettings(owner, config)
             Test.deepSame(config.powerWindowEnabledActions, ["lock", "suspend"],
                 "Reset restores the active profile's enabled actions")
-            Test.deepSame(config.powerWindowActionOrder, ["suspend", "lock", "reboot", "poweroff"],
+            Test.deepSame(config.powerWindowActionOrder, ["suspend", "lock", "reboot", "poweroff", "hibernate"],
                 "Reset restores the active profile's action order")
+            Test.same(config.powerWindowHibernateIcon, "profile-hibernate", "Reset restores the profile's hibernation Glyph")
+            Test.same(config.powerWindowHibernateIconSize, 34, "Reset restores the profile's hibernation icon size")
+            Test.same(config.powerWindowHibernateIconColor, "#a6e3a1", "Reset restores the profile's hibernation icon color")
+            Test.same(config.powerWindowHibernateIconX, -4, "Reset restores the profile's hibernation icon X offset")
+            Test.same(config.powerWindowHibernateIconY, 5, "Reset restores the profile's hibernation icon Y offset")
+            Test.same(config.powerWindowHibernateIconEnabled, false, "Reset restores the profile's icon visibility")
             Test.same(config.animationPowerWindowVisibilityStyle, "slideUp",
                 "Reset restores the active profile's window direction")
             Test.same(config.animationPowerWindowVisibilityProfile, "ease-in-out",

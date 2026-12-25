@@ -10,6 +10,12 @@ for fragment in \
     'property var settingsObject: Settings' \
     'property string sectionLabel: ""' \
     'property string iconProperty: ""' \
+    'property var iconVariantValueReader: null' \
+    'property var iconVariantValueWriter: null' \
+    'property var fontVariantValueReader: null' \
+    'property var fontVariantValueWriter: null' \
+    'iconValueReader: root.iconVariantValueReader' \
+    'fontValueWriter: root.fontVariantValueWriter' \
     'property string sizeProperty: ""' \
     'property string colorProperty: ""' \
     'property string offsetXProperty: ""' \
@@ -20,6 +26,10 @@ for fragment in \
     'property int colorFieldWidth: 58' \
     'function currentValue(propertyName, fallback)' \
     'function writeValue(propertyName, value)' \
+    'readonly property bool canResetStyle:' \
+    'function resetIconStyle()' \
+    'SettingsResetButton {' \
+    'property bool showResetButton: false' \
     'function normalizedIcon(value)' \
     'root.settingsObject.textStyleResetRevision' \
     'root.settingsObject.profilesRevision' \

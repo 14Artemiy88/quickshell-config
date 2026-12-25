@@ -16,21 +16,23 @@ order and confirm CAVA is now above Player without moving either widget.
    place widgets near overlapping screen edges. Confirm every widget appears on
    its configured monitor, and changing the order does not move it to another
    monitor or cause input/blur regions to leak across outputs.
-5. Test widgets with `manageInputMask` enabled and disabled, including Calendar,
-   Networks, and Timer. Click inside their controls, then click through transparent
-   gaps. Confirm only intended module areas accept input.
+5. Test widgets with `manageInputMask` enabled and disabled, including Networks
+   and Timer on the shared Bottom surface, plus Calendar in its dedicated Bottom-layer
+   window. Click inside their controls, then click through transparent gaps. Confirm
+   only intended module areas accept input.
 6. Enable module blur independently on two overlapping modules with different
    radii. Confirm each blur follows its own visible widget, and disappears while
    that widget is hidden or animating out.
 7. Enter layout editing and drag modules between corners and monitors. Confirm
    the complete Bottom surface temporarily enters edit mode, the edit outlines
    remain visible, and ordinary application windows behave as before after exit.
-8. Open Calendar note editing and verify keyboard input still reaches the editor
-   on the correct monitor. Close the editor and confirm the Bottom surface stops
-   taking keyboard focus.
-9. Verify Timer options, Dashboard, Launcher, notifications, Settings, and
-   Mopidy's top-panel reveal still open and close independently. These dedicated
-   surfaces are intentionally not part of the ordinary Bottom ordering list.
+8. Open Calendar note editing and verify its dedicated window receives keyboard
+   focus on the correct monitor. Close the editor and confirm that window releases
+   keyboard focus again.
+9. Verify Calendar, Timer options, Dashboard, Launcher, notifications, Settings,
+   Networks, and Mopidy's top-panel reveal still open and close independently.
+   These dedicated surfaces are intentionally not part of the ordinary Bottom
+   ordering list.
 10. Check slide/fade transitions, UI scaling, screen hotplug, and a Quickshell
     restart. Look for stale surfaces, duplicate widgets, flicker, or input dead
     zones.

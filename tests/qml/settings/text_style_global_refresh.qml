@@ -1,8 +1,11 @@
 import Quickshell
 import QtQml
 import "../lib/TestAssertions.js" as Test
+import "../../../components/settings/primitives" as SettingsPrimitives
 
 ShellRoot {
+    FileView { id: fontFieldSource; path: Qt.resolvedUrl("../../../components/settings/primitives/SettingsFontField.qml"); blockLoading: true; printErrors: false }
+
     QtObject {
         id: styleTarget
         property string fontFamily: "Temporary Font"
@@ -17,6 +20,18 @@ ShellRoot {
         property int textStyleResetRevision: 0
         property int profilesRevision: 0
         property int resetOverridesRevision: 0
+    }
+
+    SettingsPrimitives.SettingsFontField {
+        id: fontDraftProbe
+        x: 0
+        y: 0
+        width: 360
+        value: styleTarget.fontFamily
+        targetObject: styleTarget
+        targetProperty: "fontFamily"
+        externalValueRevision: settingsState.textStyleResetRevision + ":" + settingsState.profilesRevision
+        saveOnEdit: false
     }
 
     QtObject {
@@ -84,6 +99,26 @@ ShellRoot {
                        "explicit global Reset invalidation refreshes dynamic Config reads")
         })
 
-        Test.finish("settings-text-style-global-refresh", 3)
+
+        Test.runCase("font field draft follows profile Reset without stale focus binding", function() {
+            fontDraftProbe.commit("Edited Font")
+            Test.same(styleTarget.fontFamily, "Edited Font", "font input commits the edited family")
+            Test.same(fontDraftProbe.draftValue, "Edited Font", "commit updates the visible draft")
+            styleTarget.fontFamily = "Profile Restored"
+            settingsState.textStyleResetRevision++
+            Test.same(fontDraftProbe.draftValue, "Profile Restored", "profile Reset replaces the visible draft")
+            Test.same(fontDraftProbe.lastCommittedValue, "Profile Restored", "profile Reset replaces the commit baseline")
+
+            var source = fontFieldSource.text()
+            Test.includesText(source, 'property string draftValue: ""', "visible font text has one draft owner")
+            Test.includesText(source, "root.draftValue = next", "external Reset/profile values replace the draft")
+            Test.includesText(source, "field.text = next", "external values update the visible input")
+            Test.includesText(source, "onTextEdited: root.draftValue = text", "user edits update the same draft")
+            Test.includesText(source, "root.draftValue = family", "commit updates the draft before writing Config")
+            Test.check(source.indexOf("Binding {") < 0, "focus does not toggle a second text binding")
+            Test.check(source.indexOf("onActiveFocusChanged:") < 0, "focus gain cannot reapply stale cached text")
+        })
+
+        Test.finish("settings-text-style-global-refresh", 4)
     }
 }

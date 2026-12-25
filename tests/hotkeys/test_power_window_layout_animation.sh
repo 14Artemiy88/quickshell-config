@@ -31,7 +31,7 @@ qsw_assert_contains "$HELPER" 'return count <= 1 ? 1 : 2' 'One action uses one c
 qsw_assert_contains "$HELPER" 'return count === 1 || (count > 2 && count % 2 === 1 && itemIndex === count - 1)' 'A single action and the last odd action are centered'
 qsw_assert_contains "$HELPER" 'return isCenteredGridItem(actionCount, index) && Number(actionCount) > 1 ? 2 : 1' 'Odd final action is centered by spanning both columns'
 qsw_assert_contains "$HELPER" 'Math.min(280, width - 52)' 'A lone action has a bounded readable width'
-qsw_assert_contains "$HELPER" 'return (count <= 2 ? 300 : 410) + (confirmationPending === true ? 60 : 0)' 'Panel height fits one/two and three/four action layouts'
+qsw_assert_contains "$HELPER" 'return (count <= 2 ? 300 : (count <= 4 ? 410 : 480)) + (confirmationPending === true ? 60 : 0)' 'Panel height fits one through four actions and gives five actions a third row'
 qsw_assert_contains "$WINDOW" 'id: panelScroll' 'Power Window content has a bounded scroll viewport for short screens'
 qsw_assert_contains "$WINDOW" 'contentHeight: Math.max(panelScroll.height, panelContent.implicitHeight + 32)' 'Scrollable content height includes the full padded action and confirmation layout'
 qsw_assert_contains "$WINDOW" 'interactive: contentHeight > height' 'Scrolling activates only when the complete content does not fit'

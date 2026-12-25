@@ -665,6 +665,24 @@
         }
     },
     "hide_NW": {
+        "barSettings": {
+            "orientation": "vertical",
+            "showApplications": false,
+            "updatesIcon": "󰁠",
+            "updatesIconSize": 18,
+            "updatesIconColor": "#ffffff",
+            "keyboardIcons": {
+                "ru": "🇷🇺",
+                "us": "🇺🇸"
+            },
+            "keyboardIconSize": 17,
+            "keyboardIconY": 2,
+            "gmailIcon": "󰊫",
+            "gmailIconSize": 17,
+            "gmailCountFont": "LED",
+            "gmailCountFontSize": 14,
+            "gmailCountTextY": 1
+        },
         "settingsFontSize": 13,
         "settingsShowDescriptions": false,
         "settingsDescriptionIcon": "󰙎",
@@ -694,6 +712,7 @@
                 "appearance",
                 "modules",
                 "launcher",
+                "bar",
                 "notifications",
                 "dashboard",
                 "general"
@@ -761,6 +780,16 @@
             "shell.togglePowerWindow": "Alt+P"
         },
         "powerWindowBackdropEnabled": false,
+        "powerWindowLockIconX": -85,
+        "powerWindowLockIconY": 35,
+        "powerWindowSuspendIconX": -85,
+        "powerWindowSuspendIconY": 35,
+        "powerWindowHibernateIconX": -85,
+        "powerWindowHibernateIconY": 28,
+        "powerWindowRebootIconX": -85,
+        "powerWindowRebootIconY": 35,
+        "powerWindowPoweroffIconX": -85,
+        "powerWindowPoweroffIconY": 35,
         "dashboardVisibleCards": [
             "media",
             "today",
@@ -1120,7 +1149,8 @@
         "clockDateOffsetY": 4,
         "clockWeekdayOffsetX": -8,
         "clockWeekdayOffsetY": 5,
-        "playerFont": "VisceraBrutal 7 4",
+        "playerFont": "Viscera Brutal S666-LIG-9",
+        "playerSilenceText": "Silence",
         "playerOsdEnabled": false,
         "animationPowerWindowVisibilityStyle": "slideUp",
         "animationCalendarVisibilityStyle": "slideUp",
@@ -1174,6 +1204,7 @@
         "timerFinishedTitleAlignment": 0,
         "playerSilenceFontSize": 82,
         "playerSilenceLongFontSize": 27,
+        "playerSilenceColor": "#dddddd",
         "playerSilenceOutlineWidth": 4,
         "playerMetaFontSize": 12,
         "playerTextOutlineEnabled": true,
@@ -1257,7 +1288,12 @@
         "mopidyShowShuffleIcon": false,
         "mopidyShowRepeatIcon": false,
         "mopidyEmptyQueueText": "Пусто",
-        "mopidyStatusFont": "VisceraBrutal 7",
+        "mopidyDropReplaceText": "Заменить",
+        "mopidyDropAddFont": "Viscera Brutal S666-LIG-9",
+        "mopidyDropAddFontSize": 40,
+        "mopidyDropReplaceFont": "Viscera Brutal S666-LIG-9",
+        "mopidyDropReplaceFontSize": 40,
+        "mopidyStatusFont": "Viscera Brutal S666-LIG-9",
         "mopidyStatusFontSize": 71,
         "mopidyStatusColor": "#dddddd",
         "mopidyVolumeStep": 1,
@@ -1377,7 +1413,6 @@
         "moduleBackgrounds": {
             "volumes": false,
             "player": false,
-            "mopidy": true,
             "cava": false
         },
         "moduleBlurEnabled": {
@@ -1386,6 +1421,7 @@
             "dashboard": true,
             "launcher": true,
             "powerWindow": true,
+            "bar": true,
             "settings": true
         },
         "moduleMonitors": {
@@ -1396,7 +1432,8 @@
             "notifications": "HDMI-A-2",
             "dashboard": "HDMI-A-2",
             "powerWindow": "HDMI-A-2",
-            "launcher": "HDMI-A-2"
+            "launcher": "HDMI-A-2",
+            "bar": "HDMI-A-3"
         },
         "moduleBottomOrder": [
             "calendar",
@@ -1405,7 +1442,6 @@
             "cpuGraph",
             "topAppsCpu",
             "topAppsRam",
-            "networks",
             "networkStat",
             "weatherNow",
             "weatherHourly",
@@ -1502,7 +1538,7 @@
             ],
             "cava": [
                 331,
-                467,
+                474,
                 300,
                 80
             ],
@@ -1535,13 +1571,19 @@
                 34,
                 560,
                 0
+            ],
+            "bar": [
+                326,
+                202,
+                0,
+                26
             ]
         },
         "settingsGeometry": [
             523.2578125,
-            50.7578125,
+            10,
             750,
-            950
+            1006
         ],
         "settingsMonitorName": "HDMI-A-3",
         "colors": {

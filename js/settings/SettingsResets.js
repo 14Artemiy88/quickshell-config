@@ -4,9 +4,11 @@
 
 .import "SettingsScopeRegistry.js" as ScopeRegistry
 .import "SettingsSchema.js" as Schema
+.import "SettingsDefaults.js" as SettingsDefaults
 .import "SettingsBottomOrder.js" as BottomOrder
 .import "../power/PowerWindowActions.js" as PowerWindowActions
 .import "../player/PlayerImage.js" as PlayerImage
+.import "../bar/BarSettings.js" as BarSettings
 
 var activeResetScopeContext = null
 
@@ -584,7 +586,7 @@ function resetModulesImplementation(owner, config) {
     if (!profile) return
     var names = Array.isArray(owner.moduleOverviewNames)
         ? owner.moduleOverviewNames.slice()
-        : (Array.isArray(owner.moduleNames) ? owner.moduleNames.concat(["launcher"]) : ["launcher"])
+        : (Array.isArray(owner.moduleNames) ? owner.moduleNames.concat(["launcher", "bar"]) : ["launcher", "bar"])
     var modules = profile.modules || {}
     var defaultModules = owner.defaultModules || {}
 
@@ -662,7 +664,7 @@ function resetModuleRowImplementation(owner, config, moduleName) {
     if (!name) return
     var overviewNames = Array.isArray(owner && owner.moduleOverviewNames)
         ? owner.moduleOverviewNames
-        : (Array.isArray(owner && owner.moduleNames) ? owner.moduleNames.concat(["launcher"]) : ["launcher"])
+        : (Array.isArray(owner && owner.moduleNames) ? owner.moduleNames.concat(["launcher", "bar"]) : ["launcher", "bar"])
     if (overviewNames.indexOf(name) < 0) return
     var profile = activeProfileData(owner)
     if (!profile) return
@@ -890,7 +892,7 @@ function resetPlayerSettingsImplementation(owner, config) {
 
 function resetMopidySettingsImplementation(owner, config) {
     var profile = activeProfileData(owner); if (!profile) return
-    applyConfigKeysFromProfile(owner, config, profile, ["mopidyUnavailableMouseLeftAction", "mopidyUnavailableMouseMiddleAction", "mopidyUnavailableMouseRightAction", "mopidyQueueMouseLeftAction", "mopidyQueueMouseMiddleAction", "mopidyQueueMouseRightAction", "mopidyAlbumMouseLeftAction", "mopidyAlbumMouseMiddleAction", "mopidyAlbumMouseRightAction", "mopidyPlaylistItemMouseLeftAction", "mopidyPlaylistItemMouseMiddleAction", "mopidyPlaylistItemMouseRightAction", "mopidyBrowseItemMouseLeftAction", "mopidyBrowseItemMouseMiddleAction", "mopidyBrowseItemMouseRightAction", "mopidyPlaylistMouseLeftAction", "mopidyPlaylistMouseMiddleAction", "mopidyPlaylistMouseRightAction", "mopidySearchResultMouseLeftAction", "mopidySearchResultMouseMiddleAction", "mopidySearchResultMouseRightAction", "mopidyVolumeMouseLeftAction", "mopidyVolumeMouseMiddleAction", "mopidyVolumeMouseRightAction", "animationMopidyVisibilityStyle", "animationMopidyVisibilityProfile", "animationMopidyMorphEnabled", "animationMopidyMorphDuration", "animationMopidyMorphProfile", "mopidyShowTrackNumbers", "mopidyTopIconOrder", "mopidyMoveUpIcon", "mopidyMoveUpIconSize", "mopidyMoveUpIconX", "mopidyMoveUpIconY", "mopidyShowMoveUpIcon", "mopidyMoveDownIcon", "mopidyMoveDownIconSize", "mopidyMoveDownIconX", "mopidyMoveDownIconY", "mopidyShowMoveDownIcon", "mopidyGroupAlbums", "mopidyBrowseCoverMode", "mopidyBrowseCoverKeepSelectedVisible", "mopidyBrowseParentIcon", "mopidyBrowseParentIconSize", "mopidyBrowseParentIconColor", "mopidyBrowseParentIconX", "mopidyBrowseParentIconY", "mopidyShowBrowseParentIcon", "mopidyBrowseFolderIcon", "mopidyBrowseFolderIconSize", "mopidyBrowseFolderIconColor", "mopidyBrowseFolderIconX", "mopidyBrowseFolderIconY", "mopidyShowBrowseFolderIcon", "mopidyBrowseTrackIcon", "mopidyBrowseTrackIconSize", "mopidyBrowseTrackIconColor", "mopidyBrowseTrackIconX", "mopidyBrowseTrackIconY", "mopidyShowBrowseTrackIcon", "mopidyPlaylistRenameIcon", "mopidyPlaylistRenameIconSize", "mopidyPlaylistRenameIconColor", "mopidyPlaylistRenameIconX", "mopidyPlaylistRenameIconY", "mopidyShowPlaylistRenameIcon", "mopidyPlaylistHeaderDeleteIcon", "mopidyPlaylistHeaderDeleteIconSize", "mopidyPlaylistHeaderDeleteIconColor", "mopidyPlaylistHeaderDeleteIconX", "mopidyPlaylistHeaderDeleteIconY", "mopidyShowPlaylistHeaderDeleteIcon", "mopidyAlbumFont", "mopidyAlbumFontSize", "mopidyAlbumColor", "mopidyAlbumX", "mopidyAlbumY", "mopidyAlbumBold", "mopidyTrackFont", "mopidyTrackFontSize", "mopidyTrackColor", "mopidyTrackX", "mopidyTrackY", "mopidyTrackRowHeight", "mopidyArtistFont", "mopidyArtistFontSize", "mopidyArtistColor", "mopidyArtistX", "mopidyArtistY", "mopidyArtistBold", "mopidyArtistItalic", "mopidyTrackArtistDisplayMode", "mopidyTrackArtistGap", "mopidyTrackArtistSeparator", "mopidyDurationFont", "mopidyDurationFontSize", "mopidyDurationColor", "mopidyDurationX", "mopidyDurationY", "mopidyAlbumSeparator", "mopidyBackground", "mopidyToggleWithPlayerRightClick", "mopidyHideTopPanel", "mopidyTopPanelHoverHeight", "mopidyTopPanelOffsetY", "mopidyTopPanelBackground", "mopidyHoverMode", "mopidyHoverColor", "mopidyStopIcon", "mopidyStopIconSize", "mopidyStopIconColor", "mopidyStopIconX", "mopidyStopIconY", "mopidyRefreshIcon", "mopidyRefreshIconSize", "mopidyRefreshIconColor", "mopidyRefreshIconX", "mopidyRefreshIconY", "mopidyClearIcon", "mopidyClearIconSize", "mopidyClearIconColor", "mopidyClearIconX", "mopidyClearIconY", "mopidyControlIconColor", "mopidyShowStopIcon", "mopidyShowRefreshIcon", "mopidyShowClearIcon", "mopidyShowQueueTotalDuration", "mopidyQueueDurationMode", "mopidyQueueDurationFont", "mopidyQueueDurationFontSize", "mopidyQueueDurationColor", "mopidyQueueDurationX", "mopidyQueueDurationY", "mopidyQueueDurationAlignment", "mopidyShowAlbumRemaining", "mopidyShowTrackRemaining", "mopidyShuffleIcon", "mopidyShuffleIconSize", "mopidyShuffleIconColor", "mopidyShuffleIconX", "mopidyShuffleIconY", "mopidyShowShuffleIcon", "mopidyRepeatIcon", "mopidyRepeatIconSize", "mopidyRepeatIconColor", "mopidyRepeatIconX", "mopidyRepeatIconY", "mopidyShowRepeatIcon", "mopidyOpenAddIcon", "mopidyOpenAddIconSize", "mopidyOpenAddIconColor", "mopidyOpenAddIconX", "mopidyOpenAddIconY", "mopidyShowOpenAddIcon", "mopidyAddIcon", "mopidyAddIconSize", "mopidyAddIconColor", "mopidyAddIconX", "mopidyAddIconY", "mopidyShowAddIcon", "mopidySwitchPlaylistIcon", "mopidySwitchPlaylistIconSize", "mopidySwitchPlaylistIconColor", "mopidySwitchPlaylistIconX", "mopidySwitchPlaylistIconY", "mopidyShowSwitchPlaylistIcon", "mopidyPlaylistDeleteIcon", "mopidyPlaylistDeleteIconSize", "mopidyPlaylistDeleteIconColor", "mopidyPlaylistDeleteIconX", "mopidyPlaylistDeleteIconY", "mopidyShowPlaylistDeleteIcon", "mopidyVolumeIcon", "mopidyMutedIcon", "mopidyVolumeIconSize", "mopidyVolumeIconColor", "mopidyVolumeIconX", "mopidyVolumeIconY", "mopidyMutedIconSize", "mopidyMutedIconColor", "mopidyMutedIconX", "mopidyMutedIconY", "mopidyShowVolumeIcon", "mopidyShowMutedIcon", "mopidyShowVolumePercent", "mopidyVolumePercentFont", "mopidyVolumePercentFontSize", "mopidyVolumePercentColor", "mopidyVolumePercentX", "mopidyVolumePercentY", "mopidyVolumeStep", "mopidyEmptyQueueText", "mopidyUnavailableText", "mopidyStatusFont", "mopidyStatusFontSize", "mopidyStatusColor", "mopidyStatusX", "mopidyStatusY", "mopidyStatusLongFontSize", "mopidyStatusWidth"]); owner.save()
+    applyConfigKeysFromProfile(owner, config, profile, ["mopidyUnavailableMouseLeftAction", "mopidyUnavailableMouseMiddleAction", "mopidyUnavailableMouseRightAction", "mopidyQueueMouseLeftAction", "mopidyQueueMouseMiddleAction", "mopidyQueueMouseRightAction", "mopidyAlbumMouseLeftAction", "mopidyAlbumMouseMiddleAction", "mopidyAlbumMouseRightAction", "mopidyPlaylistItemMouseLeftAction", "mopidyPlaylistItemMouseMiddleAction", "mopidyPlaylistItemMouseRightAction", "mopidyBrowseItemMouseLeftAction", "mopidyBrowseItemMouseMiddleAction", "mopidyBrowseItemMouseRightAction", "mopidyPlaylistMouseLeftAction", "mopidyPlaylistMouseMiddleAction", "mopidyPlaylistMouseRightAction", "mopidySearchResultMouseLeftAction", "mopidySearchResultMouseMiddleAction", "mopidySearchResultMouseRightAction", "mopidyVolumeMouseLeftAction", "mopidyVolumeMouseMiddleAction", "mopidyVolumeMouseRightAction", "animationMopidyVisibilityStyle", "animationMopidyVisibilityProfile", "animationMopidyMorphEnabled", "animationMopidyMorphDuration", "animationMopidyMorphProfile", "mopidyShowTrackNumbers", "mopidyTopIconOrder", "mopidyMoveUpIcon", "mopidyMoveUpIconSize", "mopidyMoveUpIconX", "mopidyMoveUpIconY", "mopidyShowMoveUpIcon", "mopidyMoveDownIcon", "mopidyMoveDownIconSize", "mopidyMoveDownIconX", "mopidyMoveDownIconY", "mopidyShowMoveDownIcon", "mopidyGroupAlbums", "mopidyBrowseCoverMode", "mopidyBrowseCoverKeepSelectedVisible", "mopidyBrowseParentIcon", "mopidyBrowseParentIconSize", "mopidyBrowseParentIconColor", "mopidyBrowseParentIconX", "mopidyBrowseParentIconY", "mopidyShowBrowseParentIcon", "mopidyBrowseFolderIcon", "mopidyBrowseFolderIconSize", "mopidyBrowseFolderIconColor", "mopidyBrowseFolderIconX", "mopidyBrowseFolderIconY", "mopidyShowBrowseFolderIcon", "mopidyBrowseTrackIcon", "mopidyBrowseTrackIconSize", "mopidyBrowseTrackIconColor", "mopidyBrowseTrackIconX", "mopidyBrowseTrackIconY", "mopidyShowBrowseTrackIcon", "mopidyPlaylistRenameIcon", "mopidyPlaylistRenameIconSize", "mopidyPlaylistRenameIconColor", "mopidyPlaylistRenameIconX", "mopidyPlaylistRenameIconY", "mopidyShowPlaylistRenameIcon", "mopidyPlaylistHeaderDeleteIcon", "mopidyPlaylistHeaderDeleteIconSize", "mopidyPlaylistHeaderDeleteIconColor", "mopidyPlaylistHeaderDeleteIconX", "mopidyPlaylistHeaderDeleteIconY", "mopidyShowPlaylistHeaderDeleteIcon", "mopidyAlbumFont", "mopidyAlbumFontSize", "mopidyAlbumColor", "mopidyAlbumX", "mopidyAlbumY", "mopidyAlbumBold", "mopidyTrackFont", "mopidyTrackFontSize", "mopidyTrackColor", "mopidyTrackX", "mopidyTrackY", "mopidyTrackRowHeight", "mopidyArtistFont", "mopidyArtistFontSize", "mopidyArtistColor", "mopidyArtistX", "mopidyArtistY", "mopidyArtistBold", "mopidyArtistItalic", "mopidyTrackArtistDisplayMode", "mopidyTrackArtistGap", "mopidyTrackArtistSeparator", "mopidyDurationFont", "mopidyDurationFontSize", "mopidyDurationColor", "mopidyDurationX", "mopidyDurationY", "mopidyAlbumSeparator", "mopidyBackground", "mopidyToggleWithPlayerRightClick", "mopidyHideTopPanel", "mopidyTopPanelHoverHeight", "mopidyTopPanelOffsetY", "mopidyTopPanelBackground", "mopidyHoverMode", "mopidyHoverColor", "mopidyStopIcon", "mopidyStopIconSize", "mopidyStopIconColor", "mopidyStopIconX", "mopidyStopIconY", "mopidyRefreshIcon", "mopidyRefreshIconSize", "mopidyRefreshIconColor", "mopidyRefreshIconX", "mopidyRefreshIconY", "mopidyClearIcon", "mopidyClearIconSize", "mopidyClearIconColor", "mopidyClearIconX", "mopidyClearIconY", "mopidyControlIconColor", "mopidyShowStopIcon", "mopidyShowRefreshIcon", "mopidyShowClearIcon", "mopidyShowQueueTotalDuration", "mopidyQueueDurationMode", "mopidyQueueDurationFont", "mopidyQueueDurationFontSize", "mopidyQueueDurationColor", "mopidyQueueDurationX", "mopidyQueueDurationY", "mopidyQueueDurationAlignment", "mopidyShowAlbumRemaining", "mopidyShowTrackRemaining", "mopidyShuffleIcon", "mopidyShuffleIconSize", "mopidyShuffleIconColor", "mopidyShuffleIconX", "mopidyShuffleIconY", "mopidyShowShuffleIcon", "mopidyRepeatIcon", "mopidyRepeatIconSize", "mopidyRepeatIconColor", "mopidyRepeatIconX", "mopidyRepeatIconY", "mopidyShowRepeatIcon", "mopidyOpenAddIcon", "mopidyOpenAddIconSize", "mopidyOpenAddIconColor", "mopidyOpenAddIconX", "mopidyOpenAddIconY", "mopidyShowOpenAddIcon", "mopidyAddIcon", "mopidyAddIconSize", "mopidyAddIconColor", "mopidyAddIconX", "mopidyAddIconY", "mopidyShowAddIcon", "mopidySwitchPlaylistIcon", "mopidySwitchPlaylistIconSize", "mopidySwitchPlaylistIconColor", "mopidySwitchPlaylistIconX", "mopidySwitchPlaylistIconY", "mopidyShowSwitchPlaylistIcon", "mopidyPlaylistDeleteIcon", "mopidyPlaylistDeleteIconSize", "mopidyPlaylistDeleteIconColor", "mopidyPlaylistDeleteIconX", "mopidyPlaylistDeleteIconY", "mopidyShowPlaylistDeleteIcon", "mopidyVolumeIcon", "mopidyMutedIcon", "mopidyVolumeIconSize", "mopidyVolumeIconColor", "mopidyVolumeIconX", "mopidyVolumeIconY", "mopidyMutedIconSize", "mopidyMutedIconColor", "mopidyMutedIconX", "mopidyMutedIconY", "mopidyShowVolumeIcon", "mopidyShowMutedIcon", "mopidyShowVolumePercent", "mopidyVolumePercentFont", "mopidyVolumePercentFontSize", "mopidyVolumePercentColor", "mopidyVolumePercentX", "mopidyVolumePercentY", "mopidyVolumeStep", "mopidyEmptyQueueText", "mopidyUnavailableText", "mopidyDropAddText", "mopidyDropReplaceText", "mopidyDropAddFont", "mopidyDropAddFontSize", "mopidyDropAddColor", "mopidyDropAddX", "mopidyDropAddY", "mopidyDropReplaceFont", "mopidyDropReplaceFontSize", "mopidyDropReplaceColor", "mopidyDropReplaceX", "mopidyDropReplaceY", "mopidyStatusFont", "mopidyStatusFontSize", "mopidyStatusColor", "mopidyStatusX", "mopidyStatusY", "mopidyStatusLongFontSize", "mopidyStatusWidth"]); owner.save()
 }
 
 function resetWeatherSettingsImplementation(owner, config) {
@@ -941,6 +943,16 @@ function resetPowerWindowSettingsImplementation(owner, config) {
         profile.powerWindowEnabledActions === undefined ? defaults.powerWindowEnabledActions : profile.powerWindowEnabledActions)
     config.powerWindowActionOrder = PowerWindowActions.normalizeActionOrder(
         profile.powerWindowActionOrder === undefined ? defaults.powerWindowActionOrder : profile.powerWindowActionOrder)
+    var powerWindowIconRoles = ["Lock", "Suspend", "Hibernate", "Reboot", "Poweroff"]
+    for (var powerIconIndex = 0; powerIconIndex < powerWindowIconRoles.length; ++powerIconIndex) {
+        var powerIconPrefix = "powerWindow" + powerWindowIconRoles[powerIconIndex] + "Icon"
+        config[powerIconPrefix] = profile[powerIconPrefix] === undefined ? (defaults[powerIconPrefix] === undefined ? SettingsDefaults.value(powerIconPrefix) : defaults[powerIconPrefix]) : profile[powerIconPrefix]
+        config[powerIconPrefix + "Size"] = profile[powerIconPrefix + "Size"] === undefined ? (defaults[powerIconPrefix + "Size"] === undefined ? SettingsDefaults.value(powerIconPrefix + "Size") : defaults[powerIconPrefix + "Size"]) : profile[powerIconPrefix + "Size"]
+        config[powerIconPrefix + "Color"] = profile[powerIconPrefix + "Color"] === undefined ? (defaults[powerIconPrefix + "Color"] === undefined ? SettingsDefaults.value(powerIconPrefix + "Color") : defaults[powerIconPrefix + "Color"]) : profile[powerIconPrefix + "Color"]
+        config[powerIconPrefix + "X"] = profile[powerIconPrefix + "X"] === undefined ? (defaults[powerIconPrefix + "X"] === undefined ? SettingsDefaults.value(powerIconPrefix + "X") : defaults[powerIconPrefix + "X"]) : profile[powerIconPrefix + "X"]
+        config[powerIconPrefix + "Y"] = profile[powerIconPrefix + "Y"] === undefined ? (defaults[powerIconPrefix + "Y"] === undefined ? SettingsDefaults.value(powerIconPrefix + "Y") : defaults[powerIconPrefix + "Y"]) : profile[powerIconPrefix + "Y"]
+        config[powerIconPrefix + "Enabled"] = profile[powerIconPrefix + "Enabled"] === undefined ? (defaults[powerIconPrefix + "Enabled"] === undefined ? SettingsDefaults.value(powerIconPrefix + "Enabled") : defaults[powerIconPrefix + "Enabled"]) : profile[powerIconPrefix + "Enabled"]
+    }
     config.animationPowerWindowVisibilityStyle = ["auto", "none", "fade", "slideLeft", "slideRight", "slideUp", "slideDown"].indexOf(String(
         profile.animationPowerWindowVisibilityStyle === undefined ? defaults.animationPowerWindowVisibilityStyle : profile.animationPowerWindowVisibilityStyle)) >= 0
         ? String(profile.animationPowerWindowVisibilityStyle === undefined ? defaults.animationPowerWindowVisibilityStyle : profile.animationPowerWindowVisibilityStyle)
@@ -1196,6 +1208,12 @@ function resetAllSettingsImplementation(owner, themes, colorNames) {
 // Public Reset entry points establish the same path-ownership scope used by
 // Save availability and persistence. The implementation-specific migration
 // handling remains in each operation, but it cannot apply out-of-scope fields.
+function resetBarSettings(owner) {
+    return withResetScope(owner, "bar", null, function() {
+        return resetBarSettingsImplementation(owner)
+    })
+}
+
 function resetColorsFromProfile(owner, config, names, themes, colorNames) {
     return withResetScope(owner, "colors", names, function() {
         return resetColorsFromProfileImplementation(owner, config, names, themes, colorNames)
@@ -1224,6 +1242,17 @@ function resetModules(owner, config) {
     return withResetScope(owner, "modules", null, function() {
         return resetModulesImplementation(owner, config)
     })
+}
+
+function resetBarSettingsImplementation(owner) {
+    var profile = activeProfileData(owner)
+    if (!profile) return false
+    if (resetScopeAllows(owner, ["barSettings"])) {
+        var source = profile.barSettings !== undefined ? profile.barSettings : owner.defaultBarSettings
+        owner.barSettings = BarSettings.normalize(source)
+    }
+    owner.save()
+    return true
 }
 
 function resetColors(owner, config, names, themes, colorNames) {

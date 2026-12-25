@@ -56,6 +56,13 @@ Item {
                 settings: root.settings
             }
 
+            SettingsBarSection {
+                id: barSectionSettingsSection
+                objectName: "settings-search-page:bar"
+                host: root.host
+                settings: root.settings
+            }
+
             SettingsCalendarSection {
                 id: calendarSectionSettingsSection
                 objectName: "settings-search-page:calendar"

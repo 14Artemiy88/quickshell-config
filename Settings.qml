@@ -15,6 +15,7 @@ import "js/settings/SettingsGeometry.js" as SettingsGeometry
 import "js/NotificationsGeometry.js" as NotificationsGeometry
 import "js/settings/SettingsApply.js" as SettingsApply
 import "js/settings/SettingsMetadata.js" as SettingsMetadata
+import "js/bar/BarSettings.js" as BarSettings
 import "js/settings/SettingsPageRegistry.js" as SettingsPageRegistry
 import "js/settings/SettingsResetVisibility.js" as SettingsResetVisibility
 import "."
@@ -51,21 +52,27 @@ QtObject {
     property bool calendar: true
     property bool dashboard: true
     property bool powerWindow: true
-    property var moduleFrames: ({time:true, calendar:true, cpu:true, cpuGraph:true, topAppsCpu:true, topAppsRam:true, networkStat:true, weatherNow:true, weatherHourly:true, weatherDaily:true, timer:true, volumes:true, player:true, mopidy:false, cava:true, networks:true, notifications:true, dashboard:true, launcher:true, powerWindow:true})
+    property bool bar: true
+    property var barSettings: BarSettings.defaults()
+    readonly property var defaultBarSettings: BarSettings.defaults()
+    property var moduleFrames: ({time:true, calendar:true, cpu:true, cpuGraph:true, topAppsCpu:true, topAppsRam:true, networkStat:true, weatherNow:true, weatherHourly:true, weatherDaily:true, timer:true, volumes:true, player:true, mopidy:false, cava:true, networks:true, notifications:true, dashboard:true, launcher:true, powerWindow:true, bar:true})
     property var moduleMonitors: ({})
     // Bottom-to-top order for ordinary modules hosted in the shared Bottom
     // surface. Dedicated WidgetWindow modules remain outside this Item stack.
     readonly property var defaultModuleBottomOrder: [
         "time", "cpu", "cpuGraph", "topAppsCpu", "topAppsRam", "networkStat",
-        "weatherNow", "weatherHourly", "weatherDaily", "timer", "calendar",
+        "weatherNow", "weatherHourly", "weatherDaily", "timer",
         "volumes", "player", "cava"
     ]
     property var moduleBottomOrder: defaultModuleBottomOrder.slice(0)
-    property var moduleBackgrounds: ({time:true, calendar:true, cpu:true, cpuGraph:true, topAppsCpu:true, topAppsRam:true, networkStat:true, weatherNow:true, weatherHourly:true, weatherDaily:true, timer:true, volumes:true, player:true, mopidy:false, cava:true, networks:true, notifications:true, dashboard:true, launcher:true, powerWindow:true})
-    property var moduleBlurEnabled: ({time:false, calendar:false, cpu:false, cpuGraph:false, topAppsCpu:false, topAppsRam:false, networkStat:false, weatherNow:false, weatherHourly:false, weatherDaily:false, timer:false, volumes:false, player:false, mopidy:false, cava:false, networks:false, notifications:false, dashboard:false, launcher:false, powerWindow:false, settings:false})
+    property var moduleBackgrounds: ({time:true, calendar:true, cpu:true, cpuGraph:true, topAppsCpu:true, topAppsRam:true, networkStat:true, weatherNow:true, weatherHourly:true, weatherDaily:true, timer:true, volumes:true, player:true, mopidy:false, cava:true, networks:true, notifications:true, dashboard:true, launcher:true, powerWindow:true, bar:true})
+    property var moduleBlurEnabled: ({time:false, calendar:false, cpu:false, cpuGraph:false, topAppsCpu:false, topAppsRam:false, networkStat:false, weatherNow:false, weatherHourly:false, weatherDaily:false, timer:false, volumes:false, player:false, mopidy:false, cava:false, networks:false, notifications:false, dashboard:false, launcher:false, powerWindow:false, bar:false, settings:false})
     // Temporary geometry used while dragging modules in layout-edit mode.
     // It is never persisted until the mouse button is released.
     property var layoutEditGeometry: ({})
+    // Runtime-only resolved Bar geometry is published by Bar.qml so the
+    // Modules overview can show the real auto-position without persisting it.
+    property var barRuntimeGeometry: [0, 4, 360, 34]
     // Runtime-only height used to preserve the visible notification placement when switching top/bottom anchoring.
     property real notificationsWindowHeight: 0
 
@@ -74,7 +81,7 @@ QtObject {
         topAppsCpu: [5,322,315,96], topAppsRam: [5,423,315,96], networkStat: [5,526,313,55], weatherNow: [3,585,315,80],
         weatherHourly: [3,665,335,125], weatherDaily: [3,795,325,125], timer: [3,930,315,145],
         timerOptions: [325,888,90,95], calendar: [5,65,315,285], volumes: [331,72,275,210],
-        player: [330,405,300,320], mopidy: [330,865,300,150], cava: [325,578,300,80], networks: [331,675,300,180], notifications: [-999999,16,380,0], dashboard: [-999999,-999999,560,0], launcher: [-999999,-999999,720,640], powerWindow: [-999999,-999999,560,0]
+        player: [330,405,300,320], mopidy: [330,865,300,150], cava: [325,578,300,80], networks: [331,675,300,180], notifications: [-999999,16,380,0], dashboard: [-999999,-999999,560,0], launcher: [-999999,-999999,720,640], powerWindow: [-999999,-999999,560,0], bar: [-999999,4,0,34]
     })
     // Geometry of the settings window itself: X, Y, Width, Height.
     property var settingsGeometry: [640, 40, 560, 850]
@@ -170,6 +177,10 @@ QtObject {
             // introduced, and publish completion only at the outer boundary.
             if (!wasApplying) root.applying = false
         }
+    }
+    function setBarSetting(name, value, saveNow) {
+        root.barSettings = BarSettings.withValue(root.barSettings, name, value)
+        if (saveNow !== false) root.save()
     }
     function setModuleBlurEnabled(moduleName, enabled) {
         var values = Object.assign({}, root.moduleBlurEnabled || {})
@@ -475,6 +486,7 @@ QtObject {
     function resetModuleRow(moduleName) { SettingsResets.resetModuleRow(root, Config, moduleName); root.markTextStyleReset() }
 
     function resetModules() { SettingsResets.resetModules(root, Config); root.markTextStyleReset() }
+    function resetBarSettings() { SettingsResets.resetBarSettings(root) }
 
     function resetColors(names) { SettingsResets.resetColors(root, Config, names, SettingsThemes, colorNames); root.markTextStyleReset() }
 

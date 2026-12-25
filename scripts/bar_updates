@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+json_result() {
+    local state="$1" provider="$2" count="${3:-0}"
+    local checked_at
+    checked_at="$(date +%s 2>/dev/null || printf '0')"
+    jq -cn --arg state "$state" --arg provider "$provider" \
+        --argjson count "$count" --argjson checkedAt "$checked_at" \
+        '{state:$state,provider:$provider,count:$count,checkedAt:$checkedAt}'
+}
+
+if ! command -v jq >/dev/null 2>&1; then
+    printf '{"state":"unsupported","provider":"","count":0}\n'
+    exit 0
+fi
+
+run_bounded() {
+    if command -v timeout >/dev/null 2>&1; then
+        timeout 35s "$@"
+    else
+        "$@"
+    fi
+}
+
+packagekit_state=""
+apt_state=""
+backend_found=0
+
+# Prefer PackageKit when it reports concrete updates. Some PackageKit backends
+# return an empty result on apt-based systems even while APT's local cache knows
+# about upgradable packages, so a zero count is not final until APT is checked.
+if command -v pkcon >/dev/null 2>&1; then
+    backend_found=1
+    packagekit_output=''
+    if packagekit_output="$(LC_ALL=C run_bounded pkcon get-updates 2>/dev/null)"; then
+        count="$(printf '%s\n' "$packagekit_output" | awk '
+            /^[[:space:]]*(Available|Security|Normal|Important|Bugfix|Bug[[:space:]]+fix|Enhancement|Low|Blocked)[[:space:]:]/ { count++ }
+            END { print count + 0 }
+        ')"
+        if ((count > 0)); then
+            json_result available packagekit "$count"
+            exit 0
+        fi
+        packagekit_state=current
+    else
+        packagekit_state=error
+    fi
+fi
+
+# Debian/Ubuntu and derivatives: apt list --upgradable reads the existing local
+# package indexes without refreshing them or installing/changing any packages.
+# Count only rows explicitly marked [upgradable from: ...], not the header.
+if command -v apt >/dev/null 2>&1; then
+    backend_found=1
+    apt_output=''
+    if apt_output="$(LC_ALL=C run_bounded apt list --upgradable 2>/dev/null)"; then
+        count="$(printf '%s\n' "$apt_output" | awk '/\[upgradable from:/ { count++ } END { print count + 0 }')"
+        if ((count > 0)); then
+            json_result available apt "$count"
+            exit 0
+        fi
+        apt_state=current
+    else
+        apt_state=error
+    fi
+fi
+
+# Preserve a successful zero-result provider when no other supported provider
+# reports updates. PackageKit remains preferred when both say the system is current.
+if [[ "$packagekit_state" == current ]]; then
+    json_result current packagekit 0
+    exit 0
+fi
+if [[ "$apt_state" == current ]]; then
+    json_result current apt 0
+    exit 0
+fi
+
+# Arch's checkupdates reads through a separate sync database and does not
+# mutate the active pacman database. Exit 2 means no updates are available.
+if command -v checkupdates >/dev/null 2>&1; then
+    backend_found=1
+    checkupdates_output=''
+    checkupdates_status=0
+    checkupdates_output="$(LC_ALL=C run_bounded checkupdates --nocolor 2>/dev/null)" || checkupdates_status=$?
+    if ((checkupdates_status == 0)); then
+        count="$(printf '%s\n' "$checkupdates_output" | awk 'NF { count++ } END { print count + 0 }')"
+        state=current
+        if ((count > 0)); then state=available; fi
+        json_result "$state" checkupdates "$count"
+        exit 0
+    elif ((checkupdates_status == 2)); then
+        json_result current checkupdates 0
+        exit 0
+    fi
+fi
+
+if ((backend_found)); then
+    json_result error unknown 0
+else
+    json_result unsupported none 0
+fi

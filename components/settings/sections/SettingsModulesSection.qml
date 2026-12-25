@@ -62,6 +62,14 @@ Item {
         if (moduleName === "powerWindow" && index === 1) return "Y — положение окна питания от верхнего края выбранного экрана"
         if (moduleName === "powerWindow" && index === 2) return "Ширина окна питания"
         if (moduleName === "powerWindow" && index === 3) return "Высота окна питания; 0 — автоматически по числу действий"
+        if (moduleName === "bar" && index === 0) return "X — положение панели от левого края выбранного экрана; по умолчанию справа"
+        if (moduleName === "bar" && index === 1) return "Y — положение панели от верхнего края выбранного экрана"
+        if (moduleName === "bar" && index === 2) return barIsVertical()
+            ? "Максимальная длина вертикальной капсулы; 0 — автоматически по содержимому"
+            : "Максимальная ширина горизонтальной капсулы; 0 — автоматически по содержимому"
+        if (moduleName === "bar" && index === 3) return barIsVertical()
+            ? "Минимальная ширина (толщина) вертикальной капсулы Bar; она может увеличиться под содержимое"
+            : "Высота горизонтальной капсулы Bar"
         return ""
     }
 
@@ -128,6 +136,78 @@ Item {
                 return screen
         }
         return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    }
+
+    function barIsVertical() {
+        var options = settings && settings.barSettings && typeof settings.barSettings === "object"
+            ? settings.barSettings : ({})
+        return String(options.orientation || "horizontal").toLowerCase() === "vertical"
+    }
+
+    function barTargetScreen() {
+        var wanted = String((settings.moduleMonitors || {}).bar || Config.monitorName || "").trim().toLowerCase()
+        for (var i = 0; i < Quickshell.screens.length; ++i) {
+            var screen = Quickshell.screens[i]
+            if (!screen) continue
+            if (wanted && (String(screen.name || "").trim().toLowerCase() === wanted
+                    || String(screen.model || "").trim().toLowerCase() === wanted
+                    || String(screen).trim().toLowerCase() === wanted))
+                return screen
+        }
+        return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    }
+
+    function barGeometryValue(index) {
+        var geometry = settings.geometry || ({})
+        var a = geometry.bar || [-999999, 4, 0, 34]
+        var runtime = Array.isArray(settings.barRuntimeGeometry) ? settings.barRuntimeGeometry : [0, 4, 360, 34]
+        var screen = barTargetScreen()
+        var screenWidth = screen ? Number(screen.width) : 1920
+        var screenHeight = screen ? Number(screen.height) : 1080
+        if (!isFinite(screenWidth) || screenWidth <= 0) screenWidth = 1920
+        if (!isFinite(screenHeight) || screenHeight <= 0) screenHeight = 1080
+        if (index === 0) {
+            var runtimeX = Number(runtime[0])
+            var runtimeWidth = Number(runtime[2])
+            var fallbackX = screenWidth - (isFinite(runtimeWidth) && runtimeWidth > 0 ? runtimeWidth : 360) - 8
+            return Number(a[0]) > -10000 ? Number(a[0]) : Math.max(0, isFinite(runtimeX) ? runtimeX : fallbackX)
+        }
+        if (index === 1) {
+            var runtimeY = Number(runtime[1])
+            return Number(a[1]) > -10000 ? Number(a[1]) : (isFinite(runtimeY) ? runtimeY : 4)
+        }
+        if (index === 2) {
+            var width = Number(a[2])
+            var mainAxisLength = barIsVertical() ? screenHeight : screenWidth
+            return isFinite(width) && width > 0 ? Math.round(Math.min(mainAxisLength, width)) : 0
+        }
+        var height = Number(a[3])
+        return isFinite(height) && height > 0 ? Math.max(26, Math.min(100, Math.round(height))) : 34
+    }
+
+    function writeBarGeometry(index, value) {
+        var next = Number(value)
+        if (!isFinite(next)) return
+        var current = barGeometryValue(index)
+        var geometry = Object.assign({}, settings.geometry || ({}))
+        var a = (geometry.bar || [-999999, 4, 0, 34]).slice()
+        if (index < 2) {
+            next = Math.round(next)
+            if (next === Math.round(current)) return
+        } else if (index === 2) {
+            var screen = barTargetScreen()
+            var screenLength = screen ? Number(barIsVertical() ? screen.height : screen.width) : (barIsVertical() ? 1080 : 1920)
+            if (!isFinite(screenLength) || screenLength <= 0) screenLength = barIsVertical() ? 1080 : 1920
+            next = Math.max(0, Math.min(Math.round(screenLength), Math.round(next)))
+            if (next === Math.round(current)) return
+        } else {
+            next = Math.max(26, Math.min(100, Math.round(next)))
+            if (next === Math.round(current)) return
+        }
+        a[index] = next
+        geometry.bar = a
+        settings.geometry = geometry
+        settings.save()
     }
 
     function powerWindowAutoHeight() {
@@ -697,6 +777,129 @@ Item {
                         }
                     }
 
+                    Row {
+                        id: barModuleRow
+                        width: parent.width
+                        height: 30
+                        spacing: 6
+                        property bool moduleEnabled: settings.bar !== false
+
+                        SettingsCheckBox {
+                            width: 96
+                            height: 30
+                            text: "Bar"
+                            checked: settings.bar
+                            opacity: barModuleRow.moduleEnabled ? 1 : 0.76
+                            settingsSearchId: "module.bar.enabled"
+                            settingsSearchLabel: "Bar · компактная верхняя панель"
+                            settingsSearchKeywords: "панель индикаторы приложения раскладка gmail обновления"
+                            onToggled: {
+                                settings.bar = checked
+                                settings.save()
+                            }
+                        }
+
+                        Repeater {
+                            model: ["X", "Y", modulesSection.barIsVertical() ? "Length" : "Width", modulesSection.barIsVertical() ? "Width" : "Height"]
+                            delegate: SettingsNumberField {
+                                id: barGeometryField
+                                width: 48
+                                height: 30
+                                opacity: barModuleRow.moduleEnabled ? 1 : 0.42
+                                compact: true
+                                fieldWidth: 48
+                                fieldFontSize: 10
+                                value: modulesSection.barGeometryValue(index)
+                                minimum: index < 2 ? -10000 : (index === 2 ? 0 : 26)
+                                maximum: index < 2 ? 10000 : (index === 2
+                                    ? Math.max(1, Number(modulesSection.barTargetScreen()
+                                        ? (modulesSection.barIsVertical() ? modulesSection.barTargetScreen().height : modulesSection.barTargetScreen().width)
+                                        : (modulesSection.barIsVertical() ? 1080 : 1920))) : 100)
+                                step: 1
+                                wheelStep: 1
+                                inputMethodHints: Qt.ImhFormattedNumbersOnly
+                                settingsSearchId: "module.bar.geometry." + ["x", "y", "width", "height"][index]
+                                settingsSearchLabel: "Bar · " + (index === 0 ? "X" : index === 1 ? "Y"
+                                    : index === 2 ? (modulesSection.barIsVertical() ? "Длина" : "Ширина")
+                                    : (modulesSection.barIsVertical() ? "Толщина" : "Высота"))
+                                settingsSearchKeywords: "bar координаты положение расположение геометрия размер экран ширина высота длина толщина вертикальная горизонтальная"
+                                valueWriter: function(n) { modulesSection.writeBarGeometry(index, n) }
+                                SettingsToolTip {
+                                    parent: barGeometryField
+                                    visible: modulesSection.geometryTooltip("bar", index).length > 0
+                                        && barGeometryField.pointerHovered
+                                    text: modulesSection.geometryTooltip("bar", index)
+                                    delay: 500
+                                }
+                            }
+                        }
+
+                        SettingsCheckBox {
+                            width: 30
+                            height: 30
+                            text: ""
+                            indicatorOnly: true
+                            opacity: barModuleRow.moduleEnabled ? 1 : 0.42
+                            settingsSearchId: "module.bar.frame"
+                            settingsSearchLabel: "Рамка Bar"
+                            settingsSearchKeywords: "обводка граница оформление bar"
+                            checked: settings.moduleFrames.bar !== false
+                            onToggled: {
+                                var values = Object.assign({}, settings.moduleFrames)
+                                values.bar = checked
+                                settings.moduleFrames = values
+                                settings.save()
+                            }
+                        }
+
+                        SettingsCheckBox {
+                            width: 30
+                            height: 30
+                            text: ""
+                            indicatorOnly: true
+                            opacity: barModuleRow.moduleEnabled ? 1 : 0.42
+                            settingsSearchId: "module.bar.background"
+                            settingsSearchLabel: "Фон Bar"
+                            settingsSearchKeywords: "подложка задний цвет bar"
+                            checked: settings.moduleBackgrounds.bar !== false
+                            onToggled: {
+                                var values = Object.assign({}, settings.moduleBackgrounds)
+                                values.bar = checked
+                                settings.moduleBackgrounds = values
+                                settings.save()
+                            }
+                        }
+
+                        SettingsCheckBox {
+                            width: 30
+                            height: 30
+                            text: ""
+                            indicatorOnly: true
+                            opacity: barModuleRow.moduleEnabled ? 1 : 0.42
+                            settingsSearchId: "module.bar.blur"
+                            settingsSearchLabel: "Блюр Bar"
+                            settingsSearchKeywords: "размытие прозрачность bar"
+                            checked: settings.moduleBlurEnabled.bar === true
+                            onToggled: settings.setModuleBlurEnabled("bar", checked)
+                        }
+
+                        SettingsSaveButton {
+                            opacity: barModuleRow.moduleEnabled ? 1 : 0.42
+                            actionAvailable: host && host.profileController.canSaveScope("moduleRow", "bar")
+                            tooltip: "Сохранить параметры Bar в профиль"
+                            onClicked: host.profileController.saveScope("moduleRow", "bar")
+                        }
+                        SettingsResetButton {
+                            width: 30
+                            height: 30
+                            opacity: barModuleRow.moduleEnabled ? 1 : 0.42
+                            enabled: host && host.profileController.hasActiveProfile
+                            actionAvailable: host.profileController.canResetScope("moduleRow", "bar")
+                            tooltip: "Сбросить параметры Bar из профиля"
+                            onClicked: settings.resetModuleRow("bar")
+                        }
+                    }
+
                     Item { width: 1; height: 4 }
     }
 
@@ -713,7 +916,7 @@ Item {
 
         SettingsDescription {
             width: parent.width
-            text: "Порядок сверху вниз: первый модуль отображается поверх остальных. Перетащи модуль выше, чтобы поднять его над соседними. Выключенные модули показаны серым, но остаются в списке и могут переставляться; их положение начнёт влиять на отображение после включения. Все эти модули остаются ниже окон приложений. Mopidy, Networks, окно настроек, Dashboard, Launcher, Окно питания и уведомления используют отдельные поверхности и здесь не участвуют."
+            text: "Порядок сверху вниз: первый модуль отображается поверх остальных. Перетащи модуль выше, чтобы поднять его над соседними. Выключенные модули показаны серым, но остаются в списке и могут переставляться; их положение начнёт влиять на отображение после включения. Все эти модули остаются ниже окон приложений. Calendar, Mopidy, Networks, окно настроек, Dashboard, Launcher, Окно питания и уведомления используют отдельные поверхности и здесь не участвуют."
         }
 
         SettingsSortOrder {
@@ -775,7 +978,7 @@ Item {
                         SettingsDescription {
                             id: layoutEditHelp
                             width: parent.width - 280
-                            text: "Скрывает окно настроек и позволяет перетаскивать видимые модули, включая Dashboard, Launcher и Окно питания, мышью.\nEsc — завершить редактирование и вернуться сюда."
+                            text: "Скрывает окно настроек и позволяет перетаскивать видимые модули, включая Dashboard, Launcher, Bar и Окно питания, мышью.\nEsc — завершить редактирование и вернуться сюда."
                             color: Config.textMuted
                             font.family: Config.settingsFontFamily
                             font.pixelSize: Config.settingsUiSize(10)
@@ -784,6 +987,6 @@ Item {
                         }
                     }
     }
-        }
     }
+}
 }

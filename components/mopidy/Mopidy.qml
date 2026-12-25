@@ -9,6 +9,7 @@ import "../../js/mopidy/QueueReorderGeometry.js" as QueueReorderGeometry
 import "../../js/mopidy/MopidyPresentation.js" as MopidyPresentation
 import "../../js/mopidy/MopidyPosition.js" as MopidyPosition
 import "../../js/mouse/MouseActions.js" as MouseActions
+import "../../js/mopidy/ExternalDrop.js" as ExternalDrop
 
 Primitives.ModuleFrame {
     id: root
@@ -66,6 +67,15 @@ Primitives.ModuleFrame {
     property bool mopidySingle: false
     property var tracks: []
     property bool queueBusy: false
+    property bool externalDropBusy: false
+    property bool externalDropActive: false
+    property string externalDropTarget: "add"
+    onTracksChanged: {
+        // If the queue becomes empty during an active drag, the full target
+        // collapses to Add and there is no longer a Replace action to select.
+        if (root.tracks.length === 0)
+            root.externalDropTarget = "add"
+    }
     property bool queueMovePending: false
     property bool queueReorderDragging: false
     property real queueDragPointerY: -1
@@ -156,7 +166,7 @@ Primitives.ModuleFrame {
     property alias queueReorderAdapter: queueReorderAdapterObject
     property alias queueReorderHost: queueReorderOverlay
     readonly property bool queueReorderEnabled: root.queueAvailable && root.tracks.length > 1
-        && root.tracklistVersion >= 0 && !root.queueBusy && !root.queueMovePending
+        && root.tracklistVersion >= 0 && !root.queueBusy && !root.externalDropBusy && !root.queueMovePending
         && !queueProcess.running
 
     readonly property var queueLayout: {
@@ -215,7 +225,7 @@ Primitives.ModuleFrame {
     // Keep the view context stable while either backend-aware reorder is active.
     readonly property bool reorderInteractionLocked: root.queueReorderPending || root.queueReorderDragging
         || root.playlistContentMoveBusy || root.playlistContentMoveUri.length > 0
-        || root.playlistContentReorderDragging
+        || root.playlistContentReorderDragging || root.externalDropBusy
 
     function updateStickyAlbum() {
         if (!Config.mopidyGroupAlbums || !queueView || root.queueItems.length === 0) {
@@ -539,11 +549,14 @@ Primitives.ModuleFrame {
     function refreshQueue() {
         if (root.shuttingDown) return
         if (!Settings.mopidy || root.resumePollPending) return
-        if (root.queueMovePending || root.queueReorderDragging) {
+        if (root.queueMovePending || root.queueReorderDragging || root.externalDropBusy) {
             root.queueRefreshPending = true
             return
         }
-        if (queueProcess.running) return
+        if (queueProcess.running) {
+            root.queueRefreshPending = true
+            return
+        }
         root.queueRefreshPending = false
         root.rememberQueueScroll()
         root.queuePollGeneration += 1
@@ -1257,6 +1270,75 @@ Primitives.ModuleFrame {
         addTrackProcess.running = true
     }
 
+    function updateExternalDropTarget(y, height) {
+        root.externalDropTarget = ExternalDrop.targetForVerticalPosition(
+            y, height, root.tracks.length === 0)
+    }
+
+    function startExternalDrop(mode, rawUrls) {
+        if (root.shuttingDown || !root.queueAvailable || externalDropProcess.running)
+            return false
+        if (root.queueBusy || root.queueMovePending || root.queueReorderDragging
+                || root.playlistContentMoveBusy || root.playlistContentReorderDragging
+                || addTrackProcess.running || addFolderProcess.running || queueActionProcess.running) {
+            root.showErrorNotice("дождитесь завершения текущей операции")
+            return false
+        }
+
+        var urls = ExternalDrop.uniqueLocalFileUrls(rawUrls)
+        if (urls.length === 0) {
+            root.showErrorNotice("перетащите локальные файлы или папки")
+            return false
+        }
+
+        var normalizedMode = mode === "replace" ? "replace" : "add"
+        root.externalDropBusy = true
+        root.queueBusy = true
+        externalDropProcess.result = null
+        externalDropProcess.command = [Quickshell.shellDir + "/scripts/mopidy/library.sh",
+            normalizedMode === "replace" ? "replace_dropped" : "add_dropped"].concat(urls)
+        externalDropProcess.running = true
+        return true
+    }
+
+    function finishExternalDrop(exitCode, output) {
+        if (root.shuttingDown) return
+        var data = output && typeof output === "object" ? output : ({})
+
+        root.externalDropBusy = false
+        root.queueBusy = false
+        var success = Number(exitCode) === 0 && data.ok === true
+        if (success) {
+            var count = Math.max(0, Math.floor(Number(data.added) || 0))
+            var lastTwo = count % 100
+            var lastDigit = count % 10
+            var trackForm = lastTwo >= 11 && lastTwo <= 14 ? " треков"
+                : (lastDigit === 1 ? " трек" : (lastDigit >= 2 && lastDigit <= 4 ? " трека" : " треков"))
+            var label = count + trackForm
+            var message = data.mode === "replace" ? "Плейлист заменён: " + label : "Добавлено: " + label
+            var skipped = Math.max(0, Math.floor(Number(data.skipped) || 0))
+            if (skipped > 0)
+                message += " · пропущено: " + skipped
+            root.addNoticeError = false
+            root.addNoticeText = message
+            root.addNoticeVisible = true
+            addNoticeTimer.restart()
+        } else {
+            var errors = {
+                no_playable_files: "не найдено поддерживаемых аудиофайлов",
+                library_lookup_failed: "не удалось проверить файлы в медиатеке Mopidy",
+                queue_snapshot_failed: "не удалось прочитать текущий плейлист",
+                tracklist_add_failed: "Mopidy не смог добавить новые треки",
+                tracklist_add_empty: "Mopidy не добавил ни одного трека",
+                old_queue_remove_failed: "новые треки добавлены, но старый плейлист не удалён"
+            }
+            root.showErrorNotice(errors[String(data.error || "")] || "не удалось обработать перетаскивание")
+        }
+
+        root.externalDropTarget = "add"
+        root.refreshQueue()
+    }
+
     function trackShowsRemainingTime(track) {
         return !!Config.mopidyShowTrackRemaining && Number(track && track.tlid) === Number(root.currentTlid)
     }
@@ -1408,7 +1490,15 @@ Primitives.ModuleFrame {
                 queueProcess.running = false
             }
         }
-        onExited: { if (!root.shuttingDown) root.maybeRunResumePolls() }
+        onExited: {
+            if (root.shuttingDown) return
+            root.maybeRunResumePolls()
+            if (root.queueRefreshPending && !root.externalDropBusy
+                    && !root.queueMovePending && !root.queueReorderDragging) {
+                root.queueRefreshPending = false
+                Qt.callLater(function() { root.refreshQueue() })
+            }
+        }
     }
 
     Process {
@@ -1700,6 +1790,31 @@ Primitives.ModuleFrame {
             if (root.shuttingDown) return
             root.showAddNotice(root.addFolderNotice)
             root.refreshQueue()
+        }
+    }
+
+    Process {
+        id: externalDropProcess
+        property var result: null
+        command: []
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (root.shuttingDown) return
+                try { externalDropProcess.result = JSON.parse(this.text.trim() || "{}") }
+                catch (e) { externalDropProcess.result = { ok: false, error: "invalid_response" } }
+            }
+        }
+        stderr: StdioCollector {}
+        onExited: function(exitCode) {
+            if (root.shuttingDown || !Settings.mopidy) {
+                externalDropProcess.result = null
+                return
+            }
+            var data = externalDropProcess.result || ({})
+            externalDropProcess.result = null
+            externalDropProcess.running = false
+            root.finishExternalDrop(exitCode, data)
         }
     }
 
@@ -2078,6 +2193,9 @@ Primitives.ModuleFrame {
                 if (browseProcess.running) browseProcess.running = false
                 if (addTrackProcess.running) addTrackProcess.running = false
                 if (addFolderProcess.running) addFolderProcess.running = false
+                if (externalDropProcess.running) externalDropProcess.running = false
+                root.externalDropBusy = false
+                root.externalDropActive = false
                 if (playlistsProcess.running) playlistsProcess.running = false
                 if (playlistActionProcess.running) playlistActionProcess.running = false
                 if (playlistSwitchProcess.running) playlistSwitchProcess.running = false
@@ -2138,6 +2256,7 @@ Primitives.ModuleFrame {
         root.stopMopidyProcess(searchProcess)
         root.stopMopidyProcess(addTrackProcess)
         root.stopMopidyProcess(addFolderProcess)
+        root.stopMopidyProcess(externalDropProcess)
         root.stopMopidyProcess(playlistsProcess)
         root.stopMopidyProcess(playlistEditProcess)
         root.stopMopidyProcess(playlistContentActionProcess)
@@ -2256,6 +2375,123 @@ Primitives.ModuleFrame {
                 anchors.fill: parent
                 clip: true
                 z: 30
+            }
+
+            DropArea {
+                id: externalFileDropArea
+                anchors.fill: parent
+                z: 120
+                visible: root.queueAvailable && !root.playlistDialogVisible && !root.externalDropBusy
+
+                onEntered: function(drag) {
+                    if (!drag.hasUrls || !(drag.supportedActions & Qt.CopyAction)) {
+                        drag.accepted = false
+                        return
+                    }
+                    root.externalDropActive = true
+                    root.updateExternalDropTarget(drag.y, height)
+                    // Queueing a track must never move/delete the source file.
+                    drag.accept(Qt.CopyAction)
+                }
+                onPositionChanged: function(drag) {
+                    if (!drag.hasUrls || !(drag.supportedActions & Qt.CopyAction)) {
+                        drag.accepted = false
+                        return
+                    }
+                    root.updateExternalDropTarget(drag.y, height)
+                    drag.accept(Qt.CopyAction)
+                }
+                onExited: {
+                    if (root.shuttingDown) return
+                    root.externalDropActive = false
+                    root.externalDropTarget = "add"
+                }
+                onDropped: function(drop) {
+                    root.externalDropActive = false
+                    if (!drop.hasUrls || !(drop.supportedActions & Qt.CopyAction)) {
+                        drop.accepted = false
+                        root.externalDropTarget = "add"
+                        return
+                    }
+                    var target = ExternalDrop.targetForVerticalPosition(
+                        drop.y, height, root.tracks.length === 0)
+                    if (root.startExternalDrop(target, drop.urls))
+                        drop.accept(Qt.CopyAction)
+                    else
+                        drop.accepted = false
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    visible: root.externalDropActive
+                    color: Config.settingsBackground
+                    opacity: 0.94
+                }
+
+                Column {
+                    // Keep the two targets edge-to-edge within the overlay's
+                    // decorative inset. Their heights are equal; only the gap
+                    // between them is excluded from the split calculation.
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: root.tracks.length > 0 ? 8 : 0
+                    visible: root.externalDropActive
+
+                    Rectangle {
+                        width: parent.width
+                        height: root.tracks.length === 0
+                            ? parent.height
+                            : Math.max(0, (parent.height - parent.spacing) / 2)
+                        radius: Config.scaledCornerRadius(6)
+                        color: root.externalDropTarget === "add"
+                            ? Qt.rgba(Config.accent.r, Config.accent.g, Config.accent.b, 0.16)
+                            : Qt.rgba(Config.baseColor.r, Config.baseColor.g, Config.baseColor.b, 0.10)
+                        border.width: root.externalDropTarget === "add" ? 2 : 1
+                        border.color: root.externalDropTarget === "add" ? Config.accent : Config.baseColor
+
+                        Text {
+                            width: Math.max(0, parent.width - 12)
+                            height: Math.max(0, parent.height - 12)
+                            x: (parent.width - width) / 2 + Config.mopidyDropAddX
+                            y: (parent.height - height) / 2 + Config.mopidyDropAddY
+                            text: Config.mopidyDropAddText
+                            color: String(Config.mopidyDropAddColor || "").trim().length > 0 ? Config.mopidyDropAddColor : Config.text
+                            font.family: Config.mopidyDropAddFont || Config.settingsFontFamily
+                            font.pixelSize: Config.uiFontSize(Config.mopidyDropAddFontSize)
+                            font.bold: root.externalDropTarget === "add"
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    Rectangle {
+                        visible: root.tracks.length > 0
+                        width: parent.width
+                        height: Math.max(0, (parent.height - parent.spacing) / 2)
+                        radius: Config.scaledCornerRadius(6)
+                        color: root.externalDropTarget === "replace"
+                            ? Qt.rgba(Config.accent.r, Config.accent.g, Config.accent.b, 0.16)
+                            : Qt.rgba(Config.baseColor.r, Config.baseColor.g, Config.baseColor.b, 0.10)
+                        border.width: root.externalDropTarget === "replace" ? 2 : 1
+                        border.color: root.externalDropTarget === "replace" ? Config.accent : Config.baseColor
+
+                        Text {
+                            width: Math.max(0, parent.width - 12)
+                            height: Math.max(0, parent.height - 12)
+                            x: (parent.width - width) / 2 + Config.mopidyDropReplaceX
+                            y: (parent.height - height) / 2 + Config.mopidyDropReplaceY
+                            text: Config.mopidyDropReplaceText
+                            color: String(Config.mopidyDropReplaceColor || "").trim().length > 0 ? Config.mopidyDropReplaceColor : Config.text
+                            font.family: Config.mopidyDropReplaceFont || Config.settingsFontFamily
+                            font.pixelSize: Config.uiFontSize(Config.mopidyDropReplaceFontSize)
+                            font.bold: root.externalDropTarget === "replace"
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
             }
 
             Component {

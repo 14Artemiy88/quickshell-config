@@ -189,7 +189,7 @@ Item {
     // sidebar still receives independent top-level tabs from settingsNavigationGroups.
     readonly property var settingsNavigationEditorGroups: SettingsPageRegistry.navigationEditorGroupsForOrder(
         settingsNavigationController.settingsNavigationOrderNormalized(), Config.settingsTabLabels || ({}))
-    readonly property var collapsedSettingsNavigationGroups: Config.settingsNavigationCollapsedGroups || ({ appearance: false, modules: false, dashboard: false, launcher: false, notifications: false, general: false })
+    readonly property var collapsedSettingsNavigationGroups: Config.settingsNavigationCollapsedGroups || ({ appearance: false, modules: false, dashboard: false, launcher: false, bar: false, notifications: false, general: false })
     readonly property var currentPageSubTabs: settingsNavigationController.currentPageSubTabs
     readonly property string currentPageTitle: settingsNavigationController.currentPageTitle
 

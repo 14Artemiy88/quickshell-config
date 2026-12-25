@@ -528,6 +528,10 @@ ShellRoot {
     property string focusedOutputName: ""
     readonly property var focusedOutputScreen: ScreenTopology.resolveScreen(shell.focusedOutputName, Config.monitorName)
 
+    // One informational Bar is placed on the globally selected monitor.
+    // Its screen selection is independent from the per-monitor Bottom surfaces.
+    Bar { layoutEditMode: shell.layoutEditMode; layoutEditor: moduleLayoutEditorWindow }
+
     // One Bottom layer-shell surface per monitor hosts all ordinary modules.
     // Their child Items share a single stacking context, so `z` is now a real
     // and deterministic module-to-module order rather than compositor policy.
@@ -543,7 +547,6 @@ ShellRoot {
             screen: modelData
             visible: ScreenTopology.surfacesReady && ScreenTopology.isCurrentScreen(modelData)
             color: Config.transparent
-            focusable: calendarWindow && calendarWindow.keyboardEnabled && calendarWindow.screen === modelData
             exclusionMode: ExclusionMode.Ignore
             anchors.top: true
             anchors.bottom: true
@@ -562,7 +565,6 @@ ShellRoot {
                 Region { item: weatherHourlyWindow.screen === modelData ? weatherHourlyWindow.surfaceInputItem : null }
                 Region { item: weatherDailyWindow.screen === modelData ? weatherDailyWindow.surfaceInputItem : null }
                 Region { item: timerWindow.screen === modelData ? timerWindow.surfaceInputItem : null }
-                Region { item: calendarWindow.screen === modelData ? calendarWindow.surfaceInputItem : null }
                 Region { item: volumesWindow.screen === modelData ? volumesWindow.surfaceInputItem : null }
                 Region { item: playerWindow.screen === modelData ? playerWindow.surfaceInputItem : null }
                 Region { item: cavaWindow.screen === modelData ? cavaWindow.surfaceInputItem : null }
@@ -579,7 +581,6 @@ ShellRoot {
                 Region { item: weatherHourlyWindow.screen === modelData ? weatherHourlyWindow.surfaceBlurItem : null; radius: Math.max(0, weatherHourlyWindow.backgroundBlurRadius) }
                 Region { item: weatherDailyWindow.screen === modelData ? weatherDailyWindow.surfaceBlurItem : null; radius: Math.max(0, weatherDailyWindow.backgroundBlurRadius) }
                 Region { item: timerWindow.screen === modelData ? timerWindow.surfaceBlurItem : null; radius: Math.max(0, timerWindow.backgroundBlurRadius) }
-                Region { item: calendarWindow.screen === modelData ? calendarWindow.surfaceBlurItem : null; radius: Math.max(0, calendarWindow.backgroundBlurRadius) }
                 Region { item: volumesWindow.screen === modelData ? volumesWindow.surfaceBlurItem : null; radius: Math.max(0, volumesWindow.backgroundBlurRadius) }
                 Region { item: playerWindow.screen === modelData ? playerWindow.surfaceBlurItem : null; radius: Math.max(0, playerWindow.backgroundBlurRadius) }
                 Region { item: cavaWindow.screen === modelData ? cavaWindow.surfaceBlurItem : null; radius: Math.max(0, cavaWindow.backgroundBlurRadius) }
@@ -1079,39 +1080,43 @@ ShellRoot {
             }
         }
     }
-    BottomWidget {
+    WidgetWindow {
         id: calendarWindow
         layoutEditor: moduleLayoutEditorWindow
         moduleName: "calendar"
-        surfaceHost: shell.bottomSurfaceContentForScreen(calendarWindow.screen)
+        normalWlrLayer: WlrLayer.Bottom
+        editWlrLayer: WlrLayer.Top
         visibilityAnimationStyle: Config.animationCalendarVisibilityStyle
         visibilityAnimationProfile: Config.animationCalendarVisibilityProfile
+        // Match Networks: its own AnimatedVisibility controls the transition,
+        // so the Window must not run a second content-height animation.
+        animateContentHeight: false
         layoutEditMode: shell.layoutEditMode
-        // Keep this transparent surface alive while the module is enabled.
-        // Otherwise the compositor can animate the layer-shell window itself,
-        // making the module's explicit "none" style look like a fade.
         moduleEnabled: Settings.calendar
         manageInputMask: true
-        inputMaskEnabled: shell.calendarVisible || Config.calendarAlwaysVisible || calendarVisibility.running || shell.layoutEditMode
-        backgroundBlurVisible: shell.calendarVisible || Config.calendarAlwaysVisible || calendarVisibility.running
+        inputMaskEnabled: Config.calendarAlwaysVisible || shell.calendarVisible || calendarVisibility.running || shell.layoutEditMode
+        backgroundBlurVisible: Config.calendarAlwaysVisible || shell.calendarVisible || calendarVisibility.running || shell.layoutEditMode
         backgroundBlurItem: calendarVisibility.blurRegionItem
         offsetX: Settings.geometryForLayout("calendar")[0]
         offsetY: Settings.geometryForLayout("calendar")[1]
         contentWidth: Settings.geometry.calendar[2]
         contentHeight: Settings.geometry.calendar[3]
-        // Keep the calendar below normal application windows; layout editing
-        // promotes the shared per-monitor Bottom surface to Top while editing.
-        // The calendar becomes keyboard-focusable while editing a date note.
-        // Layer-shell windows default to non-focusable, so TextArea.forceActiveFocus()
-        // alone cannot receive key events until this is enabled.
+        // Match the proven Networks window pattern: the layer-shell window owns
+        // the saved screen coordinates, while AnimatedVisibility moves only its
+        // local content from the bounded hidden position into those coordinates.
         keyboardEnabled: calendarNotesWidget.noteOverlayMode === "edit"
         Primitives.AnimatedVisibility {
             id: calendarVisibility
             anchors.fill: parent
-            shown: shell.calendarVisible || Config.calendarAlwaysVisible
+            shown: Config.calendarAlwaysVisible || shell.calendarVisible || shell.layoutEditMode
             animationStyle: Config.animationCalendarVisibilityStyle
             animationProfile: Config.animationCalendarVisibilityProfile
             duration: Config.animationCalendarVisibilityStyle === "none" ? 0 : Config.animationDuration(Config.animationCalendarVisibilityStyle === "fade" ? Config.animationCalendarFadeDuration : Config.animationCalendarSlideDuration, "appearance")
+            // Networks is a compact selector, so its 64px cap moves the whole
+            // panel. Calendar is much taller: move by its complete content height
+            // so it starts fully outside the fixed window viewport instead of
+            // exposing roughly three quarters of the panel immediately.
+            slideDistanceY: calendarWindow.animatedContentHeight
             CalendarWidget { id: calendarNotesWidget; anchors.fill: parent; date: clock.now; open: Settings.calendar && (shell.calendarVisible || Config.calendarAlwaysVisible) }
         }
     }

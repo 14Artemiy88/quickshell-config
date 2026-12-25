@@ -101,7 +101,11 @@ vm.runInNewContext(defaultsSource, defaultsApi, { filename: 'SettingsDefaults.js
 const source = fs.readFileSync(schemaPath, 'utf8')
   .replace(/^\s*\.(?:pragma|import)\s+.*$/gm, '')
   .replace(/^\.import .*\s*$/gm, '');
-const api = { SettingsDefaults: { value: key => defaultsApi.value(key) } };
+const barSettingsPath = path.join(path.dirname(schemaPath), '../bar/BarSettings.js');
+const barSettingsSource = fs.readFileSync(barSettingsPath, 'utf8').replace(/^\.pragma library\s*/m, '');
+const barSettingsApi = {};
+vm.runInNewContext(barSettingsSource, barSettingsApi, { filename: 'BarSettings.js' });
+const api = { SettingsDefaults: { value: key => defaultsApi.value(key) }, BarSettings: barSettingsApi };
 vm.runInNewContext(source, api, { filename: 'SettingsSchema.js' });
 const full = api.normalizeProfiles({ legacy: { playerPlayingIconX: 240, playerPausedIconColor: '#AABBCC', playerNextIconEnabled: false } }, false).legacy;
 if (full.playerPlayingIconX !== 100 || full.playerPlayingIconY !== 0) throw new Error('full legacy profile icon offsets/defaults were not normalized');

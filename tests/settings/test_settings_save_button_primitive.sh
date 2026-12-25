@@ -9,7 +9,8 @@ HEADING="$ROOT/components/settings/primitives/SettingsPageHeading.qml"
 HOST="$ROOT/components/settings/SettingsPageHost.qml"
 MODULES="$ROOT/components/settings/sections/SettingsModulesSection.qml"
 COLORS="$ROOT/components/settings/sections/SettingsColorsSection.qml"
-for file in "$SAVE" "$RESET" "$BUTTON" "$HEADING" "$HOST" "$MODULES" "$COLORS"; do
+BAR="$ROOT/components/settings/sections/SettingsBarSection.qml"
+for file in "$SAVE" "$RESET" "$BUTTON" "$HEADING" "$HOST" "$MODULES" "$COLORS" "$BAR"; do
   [[ -f "$file" ]] || { printf 'Missing settings save primitive input: %s\n' "$file" >&2; exit 1; }
 done
 
@@ -43,7 +44,8 @@ qsw_assert_contains "$HEADING" 'actionAvailable: root.canSavePage' 'heading expo
 qsw_assert_contains "$HEADING" 'onClicked: root.host.profileController.saveAll()' 'save-all action is wired'
 qsw_assert_contains "$HEADING" 'onClicked: root.host.profileController.saveScope(root.resolvedSaveScope)' 'scoped save action is wired'
 qsw_assert_contains "$HEADING" 'root.host.profileController.canSaveScope(root.resolvedSaveScope)' 'save availability is scope-aware'
-qsw_assert_contains "$MODULES" 'saveScope: "modules"' 'module section declares its save scope'
+qsw_assert_contains "$MODULES" 'saveScope: "modules"' 'Modules keeps its independent save scope'
+qsw_assert_contains "$BAR" 'changeKeys: ({ keys: ["barSettings"] })' 'standalone Bar page owns Bar detail settings'
 qsw_assert_contains "$MODULES" 'host.profileController.canSaveScope("moduleRow", moduleRow.moduleName)' 'module rows query their scoped save state'
 qsw_assert_contains "$MODULES" 'host.profileController.canSaveScope("moduleRow", "launcher")' 'Launcher save state is scoped'
 qsw_assert_contains "$COLORS" 'saveScope: "themes"' 'colors section declares its save scope'

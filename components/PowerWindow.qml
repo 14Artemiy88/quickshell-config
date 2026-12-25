@@ -177,10 +177,11 @@ PanelWindow {
     }
 
     readonly property var allActions: [
-        { id: "lock", title: "Заблокировать", subtitle: "Заблокировать экран", icon: "󰌾", command: ["loginctl", "lock-session"], confirm: false },
-        { id: "suspend", title: "Спящий режим", subtitle: "Приостановить работу", icon: "󰤄", command: ["systemctl", "suspend"], confirm: false },
-        { id: "reboot", title: "Перезагрузка", subtitle: "Перезапустить компьютер", icon: "󰜉", command: ["systemctl", "reboot"], confirm: true },
-        { id: "poweroff", title: "Выключение", subtitle: "Выключить компьютер", icon: "󰐥", command: ["systemctl", "poweroff"], confirm: true }
+        { id: "lock", title: "Заблокировать", subtitle: "Заблокировать экран", icon: Config.powerWindowLockIcon, iconSize: Config.powerWindowLockIconSize, iconColor: Config.powerWindowLockIconColor, iconX: Config.powerWindowLockIconX, iconY: Config.powerWindowLockIconY, iconEnabled: Config.powerWindowLockIconEnabled, command: ["loginctl", "lock-session"], confirm: false },
+        { id: "suspend", title: "Спящий режим", subtitle: "Приостановить работу", icon: Config.powerWindowSuspendIcon, iconSize: Config.powerWindowSuspendIconSize, iconColor: Config.powerWindowSuspendIconColor, iconX: Config.powerWindowSuspendIconX, iconY: Config.powerWindowSuspendIconY, iconEnabled: Config.powerWindowSuspendIconEnabled, command: ["systemctl", "suspend"], confirm: false },
+        { id: "hibernate", title: "Гибернация", subtitle: "Сохранить состояние и выключить компьютер", icon: Config.powerWindowHibernateIcon, iconSize: Config.powerWindowHibernateIconSize, iconColor: Config.powerWindowHibernateIconColor, iconX: Config.powerWindowHibernateIconX, iconY: Config.powerWindowHibernateIconY, iconEnabled: Config.powerWindowHibernateIconEnabled, command: ["systemctl", "hibernate"], confirm: false },
+        { id: "reboot", title: "Перезагрузка", subtitle: "Перезапустить компьютер", icon: Config.powerWindowRebootIcon, iconSize: Config.powerWindowRebootIconSize, iconColor: Config.powerWindowRebootIconColor, iconX: Config.powerWindowRebootIconX, iconY: Config.powerWindowRebootIconY, iconEnabled: Config.powerWindowRebootIconEnabled, command: ["systemctl", "reboot"], confirm: true },
+        { id: "poweroff", title: "Выключение", subtitle: "Выключить компьютер", icon: Config.powerWindowPoweroffIcon, iconSize: Config.powerWindowPoweroffIconSize, iconColor: Config.powerWindowPoweroffIconColor, iconX: Config.powerWindowPoweroffIconX, iconY: Config.powerWindowPoweroffIconY, iconEnabled: Config.powerWindowPoweroffIconEnabled, command: ["systemctl", "poweroff"], confirm: true }
     ]
     readonly property var actions: PowerWindowActions.visibleActions(
         root.allActions, Config.powerWindowEnabledActions, Config.powerWindowActionOrder)
@@ -596,13 +597,9 @@ PanelWindow {
                                 }
                                 background: Rectangle {
                                     radius: Config.scaledCornerRadius(13)
-                                    color: {
-                                        if (actionButton.modelData.confirm)
-                                            return actionButton.hovered ? "#593535" : "#3d2828"
-                                        return actionButton.hovered
-                                            ? Qt.rgba(Config.accent.r, Config.accent.g, Config.accent.b, 0.2)
-                                            : Qt.rgba(Config.accent.r, Config.accent.g, Config.accent.b, 0.09)
-                                    }
+                                    color: actionButton.hovered
+                                        ? Qt.rgba(Config.accent.r, Config.accent.g, Config.accent.b, 0.2)
+                                        : Qt.rgba(Config.accent.r, Config.accent.g, Config.accent.b, 0.09)
                                     border.width: root.selectedActionIndex === index ? 2 : (Config.cardBordersEnabled ? 1 : 0)
                                     border.color: root.selectedActionIndex === index ? Config.accent : Config.settingsBorder
                                     Behavior on color { ColorAnimation { duration: 120 } }
@@ -616,13 +613,22 @@ PanelWindow {
                                         anchors.leftMargin: 6
                                         anchors.rightMargin: 6
                                         spacing: 5
-                                        Text {
+                                        Item {
                                             width: parent.width
-                                            text: actionButton.modelData.icon
-                                            color: actionButton.modelData.confirm ? "#f09a9a" : Config.accent
-                                            font.family: Config.ledFont
-                                            font.pixelSize: Config.uiFontSize(25)
-                                            horizontalAlignment: Text.AlignHCenter
+                                            height: Config.uiFontSize(30)
+                                            Text {
+                                                visible: actionButton.modelData.iconEnabled !== false
+                                                anchors.horizontalCenter: parent.horizontalCenter
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                anchors.horizontalCenterOffset: Config.uiFontOffset(Number(actionButton.modelData.iconX || 0))
+                                                anchors.verticalCenterOffset: Config.uiFontOffset(Number(actionButton.modelData.iconY || 0))
+                                                text: actionButton.modelData.icon
+                                                color: String(actionButton.modelData.iconColor || "").trim() || Config.accent
+                                                font.family: Config.ledFont
+                                                font.pixelSize: Config.uiFontSize(actionButton.modelData.iconSize || 25)
+                                                horizontalAlignment: Text.AlignHCenter
+                                                verticalAlignment: Text.AlignVCenter
+                                            }
                                         }
                                         Text {
                                             width: parent.width

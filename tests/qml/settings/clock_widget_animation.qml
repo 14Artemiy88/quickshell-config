@@ -122,9 +122,19 @@ ShellRoot {
             var qml = widgetWindow.text()
             Test.check(qml.indexOf("AnimationCurves.overshootFactor(root.visibilityAnimationProfile)") >= 0,
                        "WidgetWindow derives overscan from the selected profile")
-            Test.check(qml.indexOf("root.visualContentWidth + root.visibilityOverscanPhysicalX * 2") >= 0 &&
-                       qml.indexOf("root.visualContentHeight + root.visibilityOverscanPhysicalY * 2") >= 0,
-                       "overscan expands only the visual surface around content")
+            Test.check(qml.indexOf("readonly property real visibilityOverscanY:") >= 0 &&
+                       qml.indexOf("root.visibilityOverscanPhysicalY * 2") >= 0 &&
+                       qml.indexOf("margins.top: root.offsetY - root.visibilityOverscanPhysicalY") >= 0,
+                       "WidgetWindow retains the known-good v2326 symmetric profile-only overscan and saved anchor")
+            Test.check(qml.indexOf("visibilitySlideDistanceY") < 0,
+                       "no per-window full-travel reservation can perturb other slide animations")
+            var shellQml = shellSource.text()
+            var calendarStart = shellQml.indexOf("id: calendarWindow")
+            var calendarEnd = shellQml.indexOf("id: volumesWindow", calendarStart)
+            var calendarBlock = calendarStart >= 0 && calendarEnd > calendarStart
+                ? shellQml.slice(calendarStart, calendarEnd) : ""
+            Test.check(calendarBlock.indexOf("slideDistanceY: calendarWindow.animatedContentHeight") >= 0,
+                       "Calendar slides by its full height rather than revealing only the final 64px")
             Test.check(shellSource.text().indexOf("visibilityAnimationProfile: Config.animationCalendarVisibilityProfile") >= 0,
                        "module window passes its per-module visibility curve")
         })

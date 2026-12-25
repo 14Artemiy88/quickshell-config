@@ -38,9 +38,9 @@ ShellRoot {
             var routes = Registry.otherPageDefinitions()
             var subtabCount = 0
             for (var i = 0; i < metadata.length; ++i) subtabCount += metadata[i].subTabs.length
-            Test.same(groups.length, 6, "six navigation groups are registered")
-            Test.same(metadata.length, 28, "all 28 pages appear in unified catalog")
-            Test.same(routes.length, 26, "26 pages have route definitions")
+            Test.same(groups.length, 7, "seven navigation groups are registered")
+            Test.same(metadata.length, 29, "all 29 pages appear in unified catalog")
+            Test.same(routes.length, 27, "27 pages have route definitions")
             Test.check(subtabCount >= 73, "all registered subtabs remain present")
             Test.same(Registry.pageMetadataForId("missing"), null, "unknown page has no metadata")
             Test.same(Registry.saveScopeForPageId("interface", 0), "general", "Interface retains General save scope")
