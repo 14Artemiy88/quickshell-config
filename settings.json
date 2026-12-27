@@ -122,31 +122,17 @@
   },
   "settingsPersistenceFormat": "profile-overrides-v1",
   "profileOverrides": {
-    "moduleBottomOrder": [
-      "time",
-      "cpu",
-      "cpuGraph",
-      "topAppsCpu",
-      "topAppsRam",
-      "networkStat",
-      "weatherNow",
-      "weatherHourly",
-      "weatherDaily",
-      "timer",
-      "volumes",
-      "player",
-      "cava"
-    ]
+    "calendarMarkDayIconY": -2
   },
-  "settingsSchemaVersion": 8,
+  "settingsSchemaVersion": 9,
   "settingsNavigationCollapsedGroups": {
     "appearance": false,
-    "modules": true,
-    "dashboard": true,
+    "modules": false,
+    "dashboard": false,
     "launcher": true,
     "bar": false,
     "notifications": true,
     "general": true
   },
-  "settingsLastActivePageId": "modules"
+  "settingsLastActivePageId": "calendar"
 }

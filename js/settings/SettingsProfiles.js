@@ -74,6 +74,28 @@ function migratePowerWindowVisibilityFromDashboard(target) {
     return changed
 }
 
+// Schema v9: hibernation became an independently configurable Power Window
+// action. Add it once to the exact four-action set used by older releases;
+// runtime normalization must not infer this legacy shape because users can
+// now intentionally disable hibernation and keep the other four actions.
+function migrateLegacyPowerWindowHibernate(target) {
+    if (!isObject(target) || !Array.isArray(target.powerWindowEnabledActions)) return false
+    var values = target.powerWindowEnabledActions
+    var legacyIds = ["lock", "suspend", "reboot", "poweroff"]
+    if (values.length !== legacyIds.length) return false
+    var seen = []
+    for (var i = 0; i < values.length; ++i) {
+        var id = String(values[i] === undefined || values[i] === null ? "" : values[i])
+        if (legacyIds.indexOf(id) < 0 || seen.indexOf(id) >= 0) return false
+        seen.push(id)
+    }
+    if (seen.length !== legacyIds.length) return false
+    var migrated = values.map(function(value) { return String(value) })
+    migrated.push("hibernate")
+    target.powerWindowEnabledActions = migrated
+    return true
+}
+
 // v1872: Network Upload/Download icons now own independent complete styles.
 // Preserve the former shared size and per-direction Y offsets in profile,
 // override and legacy snapshot layers before defaults are merged into them.
@@ -481,6 +503,19 @@ function expandStoredSettings(owner, stored) {
         var legacySnapshotMigrated = migrateLegacyCalendarArrowY(legacySnapshot)
         if (migrateLegacyNetworkIconStyle(legacySnapshot)) legacySnapshotMigrated = true
         if (migrateLegacyOsdIntegrationSettings(legacySnapshot)) legacySnapshotMigrated = true
+        if (Number(stored.settingsSchemaVersion || 0) < 9) {
+            if (migrateLegacyPowerWindowHibernate(legacySnapshot)) legacySnapshotMigrated = true
+            if (isObject(legacySnapshot.profileOverrides)
+                    && migrateLegacyPowerWindowHibernate(legacySnapshot.profileOverrides))
+                legacySnapshotMigrated = true
+            if (isObject(legacySnapshot.profiles)) {
+                for (var legacyHibernateProfileName in legacySnapshot.profiles) {
+                    if (!Object.prototype.hasOwnProperty.call(legacySnapshot.profiles, legacyHibernateProfileName)) continue
+                    if (migrateLegacyPowerWindowHibernate(legacySnapshot.profiles[legacyHibernateProfileName]))
+                        legacySnapshotMigrated = true
+                }
+            }
+        }
         if (isObject(legacySnapshot.profileOverrides)
                 && migrateLegacyOsdIntegrationSettings(legacySnapshot.profileOverrides))
             legacySnapshotMigrated = true
@@ -562,6 +597,17 @@ function expandStoredSettings(owner, stored) {
     var invalidProfileOverridesMigrationPending = stored.profileOverrides !== undefined
         && !isObject(stored.profileOverrides)
     var legacyOverrides = isObject(stored.profileOverrides) ? clone(stored.profileOverrides) : {}
+    var needsPowerWindowHibernateMigration = Number(stored.settingsSchemaVersion || 0) < 9
+    var powerWindowHibernateMigrationPending = false
+    if (needsPowerWindowHibernateMigration) {
+        if (migrateLegacyPowerWindowHibernate(legacyOverrides))
+            powerWindowHibernateMigrationPending = true
+        for (var hibernateProfileName in profiles) {
+            if (!Object.prototype.hasOwnProperty.call(profiles, hibernateProfileName)) continue
+            if (migrateLegacyPowerWindowHibernate(profiles[hibernateProfileName]))
+                powerWindowHibernateMigrationPending = true
+        }
+    }
     var originalLegacyOverrideTimeX = legacyOverrides.playerTimeX !== undefined
         ? Number(legacyOverrides.playerTimeX) : NaN
     var playerTimeOverrideMigrationPending = false
@@ -642,6 +688,7 @@ function expandStoredSettings(owner, stored) {
             || osdIntegrationOverrideMigrationPending
             || playerTimeProfileMigrationPending || playerTimeOverrideMigrationPending || rootPlayerTimeMigrationPending
             || calendarProfileMigrationPending || calendarOverrideMigrationPending
+            || powerWindowHibernateMigrationPending
             || networkProfileMigrationPending || networkOverrideMigrationPending) && owner)
         owner.profileMigrationPending = true
 
@@ -782,6 +829,9 @@ function expandStoredSettings(owner, stored) {
         if (!Object.prototype.hasOwnProperty.call(stored, key) || reserved.indexOf(key) >= 0) continue
         extras[key] = clone(stored[key])
     }
+    if (needsPowerWindowHibernateMigration
+            && migrateLegacyPowerWindowHibernate(extras) && owner)
+        owner.profileMigrationPending = true
     if (rootPlayerTimeMigrationPending)
         delete extras.playerTimeX
 

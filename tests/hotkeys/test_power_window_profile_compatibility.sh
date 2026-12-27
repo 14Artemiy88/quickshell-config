@@ -13,17 +13,20 @@ CHECK="$ROOT/CHECK.sh"
     printf 'Power Window profile-compatibility QML suite or production sources are missing\n' >&2
     exit 1
 }
-[[ "$(grep -Fc 'Test.runCase(' "$SUITE" || true)" -eq 12 ]] || {
-    printf 'Power Window profile-compatibility suite must contain exactly twelve cases\n' >&2
+[[ "$(grep -Fc 'Test.runCase(' "$SUITE" || true)" -eq 13 ]] || {
+    printf 'Power Window profile-compatibility suite must contain exactly thirteen cases\n' >&2
     exit 1
 }
-grep -Fq 'Test.finish("power-window-profile-compatibility", 12)' "$SUITE" || {
+grep -Fq 'Test.finish("power-window-profile-compatibility", 13)' "$SUITE" || {
     printf 'Power Window profile-compatibility suite result marker is incorrect\n' >&2
     exit 1
 }
 qsw_assert_contains "$PROFILES" 'function completeLegacySnapshot(defaults, profile)' 'Legacy full snapshots inherit newly introduced settings'
 qsw_assert_contains "$PROFILES" 'function expandProfile(owner, profile)' 'Sparse profile expansion remains the canonical profile path'
 qsw_assert_contains "$HELPER" 'return result.length > 0 ? result : ACTION_IDS.slice()' 'Power Window cannot be left with an empty enabled-action list'
+qsw_assert_not_contains "$HELPER" 'function isLegacyFullActionSet(values)' 'runtime normalization does not confuse four enabled actions with legacy data'
+qsw_assert_contains "$PROFILES" 'function migrateLegacyPowerWindowHibernate(target)' 'pre-v9 profiles migrate the new hibernation action once'
+qsw_assert_contains "$SUITE" 'schema-v9 migrates the old four-action default exactly once' 'hibernation migration and opt-out persistence have regression coverage'
 qsw_assert_contains "$HELPER" 'for (var j = 0; j < ACTION_IDS.length; ++j)' 'Incomplete order arrays are completed deterministically'
 qsw_assert_contains "$DEFAULTS" 'animationPowerWindowVisibilityStyle: "auto"' 'Power Window has a centralized independent window-animation default'
 qsw_assert_contains "$DEFAULTS" 'animationPowerWindowVisibilityDuration: 300' 'Power Window window duration is centralized'
@@ -55,4 +58,4 @@ else
     }
     printf 'SKIP: Power Window profile-compatibility runtime suite not executed: %s\n' "$binary"
 fi
-printf 'Power Window profile compatibility: twelve QML cases registered and guarded: OK\n'
+printf 'Power Window profile compatibility: thirteen QML cases registered and guarded: OK\n'

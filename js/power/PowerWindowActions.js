@@ -2,18 +2,6 @@
 
 var ACTION_IDS = ["lock", "suspend", "hibernate", "reboot", "poweroff"]
 
-function isLegacyFullActionSet(values) {
-    var legacy = ["lock", "suspend", "reboot", "poweroff"]
-    if (!Array.isArray(values) || values.length !== legacy.length) return false
-    var seen = []
-    for (var i = 0; i < values.length; ++i) {
-        var id = String(values[i])
-        if (legacy.indexOf(id) < 0 || seen.indexOf(id) >= 0) return false
-        seen.push(id)
-    }
-    return seen.length === legacy.length
-}
-
 function isLegacyDefaultActionOrder(values) {
     var legacy = ["lock", "suspend", "reboot", "poweroff"]
     if (!Array.isArray(values) || values.length !== legacy.length) return false
@@ -23,11 +11,6 @@ function isLegacyDefaultActionOrder(values) {
 }
 
 function normalizeEnabledActions(values) {
-    if (isLegacyFullActionSet(values)) {
-        var migrated = values.map(function(value) { return String(value) })
-        migrated.push("hibernate")
-        return migrated
-    }
     var source = Array.isArray(values) ? values : ACTION_IDS
     var result = []
     for (var i = 0; i < source.length; ++i) {

@@ -427,6 +427,39 @@ ShellRoot {
             Test.same(Resets.resetScopeContext(owner), null, "Reset scope context is cleared after completion")
         })
 
-        Test.finish("settings-save-reset-scope-registry", 16)
+        Test.runCase("Bar frame dirty markers isolate the edited nested option group", function() {
+            var selectors = {
+                layout: { nested: { barSettings: ["orientation"] } },
+                order: { nested: { barSettings: ["widgetOrder"] } },
+                indicators: { nested: { barSettings: ["showApplications", "showKeyboardLayout", "showUpdates", "showGmail"] } },
+                applications: { nested: { barSettings: ["showMinimized", "currentDesktopOnly", "groupApplications", "showWindowCount", "showActiveIndicator"] } },
+                keyboard: { nested: { barSettings: ["keyboardIcons", "keyboardIconFonts", "keyboardIconSize", "keyboardIconColor", "keyboardIconX", "keyboardIconY"] } },
+                updates: { nested: { barSettings: ["updatesIcon", "updatesIconEnabled", "updatesIconSize", "updatesIconColor", "updatesIconX", "updatesIconY"] } },
+                gmail: { nested: { barSettings: ["gmailIcon", "gmailIconEnabled", "gmailIconSize", "gmailIconColor", "gmailIconX", "gmailIconY", "gmailCountFont", "gmailCountFontSize", "gmailCountTextColor", "gmailCountTextX", "gmailCountTextY"] } },
+                gmailCount: { nested: { barSettings: ["gmailCountFont", "gmailCountFontSize", "gmailCountTextColor", "gmailCountTextX", "gmailCountTextY"] } }
+            }
+            var owner = makeOwner({ barSettings: { currentDesktopOnly: true } })
+            verifyParity(owner, "keys", selectors.applications, true, "current-desktop option marks the application-list frame")
+            verifyParity(owner, "keys", selectors.layout, false, "current-desktop option does not mark Layout")
+            verifyParity(owner, "keys", selectors.order, false, "current-desktop option does not mark Widget order")
+            verifyParity(owner, "keys", selectors.indicators, false, "current-desktop option does not mark Indicators")
+            verifyParity(owner, "keys", selectors.keyboard, false, "current-desktop option does not mark Keyboard layout")
+            verifyParity(owner, "keys", selectors.updates, false, "current-desktop option does not mark Updates")
+            verifyParity(owner, "keys", selectors.gmail, false, "current-desktop option does not mark Gmail")
+            verifyParity(owner, "keys", selectors.gmailCount, false, "current-desktop option does not mark unread-count text")
+            verifyParity(owner, "bar", null, true, "page-level Bar Save/Reset still sees the nested option")
+
+            owner.resetOverrides = { barSettings: { gmailCountTextY: 4 } }
+            verifyParity(owner, "keys", selectors.gmail, true, "unread-count text marks its containing Gmail frame")
+            verifyParity(owner, "keys", selectors.gmailCount, true, "unread-count text marks its own inner frame")
+            verifyParity(owner, "keys", selectors.applications, false, "unread-count text does not mark application settings")
+            verifyParity(owner, "keys", selectors.updates, false, "unread-count text does not mark Updates")
+
+            owner.resetOverrides = { barSettings: { orientation: "vertical" } }
+            verifyParity(owner, "keys", selectors.layout, true, "orientation marks Layout")
+            verifyParity(owner, "keys", selectors.order, false, "orientation does not mark Widget order")
+        })
+
+        Test.finish("settings-save-reset-scope-registry", 17)
     }
 }

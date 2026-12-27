@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import Quickshell
 import "../../.."
 import "../primitives"
 import "../groups"
@@ -14,6 +15,11 @@ Column {
     property var host: null
     property var settings
     readonly property var barOptions: BarSettings.normalize(settings ? settings.barSettings : null)
+    readonly property string desktopEnvironment: String(
+        Quickshell.env("XDG_CURRENT_DESKTOP") || Quickshell.env("XDG_SESSION_DESKTOP") || "")
+    readonly property bool plasmaSession: desktopEnvironment.toUpperCase().indexOf("KDE") >= 0
+        || desktopEnvironment.toUpperCase().indexOf("PLASMA") >= 0
+        || String(Quickshell.env("KDE_FULL_SESSION") || "").toLowerCase() === "true"
     readonly property var availableKeyboardLayouts: BarStatus.keyboardLayouts || []
     readonly property var keyboardIconVariants: root.availableKeyboardLayouts.map(function(layout) {
         var code = String(layout.code || "")
@@ -68,6 +74,14 @@ Column {
         property int gmailIconX: 0
         property int gmailIconY: 0
 
+        property int applicationIconSize: 21
+
+        property string systemTrayMenuFont: ""
+        property int systemTrayMenuFontSize: 12
+        property int systemTrayMenuHorizontalPadding: 5
+        property int systemTrayMenuVerticalPadding: 8
+        property int systemTrayMenuOffset: 0
+
         property string gmailCountFont: ""
         property int gmailCountFontSize: 11
         property string gmailCountTextColor: ""
@@ -89,6 +103,12 @@ Column {
             keyboardIconColor = options.keyboardIconColor
             keyboardIconX = options.keyboardIconX
             keyboardIconY = options.keyboardIconY
+            applicationIconSize = options.applicationIconSize
+            systemTrayMenuFont = options.systemTrayMenuFont
+            systemTrayMenuFontSize = options.systemTrayMenuFontSize
+            systemTrayMenuHorizontalPadding = options.systemTrayMenuHorizontalPadding
+            systemTrayMenuVerticalPadding = options.systemTrayMenuVerticalPadding
+            systemTrayMenuOffset = options.systemTrayMenuOffset
             updatesIcon = options.updatesIcon
             updatesIconEnabled = options.updatesIconEnabled
             updatesIconSize = options.updatesIconSize
@@ -115,6 +135,12 @@ Column {
         onKeyboardIconColorChanged: write("keyboardIconColor", keyboardIconColor)
         onKeyboardIconXChanged: write("keyboardIconX", keyboardIconX)
         onKeyboardIconYChanged: write("keyboardIconY", keyboardIconY)
+        onApplicationIconSizeChanged: write("applicationIconSize", applicationIconSize)
+        onSystemTrayMenuFontChanged: write("systemTrayMenuFont", systemTrayMenuFont)
+        onSystemTrayMenuFontSizeChanged: write("systemTrayMenuFontSize", systemTrayMenuFontSize)
+        onSystemTrayMenuHorizontalPaddingChanged: write("systemTrayMenuHorizontalPadding", systemTrayMenuHorizontalPadding)
+        onSystemTrayMenuVerticalPaddingChanged: write("systemTrayMenuVerticalPadding", systemTrayMenuVerticalPadding)
+        onSystemTrayMenuOffsetChanged: write("systemTrayMenuOffset", systemTrayMenuOffset)
         onUpdatesIconChanged: write("updatesIcon", updatesIcon)
         onUpdatesIconEnabledChanged: write("updatesIconEnabled", updatesIconEnabled)
         onUpdatesIconSizeChanged: write("updatesIconSize", updatesIconSize)
@@ -144,12 +170,14 @@ Column {
     }
 
     SettingsGroup {
+        visible: root.host && root.host.currentPageSubTabIndex === 0
+        settingsSearchSubTabIndex: 0
         width: parent.width
         showFrame: true
         heading: "Расположение"
         padding: 10
         contentSpacing: 5
-        changeKeys: ({ keys: ["barSettings"] })
+        changeKeys: ({ nested: { barSettings: ["orientation"] } })
 
         SettingsRow {
             width: parent.width
@@ -181,12 +209,14 @@ Column {
 
     SettingsGroup {
         id: barWidgetOrderGroup
+        visible: root.host && root.host.currentPageSubTabIndex === 0
+        settingsSearchSubTabIndex: 0
         width: parent.width
         showFrame: true
         heading: "Порядок виджетов"
         padding: 8
         contentSpacing: 6
-        changeKeys: ({ keys: ["barSettings"] })
+        changeKeys: ({ nested: { barSettings: ["widgetOrder"] } })
 
         SettingsDescription {
             width: parent.width
@@ -200,6 +230,7 @@ Column {
             dropIndicatorHost: barWidgetOrderGroup
             items: [
                 { id: "applications", label: "Запущенные приложения" },
+                { id: "systemTray", label: "Системный лоток" },
                 { id: "keyboard", label: "Раскладка клавиатуры" },
                 { id: "updates", label: "Доступные обновления" },
                 { id: "gmail", label: "Gmail" }
@@ -216,47 +247,85 @@ Column {
     }
 
     SettingsGroup {
+        visible: root.host && root.host.currentPageSubTabIndex === 1
+        settingsSearchSubTabIndex: 1
         width: parent.width
         showFrame: true
-        heading: "Индикаторы"
+        heading: "Отображение приложений"
         padding: 10
         contentSpacing: 5
-        changeKeys: ({ keys: ["barSettings"] })
+        changeKeys: ({ nested: { barSettings: ["showApplications"] } })
 
         SettingsCheckBox {
             width: parent.width
             height: 28
-            text: "Запущенные приложения"
+            text: "Показывать запущенные приложения"
             checked: settings.barSettings.showApplications !== false
             settingsSearchId: "bar-show-applications"
             settingsSearchLabel: "Запущенные приложения"
             settingsSearchKeywords: "bar приложения иконки окна tasks applications"
             onToggled: settings.setBarSetting("showApplications", checked)
         }
+    }
+
+    SettingsGroup {
+        visible: root.host && root.host.currentPageSubTabIndex === 2
+        settingsSearchSubTabIndex: 2
+        width: parent.width
+        showFrame: true
+        heading: "Отображение раскладки"
+        padding: 10
+        contentSpacing: 5
+        changeKeys: ({ nested: { barSettings: ["showKeyboardLayout"] } })
+
         SettingsCheckBox {
             width: parent.width
             height: 28
-            text: "Раскладка клавиатуры"
+            text: "Показывать раскладку клавиатуры"
             checked: settings.barSettings.showKeyboardLayout !== false
             settingsSearchId: "bar-keyboard-layout"
             settingsSearchLabel: "Раскладка клавиатуры"
             settingsSearchKeywords: "bar язык ввода ru en keyboard layout kde"
             onToggled: settings.setBarSetting("showKeyboardLayout", checked)
         }
+    }
+
+    SettingsGroup {
+        visible: root.host && root.host.currentPageSubTabIndex === 3
+        settingsSearchSubTabIndex: 3
+        width: parent.width
+        showFrame: true
+        heading: "Отображение обновлений"
+        padding: 10
+        contentSpacing: 5
+        changeKeys: ({ nested: { barSettings: ["showUpdates"] } })
+
         SettingsCheckBox {
             width: parent.width
             height: 28
-            text: "Доступные обновления"
+            text: "Показывать доступные обновления"
             checked: settings.barSettings.showUpdates !== false
             settingsSearchId: "bar-updates"
             settingsSearchLabel: "Доступные обновления"
             settingsSearchKeywords: "bar packagekit arch checkupdates packages"
             onToggled: settings.setBarSetting("showUpdates", checked)
         }
+    }
+
+    SettingsGroup {
+        visible: root.host && root.host.currentPageSubTabIndex === 4
+        settingsSearchSubTabIndex: 4
+        width: parent.width
+        showFrame: true
+        heading: "Отображение Gmail"
+        padding: 10
+        contentSpacing: 5
+        changeKeys: ({ nested: { barSettings: ["showGmail"] } })
+
         SettingsCheckBox {
             width: parent.width
             height: 28
-            text: "Непрочитанные сообщения Gmail"
+            text: "Показывать непрочитанные сообщения Gmail"
             checked: settings.barSettings.showGmail !== false
             settingsSearchId: "bar-gmail"
             settingsSearchLabel: "Непрочитанные сообщения Gmail"
@@ -270,7 +339,8 @@ Column {
         width: parent.width
         clip: true
         opacity: normalizedProgress
-        visible: root.barOptions.showApplications !== false || normalizedProgress > 0.001
+        visible: root.host && root.host.currentPageSubTabIndex === 1
+            && (root.barOptions.showApplications !== false || normalizedProgress > 0.001)
         fromGeometry: Qt.rect(0, 0, parent.width, 0)
         toGeometry: Qt.rect(0, 0, parent.width, barApplicationsSettingsGroup.implicitHeight)
         progress: root.barOptions.showApplications !== false ? 1 : 0
@@ -279,12 +349,13 @@ Column {
 
         SettingsGroup {
             id: barApplicationsSettingsGroup
+            settingsSearchSubTabIndex: 1
             width: parent.width
             showFrame: true
             heading: "Список приложений"
             padding: 10
             contentSpacing: 5
-            changeKeys: ({ keys: ["barSettings"] })
+            changeKeys: ({ nested: { barSettings: ["showMinimized", "currentDesktopOnly", "applicationIconSize", "groupApplications", "showWindowCount", "showActiveIndicator"] } })
 
             SettingsCheckBox {
                 width: parent.width
@@ -303,12 +374,62 @@ Column {
             SettingsCheckBox {
                 width: parent.width
                 height: 28
+                text: "Показывать приложения с текущего рабочего стола"
+                checked: settings.barSettings.currentDesktopOnly === true
+                enabled: root.plasmaSession
+                settingsSearchId: "bar-current-desktop-only"
+                settingsSearchLabel: "Показывать приложения с текущего рабочего стола"
+                settingsSearchKeywords: "bar current virtual desktop workspace рабочий стол виртуальный стол kde kwin"
+                onToggled: settings.setBarSetting("currentDesktopOnly", checked)
+            }
+            SettingsDescription {
+                width: parent.width
+                text: root.plasmaSession
+                    ? "Фильтр использует список окон KWin и автоматически обновляется при переключении виртуального рабочего стола."
+                    : "Фильтрация по текущему рабочему столу доступна только в KDE Plasma."
+            }
+            SettingsCheckBox {
+                width: parent.width
+                height: 28
                 text: "Группировать окна одного приложения"
                 checked: settings.barSettings.groupApplications !== false
                 settingsSearchId: "bar-group-applications"
                 settingsSearchLabel: "Группировать окна одного приложения"
                 settingsSearchKeywords: "bar group applications окна группировка app"
                 onToggled: settings.setBarSetting("groupApplications", checked)
+            }
+            SettingsRow {
+                width: parent.width
+                height: 30
+                settingsSearchSubTabIndex: 1
+                label: "Размер иконок"
+                labelWidth: 180
+                spacing: 8
+                SettingsNumberField {
+                    width: 92
+                    height: 30
+                    value: barStyleTarget.applicationIconSize
+                    minimum: 12
+                    maximum: 26
+                    step: 1
+                    wheelStep: 1
+                    decimals: 0
+                    compact: true
+                    fieldWidth: 72
+                    fieldFontSize: 11
+                    inputMethodHints: Qt.ImhDigitsOnly
+                    targetObject: barStyleTarget
+                    targetProperty: "applicationIconSize"
+                    settingsObject: root.settings
+                    saveOnEdit: false
+                    settingsSearchId: "bar-application-icon-size"
+                    settingsSearchLabel: "Размер иконок приложений Bar"
+                    settingsSearchKeywords: "bar applications app icon size размер значки иконки"
+                }
+            }
+            SettingsDescription {
+                width: parent.width
+                text: "Размер значков в логических пикселях. Слоты и доступное количество приложений подстраиваются под выбранный размер."
             }
             SettingsCheckBox {
                 width: parent.width
@@ -339,7 +460,8 @@ Column {
         width: parent.width
         clip: true
         opacity: normalizedProgress
-        visible: root.barOptions.showKeyboardLayout !== false || normalizedProgress > 0.001
+        visible: root.host && root.host.currentPageSubTabIndex === 2
+            && (root.barOptions.showKeyboardLayout !== false || normalizedProgress > 0.001)
         fromGeometry: Qt.rect(0, 0, parent.width, 0)
         toGeometry: Qt.rect(0, 0, parent.width, barKeyboardSettingsGroup.implicitHeight)
         progress: root.barOptions.showKeyboardLayout !== false ? 1 : 0
@@ -348,12 +470,13 @@ Column {
 
         SettingsGroup {
             id: barKeyboardSettingsGroup
+            settingsSearchSubTabIndex: 2
             width: parent.width
             showFrame: true
             heading: "Раскладка клавиатуры"
             padding: 10
             contentSpacing: 6
-            changeKeys: ({ keys: ["barSettings"] })
+            changeKeys: ({ nested: { barSettings: ["keyboardIcons", "keyboardIconFonts", "keyboardIconSize", "keyboardIconColor", "keyboardIconX", "keyboardIconY"] } })
 
             SettingsDescription {
                 width: parent.width
@@ -414,7 +537,8 @@ Column {
         width: parent.width
         clip: true
         opacity: normalizedProgress
-        visible: root.barOptions.showUpdates !== false || normalizedProgress > 0.001
+        visible: root.host && root.host.currentPageSubTabIndex === 3
+            && (root.barOptions.showUpdates !== false || normalizedProgress > 0.001)
         fromGeometry: Qt.rect(0, 0, parent.width, 0)
         toGeometry: Qt.rect(0, 0, parent.width, barUpdatesSettingsGroup.implicitHeight)
         progress: root.barOptions.showUpdates !== false ? 1 : 0
@@ -423,12 +547,13 @@ Column {
 
         SettingsGroup {
             id: barUpdatesSettingsGroup
+            settingsSearchSubTabIndex: 3
             width: parent.width
             showFrame: true
             heading: "Доступные обновления"
             padding: 10
             contentSpacing: 6
-            changeKeys: ({ keys: ["barSettings"] })
+            changeKeys: ({ nested: { barSettings: ["updatesIcon", "updatesIconEnabled", "updatesIconSize", "updatesIconColor", "updatesIconX", "updatesIconY"] } })
 
             SettingsIconStyleEditor {
                 width: parent.width
@@ -466,7 +591,8 @@ Column {
         width: parent.width
         clip: true
         opacity: normalizedProgress
-        visible: root.barOptions.showGmail !== false || normalizedProgress > 0.001
+        visible: root.host && root.host.currentPageSubTabIndex === 4
+            && (root.barOptions.showGmail !== false || normalizedProgress > 0.001)
         fromGeometry: Qt.rect(0, 0, parent.width, 0)
         toGeometry: Qt.rect(0, 0, parent.width, barGmailSettingsGroup.implicitHeight)
         progress: root.barOptions.showGmail !== false ? 1 : 0
@@ -475,12 +601,16 @@ Column {
 
         SettingsGroup {
             id: barGmailSettingsGroup
+            settingsSearchSubTabIndex: 4
             width: parent.width
             showFrame: true
             heading: "Gmail"
             padding: 10
             contentSpacing: 6
-            changeKeys: ({ keys: ["barSettings"] })
+            changeKeys: ({ keys: ["gmailCountFont"], nested: {
+                barSettings: ["gmailIcon", "gmailIconEnabled", "gmailIconSize", "gmailIconColor", "gmailIconX", "gmailIconY", "gmailCountFont", "gmailCountFontSize", "gmailCountTextColor", "gmailCountTextX", "gmailCountTextY"],
+                textStyleOutlineSettings: ["gmailCountFont"]
+            } })
 
             SettingsIconStyleEditor {
                 width: parent.width
@@ -515,7 +645,10 @@ Column {
                 width: parent.width
                 settings: root.settings
                 heading: "Оформление числа непрочитанных"
-                changeKeys: ({ keys: ["barSettings"] })
+                changeKeys: ({ keys: ["gmailCountFont"], nested: {
+                    barSettings: ["gmailCountFont", "gmailCountFontSize", "gmailCountTextColor", "gmailCountTextX", "gmailCountTextY"],
+                    textStyleOutlineSettings: ["gmailCountFont"]
+                } })
 
                 SettingsTextStyleEditor {
                     width: parent.width
@@ -537,9 +670,197 @@ Column {
                     searchPrefix: "bar-gmail-count-text"
                     searchKeywords: "bar gmail unread count число непрочитанных text font typography"
                     showColumnHeaders: true
-                    showOutlineSettings: false
+                    showOutlineSettings: true
                 }
             }
         }
     }
+
+    SettingsGroup {
+        visible: root.host && root.host.currentPageSubTabIndex === 5
+        settingsSearchSubTabIndex: 5
+        width: parent.width
+        showFrame: true
+        heading: "Системный лоток"
+        padding: 10
+        contentSpacing: 6
+        changeKeys: ({ nested: { barSettings: ["showSystemTray", "systemTrayMenuFont", "systemTrayMenuFontSize", "systemTrayMenuHorizontalPadding", "systemTrayMenuVerticalPadding", "systemTrayMenuOffset"] } })
+
+        SettingsCheckBox {
+            width: parent.width
+            height: 28
+            text: "Показывать значки системного лотка"
+            checked: settings.barSettings.showSystemTray !== false
+            settingsSearchId: "bar-system-tray"
+            settingsSearchLabel: "Системный лоток"
+            settingsSearchKeywords: "bar system tray status notifier appindicator значки фоновые приложения трей"
+            onToggled: settings.setBarSetting("showSystemTray", checked)
+        }
+
+        SettingsDescription {
+            width: parent.width
+            text: "Отображает зарегистрированные StatusNotifierItem/AppIndicator значки. ЛКМ выполняет основное действие, СКМ — дополнительное, ПКМ открывает меню приложения; прокрутка передаётся элементу лотка. Старый XEmbed-протокол не поддерживается API Quickshell."
+        }
+
+        MorphGeometry {
+            id: barSystemTraySettingsMorph
+            width: parent.width
+            clip: true
+            opacity: normalizedProgress
+            visible: root.host && root.host.currentPageSubTabIndex === 5
+                && (root.barOptions.showSystemTray !== false || normalizedProgress > 0.001)
+            fromGeometry: Qt.rect(0, 0, parent.width, 0)
+            toGeometry: Qt.rect(0, 0, parent.width, barSystemTraySettingsColumn.implicitHeight)
+            progress: root.barOptions.showSystemTray !== false ? 1 : 0
+            animationDuration: Config.animationDuration(180, "appearance")
+            animationEasing: Config.animationEasingType("ease-out", root.barOptions.showSystemTray !== false ? "enter" : "exit")
+
+            Column {
+                id: barSystemTraySettingsColumn
+                width: parent.width
+                spacing: 6
+
+                SettingsTextGroup {
+                    width: parent.width
+                    settings: root.settings
+                    heading: "Текст пунктов меню"
+                    changeKeys: ({ nested: { barSettings: ["systemTrayMenuFont", "systemTrayMenuFontSize"] } })
+
+                    SettingsTextStyleEditor {
+                        width: parent.width
+                        targetObject: barStyleTarget
+                        settingsObject: root.settings
+                        saveOnEdit: false
+                        sectionLabel: "Пункты меню"
+                        fontFamilyProperty: "systemTrayMenuFont"
+                        fontSizeProperty: "systemTrayMenuFontSize"
+                        showColorColumn: false
+                        showOffsetXColumn: false
+                        showOffsetYColumn: false
+                        showOutlineSettings: false
+                        showColumnHeaders: true
+                        fontSizeMinimum: 8
+                        fontSizeMaximum: 24
+                        searchPrefix: "bar-system-tray-menu-text"
+                        searchKeywords: "bar system tray menu text font size пункты меню текст шрифт размер"
+                    }
+                }
+
+                SettingsGroup {
+                    width: parent.width
+                    showFrame: true
+                    heading: "Отступы пунктов меню"
+                    padding: 8
+                    contentSpacing: 5
+                    changeKeys: ({ nested: { barSettings: ["systemTrayMenuHorizontalPadding", "systemTrayMenuVerticalPadding"] } })
+
+                    SettingsRow {
+                        width: parent.width
+                        height: 30
+                        label: "По бокам (px)"
+                        labelWidth: 150
+                        SettingsNumberField {
+                            width: 92
+                            height: 30
+                            value: barStyleTarget.systemTrayMenuHorizontalPadding
+                            minimum: 0
+                            maximum: 24
+                            step: 1
+                            wheelStep: 1
+                            decimals: 0
+                            compact: true
+                            fieldWidth: 72
+                            fieldFontSize: 11
+                            inputMethodHints: Qt.ImhDigitsOnly
+                            targetObject: barStyleTarget
+                            targetProperty: "systemTrayMenuHorizontalPadding"
+                            settingsObject: root.settings
+                            saveOnEdit: false
+                            settingsSearchId: "bar-system-tray-menu-horizontal-padding"
+                            settingsSearchLabel: "Боковые отступы пунктов меню системного лотка"
+                            settingsSearchKeywords: "bar system tray menu horizontal side padding боковые отступы ширина пунктов меню"
+                        }
+                    }
+
+                    SettingsRow {
+                        width: parent.width
+                        height: 30
+                        label: "По вертикали (px)"
+                        labelWidth: 150
+                        SettingsNumberField {
+                            width: 92
+                            height: 30
+                            value: barStyleTarget.systemTrayMenuVerticalPadding
+                            minimum: 0
+                            maximum: 20
+                            step: 1
+                            wheelStep: 1
+                            decimals: 0
+                            compact: true
+                            fieldWidth: 72
+                            fieldFontSize: 11
+                            inputMethodHints: Qt.ImhDigitsOnly
+                            targetObject: barStyleTarget
+                            targetProperty: "systemTrayMenuVerticalPadding"
+                            settingsObject: root.settings
+                            saveOnEdit: false
+                            settingsSearchId: "bar-system-tray-menu-vertical-padding"
+                            settingsSearchLabel: "Вертикальные отступы пунктов меню системного лотка"
+                            settingsSearchKeywords: "bar system tray menu vertical padding высота интервал пунктов меню"
+                        }
+                    }
+
+                    SettingsDescription {
+                        width: parent.width
+                        text: "Значения указаны в пикселях. Боковой отступ задаётся отдельно для левой и правой стороны; вертикальный — для верхнего и нижнего края каждой строки."
+                    }
+                }
+
+                SettingsGroup {
+                    width: parent.width
+                    showFrame: true
+                    heading: "Положение меню"
+                    padding: 8
+                    contentSpacing: 5
+                    changeKeys: ({ nested: { barSettings: ["systemTrayMenuOffset"] } })
+
+                    SettingsRow {
+                        width: parent.width
+                        height: 30
+                        label: "Отступ от Bar"
+                        labelWidth: 150
+                        SettingsNumberField {
+                            width: 92
+                            height: 30
+                            value: barStyleTarget.systemTrayMenuOffset
+                            minimum: 0
+                            maximum: 60
+                            step: 1
+                            wheelStep: 1
+                            decimals: 0
+                            compact: true
+                            fieldWidth: 72
+                            fieldFontSize: 11
+                            inputMethodHints: Qt.ImhDigitsOnly
+                            targetObject: barStyleTarget
+                            targetProperty: "systemTrayMenuOffset"
+                            settingsObject: root.settings
+                            saveOnEdit: false
+                            settingsSearchId: "bar-system-tray-menu-offset"
+                            settingsSearchLabel: "Отступ меню системного лотка от Bar"
+                            settingsSearchKeywords: "bar system tray menu offset отступ расстояние попап окно popup"
+                        }
+                    }
+
+                    SettingsDescription {
+                        width: parent.width
+                        text: root.barOptions.orientation === "vertical"
+                            ? "Смещение по X от вертикальной панели. Положительное значение отодвигает меню от Bar."
+                            : "Смещение по Y от горизонтальной панели. Положительное значение отодвигает меню от Bar."
+                    }
+                }
+            }
+        }
+    }
+
 }

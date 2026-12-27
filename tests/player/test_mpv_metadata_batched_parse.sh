@@ -62,12 +62,16 @@ cat > "$TMP_DIR/bin/date" <<'STUB'
 printf 'date\n' >> "$DATE_CALL_LOG"
 exec "$REAL_DATE" "$@"
 STUB
-chmod +x "$TMP_DIR/bin/pgrep" "$TMP_DIR/bin/socat" "$TMP_DIR/bin/jq" "$TMP_DIR/bin/awk" "$TMP_DIR/bin/date"
+cat > "$TMP_DIR/bin/playerctl" <<'STUB'
+#!/usr/bin/env bash
+exit 1
+STUB
+chmod +x "$TMP_DIR/bin/pgrep" "$TMP_DIR/bin/socat" "$TMP_DIR/bin/jq" "$TMP_DIR/bin/awk" "$TMP_DIR/bin/date" "$TMP_DIR/bin/playerctl"
 qsw_start_unix_socket_listener "$XDG_RUNTIME_DIR/mpvsocket" "$REAL_SOCAT"
 # Responses deliberately arrive out of order, as mpv IPC does not promise
 # response order. The title contains quotes and a newline to verify that NUL
 # framing cannot shift adjacent metadata fields.
-export MPV_RESPONSE=$'{"request_id":4,"data":null}\n{"request_id":1,"data":"Title with \\"quotes\\" and\\nnewline"}\n{"request_id":3,"data":120}\n{"request_id":2,"data":12.5}\n'
+export MPV_RESPONSE=$'{"request_id":4,"data":null}\n{"request_id":1,"data":"Title with \\"quotes\\" and\\nnewline"}\n{"request_id":3,"data":120}\n{"request_id":2,"data":12.5}\n{"request_id":5,"data":false}\n'
 expected_title=$'Title with "quotes" and\nnewline'
 output="$("$ROOT/scripts/player" --priority mpv)"
 "$REAL_JQ" -e --arg expected "$expected_title" '.player == "mpv" and .first_line == $expected and .position == "10" and .duration == "120" and .timeleft == "-01:48"' <<< "$output" >/dev/null || fail "parsed metadata did not preserve field values: $output"
@@ -76,7 +80,7 @@ output="$("$ROOT/scripts/player" --priority mpv)"
 : > "$JQ_CALL_LOG"
 : > "$AWK_CALL_LOG"
 : > "$DATE_CALL_LOG"
-export MPV_RESPONSE=$'{"request_id":1,"data":"Half-even Track"}\n{"request_id":2,"data":13.5}\n{"request_id":3,"data":120}\n{"request_id":4,"data":null}\n'
+export MPV_RESPONSE=$'{"request_id":1,"data":"Half-even Track"}\n{"request_id":2,"data":13.5}\n{"request_id":3,"data":120}\n{"request_id":4,"data":null}\n{"request_id":5,"data":false}\n'
 output="$("$ROOT/scripts/player" --priority mpv)"
 "$REAL_JQ" -e '.timeleft == "-01:46"' <<< "$output" >/dev/null || fail "half-even remaining-time rounding changed: $output"
 call_count="$(wc -l < "$JQ_CALL_LOG")"
@@ -91,7 +95,7 @@ date_count="$(wc -l < "$DATE_CALL_LOG" 2>/dev/null || printf '0')"
 : > "$JQ_CALL_LOG"
 : > "$AWK_CALL_LOG"
 : > "$DATE_CALL_LOG"
-export MPV_RESPONSE=$'{"request_id":1,"data":"Live Stream"}\n{"request_id":2,"data":12.5}\n{"request_id":3,"data":null}\n{"request_id":4,"data":null}\n'
+export MPV_RESPONSE=$'{"request_id":1,"data":"Live Stream"}\n{"request_id":2,"data":12.5}\n{"request_id":3,"data":null}\n{"request_id":4,"data":null}\n{"request_id":5,"data":false}\n'
 output="$("$ROOT/scripts/player" --priority mpv)"
 "$REAL_JQ" -e '.player == "mpv" and .first_line == "Live Stream" and .duration == "" and .timeleft == "" and .position == ""' <<< "$output" >/dev/null || fail "live stream with unknown duration was changed: $output"
 call_count="$(wc -l < "$JQ_CALL_LOG")"
@@ -106,25 +110,34 @@ date_count="$(wc -l < "$DATE_CALL_LOG" 2>/dev/null || printf '0')"
 : > "$JQ_CALL_LOG"
 : > "$AWK_CALL_LOG"
 : > "$DATE_CALL_LOG"
-export MPV_RESPONSE=$'{"request_id":1,"data":"Short Track"}\n{"request_id":2,"data":9.4}\n{"request_id":3,"data":60}\n{"request_id":4,"data":null}\n'
+export MPV_RESPONSE=$'{"request_id":1,"data":"Short Track"}\n{"request_id":2,"data":9.4}\n{"request_id":3,"data":60}\n{"request_id":4,"data":null}\n{"request_id":5,"data":false}\n'
 output="$("$ROOT/scripts/player" --priority mpv)"
 "$REAL_JQ" -e '.timeleft == "-00:51"' <<< "$output" >/dev/null || fail "short-track remaining display changed: $output"
 : > "$JQ_CALL_LOG"
-export MPV_RESPONSE=$'{"request_id":1,"data":"Long Track"}\n{"request_id":2,"data":10}\n{"request_id":3,"data":3661}\n{"request_id":4,"data":null}\n'
+export MPV_RESPONSE=$'{"request_id":1,"data":"Long Track"}\n{"request_id":2,"data":10}\n{"request_id":3,"data":3661}\n{"request_id":4,"data":null}\n{"request_id":5,"data":false}\n'
 output="$("$ROOT/scripts/player" --priority mpv)"
 "$REAL_JQ" -e '.timeleft == "-01:00:51"' <<< "$output" >/dev/null || fail "long-track remaining display changed: $output"
 : > "$JQ_CALL_LOG"
 : > "$AWK_CALL_LOG"
 : > "$DATE_CALL_LOG"
-export MPV_RESPONSE=$'{"request_id":1,"data":"Overshot Track"}\n{"request_id":2,"data":90}\n{"request_id":3,"data":60}\n{"request_id":4,"data":null}\n'
+export MPV_RESPONSE=$'{"request_id":1,"data":"Overshot Track"}\n{"request_id":2,"data":90}\n{"request_id":3,"data":60}\n{"request_id":4,"data":null}\n{"request_id":5,"data":false}\n'
 output="$("$ROOT/scripts/player" --priority mpv)"
 "$REAL_JQ" -e '.duration == "60" and .timeleft == "-00:00"' <<< "$output" >/dev/null || fail "remaining time should clamp to 00:00 when position exceeds duration: $output"
 : > "$JQ_CALL_LOG"
-export MPV_RESPONSE=$'{"request_id":1,"data":"Zero Duration"}\n{"request_id":2,"data":4}\n{"request_id":3,"data":0}\n{"request_id":4,"data":null}\n'
+export MPV_RESPONSE=$'{"request_id":1,"data":"Zero Duration"}\n{"request_id":2,"data":4}\n{"request_id":3,"data":0}\n{"request_id":4,"data":null}\n{"request_id":5,"data":false}\n'
 output="$("$ROOT/scripts/player" --priority mpv)"
 "$REAL_JQ" -e '.duration == "" and .timeleft == ""' <<< "$output" >/dev/null || fail "zero duration should remain treated as unknown length: $output"
 awk_count="$(wc -l < "$AWK_CALL_LOG")"
 date_count="$(wc -l < "$DATE_CALL_LOG")"
 [[ "$awk_count" -eq 0 && "$date_count" -eq 0 ]] || fail "remaining-time path unexpectedly invoked awk/date: awk=$awk_count date=$date_count"
+
+# mpv exposes the paused state via the same batched IPC response. A paused
+# mpv source is held while the Player checks playerctl's default active source.
+: > "$JQ_CALL_LOG"
+export MPV_RESPONSE=$'{"request_id":1,"data":"Paused mpv Track"}\n{"request_id":2,"data":4}\n{"request_id":3,"data":60}\n{"request_id":4,"data":null}\n{"request_id":5,"data":true}\n'
+output="$("$ROOT/scripts/player" --priority mpv)"
+"$REAL_JQ" -e '.player == "mpv" and .first_line == "Paused mpv Track" and .status == ""' <<< "$output" >/dev/null || fail "paused mpv state was not retained as a Paused fallback: $output"
+call_count="$(wc -l < "$JQ_CALL_LOG")"
+[[ "$call_count" -eq 1 ]] || fail "paused mpv state should still use one batched jq parse, got $call_count"
 
 printf 'mpv metadata batched parse: OK\n'

@@ -40,7 +40,7 @@ grep -Fq -- '--provider' "$ROOT/scripts/weather" || { echo 'missing CLI provider
 grep -Fq 'weather_openmeteo_fetch_into' "$ROOT/scripts/weather" "$ROOT/scripts/weather.d/openmeteo.sh" || { echo 'missing Open-Meteo fetch helper' >&2; exit 1; }
 
 grep -Fq 'weatherProvider: String(config.weatherProvider || "gismeteo")' "$PERSISTENCE" || { echo 'provider choice is not captured by Settings persistence' >&2; exit 1; }
-grep -Fq 'var SETTINGS_SCHEMA_VERSION = 8' "$PERSISTENCE" || { echo 'settings schema must be bumped for provider selection' >&2; exit 1; }
+grep -Fq 'var SETTINGS_SCHEMA_VERSION = 9' "$PERSISTENCE" || { echo 'settings schema must be bumped for provider selection' >&2; exit 1; }
 grep -Fq 'delete p.weatherFallbackEnabled' "$SCHEMA" || { echo 'obsolete fallback boolean must be removed after compatibility migration' >&2; exit 1; }
 for key in 'weatherProvider' 'weatherFallbackLatitude' 'weatherFallbackLongitude'; do
     grep -Fq "$key" "$RESETS" || { echo "Weather page Reset does not restore $key" >&2; exit 1; }

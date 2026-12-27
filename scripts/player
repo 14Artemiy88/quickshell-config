@@ -63,6 +63,12 @@ if [[ "$collect_all_players" == true ]]; then
     exit 0
 fi
 
+# Hold a configured Paused source instead of displaying it immediately. This
+# gives any later configured Playing source (and, if necessary, playerctl's
+# globally selected MPRIS source) a chance to represent the active playback.
+PLAYER_DEFER_PAUSED=1
+PLAYER_PAUSED_FALLBACK_PAYLOAD=""
+
 # An active Jitsi/Talk call from KDE's browser integration must not be hidden
 # by another registered MPRIS source that only reports Paused (a common case
 # with desktop players left open). Probe the browser only when its MPRIS service
@@ -109,8 +115,30 @@ prefer_active_jitsi_browser_call
 
 for backend in "${player_priority[@]}"; do
     [[ -n "$backend" ]] || continue
+    # Plasma Browser Integration is a special source: its active Jitsi/Talk
+    # call is promoted by the preflight above, while ordinary browser-tab
+    # metadata must not displace an earlier configured player that is paused.
+    # This preserves the established PBI-vs-paused-player priority contract.
+    if [[ "$backend" == "plasma-browser-integration" && -n "${PLAYER_PAUSED_FALLBACK_PAYLOAD:-}" ]]; then
+        continue
+    fi
     run_player_backend "$backend"
 done
+
+# The configured list intentionally contains only the shell's known backends.
+# When none of them is Playing, ask playerctl for its own currently selected
+# MPRIS source; this also covers browsers and other applications not listed in
+# the Player settings. Use a synthetic backend ID so transport controls follow
+# the same playerctl default selection without guessing a service name.
+PLAYER_DEFER_PAUSED=0
+get_mpris_player_metadata "playerctl"
+
+# If playerctl has no usable default source, preserve the first configured
+# paused player rather than falling through to the silence presentation.
+if [[ -n "${PLAYER_PAUSED_FALLBACK_PAYLOAD:-}" ]]; then
+    printf '%s\n' "$PLAYER_PAUSED_FALLBACK_PAYLOAD"
+    exit 0
+fi
 
 # An active backend with a missing title is still preferable to the global
 # silence state, but only after every later configured backend had a chance to

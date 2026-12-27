@@ -37,6 +37,7 @@ function textStyleRoleMatchesScope(owner, scope, argument, roleId) {
     if (key === "network") return startsWithAny(role, ["network"])
     if (key === "calendar") return startsWithAny(role, ["calendar"])
     if (key === "mopidy") return startsWithAny(role, ["mopidy"])
+    if (key === "bar") return role === "gmailCountFont"
     return false
 }
 

@@ -74,8 +74,9 @@ ShellRoot {
         })
 
         Test.runCase("empty or invalid enabled-action selections recover safe defaults", function() {
-            Test.deepSame(PowerActions.normalizeEnabledActions(["lock", "suspend", "reboot", "poweroff"]), actionIds,
-                          "legacy canonical defaults migrate to include hibernation")
+            Test.deepSame(PowerActions.normalizeEnabledActions(["lock", "suspend", "reboot", "poweroff"]),
+                          ["lock", "suspend", "reboot", "poweroff"],
+                          "runtime normalization preserves an explicitly disabled hibernation action")
             Test.deepSame(PowerActions.normalizeActionOrder(["lock", "suspend", "reboot", "poweroff"]), actionIds,
                           "legacy canonical order migrates without disturbing the familiar position")
             Test.deepSame(PowerActions.normalizeEnabledActions([]), actionIds,
@@ -117,6 +118,62 @@ ShellRoot {
                           ["reboot"], "a non-final action can be disabled")
             Test.deepSame(PowerActions.setActionEnabled(["reboot"], "poweroff", true),
                           ["reboot", "poweroff"], "an action can be re-enabled")
+            var withoutHibernate = PowerActions.setActionEnabled(actionIds, "hibernate", false)
+            Test.deepSame(withoutHibernate, ["lock", "suspend", "reboot", "poweroff"],
+                          "the hibernation checkbox can remove only hibernation")
+            Test.deepSame(PowerActions.normalizeEnabledActions(withoutHibernate), withoutHibernate,
+                          "normalization does not silently re-enable hibernation after the user disables it")
+        })
+
+        Test.runCase("schema-v9 migrates the old four-action default exactly once", function() {
+            var owner = {
+                profileDefaults: Defaults.defaultConfig,
+                profileStorageFormat: "sparse-v1",
+                profileMigrationPending: false,
+                resetOverrides: {},
+                colorNames: [],
+                normalizeSettingsNavigationOrder: function(value) { return value }
+            }
+            var migrated = Profiles.expandStoredSettings(owner, {
+                settingsPersistenceFormat: "profile-overrides-v1",
+                settingsSchemaVersion: 8,
+                profileStorageFormat: "sparse-v1",
+                activeProfile: "Work",
+                profiles: {
+                    Work: { powerWindowEnabledActions: ["lock", "suspend", "reboot", "poweroff"] }
+                },
+                profileOverrides: { powerWindowEnabledActions: ["lock", "suspend", "reboot", "poweroff"] },
+                customThemes: {}
+            })
+            var expandedProfile = Profiles.expandProfile(owner, migrated.profiles.Work)
+            Test.deepSame(expandedProfile.powerWindowEnabledActions,
+                          ["lock", "suspend", "reboot", "poweroff", "hibernate"],
+                          "schema-v8 profiles receive the newly supported action once")
+            Test.deepSame(migrated.profileOverrides.powerWindowEnabledActions,
+                          ["lock", "suspend", "reboot", "poweroff", "hibernate"],
+                          "schema-v8 overrides migrate independently")
+            Test.same(owner.profileMigrationPending, true,
+                      "the migration schedules a canonical schema-v9 writeback")
+
+            var currentOwner = {
+                profileDefaults: Defaults.defaultConfig,
+                profileStorageFormat: "sparse-v1",
+                profileMigrationPending: false,
+                resetOverrides: {},
+                colorNames: [],
+                normalizeSettingsNavigationOrder: function(value) { return value }
+            }
+            var current = Profiles.expandStoredSettings(currentOwner, {
+                settingsPersistenceFormat: "profile-overrides-v1",
+                settingsSchemaVersion: 9,
+                profileStorageFormat: "sparse-v1",
+                activeProfile: "Work",
+                profiles: { Work: { powerWindowEnabledActions: ["lock", "suspend", "reboot", "poweroff"] } },
+                customThemes: {}
+            })
+            Test.deepSame(Profiles.expandProfile(currentOwner, current.profiles.Work).powerWindowEnabledActions,
+                          ["lock", "suspend", "reboot", "poweroff"],
+                          "schema-v9 explicit hibernation-off preference is never re-migrated")
         })
 
         Test.runCase("schema-v4 profiles migrate the former shared Dashboard animation once", function() {
@@ -209,6 +266,6 @@ ShellRoot {
                       "duration is capped at five seconds")
         })
 
-        Test.finish("power-window-profile-compatibility", 12)
+        Test.finish("power-window-profile-compatibility", 13)
     }
 }

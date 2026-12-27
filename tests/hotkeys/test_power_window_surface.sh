@@ -137,7 +137,7 @@ qsw_assert_contains "$MODULES" 'settings.moduleFrames[moduleRow.moduleName] !== 
 qsw_assert_contains "$MODULES" 'settings.moduleBackgrounds[moduleRow.moduleName] !== false' 'Power Window has an independent background toggle'
 qsw_assert_contains "$MODULES" 'host.profileController.saveScope("moduleRow", moduleRow.moduleName)' 'Power Window row can be saved to the active profile'
 qsw_assert_contains "$MODULES" 'settings.resetModuleRow(moduleRow.moduleName)' 'Power Window row can be reset independently'
-qsw_assert_contains "$MODULES" 'включая Dashboard, Launcher и Окно питания, мышью.' 'Smart Editing help explicitly includes Power Window'
+qsw_assert_contains "$MODULES" 'включая Dashboard, Launcher, Bar и Окно питания, мышью.' 'Smart Editing help explicitly includes Power Window and Bar'
 qsw_assert_section_contains "$SHELL_QML" 'function togglePowerWindow()' 'Connections {' 'if (!Settings.powerWindow) return' 'Disabled Power Window cannot be opened through the Shell toggle'
 qsw_assert_contains "$SHELL_QML" 'function onPowerWindowChanged()' 'Disabling Power Window closes an already open surface'
 qsw_assert_contains "$ROOT/js/settings/SettingsPageRegistry.js" 'id: "powerWindow", defaultLabel: "Окно питания", groupId: "general"' 'Existing detailed Power Window page remains in its original navigation group'

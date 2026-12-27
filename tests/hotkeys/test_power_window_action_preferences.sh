@@ -20,6 +20,7 @@ qsw_assert_contains "$DEFAULTS" 'powerWindowActionOrder: ["lock", "suspend", "hi
 qsw_assert_contains "$CONFIG" 'powerWindowEnabledActions: SettingsDefaults.value("powerWindowEnabledActions")' 'Action visibility comes from the centralized defaults table'
 qsw_assert_contains "$CONFIG" 'powerWindowActionOrder: SettingsDefaults.value("powerWindowActionOrder")' 'Action order comes from the centralized defaults table'
 qsw_assert_contains "$HELPER" 'function normalizeEnabledActions(values)' 'Enabled actions are normalized'
+qsw_assert_not_contains "$HELPER" 'function isLegacyFullActionSet(values)' 'The four remaining actions are not reinterpreted as a pre-hibernate profile during each UI read'
 qsw_assert_contains "$HELPER" '"hibernate"' 'Hibernate is a supported Power Window action'
 qsw_assert_contains "$WINDOW" '["systemctl", "hibernate"]' 'Hibernate invokes systemctl hibernate'
 qsw_assert_contains "$WINDOW" 'Config.powerWindowHibernateIcon' 'Hibernate icon is profile-configurable'

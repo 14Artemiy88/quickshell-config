@@ -23,6 +23,28 @@ ShellRoot {
             Test.same(result[0].active, true, "active state is retained if any grouped window is active")
         })
 
+        Test.runCase("application activation prefers the active window on the Bar monitor", function() {
+            var otherScreenWindow = { appId: "org.mozilla.firefox", screens: [secondScreen], activated: true }
+            var preferredWindow = BarModel.toplevelForApplication(
+                [first, second, otherScreenWindow], "org.mozilla.firefox", firstScreen, firstScreen)
+            Test.same(preferredWindow, second, "the active Firefox window visible on this output is selected")
+        })
+
+        Test.runCase("application activation uses a visible fallback and accepts case-insensitive app IDs", function() {
+            var fallbackWindow = { appId: "org.kde.konsole", screens: [secondScreen], activated: false }
+            var selected = BarModel.toplevelForApplication(
+                [terminal, fallbackWindow], "ORG.KDE.KONSOLE", secondScreen, firstScreen)
+            Test.same(selected, terminal, "the first visible window is selected if none is active")
+        })
+
+        Test.runCase("application activation resolves modal children before inactive root windows", function() {
+            var rootWindow = { appId: "org.mozilla.firefox", screens: [firstScreen], activated: false }
+            var modalWindow = { appId: "org.mozilla.firefox", parent: rootWindow, screens: [firstScreen], activated: true }
+            var selected = BarModel.toplevelForApplication(
+                [rootWindow, modalWindow], "org.mozilla.firefox", firstScreen, firstScreen)
+            Test.same(selected, modalWindow, "an active modal dialog receives the activation request")
+        })
+
         Test.runCase("secondary monitor receives only windows visible there", function() {
             var result = BarModel.runningApplications([first, second, terminal], secondScreen, firstScreen)
             Test.deepSame(result, [{ appId: "org.kde.konsole", count: 1, active: false }],
@@ -117,6 +139,23 @@ ShellRoot {
                       "org.telegram.desktop", "the launcher URL removes only the actual filename extension")
         })
 
+        Test.runCase("Plasma DecorationRole QIcons are retained for KDE-native rendering", function() {
+            var windowIcon = ({ token: "taskmanager-qicon" })
+            var grouped = BarModel.runningApplicationsFromPlasmaGroups([
+                { appId: "org.example.browser", isGroupParent: true, childCount: 2,
+                  active: true, taskRow: 3, taskIcon: windowIcon }
+            ], true)
+            Test.same(grouped[0].taskIcon, windowIcon,
+                      "a grouped task carries its native DecorationRole QIcon into the Bar delegate")
+
+            var ungrouped = BarModel.runningApplicationsFromPlasmaGroups([
+                { appId: "org.example.ide", isWindow: true, childCount: 1,
+                  active: false, taskRow: 8, taskIcon: windowIcon }
+            ], false)
+            Test.same(ungrouped[0].taskIcon, windowIcon,
+                      "an individual window keeps its own DecorationRole QIcon when grouping is disabled")
+        })
+
         Test.runCase("Telegram icon lookup uses exact app and launcher desktop IDs", function() {
             var candidates = BarModel.plasmaDesktopEntryCandidates(
                 "org.telegram.desktop", "applications:org.telegram.desktop.desktop?icon=telegram")
@@ -124,6 +163,58 @@ ShellRoot {
                           "exact lookup tries the native KService ID and its desktop-file form without fuzzy guessing")
             Test.same(candidates.indexOf("org.telegram"), -1,
                       "the Telegram app ID is never truncated to an unrelated fuzzy-search term")
+        })
+
+        Test.runCase("desktop entry absolute PNG and SVG icon paths bypass theme lookup", function() {
+            Test.same(BarModel.isDesktopEntryIconPath("/home/user/.local/share/tor-browser/Browser/browser/chrome/icons/default/default128.png"), true,
+                      "Tor Browser absolute PNG icon paths are passed directly to Image.source")
+            Test.same(BarModel.isDesktopEntryIconPath("/opt/GoLand/bin/goland.svg"), true,
+                      "GoLand absolute SVG icon paths are passed directly to Image.source")
+            Test.same(BarModel.isDesktopEntryIconPath("file:///opt/GoLand/bin/goland.svg"), true,
+                      "file URLs remain direct image sources")
+            Test.same(BarModel.isDesktopEntryIconPath("qrc:/icons/example.svg"), true,
+                      "Qt resource image URLs remain direct image sources")
+        })
+
+        Test.runCase("desktop entry theme icon names continue through Quickshell icon resolution", function() {
+            Test.same(BarModel.isDesktopEntryIconPath("firefox"), false,
+                      "standard icon-theme names are not treated as filesystem paths")
+            Test.same(BarModel.isDesktopEntryIconPath("system-file-manager"), false,
+                      "KDE theme icon identifiers continue to use Quickshell.iconPath")
+            Test.same(BarModel.isDesktopEntryIconPath(""), false,
+                      "an empty desktop icon does not become an invalid direct path")
+        })
+
+        Test.runCase("Plasma app groups retain their TaskManager row for activation", function() {
+            var result = BarModel.runningApplicationsFromPlasmaGroups([
+                { appId: "org.mozilla.firefox", isGroupParent: true, childCount: 2, active: true, taskRow: 4, taskTitle: "Firefox — Active Tab" },
+                { appId: "org.kde.konsole", isWindow: true, childCount: 1, active: false, taskRow: 7, taskTitle: "konsole" }
+            ])
+            Test.same(result[0].taskRow, 4, "the grouped application retains its TaskManager parent row")
+            Test.same(result[0].taskTitle, "Firefox — Active Tab", "the active child title is preserved for the KWin activation fallback")
+            Test.same(result[1].taskRow, 7, "a standalone window retains its own TaskManager row")
+            Test.same(result[1].taskTitle, "konsole", "a standalone window retains its display title")
+        })
+
+        Test.runCase("Plasma AppIds that end in .desktop remain intact for activation identity", function() {
+            var result = BarModel.runningApplicationsFromPlasmaGroups([
+                { appId: "org.telegram.desktop", launcherUrl: "applications:org.telegram.desktop.desktop",
+                  isWindow: true, childCount: 1, active: false, taskRow: 9, taskTitle: "Telegram — Chat" }
+            ], false)
+            Test.same(result[0].appId, "org.telegram.desktop", "the application ID suffix remains part of the identity")
+            Test.same(result[0].launcherUrl, "applications:org.telegram.desktop.desktop", "the launcher URL remains available to desktop-file matching")
+            Test.same(result[0].taskTitle, "Telegram — Chat", "the individual window title remains available for activation")
+        })
+
+        Test.runCase("Plasma ungrouped application entries retain individual TaskManager rows", function() {
+            var result = BarModel.runningApplicationsFromPlasmaGroups([
+                { appId: "org.mozilla.firefox", isWindow: true, active: true, taskRow: 2, taskTitle: "Window A" },
+                { appId: "org.mozilla.firefox", isWindow: true, active: false, taskRow: 5, taskTitle: "Window B" }
+            ], false)
+            Test.same(result[0].taskRow, 2, "the first individual window retains its row")
+            Test.same(result[0].taskTitle, "Window A", "the first individual window keeps its display title")
+            Test.same(result[1].taskRow, 5, "the second individual window retains its row")
+            Test.same(result[1].taskTitle, "Window B", "the second individual window keeps its display title")
         })
 
         Test.runCase("Plasma app model retains launcher URL for precise icon lookup", function() {
@@ -137,6 +228,28 @@ ShellRoot {
             Test.same(result[0].launcherUrl, "applications:org.telegram.desktop.desktop",
                       "the exact KDE launcher identity survives conversion into the Bar model")
             Test.same(result[0].count, 2, "all Telegram windows remain counted")
+        })
+
+        Test.runCase("Gmail unread badge X offset can overlap the icon without clipping", function() {
+            var natural = BarModel.gmailBadgeLayout(13, 4, 9, 0)
+            Test.same(natural.iconX, 0, "the default Gmail icon keeps the leading edge")
+            Test.same(natural.countX, 17, "the unread count keeps its normal four-pixel gap")
+            Test.same(natural.width, 26, "the default group width includes icon, gap, and count")
+
+            var overlap = BarModel.gmailBadgeLayout(13, 4, 9, -8)
+            Test.same(overlap.iconX, 0, "moderate negative offsets do not move the icon")
+            Test.same(overlap.countX, 9, "negative text X moves the count left by the requested amount")
+            Test.same(overlap.width, 18, "overlapping the icon reduces the group width instead of preserving a fake gap")
+            Test.check(overlap.countX < 13, "the unread count actually overlaps the thirteen-pixel icon")
+
+            var beyondLeadingEdge = BarModel.gmailBadgeLayout(13, 4, 9, -20)
+            Test.same(beyondLeadingEdge.countX, 0, "a count moved beyond the group's leading edge stays inside the clip bounds")
+            Test.same(beyondLeadingEdge.iconX, 3, "the icon shifts only by the minimum amount needed to keep the count visible")
+            Test.same(beyondLeadingEdge.width, 16, "the visible union includes both the shifted icon and the full count")
+
+            var positive = BarModel.gmailBadgeLayout(13, 4, 9, 5)
+            Test.same(positive.countX, 22, "positive offsets continue to move the count right")
+            Test.same(positive.width, 31, "positive offsets extend the trailing edge without clipping")
         })
 
         Test.runCase("gmail indicator hides unconfigured account without inventing a zero count", function() {
@@ -309,6 +422,46 @@ ShellRoot {
                       "individual Bar preferences can be updated immutably")
         })
 
+        Test.runCase("current virtual desktop filtering is opt-in and profile-backed", function() {
+            var defaults = BarSettings.defaults()
+            Test.same(defaults.currentDesktopOnly, false,
+                      "existing profiles continue to show applications from every virtual desktop")
+            var options = BarSettings.normalize({ currentDesktopOnly: true })
+            Test.same(options.currentDesktopOnly, true,
+                      "the current-desktop preference survives profile normalization")
+            options = BarSettings.withValue(options, "currentDesktopOnly", false)
+            Test.same(options.currentDesktopOnly, false,
+                      "the current-desktop preference can be disabled without changing other Bar options")
+        })
+
+        Test.runCase("application icon size is profile-backed, bounded, and changes app capacity", function() {
+            var defaults = BarSettings.defaults()
+            Test.same(defaults.applicationIconSize, 21,
+                      "the default 21px app icon preserves the established Bar appearance")
+            Test.same(BarSettings.normalize({ applicationIconSize: 5 }).applicationIconSize, 12,
+                      "profile normalization clamps app icons to the smallest supported size")
+            Test.same(BarSettings.normalize({ applicationIconSize: 99 }).applicationIconSize, 26,
+                      "profile normalization clamps app icons to the largest supported size")
+            var options = BarSettings.withValue({}, "applicationIconSize", 24)
+            Test.same(options.applicationIconSize, 24,
+                      "the regular Bar setting writer persists the selected icon size")
+            Test.same(BarSettings.isDefaultValue("applicationIconSize", 21), true,
+                      "the unchanged default remains sparse in saved profiles")
+
+            var widths = { keyboard: 20, updates: 30, gmail: 40 }
+            var heights = { keyboard: 22, updates: 22, gmail: 22 }
+            var progress = { applications: 1, keyboard: 1, updates: 1, gmail: 1 }
+            var order = ["applications", "keyboard", "updates", "gmail"]
+            var defaultHorizontal = BarModel.applicationSlotsForBarWidgetOrder(1366, widths, order, progress, 21)
+            var largeHorizontal = BarModel.applicationSlotsForBarWidgetOrder(1366, widths, order, progress, 26)
+            Test.check(largeHorizontal < defaultHorizontal,
+                    "larger horizontal app icons consume more space and reduce the visible slot count")
+            var defaultVertical = BarModel.applicationSlotsForVerticalBarWidgetOrder(500, heights, order, progress, 21)
+            var largeVertical = BarModel.applicationSlotsForVerticalBarWidgetOrder(500, heights, order, progress, 26)
+            Test.check(largeVertical < defaultVertical,
+                    "larger vertical app icons reserve more length before fitting app slots")
+        })
+
         Test.runCase("updates indicator Glyph settings keep their default and normalize presentation", function() {
             var defaults = BarSettings.defaults()
             Test.same(defaults.updatesIcon, "↑", "updates indicator keeps its familiar default arrow")
@@ -317,7 +470,7 @@ ShellRoot {
             var options = BarSettings.normalize({ updatesIcon: "  ⟳\n", updatesIconEnabled: false,
                 updatesIconSize: 80, updatesIconColor: "#12ab34", updatesIconX: -99, updatesIconY: 99 })
             Test.same(options.updatesIcon, "⟳", "custom updates Glyph is trimmed and control characters are removed")
-            Test.same(options.updatesIconEnabled, false, "the Glyph can be hidden independently of the update count")
+            Test.same(options.updatesIconEnabled, false, "the Glyph can be hidden without changing the update availability state")
             Test.same(options.updatesIconSize, 32, "updates Glyph size is bounded")
             Test.same(options.updatesIconColor, "#12ab34", "custom updates Glyph color is preserved")
             Test.same(options.updatesIconX, -10, "updates Glyph horizontal offset is bounded")
@@ -454,18 +607,31 @@ ShellRoot {
                 "the full vertical capsule accommodates its widest indicator")
         })
 
+        Test.runCase("zero Bar height selects content-sized thickness", function() {
+            var heights = { applications: 28, keyboard: 22, updates: 18, gmail: 24 }
+            Test.same(BarModel.barWidgetCrossSize(heights,
+                { applications: 1, keyboard: 1, updates: 1, gmail: 1 }), 28,
+                "automatic horizontal thickness follows the tallest visible child")
+            Test.same(BarModel.barWidgetCrossSize(heights,
+                { applications: 0, keyboard: 1, updates: 1, gmail: 0.5 }), 22,
+                "automatic thickness follows animated visibility progress")
+            Test.same(BarModel.barWidgetCrossSize(heights,
+                { applications: 0, keyboard: 0, updates: 0, gmail: 0 }), 0,
+                "fully hidden content contributes no automatic thickness")
+        })
+
         Test.runCase("Bar widget order defaults to the established left-to-right arrangement", function() {
             var options = BarSettings.normalize({})
-            Test.deepSame(options.widgetOrder, ["applications", "keyboard", "updates", "gmail"],
-                          "legacy profiles keep the familiar application, keyboard, updates, Gmail order")
+            Test.deepSame(options.widgetOrder, ["applications", "systemTray", "keyboard", "updates", "gmail"],
+                          "default Bar order places the system tray after running applications")
         })
 
         Test.runCase("Bar widget order removes invalid and duplicate IDs while retaining every widget", function() {
             var options = BarSettings.normalize({ widgetOrder: ["gmail", "unknown", "applications", "gmail"] })
-            Test.deepSame(options.widgetOrder, ["gmail", "applications", "keyboard", "updates"],
-                          "profile normalization retains valid order and appends missing widgets once")
-            Test.same(BarSettings.isDefaultValue("widgetOrder", ["applications", "keyboard", "updates", "gmail"]), true,
-                      "the established default order is omitted from sparse profile storage")
+            Test.deepSame(options.widgetOrder, ["gmail", "applications", "systemTray", "keyboard", "updates"],
+                          "profile normalization retains existing order and appends the new tray widget once")
+            Test.same(BarSettings.isDefaultValue("widgetOrder", ["applications", "systemTray", "keyboard", "updates", "gmail"]), true,
+                      "the new default order is omitted from sparse profile storage")
             Test.same(BarSettings.isDefaultValue("widgetOrder", options.widgetOrder), false,
                       "a custom order is retained in the active profile")
             var stored = BarSettings.withValue({}, "widgetOrder", options.widgetOrder)
@@ -529,6 +695,169 @@ ShellRoot {
                 "reordering does not change the space reserved for visible widgets")
         })
 
-        Test.finish("bar-running-apps", 47)
+
+        Test.runCase("system tray is profile-backed and enabled by default", function() {
+            var defaults = BarSettings.defaults()
+            Test.same(defaults.showSystemTray, true,
+                      "new profiles show registered StatusNotifierItem icons by default")
+            var options = BarSettings.withValue({}, "showSystemTray", false)
+            Test.same(options.showSystemTray, false,
+                      "the tray visibility option persists through the regular Bar setting writer")
+            Test.same(BarSettings.isDefaultValue("showSystemTray", true), true,
+                      "the default enabled state stays sparse in saved profiles")
+        })
+
+        Test.runCase("system tray menu typography and offset are profile-backed", function() {
+            var defaults = BarSettings.normalize({})
+            Test.same(defaults.systemTrayMenuFont, "", "empty font follows the active theme font")
+            Test.same(defaults.systemTrayMenuFontSize, 12, "menu text uses the established 12px default")
+            Test.same(defaults.systemTrayMenuHorizontalPadding, 5, "menu rows preserve the established 5px side padding")
+            Test.same(defaults.systemTrayMenuVerticalPadding, 8, "menu rows preserve their established default height")
+            Test.same(defaults.systemTrayMenuOffset, 0, "zero offset preserves the existing anchor position")
+            var custom = BarSettings.normalize({
+                systemTrayMenuFont: "Noto Sans", systemTrayMenuFontSize: 17,
+                systemTrayMenuHorizontalPadding: 11, systemTrayMenuVerticalPadding: 13,
+                systemTrayMenuOffset: 24
+            })
+            Test.same(custom.systemTrayMenuFont, "Noto Sans", "custom menu font persists in the Bar profile")
+            Test.same(custom.systemTrayMenuFontSize, 17, "custom menu font size persists in the Bar profile")
+            Test.same(custom.systemTrayMenuHorizontalPadding, 11, "side padding persists in the Bar profile")
+            Test.same(custom.systemTrayMenuVerticalPadding, 13, "vertical padding persists in the Bar profile")
+            Test.same(custom.systemTrayMenuOffset, 24, "custom menu offset persists in the Bar profile")
+            var clamped = BarSettings.normalize({
+                systemTrayMenuFontSize: 99, systemTrayMenuHorizontalPadding: 40,
+                systemTrayMenuVerticalPadding: -5, systemTrayMenuOffset: -8
+            })
+            Test.same(clamped.systemTrayMenuFontSize, 24, "menu font size is clamped to the supported maximum")
+            Test.same(clamped.systemTrayMenuHorizontalPadding, 24, "side padding is clamped to the supported maximum")
+            Test.same(clamped.systemTrayMenuVerticalPadding, 0, "vertical padding is clamped to the supported minimum")
+            Test.same(clamped.systemTrayMenuOffset, 0, "menu offset cannot pull the popup into the panel")
+            Test.same(BarModel.systemTrayMenuEntryContentHeight(12), 14,
+                      "menu text/icon content uses a font-sized inner box")
+            Test.same(BarModel.systemTrayMenuEntryContentHeight(24), 24,
+                      "larger menu text expands the content box without using padding")
+            Test.same(BarModel.systemTrayMenuEntryHeight(12, 8), 30,
+                      "default vertical padding preserves the established row height")
+            Test.same(BarModel.systemTrayMenuEntryHeight(24, 8), 40,
+                      "default vertical padding preserves larger-font row height")
+            Test.same(BarModel.systemTrayMenuEntryHeight(12, 0), 14,
+                      "zero vertical padding removes both inner vertical insets")
+            Test.same(BarModel.systemTrayMenuEntryHeight(12, 13), 40,
+                      "vertical padding adds equal top and bottom spacing around the label")
+            Test.same(BarModel.systemTrayMenuEntryHeight(17, 13), 43,
+                      "vertical padding preserves the larger configured text content area")
+            var bottom = BarModel.systemTrayMenuAnchorOffset(12, "horizontal", false, true)
+            var top = BarModel.systemTrayMenuAnchorOffset(12, "horizontal", false, false)
+            var right = BarModel.systemTrayMenuAnchorOffset(12, "vertical", true, true)
+            var left = BarModel.systemTrayMenuAnchorOffset(12, "vertical", false, true)
+            Test.same(bottom.y, -12, "bottom horizontal Bar moves the popup upward on Y")
+            Test.same(top.y, 12, "top horizontal Bar moves the popup downward on Y")
+            Test.same(right.x, -12, "right vertical Bar moves the popup leftward on X")
+            Test.same(left.x, 12, "left vertical Bar moves the popup rightward on X")
+        })
+
+        Test.runCase("themed tray menu uses compact content-based width", function() {
+            var shortMenu = BarModel.systemTrayMenuWidth(5, 12, false, false)
+            var textOnly = BarModel.systemTrayMenuWidth(18, 12, false, false)
+            var withIconsAndSubmenus = BarModel.systemTrayMenuWidth(18, 12, true, true)
+            var largerText = BarModel.systemTrayMenuWidth(18, 18, true, true)
+            var capped = BarModel.systemTrayMenuWidth(90, 24, true, true)
+            var compactSides = BarModel.systemTrayMenuWidth(30, 12, false, false, 0)
+            var wideSides = BarModel.systemTrayMenuWidth(30, 12, false, false, 12)
+            Test.same(shortMenu, 124, "short menus use a compact 124px minimum width")
+            Test.check(textOnly < withIconsAndSubmenus,
+                       "leading icon/check and submenu columns are reserved only when needed")
+            Test.check(withIconsAndSubmenus > textOnly,
+                       "menus with icons and submenu arrows receive only those extra columns")
+            Test.check(largerText > withIconsAndSubmenus,
+                       "menu width expands with the selected text size")
+            Test.check(wideSides > compactSides,
+                       "menu width accounts for the configured horizontal padding")
+            Test.same(capped, 420, "very long menu labels remain capped to a usable maximum")
+        })
+
+        Test.runCase("Steam primary click opens its themed menu while normal tray items activate", function() {
+            var steam = { id: "com.valvesoftware.Steam", title: "Steam", hasMenu: true, onlyMenu: false }
+            var steamByTitle = { id: "org.example.tray", title: "Steam", hasMenu: true, onlyMenu: false }
+            var microphone = { id: "microphone", title: "Microphone", hasMenu: false, onlyMenu: false }
+            var regularMenuItem = { id: "org.example.clipboard", title: "Clipboard", hasMenu: true, onlyMenu: false }
+            var menuOnlyItem = { id: "org.example.menu", title: "Menu", hasMenu: true, onlyMenu: true }
+
+            Test.same(BarModel.systemTrayUsesMenuOnPrimary(steam), true,
+                      "Steam's inert primary activation is replaced with its exported native menu")
+            Test.same(BarModel.systemTrayUsesMenuOnPrimary(steamByTitle), true,
+                      "Steam is also recognized when its application identity is exposed as the title")
+            Test.same(BarModel.systemTrayUsesMenuOnPrimary(microphone), false,
+                      "microphone primary click retains its mute-toggle activation")
+            Test.same(BarModel.systemTrayUsesMenuOnPrimary(regularMenuItem), false,
+                      "other menu-bearing applications retain their own primary activation")
+            Test.same(BarModel.systemTrayUsesMenuOnPrimary(menuOnlyItem), true,
+                      "explicit menu-only SNI items keep the generic menu behavior")
+        })
+
+        Test.runCase("system tray participates in the ordered layout and reserves app capacity", function() {
+            var order = ["applications", "systemTray", "keyboard", "updates", "gmail"]
+            var widths = { applications: 100, systemTray: 74, keyboard: 20, updates: 30, gmail: 40 }
+            var progress = { applications: 1, systemTray: 1, keyboard: 1, updates: 1, gmail: 1 }
+            var layout = BarModel.barWidgetLayout(order, widths, progress)
+            Test.same(layout.positions.systemTray, 121,
+                      "the tray follows the application group and its divider gap")
+            Test.same(layout.positions.keyboard, 208,
+                      "keyboard follows the complete tray group")
+            Test.same(layout.totalWidth, 324,
+                      "the ordered Bar includes tray width and all inter-widget gaps")
+            Test.check(BarModel.applicationSlotsForBarWidgetOrder(1366,
+                { systemTray: 74, keyboard: 20, updates: 30, gmail: 40 }, order, progress) <
+                BarModel.applicationSlotsForBarWidgetOrder(1366,
+                { keyboard: 20, updates: 30, gmail: 40 }, ["applications", "keyboard", "updates", "gmail"],
+                { applications: 1, keyboard: 1, updates: 1, gmail: 1 }),
+                "visible tray icons reserve horizontal capacity before app overflow is calculated")
+            Test.same(BarModel.barWidgetCrossSize({ systemTray: 24 }, { systemTray: 1 }), 24,
+                      "tray icon height contributes to automatic Bar cross-axis sizing")
+        })
+
+        Test.runCase("system tray can be reordered without losing the application divider", function() {
+            var layout = BarModel.barWidgetLayout(["gmail", "systemTray", "applications", "keyboard", "updates"],
+                { applications: 100, systemTray: 48, keyboard: 20, updates: 30, gmail: 40 },
+                { applications: 1, systemTray: 1, keyboard: 1, updates: 1, gmail: 1 })
+            Test.same(layout.positions.systemTray, 53,
+                      "the tray can move independently within the saved widget order")
+            Test.same(layout.divider.x, 224,
+                      "the application divider moves to the boundary beside the app group")
+        })
+
+        Test.runCase("system tray has its own separator from status indicators", function() {
+            var layout = BarModel.barWidgetLayout(
+                ["applications", "systemTray", "keyboard", "updates", "gmail"],
+                { applications: 100, systemTray: 48, keyboard: 20, updates: 30, gmail: 40 },
+                { applications: 1, systemTray: 1, keyboard: 1, updates: 1, gmail: 1 })
+            Test.same(layout.divider.visible, true,
+                      "the application group keeps its separator before the tray")
+            Test.same(layout.systemTrayDivider.visible, true,
+                      "the tray gets a second separator before status indicators")
+            Test.same(layout.gaps[0].baseWidth, 21,
+                      "the applications-to-tray gap uses the separator spacing")
+            Test.same(layout.gaps[1].baseWidth, 21,
+                      "the tray-to-status gap uses the same separator spacing")
+            Test.same(layout.systemTrayDivider.x, 179,
+                      "the tray separator is centered in the gap after the tray")
+
+            var onlyTwoGroups = BarModel.barWidgetLayout(
+                ["applications", "systemTray"], { applications: 100, systemTray: 48 },
+                { applications: 1, systemTray: 1 })
+            Test.same(onlyTwoGroups.divider.visible, true,
+                      "the shared application/tray boundary remains visible")
+            Test.same(onlyTwoGroups.systemTrayDivider.visible, false,
+                      "a shared boundary is not drawn twice")
+
+            var trayHidden = BarModel.barWidgetLayout(
+                ["applications", "systemTray", "keyboard"],
+                { applications: 100, systemTray: 48, keyboard: 20 },
+                { applications: 1, systemTray: 0, keyboard: 1 })
+            Test.same(trayHidden.systemTrayDivider.visible, false,
+                      "the tray separator disappears when the tray is hidden")
+        })
+
+        Test.finish("bar-running-apps", 67)
     }
 }

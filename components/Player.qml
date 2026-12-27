@@ -802,7 +802,7 @@ Primitives.ModuleFrame {
             else mouse.accepted = false
         }
     }
-    readonly property bool playerNextSupported: ["deadbeef", "mopidy", "spotify"].indexOf(String(root.player.player || "").toLowerCase()) !== -1
+    readonly property bool playerNextSupported: ["deadbeef", "mopidy", "spotify", "playerctl"].indexOf(String(root.player.player || "").toLowerCase()) !== -1
     property bool playerNextMorphInitialized: false
     property real playerNextMorphProgress: 0
 

@@ -5,6 +5,7 @@ import ".."
 import "../js/bar/BarModel.js" as BarModel
 import "../js/bar/BarSettings.js" as BarSettings
 import "primitives" as Primitives
+import "bar" as BarComponents
 
 // A single informational Bar lives on its configured module monitor.
 // It participates in the shared Modules geometry and Smart Editing workflow.
@@ -26,6 +27,16 @@ PanelWindow {
         || desktopEnvironment.toUpperCase().indexOf("PLASMA") >= 0
         || String(Quickshell.env("KDE_FULL_SESSION") || "").toLowerCase() === "true"
     readonly property var barOptions: BarSettings.normalize(Settings.barSettings)
+    readonly property int applicationIconSize: barOptions.applicationIconSize
+    readonly property int applicationTileWidth: Math.max(27, applicationIconSize + 6)
+    readonly property int applicationTileHeight: Math.max(28, applicationIconSize + 7)
+    readonly property var systemTrayItemsModel: systemTrayBackend.item ? systemTrayBackend.item.model : null
+    readonly property var systemTrayItems: systemTrayBackend.item ? systemTrayBackend.item.items : []
+    readonly property int systemTrayItemCount: systemTrayBackend.item ? systemTrayBackend.item.count : 0
+    readonly property int systemTrayIconSize: Math.max(14, Math.min(20, applicationIconSize))
+    readonly property int systemTrayCellSize: systemTrayIconSize + 6
+    readonly property bool barOnRight: capsuleLeft > availableScreenWidth / 2
+    readonly property bool barOnBottom: capsuleTop > availableScreenHeight / 2
     readonly property var targetScreen: ScreenTopology.resolveScreen(
         String((Settings.moduleMonitors || {}).bar || Config.monitorName || ""), Config.monitorName)
     readonly property var panelGeometry: Settings.geometryForLayout("bar")
@@ -34,7 +45,12 @@ PanelWindow {
     // cross-axis thickness. This keeps the same geometry fields useful in both
     // orientations without changing existing horizontal profiles.
     readonly property real configuredCapsuleWidth: Math.max(0, Number(panelGeometry[2]) || 0)
-    readonly property real configuredCapsuleHeight: Math.max(26, Math.min(100, Number(panelGeometry[3]) || 34))
+    // A stored height of zero selects content-sized thickness. Missing or
+    // invalid values retain the established 34px default.
+    readonly property real configuredCapsuleHeight: {
+        var value = Number(panelGeometry[3])
+        return isFinite(value) && value >= 0 ? Math.min(100, Math.round(value)) : 34
+    }
     readonly property real availableScreenWidth: Math.max(1, Number(targetScreen && targetScreen.width) || 1920)
     readonly property real availableScreenHeight: Math.max(1, Number(targetScreen && targetScreen.height) || 1080)
     readonly property real maximumCapsuleWidth: verticalOrientation
@@ -58,6 +74,8 @@ PanelWindow {
         : []
     readonly property bool applicationListTargetVisible: barOptions.showApplications !== false
         && runningApplications.length > 0
+    readonly property bool systemTrayTargetVisible: barOptions.showSystemTray !== false
+        && systemTrayItemCount > 0
     property var applicationSnapshot: []
     readonly property bool keyboardIndicatorTargetVisible: barOptions.showKeyboardLayout !== false
         && BarStatus.keyboardState === "available"
@@ -68,11 +86,25 @@ PanelWindow {
     readonly property var widgetOrder: barOptions.widgetOrder
     readonly property var targetWidgetProgress: ({
         applications: applicationSnapshot.length > 0 || applicationListTargetVisible ? 1 : 0,
+        systemTray: systemTrayTargetVisible ? 1 : systemTraySlot.normalizedProgress,
         keyboard: keyboardIndicatorTargetVisible ? 1 : keyboardIndicatorSlot.normalizedProgress,
         updates: updatesIndicatorTargetVisible ? 1 : updatesIndicatorSlot.normalizedProgress,
         gmail: gmailIndicatorTargetVisible ? 1 : gmailIndicatorTarget.normalizedProgress
     })
+    // Current, animated visibility progress is used for content-sized height.
+    // The target progress above intentionally reserves capacity early and would
+    // make automatic thickness jump ahead of the actual entrance transition.
+    readonly property var widgetVisibilityProgress: ({
+        applications: appsVisibilitySlot.normalizedProgress,
+        systemTray: systemTraySlot.normalizedProgress,
+        keyboard: keyboardIndicatorSlot.normalizedProgress,
+        updates: updatesIndicatorSlot.normalizedProgress,
+        gmail: gmailIndicatorTarget.normalizedProgress
+    })
     readonly property var targetStatusSizes: ({
+        systemTray: verticalOrientation
+            ? (systemTrayTargetVisible ? systemTraySlot.contentHeight : systemTraySlot.height)
+            : (systemTrayTargetVisible ? systemTraySlot.contentWidth : systemTraySlot.width),
         keyboard: verticalOrientation
             ? (keyboardIndicatorTargetVisible ? keyboardIndicatorSlot.contentHeight : keyboardIndicatorSlot.height)
             : (keyboardIndicatorTargetVisible ? keyboardIndicatorSlot.contentWidth : keyboardIndicatorSlot.width),
@@ -83,45 +115,57 @@ PanelWindow {
             ? (gmailIndicatorTargetVisible ? gmailIndicatorTarget.contentHeight : gmailIndicatorTarget.height)
             : (gmailIndicatorTargetVisible ? gmailIndicatorTarget.contentWidth : gmailIndicatorTarget.width)
     })
-    // The primary-axis capacity changes with orientation: horizontal apps use
-    // 27px-wide slots, vertical apps use 28px-high slots, both with 7px gaps.
+    // App slot dimensions grow with the profile-backed icon size; the default
+    // 21px icon retains the established 27x28 slot and 7px inter-slot gap.
     readonly property int maximumApplicationSlots: applicationSnapshot.length === 0 ? 0
         : (verticalOrientation
-            ? BarModel.applicationSlotsForVerticalBarWidgetOrder(maximumCapsuleLength, targetStatusSizes, widgetOrder, targetWidgetProgress)
-            : BarModel.applicationSlotsForBarWidgetOrder(applicationCapacityScreenWidth, targetStatusSizes, widgetOrder, targetWidgetProgress))
+            ? BarModel.applicationSlotsForVerticalBarWidgetOrder(maximumCapsuleLength, targetStatusSizes, widgetOrder, targetWidgetProgress, applicationIconSize)
+            : BarModel.applicationSlotsForBarWidgetOrder(applicationCapacityScreenWidth, targetStatusSizes, widgetOrder, targetWidgetProgress, applicationIconSize))
     readonly property var displayApplications: BarModel.fitRunningApplications(
         applicationSnapshot, maximumApplicationSlots)
     readonly property real appVisibilityProgress: appsVisibilitySlot.normalizedProgress
     readonly property real indicatorVisibilityProgress: Math.max(
-        keyboardIndicatorSlot.normalizedProgress,
-        Math.max(updatesIndicatorSlot.normalizedProgress, gmailIndicatorTarget.normalizedProgress))
+        systemTraySlot.normalizedProgress,
+        Math.max(keyboardIndicatorSlot.normalizedProgress,
+            Math.max(updatesIndicatorSlot.normalizedProgress, gmailIndicatorTarget.normalizedProgress)))
     readonly property real capsuleInsetProgress: widgetLayout.insetProgress
     readonly property var widgetLayout: BarModel.barWidgetLayout(widgetOrder, ({
         applications: verticalOrientation ? appsVisibilitySlot.height : appsVisibilitySlot.width,
+        systemTray: verticalOrientation ? systemTraySlot.height : systemTraySlot.width,
         keyboard: verticalOrientation ? keyboardIndicatorSlot.height : keyboardIndicatorSlot.width,
         updates: verticalOrientation ? updatesIndicatorSlot.height : updatesIndicatorSlot.width,
         gmail: verticalOrientation ? gmailIndicatorTarget.height : gmailIndicatorTarget.width
     }), ({
         applications: appVisibilityProgress,
+        systemTray: systemTraySlot.normalizedProgress,
         keyboard: keyboardIndicatorSlot.normalizedProgress,
         updates: updatesIndicatorSlot.normalizedProgress,
         gmail: gmailIndicatorTarget.normalizedProgress
     }))
     readonly property real verticalPreferredCrossWidth: BarModel.barWidgetCrossSize(({
         applications: appsVisibilitySlot.contentWidth,
+        systemTray: systemTraySlot.contentWidth,
         keyboard: keyboardIndicatorSlot.contentWidth,
         updates: updatesIndicatorSlot.contentWidth,
         gmail: gmailIndicatorTarget.contentWidth
-    }), targetWidgetProgress) + 20 * capsuleInsetProgress
+    }), widgetVisibilityProgress) + 20 * capsuleInsetProgress
     readonly property real capsulePreferredWidth: verticalOrientation
         ? verticalPreferredCrossWidth : widgetLayout.totalWidth + 20 * capsuleInsetProgress
+    readonly property real automaticCapsuleHeight: BarModel.barWidgetCrossSize(({
+        applications: appsVisibilitySlot.contentHeight,
+        systemTray: systemTraySlot.contentHeight,
+        keyboard: keyboardIndicatorSlot.contentHeight,
+        updates: updatesIndicatorSlot.contentHeight,
+        gmail: gmailIndicatorTarget.contentHeight
+    }), targetWidgetProgress) + 20 * capsuleInsetProgress
     readonly property real capsulePreferredHeight: verticalOrientation
-        ? widgetLayout.totalWidth + 20 * capsuleInsetProgress : configuredCapsuleHeight
+        ? widgetLayout.totalWidth + 20 * capsuleInsetProgress
+        : (configuredCapsuleHeight === 0 ? automaticCapsuleHeight : configuredCapsuleHeight)
     readonly property real capsuleWidth: verticalOrientation
         ? Math.min(maximumCapsuleWidth, Math.max(configuredCapsuleHeight, capsulePreferredWidth))
         : Math.min(maximumCapsuleWidth, capsulePreferredWidth)
     readonly property real capsuleHeight: verticalOrientation
-        ? Math.min(maximumCapsuleLength, capsulePreferredHeight) : configuredCapsuleHeight
+        ? Math.min(maximumCapsuleLength, capsulePreferredHeight) : capsulePreferredHeight
     readonly property real capsuleLeft: {
         var configured = Number(panelGeometry[0])
         var wanted = isFinite(configured) && configured > -10000
@@ -137,6 +181,9 @@ PanelWindow {
     readonly property real widgetDividerX: 10 * capsuleInsetProgress + widgetLayout.divider.x
     readonly property real widgetDividerY: 10 * capsuleInsetProgress + widgetLayout.divider.x
     readonly property real widgetDividerProgress: widgetLayout.divider.progress
+    readonly property real systemTrayDividerX: 10 * capsuleInsetProgress + widgetLayout.systemTrayDivider.x
+    readonly property real systemTrayDividerY: 10 * capsuleInsetProgress + widgetLayout.systemTrayDivider.x
+    readonly property real systemTrayDividerProgress: widgetLayout.systemTrayDivider.progress
 
     function widgetX(widgetId) {
         var position = Number(root.widgetLayout.positions[String(widgetId)])
@@ -146,6 +193,31 @@ PanelWindow {
     function widgetY(widgetId) {
         var position = Number(root.widgetLayout.positions[String(widgetId)])
         return 10 * root.capsuleInsetProgress + (Number.isFinite(position) ? position : 0)
+    }
+
+    function activateApplication(application) {
+        if (!application || application.overflow === true || root.layoutEditMode) return
+
+        if (root.plasmaSession) {
+            var backend = plasmaTasksBackend.item
+            if (!backend || typeof backend.activateApplication !== "function") {
+                console.warn("Bar: Plasma task activation backend is unavailable")
+                return
+            }
+            backend.activateApplication(application.taskRow, application.appId, application.launcherUrl, application.taskTitle)
+            return
+        }
+
+        var toplevel = BarModel.toplevelForApplication(
+            ToplevelManager.toplevels.values || [], application.appId,
+            root.targetScreen, ScreenTopology.firstScreen())
+        if (!toplevel) return
+        try {
+            if (toplevel.minimized === true) toplevel.minimized = false
+            toplevel.activate()
+        } catch (error) {
+            console.warn("Bar: could not activate application window: " + error)
+        }
     }
 
     function syncApplicationSnapshot() {
@@ -296,6 +368,26 @@ PanelWindow {
     // KWin does not implement the wlr foreign-toplevel protocol used by
     // ToplevelManager. Load Plasma's read-only TaskManager model only in
     // KDE sessions so other compositors never need the KDE QML module.
+    // SystemTray is lazy-loaded so disabled Bar instances do not register a
+    // StatusNotifierHost or subscribe to tray D-Bus activity.
+    Loader {
+        id: systemTrayBackend
+        active: root.barOptions.showSystemTray !== false
+        source: "bar/SystemTrayBackend.qml"
+    }
+
+    BarComponents.SystemTrayMenu {
+        id: systemTrayMenu
+        verticalOrientation: root.verticalOrientation
+        barOnRight: root.barOnRight
+        barOnBottom: root.barOnBottom
+        menuFont: root.barOptions.systemTrayMenuFont
+        menuFontSize: root.barOptions.systemTrayMenuFontSize
+        menuHorizontalPadding: root.barOptions.systemTrayMenuHorizontalPadding
+        menuVerticalPadding: root.barOptions.systemTrayMenuVerticalPadding
+        menuOffset: root.barOptions.systemTrayMenuOffset
+    }
+
     Loader {
         id: plasmaTasksBackend
         active: root.plasmaSession && root.barOptions.showApplications !== false
@@ -306,10 +398,13 @@ PanelWindow {
         }
     }
 
-    // The Bar stays click-through everywhere except the Gmail indicator.
-    // Its isolated input region opens the Inbox without turning app/status
-    // indicators into an unintended task switcher.
-    mask: Region { item: root.layoutEditMode ? capsule : gmailIndicatorTarget.inputRegion }
+    // Keep the Bar click-through except over the running-app strip, System Tray,
+    // and Gmail. Other status indicators remain passive; Smart Editing captures the full capsule.
+    mask: Region {
+        Region { item: root.layoutEditMode ? capsule : (root.applicationListTargetVisible ? appsVisibilitySlot : null) }
+        Region { item: root.layoutEditMode ? null : (root.systemTrayTargetVisible ? systemTraySlot : null) }
+        Region { item: root.layoutEditMode ? null : gmailIndicatorTarget.inputRegion }
+    }
 
     Rectangle {
         id: capsule
@@ -342,8 +437,8 @@ PanelWindow {
                 y: root.verticalOrientation ? 0 : (parent.height - height) / 2
                 vertical: root.verticalOrientation
                 shown: root.applicationListTargetVisible
-                contentWidth: root.verticalOrientation ? Math.max(27, appsRow.implicitWidth) : appsRow.implicitWidth
-                contentHeight: Math.max(28, appsRow.implicitHeight)
+                contentWidth: root.verticalOrientation ? Math.max(root.applicationTileWidth, appsRow.implicitWidth) : appsRow.implicitWidth
+                contentHeight: Math.max(root.applicationTileHeight, appsRow.implicitHeight)
                 onHidden: root.clearApplicationSnapshotAfterExit()
 
                 Grid {
@@ -358,8 +453,8 @@ PanelWindow {
                         delegate: Item {
                             id: appIndicator
                             required property var modelData
-                            width: 27
-                            height: 28
+                            width: root.applicationTileWidth
+                            height: root.applicationTileHeight
                             readonly property bool overflowOnly: modelData.overflow === true
                             Accessible.name: overflowOnly
                                 ? String(modelData.count || 0) + " other applications"
@@ -375,19 +470,37 @@ PanelWindow {
                                 return null
                             }
                             readonly property var desktopEntry: overflowOnly ? null : resolveDesktopEntry()
-                            readonly property string iconSource: desktopEntry && desktopEntry.icon
-                                ? String(Quickshell.iconPath(String(desktopEntry.icon), true))
+                            readonly property string desktopIcon: desktopEntry && desktopEntry.icon
+                                ? String(desktopEntry.icon).trim() : ""
+                            readonly property string iconSource: desktopIcon
+                                ? (BarModel.isDesktopEntryIconPath(desktopIcon)
+                                    ? desktopIcon : String(Quickshell.iconPath(desktopIcon, true)))
                                 : String(Quickshell.iconPath("application-x-executable", true))
+
+                            Loader {
+                                id: plasmaAppIcon
+                                anchors.centerIn: parent
+                                width: root.applicationIconSize
+                                height: root.applicationIconSize
+                                active: root.plasmaSession && !appIndicator.overflowOnly
+                                source: active ? "bar/PlasmaTaskIcon.qml" : ""
+                                property var taskIcon: appIndicator.modelData.taskIcon
+                                onTaskIconChanged: if (item) item.icon = taskIcon
+                                onLoaded: item.icon = taskIcon
+                                visible: active && status === Loader.Ready && item.valid
+                            }
 
                             Image {
                                 id: appIcon
                                 anchors.centerIn: parent
-                                width: 21
-                                height: 21
+                                width: root.applicationIconSize
+                                height: root.applicationIconSize
                                 source: appIndicator.iconSource
                                 fillMode: Image.PreserveAspectFit
                                 smooth: true
-                                visible: !appIndicator.overflowOnly && status === Image.Ready
+                                visible: !appIndicator.overflowOnly
+                                    && (!root.plasmaSession || plasmaAppIcon.status !== Loader.Ready || !plasmaAppIcon.item.valid)
+                                    && status === Image.Ready
                             }
 
                             Text {
@@ -401,10 +514,12 @@ PanelWindow {
 
                             Text {
                                 anchors.centerIn: parent
-                                visible: !appIndicator.overflowOnly && appIcon.status !== Image.Ready
+                                visible: !appIndicator.overflowOnly
+                                    && appIcon.status !== Image.Ready
+                                    && (!root.plasmaSession || plasmaAppIcon.status !== Loader.Ready || !plasmaAppIcon.item.valid)
                                 text: String(appIndicator.modelData.appId || "?").charAt(0).toUpperCase()
                                 color: Config.text
-                                font.pixelSize: 13
+                                font.pixelSize: Math.max(10, Math.round(root.applicationIconSize * 0.62))
                                 font.bold: true
                             }
 
@@ -464,6 +579,19 @@ PanelWindow {
                                     }
                                 }
                             }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                z: 20
+                                enabled: root.applicationListTargetVisible && !appIndicator.overflowOnly && !root.layoutEditMode
+                                visible: enabled
+                                hoverEnabled: true
+                                acceptedButtons: Qt.LeftButton
+                                cursorShape: Qt.PointingHandCursor
+                                Accessible.role: Accessible.Button
+                                Accessible.name: String(appIndicator.modelData.appName || appIndicator.modelData.appId || "Application")
+                                onClicked: root.activateApplication(appIndicator.modelData)
+                            }
                         }
                     }
                 }
@@ -483,9 +611,123 @@ PanelWindow {
             visible: root.widgetDividerProgress > 0.001
         }
 
+        Rectangle {
+            id: systemTrayDivider
+            x: root.verticalOrientation ? (parent.width - 18) / 2 : root.systemTrayDividerX
+            y: root.verticalOrientation ? root.systemTrayDividerY : (parent.height - 18) / 2
+            width: root.verticalOrientation ? 18 * root.systemTrayDividerProgress
+                : (root.systemTrayDividerProgress > 0.001 ? 1 : 0)
+            height: root.verticalOrientation ? (root.systemTrayDividerProgress > 0.001 ? 1 : 0) : 18
+            radius: 1
+            color: Config.textMuted
+            opacity: 0.45 * root.systemTrayDividerProgress
+            visible: root.systemTrayDividerProgress > 0.001
+        }
+
         Item {
             id: indicatorsRow
             anchors.fill: parent
+
+            Primitives.BarVisibilitySlot {
+                id: systemTraySlot
+                x: root.verticalOrientation ? (parent.width - width) / 2 : root.widgetX("systemTray")
+                y: root.verticalOrientation ? root.widgetY("systemTray") : (parent.height - height) / 2
+                vertical: root.verticalOrientation
+                shown: root.systemTrayTargetVisible
+                contentWidth: systemTrayContent.implicitWidth
+                contentHeight: systemTrayContent.implicitHeight
+
+                Item {
+                    id: systemTrayContent
+                    anchors.fill: parent
+                    implicitWidth: systemTrayGrid.implicitWidth
+                    implicitHeight: systemTrayGrid.implicitHeight
+
+                    Grid {
+                        id: systemTrayGrid
+                        columns: root.verticalOrientation ? 1 : Math.max(1, root.systemTrayItemCount)
+                        spacing: 2
+
+                        Repeater {
+                            model: root.systemTrayItemsModel
+                            delegate: Item {
+                                id: systemTrayDelegate
+                                required property var modelData
+                                width: root.systemTrayCellSize
+                                height: root.systemTrayCellSize
+                                Accessible.role: Accessible.Button
+                                Accessible.name: String(modelData.tooltipTitle || modelData.title || modelData.id || "System tray item")
+
+                                Image {
+                                    anchors.centerIn: parent
+                                    width: root.systemTrayIconSize
+                                    height: root.systemTrayIconSize
+                                    source: String(systemTrayDelegate.modelData.icon || "")
+                                    sourceSize.width: width
+                                    sourceSize.height: height
+                                    fillMode: Image.PreserveAspectFit
+                                    smooth: true
+                                    asynchronous: true
+                                }
+
+                                MouseArea {
+                                    id: systemTrayMouse
+                                    anchors.fill: parent
+                                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                                    cursorShape: Qt.PointingHandCursor
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: String(systemTrayDelegate.modelData.tooltipTitle || systemTrayDelegate.modelData.title || systemTrayDelegate.modelData.id || "System tray item")
+
+                                    function displayThemedMenu() {
+                                        var trayItem = systemTrayDelegate.modelData
+                                        if (!trayItem || trayItem.hasMenu !== true || !trayItem.menu) return
+                                        try {
+                                            systemTrayMenu.openFor(trayItem.menu, systemTrayDelegate)
+                                        } catch (error) {
+                                            console.warn("Bar: could not open themed system tray menu for "
+                                                + String(trayItem.id || "item") + ": " + error)
+                                        }
+                                    }
+
+                                    onClicked: function(mouse) {
+                                        var trayItem = systemTrayDelegate.modelData
+                                        if (!trayItem || root.layoutEditMode) return
+                                        try {
+                                            if (mouse.button === Qt.RightButton) {
+                                                displayThemedMenu()
+                                            } else if (mouse.button === Qt.MiddleButton) {
+                                                trayItem.secondaryActivate()
+                                            } else if (mouse.button === Qt.LeftButton) {
+                                                if (BarModel.systemTrayUsesMenuOnPrimary(trayItem)) displayThemedMenu()
+                                                else trayItem.activate()
+                                            }
+                                        } catch (error) {
+                                            console.warn("Bar: system tray action failed for "
+                                                + String(trayItem.id || "item") + ": " + error)
+                                        }
+                                    }
+
+                                    onWheel: function(wheel) {
+                                        var trayItem = systemTrayDelegate.modelData
+                                        if (!trayItem) return
+                                        try {
+                                            if (wheel.angleDelta.x !== 0)
+                                                trayItem.scroll(wheel.angleDelta.x, true)
+                                            else if (wheel.angleDelta.y !== 0)
+                                                trayItem.scroll(wheel.angleDelta.y, false)
+                                            wheel.accepted = true
+                                        } catch (error) {
+                                            console.warn("Bar: system tray scroll failed for "
+                                                + String(trayItem.id || "item") + ": " + error)
+                                        }
+                                    }
+
+                                }
+                            }
+                        }
+                    }
+                }
+            }
 
             Primitives.BarVisibilitySlot {
                 id: keyboardIndicatorSlot
@@ -529,7 +771,7 @@ PanelWindow {
                 Row {
                     id: updatesContent
                     anchors.fill: parent
-                    spacing: 4
+                    spacing: 0
                     Item {
                         id: updatesIconContainer
                         visible: root.barOptions.updatesIconEnabled !== false
@@ -550,13 +792,6 @@ PanelWindow {
                             verticalAlignment: Text.AlignVCenter
                         }
                     }
-                    Text {
-                        text: String(BarStatus.updatesCount)
-                        color: Config.text
-                        font.pixelSize: 11
-                        font.bold: true
-                        verticalAlignment: Text.AlignVCenter
-                    }
                 }
             }
 
@@ -574,13 +809,21 @@ PanelWindow {
                         console.warn("Bar: could not open Gmail in the default browser")
                 }
 
-                Row {
+                Item {
                     id: gmailContent
-                    anchors.fill: parent
-                    spacing: 0
+                    readonly property var badgeLayout: BarModel.gmailBadgeLayout(
+                        gmailIconSlot.width,
+                        4 * gmailIconSlot.normalizedProgress,
+                        gmailUnreadCount.implicitWidth,
+                        gmailCountContent.textOffsetX)
+                    implicitWidth: badgeLayout.width
+                    implicitHeight: Math.max(gmailIconSlot.implicitHeight, gmailCountContent.implicitHeight)
+                    width: implicitWidth
+                    height: implicitHeight
 
                     Primitives.BarVisibilitySlot {
                         id: gmailIconSlot
+                        x: gmailContent.badgeLayout.iconX
                         shown: root.barOptions.gmailIconEnabled !== false
                         contentWidth: gmailIconContent.implicitWidth
                         contentHeight: gmailIconContent.implicitHeight
@@ -607,20 +850,18 @@ PanelWindow {
                     }
 
                     Item {
-                        width: 4 * gmailIconSlot.normalizedProgress
-                        implicitWidth: width
-                        height: 1
-                    }
-
-                    Item {
                         id: gmailCountContent
+                        x: gmailContent.badgeLayout.countX
                         readonly property real textOffsetX: Number(root.barOptions.gmailCountTextX) || 0
                         readonly property real textOffsetY: Number(root.barOptions.gmailCountTextY) || 0
-                        width: gmailUnreadCount.implicitWidth + Math.abs(textOffsetX) * 2
-                        height: Math.max(22, gmailUnreadCount.implicitHeight + Math.abs(textOffsetY) * 2)
-                        Text {
+                        implicitWidth: gmailUnreadCount.implicitWidth
+                        implicitHeight: Math.max(22, gmailUnreadCount.implicitHeight + Math.abs(textOffsetY) * 2)
+                        width: implicitWidth
+                        height: implicitHeight
+                        Primitives.StyledText {
                             id: gmailUnreadCount
-                            x: Math.abs(parent.textOffsetX) + parent.textOffsetX
+                            styleId: "gmailCountFont"
+                            x: 0
                             y: Math.abs(parent.textOffsetY) + parent.textOffsetY
                             text: BarModel.gmailDisplayText(BarStatus.gmail)
                             color: String(root.barOptions.gmailCountTextColor || "").trim()

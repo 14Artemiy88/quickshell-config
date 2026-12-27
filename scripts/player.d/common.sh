@@ -24,6 +24,7 @@ declare -A cover_cache
 # later backends first, so a healthy source with complete metadata still wins.
 declare -g PLAYER_EMPTY_METADATA_PLAYER=""
 declare -g PLAYER_EMPTY_METADATA_STATUS=""
+declare -g PLAYER_PAUSED_FALLBACK_PAYLOAD=""
 
 player_remember_empty_metadata_fallback() {
     local player="${1:-}" status="${2:-}"
@@ -430,7 +431,7 @@ get_image() {
     # playerctl request can return artwork from a different active player and
     # mix covers when, for example, Spotify and a browser play simultaneously.
     if [[ -z "$img_url" ]]; then
-        if [[ -n "$requested_player" ]]; then
+        if [[ -n "$requested_player" && "$requested_player" != "playerctl" ]]; then
             img_url=$(player_run_bounded playerctl -p "$requested_player" metadata -f '{{ mpris:artUrl }}' 2>/dev/null) || img_url=""
         else
             # Keep the legacy unqualified lookup for callers that do not know a
@@ -700,6 +701,17 @@ get_json() {
     # complete JSON array after probing the enabled sources.
     if [[ "${PLAYER_COLLECT_MODE:-0}" == "1" ]]; then
         PLAYER_COLLECTED_PAYLOADS+=("$payload")
+        return 0
+    fi
+
+    # Prefer an actually playing configured source over an earlier paused
+    # player. Keep the first complete paused payload as a fallback while the
+    # dispatcher checks the other configured backends and playerctl's default
+    # active source.
+    if [[ "${PLAYER_DEFER_PAUSED:-0}" == "1" && "$status" == "${icons[Paused]}" ]]; then
+        if [[ -z "${PLAYER_PAUSED_FALLBACK_PAYLOAD:-}" ]]; then
+            PLAYER_PAUSED_FALLBACK_PAYLOAD="$payload"
+        fi
         return 0
     fi
 

@@ -34,7 +34,7 @@ qsw_assert_section_contains "$CALENDAR" 'height: root.effectiveCalendarTitleHeig
 qsw_assert_section_contains "$CALENDAR" 'height: root.effectiveCalendarTitleHeight' 'model: root.names' 'Config.calendarNextColor' 'next arrow color is applied at runtime'
 qsw_assert_section_not_contains "$CALENDAR" 'height: root.effectiveCalendarTitleHeight' 'model: root.names' 'MouseArea {'
 
-qsw_assert_count "$SECTION" 'SettingsIconStyleEditor {' 3 'calendar navigation arrows and note marker use the shared icon editor'
+qsw_assert_count "$SECTION" 'SettingsIconStyleEditor {' 4 'calendar navigation arrows, note marker and date-mark action use the shared icon editor'
 for token in \
     'iconProperty: "calendarPreviousIcon"' 'sizeProperty: "calendarPreviousSize"' \
     'colorProperty: "calendarPreviousColor"' 'offsetXProperty: "calendarPreviousX"' \
@@ -45,7 +45,7 @@ for token in \
     qsw_assert_contains "$SECTION" "$token" "calendar icon editor exposes $token"
 done
 qsw_assert_not_contains "$SECTION" 'calendarArrowY' 'obsolete shared Y control is removed from the settings UI'
-qsw_assert_count "$SECTION" 'labelWidth: 150' 3 'calendar arrow and note-marker labels share the tightened label column'
+qsw_assert_count "$SECTION" 'labelWidth: 150' 4 'calendar arrow, note-marker and date-mark labels share the tightened label column'
 qsw_assert_contains "$SECTION" 'Text { width: 150; height: parent.height; text:' 'calendar arrow column headers align with the shifted editor columns'
 qsw_assert_contains "$SECTION" 'Text { width: 104; height: parent.height; text: "Цвет";' 'calendar color header matches the restored shared color width'
 qsw_assert_contains "$SECTION" 'searchPrefix: "calendar-arrow-previous"' 'previous arrow fields are searchable'

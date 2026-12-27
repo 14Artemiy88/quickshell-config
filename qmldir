@@ -1,5 +1,6 @@
 singleton Config 1.0 Config.qml
 singleton Settings 1.0 Settings.qml
 singleton CalendarNotes 1.0 services/CalendarNotes.qml
+singleton TimerSchedule 1.0 services/TimerSchedule.qml
 singleton ScreenTopology 1.0 services/ScreenTopology.qml
 singleton BarStatus 1.0 services/BarStatus.qml

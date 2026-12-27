@@ -28,6 +28,8 @@ grep -Fq 'root.hoverMode === "background"' "$PRIMITIVE"
 grep -Fq 'root.hoverMode === "frame"' "$PRIMITIVE"
 grep -Fq 'root.hoverMode === "text"' "$PRIMITIVE"
 grep -Fq 'root.hoveredIconColor.a > 0.001 ? root.hoveredIconColor' "$PRIMITIVE"
+grep -Fq 'transform: Translate { x: root.iconX; y: root.iconY }' "$PRIMITIVE"
+if grep -Eq '^[[:space:]]+y: root.iconY$' "$PRIMITIVE"; then echo 'icon Y offset must not be assigned directly to an anchored Text item' >&2; exit 1; fi
 grep -Fq 'Primitives.HoverIconButton {' "$MOPIDY"
 grep -Fq 'hoverMode: Config.mopidyHoverMode' "$MOPIDY"
 grep -Fq 'hoverColor: Config.mopidyHoverColor' "$MOPIDY"

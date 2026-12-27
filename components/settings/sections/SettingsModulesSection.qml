@@ -182,7 +182,9 @@ Item {
             return isFinite(width) && width > 0 ? Math.round(Math.min(mainAxisLength, width)) : 0
         }
         var height = Number(a[3])
-        return isFinite(height) && height > 0 ? Math.max(26, Math.min(100, Math.round(height))) : 34
+        // Zero means content-sized Bar thickness; only missing/invalid values
+        // fall back to the legacy 34px default.
+        return isFinite(height) && height >= 0 ? Math.min(100, Math.round(height)) : 34
     }
 
     function writeBarGeometry(index, value) {
@@ -201,7 +203,8 @@ Item {
             next = Math.max(0, Math.min(Math.round(screenLength), Math.round(next)))
             if (next === Math.round(current)) return
         } else {
-            next = Math.max(26, Math.min(100, Math.round(next)))
+            // Allow zero to select automatic, content-driven thickness.
+            next = Math.max(0, Math.min(100, Math.round(next)))
             if (next === Math.round(current)) return
         }
         a[index] = next
@@ -810,7 +813,7 @@ Item {
                                 fieldWidth: 48
                                 fieldFontSize: 10
                                 value: modulesSection.barGeometryValue(index)
-                                minimum: index < 2 ? -10000 : (index === 2 ? 0 : 26)
+                                minimum: index < 2 ? -10000 : 0
                                 maximum: index < 2 ? 10000 : (index === 2
                                     ? Math.max(1, Number(modulesSection.barTargetScreen()
                                         ? (modulesSection.barIsVertical() ? modulesSection.barTargetScreen().height : modulesSection.barTargetScreen().width)
@@ -821,8 +824,8 @@ Item {
                                 settingsSearchId: "module.bar.geometry." + ["x", "y", "width", "height"][index]
                                 settingsSearchLabel: "Bar · " + (index === 0 ? "X" : index === 1 ? "Y"
                                     : index === 2 ? (modulesSection.barIsVertical() ? "Длина" : "Ширина")
-                                    : (modulesSection.barIsVertical() ? "Толщина" : "Высота"))
-                                settingsSearchKeywords: "bar координаты положение расположение геометрия размер экран ширина высота длина толщина вертикальная горизонтальная"
+                                    : (modulesSection.barIsVertical() ? "Толщина" : "Высота") + (index === 3 ? " (0 — авто)" : ""))
+                                settingsSearchKeywords: "bar координаты положение расположение геометрия размер экран ширина высота длина толщина вертикальная горизонтальная авто автоматическая толщина"
                                 valueWriter: function(n) { modulesSection.writeBarGeometry(index, n) }
                                 SettingsToolTip {
                                     parent: barGeometryField

@@ -90,6 +90,50 @@ function runningApplications(toplevels, targetScreen, firstScreen) {
     return result
 }
 
+// Resolve the best window to activate for an application icon on compositors
+// exposing Quickshell's foreign-toplevel API. Prefer the focused window (or
+// focused modal child); otherwise use the first window visible on this Bar's
+// output. KDE Plasma uses its own TaskManager activation path instead.
+function toplevelForApplication(toplevels, appId, targetScreen, firstScreen) {
+    var source = Array.isArray(toplevels) ? toplevels : []
+    var wanted = String(appId || "").trim().toLowerCase()
+    if (!wanted) return null
+    var fallback = null
+    var activeRoot = null
+    for (var i = 0; i < source.length; ++i) {
+        var toplevel = source[i]
+        if (!toplevel) continue
+        var rootToplevel = toplevel
+        var visitedParents = []
+        while (rootToplevel && rootToplevel.parent) {
+            if (visitedParents.indexOf(rootToplevel) >= 0) break
+            visitedParents.push(rootToplevel)
+            rootToplevel = rootToplevel.parent
+        }
+        if (!rootToplevel) rootToplevel = toplevel
+        var actualId = String(rootToplevel.appId || toplevel.appId || "").trim().toLowerCase()
+        if (actualId !== wanted) continue
+
+        var screens = toplevel.screens
+        if ((!screens || screens.length === 0) && rootToplevel !== toplevel)
+            screens = rootToplevel.screens
+        if (screens && screens.length > 0) {
+            var visibleHere = false
+            for (var si = 0; si < screens.length; ++si) {
+                if (screens[si] === targetScreen) { visibleHere = true; break }
+            }
+            if (!visibleHere) continue
+        } else if (targetScreen !== firstScreen) {
+            continue
+        }
+
+        if (toplevel.activated === true) return toplevel
+        if (rootToplevel.activated === true) activeRoot = rootToplevel
+        if (!fallback) fallback = toplevel
+    }
+    return activeRoot || fallback
+}
+
 // Plasma's AppId is already a KService storage ID (desktop-file name
 // without the file extension). Do not strip a trailing ".desktop" from it:
 // names such as "org.telegram.desktop" legitimately end with that suffix.
@@ -139,6 +183,15 @@ function plasmaDesktopEntryCandidates(appId, launcherUrl) {
     return candidates
 }
 
+// Freedesktop Icon= accepts either a theme icon name or an absolute image
+// path. Quickshell.iconPath() resolves theme names; passing a filesystem path
+// to it treats that path as a theme name and loses icons such as Tor Browser
+// and JetBrains IDEs that ship an absolute PNG/SVG path in their desktop file.
+function isDesktopEntryIconPath(icon) {
+    var value = String(icon || "").trim()
+    return value.startsWith("/") || /^(file|qrc|image|https?):/i.test(value)
+}
+
 // Plasma's TasksModel groups the desktop-wide window set by application.
 // Convert only its top-level group/window rows into the small model consumed
 // by the Bar; do not re-process individual child windows as separate apps.
@@ -159,8 +212,10 @@ function runningApplicationsFromPlasmaGroups(groups, groupApplications) {
         if (groupApplications === false) {
             // GroupDisabled emits one window per row. Keep separate entries even
             // when AppId matches so the UI can represent every running window.
-            var individual = { appId: appId, appName: String(row.appName || "").trim(), count: 1, active: active }
+            var individual = { appId: appId, appName: String(row.appName || "").trim(), count: 1, active: active, taskIcon: row.taskIcon }
+            if (row.taskTitle) individual.taskTitle = String(row.taskTitle)
             if (launcherUrl) individual.launcherUrl = launcherUrl
+            if (Number.isInteger(Number(row.taskRow)) && Number(row.taskRow) >= 0) individual.taskRow = Number(row.taskRow)
             result.push(individual)
             continue
         }
@@ -172,12 +227,21 @@ function runningApplicationsFromPlasmaGroups(groups, groupApplications) {
             }
         }
         if (index < 0) {
-            var app = { appId: appId, appName: String(row.appName || "").trim(), count: count, active: active }
+            var app = { appId: appId, appName: String(row.appName || "").trim(), count: count, active: active, taskIcon: row.taskIcon }
+            if (row.taskTitle) app.taskTitle = String(row.taskTitle)
             if (launcherUrl) app.launcherUrl = launcherUrl
+            if (Number.isInteger(Number(row.taskRow)) && Number(row.taskRow) >= 0) app.taskRow = Number(row.taskRow)
             result.push(app)
         } else {
             result[index].count += count
             result[index].active = result[index].active || active
+            if (active && row.taskIcon !== null && row.taskIcon !== undefined) result[index].taskIcon = row.taskIcon
+            else if ((result[index].taskIcon === null || result[index].taskIcon === undefined) && row.taskIcon !== null && row.taskIcon !== undefined) result[index].taskIcon = row.taskIcon
+            if (active && Number.isInteger(Number(row.taskRow)) && Number(row.taskRow) >= 0) {
+                result[index].taskRow = Number(row.taskRow)
+                if (row.taskTitle) result[index].taskTitle = String(row.taskTitle)
+            }
+            if (!result[index].taskTitle && row.taskTitle) result[index].taskTitle = String(row.taskTitle)
             if (!result[index].appName && row.appName) result[index].appName = String(row.appName).trim()
             if (!result[index].launcherUrl && launcherUrl) result[index].launcherUrl = launcherUrl
         }
@@ -198,6 +262,30 @@ function gmailIndicatorVisible(status) {
     // Hide only an account that has never been configured. A configured
     // account with no successful first poll still needs a visible warning.
     return state !== "" && state !== "not_configured"
+}
+
+// Compute the smallest non-clipping layout that allows the Gmail unread badge
+// to move independently over the envelope icon. A negative X offset reduces
+// the natural gap and may overlap the icon; the returned union bounds keep the
+// badge visible even when it moves past the icon's leading edge.
+function gmailBadgeLayout(iconWidth, gapWidth, countWidth, offsetX) {
+    var icon = Number(iconWidth)
+    var gap = Number(gapWidth)
+    var count = Number(countWidth)
+    var offset = Number(offsetX)
+    if (!Number.isFinite(icon) || icon < 0) icon = 0
+    if (!Number.isFinite(gap) || gap < 0) gap = 0
+    if (!Number.isFinite(count) || count < 0) count = 0
+    if (!Number.isFinite(offset)) offset = 0
+
+    var countOrigin = icon + gap + offset
+    var left = count > 0 ? Math.min(0, countOrigin) : 0
+    var right = Math.max(icon, count > 0 ? countOrigin + count : 0)
+    return {
+        iconX: -left,
+        countX: countOrigin - left,
+        width: Math.max(0, right - left)
+    }
 }
 
 function keyboardIndicatorGlyph(options, status) {
@@ -253,7 +341,7 @@ function capsulePreferredWidth(applicationWidth, applicationProgress, indicatorP
 // gaps use the product of their neighbours' progress so spacing appears and
 // disappears with the widgets instead of snapping.
 function barWidgetLayout(order, widths, progress) {
-    var ids = ["applications", "keyboard", "updates", "gmail"]
+    var ids = ["applications", "systemTray", "keyboard", "updates", "gmail"]
     var requested = Array.isArray(order) ? order : []
     var normalized = []
     for (var oi = 0; oi < requested.length; ++oi) {
@@ -298,12 +386,33 @@ function barWidgetLayout(order, widths, progress) {
     else if (applicationsIndex > 0)
         dividerGapIndex = applicationsIndex - 1
 
+    // System Tray is a separate functional group from status indicators. Give
+    // it the same visual separator as the application strip, preferring the
+    // boundary after the tray and using the preceding boundary only when the
+    // tray is the last item. If only Applications and Tray are visible, their
+    // shared boundary is rendered once rather than double separators.
+    var systemTrayIndex = visibleIds.indexOf("systemTray")
+    var systemTrayDividerGapIndex = -1
+    if (systemTrayIndex >= 0 && visibleIds.length > 1) {
+        var trayAfterGap = systemTrayIndex < visibleIds.length - 1 ? systemTrayIndex : -1
+        var trayBeforeGap = systemTrayIndex > 0 ? systemTrayIndex - 1 : -1
+        var trayCandidateGap = trayAfterGap >= 0 ? trayAfterGap : trayBeforeGap
+        if (trayCandidateGap === dividerGapIndex) {
+            if (trayAfterGap >= 0 && trayBeforeGap >= 0)
+                trayCandidateGap = trayBeforeGap
+            else
+                trayCandidateGap = -1
+        }
+        systemTrayDividerGapIndex = trayCandidateGap
+    }
+
     for (var i = 0; i < visibleIds.length; ++i) {
         var current = visibleIds[i]
         if (i > 0) {
             var previous = visibleIds[i - 1]
             var gapProgress = itemProgress[previous] * itemProgress[current]
-            var gapBaseWidth = i - 1 === dividerGapIndex ? 21 : 13
+            var isDividerGap = i - 1 === dividerGapIndex || i - 1 === systemTrayDividerGapIndex
+            var gapBaseWidth = isDividerGap ? 21 : 13
             var gapWidth = gapBaseWidth * gapProgress
             gaps.push({ from: previous, to: current, start: cursor, width: gapWidth,
                 progress: gapProgress, baseWidth: gapBaseWidth })
@@ -317,17 +426,20 @@ function barWidgetLayout(order, widths, progress) {
     for (var pi = 0; pi < normalized.length; ++pi)
         maximumProgress = Math.max(maximumProgress, itemProgress[normalized[pi]])
 
-    var divider = { visible: false, x: 0, progress: 0 }
-    if (dividerGapIndex >= 0) {
-        var selectedGap = gaps[dividerGapIndex]
-        if (selectedGap && selectedGap.progress > 0) {
-            divider = {
-                visible: true,
-                x: selectedGap.start + 10 * selectedGap.progress,
-                progress: selectedGap.progress
-            }
+    function dividerForGap(gapIndex) {
+        if (gapIndex < 0) return { visible: false, x: 0, progress: 0 }
+        var selectedGap = gaps[gapIndex]
+        if (!selectedGap || selectedGap.progress <= 0)
+            return { visible: false, x: 0, progress: 0 }
+        return {
+            visible: true,
+            x: selectedGap.start + 10 * selectedGap.progress,
+            progress: selectedGap.progress
         }
     }
+
+    var divider = dividerForGap(dividerGapIndex)
+    var systemTrayDivider = dividerForGap(systemTrayDividerGapIndex)
 
     return {
         order: normalized,
@@ -337,6 +449,7 @@ function barWidgetLayout(order, widths, progress) {
         progress: itemProgress,
         gaps: gaps,
         divider: divider,
+        systemTrayDivider: systemTrayDivider,
         totalWidth: cursor,
         insetProgress: maximumProgress
     }
@@ -345,28 +458,36 @@ function barWidgetLayout(order, widths, progress) {
 // Calculate the available number of app slots before the application row is
 // built. Status widgets reserve their full target width while entering and
 // their current animated width while exiting.
-function applicationSlotsForBarWidgetOrder(screenWidth, statusWidths, order, progress) {
+function applicationSlotsForBarWidgetOrder(screenWidth, statusWidths, order, progress, applicationIconSize) {
     var width = Number(screenWidth)
     if (!Number.isFinite(width) || width <= 0) return 0
-    var widths = Object.assign({ applications: 0, keyboard: 0, updates: 0, gmail: 0 },
+    var widths = Object.assign({ applications: 0, systemTray: 0, keyboard: 0, updates: 0, gmail: 0 },
         statusWidths && typeof statusWidths === "object" ? statusWidths : ({}))
     var layout = barWidgetLayout(order, widths, progress)
     var capsuleMaximum = Math.max(0, width - 334)
     var reserved = layout.totalWidth + 20 * layout.insetProgress
-    return Math.max(0, Math.floor((capsuleMaximum - reserved + 7) / 34))
+    var iconSize = Number(applicationIconSize)
+    if (!Number.isFinite(iconSize)) iconSize = 21
+    iconSize = Math.max(12, Math.min(26, Math.round(iconSize)))
+    var itemWidth = Math.max(27, iconSize + 6)
+    return Math.max(0, Math.floor((capsuleMaximum - reserved + 7) / (itemWidth + 7)))
 }
 
-// In vertical orientation the app strip becomes a single column: each app
-// consumes 28px plus a 7px inter-icon gap. Status groups reserve their actual
-// animated heights using the same saved widget order as the horizontal mode.
-function applicationSlotsForVerticalBarWidgetOrder(maximumLength, statusHeights, order, progress) {
+// In vertical orientation the app strip becomes a single column: its default
+// slot is 28px high plus a 7px inter-icon gap; larger icons grow that stride.
+// Status groups reserve their actual animated heights in the saved widget order.
+function applicationSlotsForVerticalBarWidgetOrder(maximumLength, statusHeights, order, progress, applicationIconSize) {
     var length = Number(maximumLength)
     if (!Number.isFinite(length) || length <= 0) return 0
-    var heights = Object.assign({ applications: 0, keyboard: 0, updates: 0, gmail: 0 },
+    var heights = Object.assign({ applications: 0, systemTray: 0, keyboard: 0, updates: 0, gmail: 0 },
         statusHeights && typeof statusHeights === "object" ? statusHeights : ({}))
     var layout = barWidgetLayout(order, heights, progress)
     var reserved = layout.totalWidth + 20 * layout.insetProgress
-    return Math.max(0, Math.floor((length - reserved + 7) / 35))
+    var iconSize = Number(applicationIconSize)
+    if (!Number.isFinite(iconSize)) iconSize = 21
+    iconSize = Math.max(12, Math.min(26, Math.round(iconSize)))
+    var itemHeight = Math.max(28, iconSize + 7)
+    return Math.max(0, Math.floor((length - reserved + 7) / (itemHeight + 7)))
 }
 
 // Vertical capsules need one cross-axis width large enough for the widest
@@ -375,7 +496,7 @@ function applicationSlotsForVerticalBarWidgetOrder(maximumLength, statusHeights,
 function barWidgetCrossSize(widths, progress) {
     var sourceWidths = widths && typeof widths === "object" ? widths : ({})
     var sourceProgress = progress && typeof progress === "object" ? progress : ({})
-    var ids = ["applications", "keyboard", "updates", "gmail"]
+    var ids = ["applications", "systemTray", "keyboard", "updates", "gmail"]
     var result = 0
     for (var i = 0; i < ids.length; ++i) {
         var width = Number(sourceWidths[ids[i]])
@@ -439,6 +560,62 @@ function fitRunningApplications(applications, maxSlots) {
 
     visible.push({ overflow: true, count: source.length - visible.length })
     return visible
+}
+
+// Steam's Linux StatusNotifierItem historically exposes its menu through
+// ContextMenu while its primary Activate request is a no-op. Prefer that
+// existing native menu on left click only for Steam; normal SNI items retain
+// their own primary activation (for example, microphone mute toggles).
+function systemTrayMenuWidth(labelLength, fontSize, hasLeadingColumn, hasSubmenuColumn, horizontalPadding) {
+    var length = Math.max(0, Number(labelLength) || 0)
+    var size = Math.max(8, Math.min(24, Number(fontSize) || 12))
+    var sidePadding = Number(horizontalPadding)
+    if (!isFinite(sidePadding)) sidePadding = 5
+    sidePadding = Math.max(0, Math.min(24, Math.round(sidePadding)))
+    // Match SystemTrayMenu's row geometry: 3px popup/Flickable inset,
+    // configurable side padding and only the columns needed by this menu.
+    var fixedWidth = 6 + sidePadding * 2 + 10
+        + (hasLeadingColumn === true ? 16 : 0)
+        + (hasSubmenuColumn === true ? 12 : 0)
+    var estimatedLabelWidth = length * size * 0.56
+    return Math.max(124, Math.min(420, Math.ceil(fixedWidth + estimatedLabelWidth)))
+}
+
+function systemTrayMenuEntryContentHeight(fontSize) {
+    var size = Number(fontSize)
+    if (!isFinite(size)) size = 12
+    size = Math.max(8, Math.min(24, size))
+    return Math.max(14, size)
+}
+
+function systemTrayMenuEntryHeight(fontSize, verticalPadding) {
+    var padding = Number(verticalPadding)
+    if (!isFinite(padding)) padding = 8
+    padding = Math.max(0, Math.min(20, Math.round(padding)))
+    // Row content has a fixed font-driven height. Vertical padding is a
+    // separate inset above and below that content, not a font/row stretch.
+    return systemTrayMenuEntryContentHeight(fontSize) + padding * 2
+}
+
+function systemTrayMenuAnchorOffset(offset, orientation, barOnRight, barOnBottom) {
+    var amount = Number(offset)
+    if (!isFinite(amount)) amount = 0
+    amount = Math.max(0, Math.min(60, Math.round(amount)))
+    if (String(orientation || "horizontal").toLowerCase() === "vertical")
+        return { x: barOnRight ? -amount : amount, y: 0 }
+    return { x: 0, y: barOnBottom ? -amount : amount }
+}
+
+function systemTrayUsesMenuOnPrimary(item) {
+    if (!item) return false
+    if (item.onlyMenu === true) return true
+    if (item.hasMenu !== true) return false
+
+    var identity = [item.id, item.title, item.tooltipTitle]
+        .map(function(value) { return String(value || "").toLowerCase() })
+        .join(" ")
+    var tokens = identity.split(/[^a-z0-9]+/).filter(Boolean)
+    return tokens.indexOf("steam") >= 0 || tokens.indexOf("steamwebhelper") >= 0
 }
 
 // Unknown means unknown: never turn a missing first response into a false zero.

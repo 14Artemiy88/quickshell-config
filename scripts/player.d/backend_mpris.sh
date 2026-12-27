@@ -134,7 +134,9 @@ get_mpris_player_metadata() {
     local metadata status title artist position len timeleft img url
 
     [[ -n "$player" ]] || return
-    mpris_player_is_active "$player" || return
+    if [[ "$player" != "playerctl" ]]; then
+        mpris_player_is_active "$player" || return
+    fi
 
     if [[ "${PLAYERCTL_PREFETCHED_PLAYER:-}" == "$player" ]]; then
         metadata="${PLAYERCTL_PREFETCHED_METADATA:-}"
@@ -142,6 +144,8 @@ get_mpris_player_metadata() {
         # transition, a later fallback attempt can perform a fresh query.
         PLAYERCTL_PREFETCHED_PLAYER=""
         PLAYERCTL_PREFETCHED_METADATA=""
+    elif [[ "$player" == "playerctl" ]]; then
+        metadata=$(player_run_bounded playerctl metadata -f "$params" 2>/dev/null)
     else
         metadata=$(player_run_bounded playerctl -p "$player" metadata -f "$params" 2>/dev/null)
     fi

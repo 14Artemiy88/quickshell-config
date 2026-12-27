@@ -468,7 +468,7 @@ ShellRoot {
             Test.includesText(page, 'iconProperty: "playerOsdFallbackIcon"', "Player OSD settings expose the shared icon editor")
             Test.includesText(page, 'enabledProperty: "playerOsdFallbackIconEnabled"', "Player OSD editor exposes all six style fields")
             Test.includesText(runtime, "root.notificationIntegrationEnabled ? root.notificationCardPadding : 12", "indicator respects integrated and standalone card geometry")
-            Test.same(Persistence.SETTINGS_SCHEMA_VERSION, 7, "settings schema version includes the selectable Weather provider settings")
+            Test.same(Persistence.SETTINGS_SCHEMA_VERSION, 9, "settings schema version includes the Power Window hibernation migration")
         })
 
         Test.runCase("compact OSD layout is independent for each presentation", function() {

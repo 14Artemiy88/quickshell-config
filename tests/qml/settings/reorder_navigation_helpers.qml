@@ -11,6 +11,8 @@ ShellRoot {
     FileView { id: navigationSource; path: Qt.resolvedUrl("../../../components/settings/SettingsNavigationController.qml"); blockLoading: true; printErrors: false }
     FileView { id: configSource; path: Qt.resolvedUrl("../../../Config.qml"); blockLoading: true; printErrors: false }
     FileView { id: modulesSource; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsModulesSection.qml"); blockLoading: true; printErrors: false }
+    FileView { id: barSource; path: Qt.resolvedUrl("../../../components/settings/sections/SettingsBarSection.qml"); blockLoading: true; printErrors: false }
+    FileView { id: barRendererSource; path: Qt.resolvedUrl("../../../components/Bar.qml"); blockLoading: true; printErrors: false }
 
     Component.onCompleted: {
         Test.begin()
@@ -120,6 +122,36 @@ ShellRoot {
                           "CAVA bars selector owns geometry and appearance controls")
         })
 
-        Test.finish("settings-reorder-navigation-helpers", 4)
+
+        Test.runCase("Bar settings are separated into focused subtabs and Gmail count supports outline", function() {
+            Test.deepSame(SettingsPageRegistry.subtabsForPageId("bar"),
+                          ["Общие", "Приложения", "Раскладка", "Обновления", "Gmail", "Лоток"],
+                          "Bar page exposes General, Applications, Keyboard, Updates and Gmail subtabs")
+            var general = SettingsSubTabScopes.changeSpec("bar", 0)
+            var applications = SettingsSubTabScopes.changeSpec("bar", 1)
+            var keyboard = SettingsSubTabScopes.changeSpec("bar", 2)
+            var updates = SettingsSubTabScopes.changeSpec("bar", 3)
+            var gmail = SettingsSubTabScopes.changeSpec("bar", 4)
+            Test.deepSame(general.nested.barSettings, ["orientation", "widgetOrder"],
+                          "General subtab owns orientation and widget order")
+            Test.check(applications.nested.barSettings.indexOf("showApplications") >= 0
+                       && applications.nested.barSettings.indexOf("currentDesktopOnly") >= 0,
+                       "Applications subtab owns its visibility and task list settings")
+            Test.check(keyboard.nested.barSettings.indexOf("showKeyboardLayout") >= 0,
+                       "Keyboard subtab owns its visibility toggle")
+            Test.check(updates.nested.barSettings.indexOf("showUpdates") >= 0,
+                       "Updates subtab owns its visibility toggle")
+            Test.check(gmail.nested.barSettings.indexOf("showGmail") >= 0
+                       && gmail.nested.textStyleOutlineSettings.indexOf("gmailCountFont") >= 0,
+                       "Gmail subtab owns its visibility and count outline settings")
+            var settingsQml = barSource.text()
+            var renderQml = barRendererSource.text()
+            Test.check(settingsQml.indexOf('showOutlineSettings: true') >= 0,
+                       "Gmail unread-count editor exposes the outline controls")
+            Test.check(renderQml.indexOf('styleId: "gmailCountFont"') >= 0,
+                       "Gmail unread-count renderer consumes the configured outline role")
+        })
+
+        Test.finish("settings-reorder-navigation-helpers", 5)
     }
 }

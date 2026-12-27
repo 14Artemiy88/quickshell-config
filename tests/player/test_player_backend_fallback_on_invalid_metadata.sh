@@ -47,7 +47,7 @@ chmod +x "$TMP_DIR/bin/pgrep" "$TMP_DIR/bin/socat" "$TMP_DIR/bin/playerctl"
 # provide the visible player state. Use the already-required socat utility to
 # create the fixture socket; the PATH stub below continues to serve IPC data.
 qsw_start_unix_socket_listener "$XDG_RUNTIME_DIR/mpvsocket" "$REAL_SOCAT"
-export MPV_RESPONSE=$'{"request_id":1,"error":"property unavailable"}\n{"request_id":2,"data":12.5}\n{"request_id":3,"data":120}\n{"request_id":4,"data":"/tmp/not-a-real-video.mkv"}\n'
+export MPV_RESPONSE=$'{"request_id":1,"error":"property unavailable"}\n{"request_id":2,"data":12.5}\n{"request_id":3,"data":120}\n{"request_id":4,"data":"/tmp/not-a-real-video.mkv"}\n{"request_id":5,"data":false}\n'
 export MPRIS_SPOTIFY=$'Playing\x1fSpotify Track\x1fSpotify Artist\x1f1000000\x1f60000000\x1f00:59\x1f\x1fhttps://www.youtube.com/watch?v=test'
 export MPRIS_BROWSER=$'Playing\x1fBrowser Track\x1fBrowser Artist\x1f2000000\x1f60000000\x1f00:58\x1f\x1fhttps://www.youtube.com/watch?v=browser'
 output="$("$ROOT/scripts/player" --priority mpv spotify)"
@@ -87,7 +87,7 @@ jq -e '.player == "plasma-browser-integration" and .first_line == "Browser Track
 # mpv live streams may have a valid title/position but no known duration or
 # file path. Keep the backend metadata without fabricating a zero countdown or
 # a 0% progress measurement.
-export MPV_RESPONSE=$'{"request_id":1,"data":"Live Stream Title"}\n{"request_id":2,"data":12.5}\n{"request_id":3,"data":null}\n{"request_id":4,"data":null}\n'
+export MPV_RESPONSE=$'{"request_id":1,"data":"Live Stream Title"}\n{"request_id":2,"data":12.5}\n{"request_id":3,"data":null}\n{"request_id":4,"data":null}\n{"request_id":5,"data":false}\n'
 output="$($ROOT/scripts/player --priority mpv spotify)"
 jq -e '.player == "mpv" and .first_line == "Live Stream Title" and .duration == "" and .timeleft == "" and .position == ""' <<< "$output" >/dev/null || {
     printf 'Valid live mpv metadata without duration was not preserved cleanly. JSON: %s\n' "$output" >&2
@@ -96,7 +96,7 @@ jq -e '.player == "mpv" and .first_line == "Live Stream Title" and .duration == 
 
 # Some mpv versions or streams report duration=0 instead of null when their
 # length is unknown; handle that sentinel the same way.
-export MPV_RESPONSE=$'{"request_id":1,"data":"Live Stream Title"}\n{"request_id":2,"data":12.5}\n{"request_id":3,"data":0}\n{"request_id":4,"data":null}\n'
+export MPV_RESPONSE=$'{"request_id":1,"data":"Live Stream Title"}\n{"request_id":2,"data":12.5}\n{"request_id":3,"data":0}\n{"request_id":4,"data":null}\n{"request_id":5,"data":false}\n'
 output="$("$ROOT/scripts/player" --priority mpv spotify)"
 jq -e '.player == "mpv" and .first_line == "Live Stream Title" and .duration == "" and .timeleft == "" and .position == ""' <<< "$output" >/dev/null || {
     printf 'Live mpv metadata with zero duration was not preserved cleanly. JSON: %s\n' "$output" >&2

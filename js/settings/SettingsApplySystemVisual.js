@@ -624,6 +624,14 @@ function apply(Config, o) {
             Config.calendarNoteMarkerIconColor = noteMarkerIconColor === "" || /^#[0-9a-fA-F]{6}$/.test(noteMarkerIconColor) ? noteMarkerIconColor : ""
         }
         if (o.calendarNoteMarkerIconEnabled !== undefined) Config.calendarNoteMarkerIconEnabled = !!o.calendarNoteMarkerIconEnabled
+        if (o.calendarMarkDayIcon !== undefined) {
+            var markDayIcon = String(o.calendarMarkDayIcon).replace(/[\r\n\t]/g, " ").slice(0, 32)
+            Config.calendarMarkDayIcon = markDayIcon.trim().length > 0 ? markDayIcon : "★"
+        }
+        if (o.calendarMarkDayIconColor !== undefined) {
+            var markDayIconColor = String(o.calendarMarkDayIconColor).trim()
+            Config.calendarMarkDayIconColor = markDayIconColor === "" || /^#[0-9a-fA-F]{6}$/.test(markDayIconColor) ? markDayIconColor : ""
+        }
         if (o.calendarNoteFrameColor !== undefined) {
             var noteMarkerColor = String(o.calendarNoteFrameColor)
             Config.calendarNoteFrameColor = /^#[0-9a-fA-F]{6,8}$/.test(noteMarkerColor) ? noteMarkerColor : "#00cccc"
@@ -641,6 +649,7 @@ function apply(Config, o) {
             ["calendarPreviousX", -20, 20], ["calendarNextX", -20, 20],
             ["calendarPreviousY", -20, 20], ["calendarNextY", -20, 20],
             ["calendarNoteMarkerIconSize", 6, 32], ["calendarNoteMarkerIconX", -20, 20], ["calendarNoteMarkerIconY", -20, 20],
+            ["calendarMarkDayIconSize", 6, 48], ["calendarMarkDayIconX", -20, 20], ["calendarMarkDayIconY", -20, 20],
             ["calendarTitleFontSize", 8, 48], ["calendarTitleX", -20, 20], ["calendarTitleY", -20, 20],
             ["calendarWeekdayFontSize", 8, 32], ["calendarWeekdayX", -20, 20], ["calendarWeekdayY", -20, 20],
             ["calendarDayFontSize", 8, 32], ["calendarDayX", -20, 20], ["calendarDayY", -20, 20]

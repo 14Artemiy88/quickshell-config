@@ -486,7 +486,7 @@ QtObject {
     function resetModuleRow(moduleName) { SettingsResets.resetModuleRow(root, Config, moduleName); root.markTextStyleReset() }
 
     function resetModules() { SettingsResets.resetModules(root, Config); root.markTextStyleReset() }
-    function resetBarSettings() { SettingsResets.resetBarSettings(root) }
+    function resetBarSettings() { SettingsResets.resetBarSettings(root, Config); root.markTextStyleReset() }
 
     function resetColors(names) { SettingsResets.resetColors(root, Config, names, SettingsThemes, colorNames); root.markTextStyleReset() }
 

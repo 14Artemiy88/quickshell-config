@@ -3,10 +3,18 @@
 // Persisted user-facing options for the compact informational Bar.
 // Internal timers, retry delays and protocol details intentionally stay fixed.
 var DEFAULTS = ({
-    widgetOrder: ["applications", "keyboard", "updates", "gmail"],
+    widgetOrder: ["applications", "systemTray", "keyboard", "updates", "gmail"],
     orientation: "horizontal",
     showApplications: true,
+    showSystemTray: true,
+    systemTrayMenuFont: "",
+    systemTrayMenuFontSize: 12,
+    systemTrayMenuHorizontalPadding: 5,
+    systemTrayMenuVerticalPadding: 8,
+    systemTrayMenuOffset: 0,
     showMinimized: true,
+    currentDesktopOnly: false,
+    applicationIconSize: 21,
     groupApplications: true,
     showWindowCount: true,
     showActiveIndicator: true,
@@ -39,17 +47,22 @@ var DEFAULTS = ({
 })
 
 var BOOLEAN_KEYS = [
-    "showApplications", "showMinimized", "groupApplications", "showWindowCount",
+    "showApplications", "showSystemTray", "showMinimized", "currentDesktopOnly", "groupApplications", "showWindowCount",
     "showActiveIndicator", "showKeyboardLayout", "showUpdates", "updatesIconEnabled", "showGmail", "gmailIconEnabled"
 ]
 var NUMBER_RULES = ({
     keyboardIconSize: [6, 32], keyboardIconX: [-10, 10], keyboardIconY: [-10, 10],
     updatesIconSize: [6, 32], updatesIconX: [-10, 10], updatesIconY: [-10, 10],
     gmailIconSize: [6, 32], gmailIconX: [-10, 10], gmailIconY: [-10, 10],
-    gmailCountFontSize: [6, 48], gmailCountTextX: [-20, 20], gmailCountTextY: [-20, 20]
+    gmailCountFontSize: [6, 48], gmailCountTextX: [-20, 20], gmailCountTextY: [-20, 20],
+    applicationIconSize: [12, 26],
+    systemTrayMenuFontSize: [8, 24],
+    systemTrayMenuHorizontalPadding: [0, 24],
+    systemTrayMenuVerticalPadding: [0, 20],
+    systemTrayMenuOffset: [0, 60]
 })
 var STRING_LIMITS = ({ keyboardIconColor: 32, updatesIcon: 32, updatesIconColor: 32, gmailIcon: 32, gmailIconColor: 32,
-    gmailCountFont: 128, gmailCountTextColor: 32 })
+    gmailCountFont: 128, gmailCountTextColor: 32, systemTrayMenuFont: 128 })
 
 function defaults() {
     var result = Object.assign({}, DEFAULTS)
@@ -87,7 +100,7 @@ function normalizeKeyboardIconFonts(value) {
 }
 
 function normalizeWidgetOrder(value) {
-    var valid = ["applications", "keyboard", "updates", "gmail"]
+    var valid = ["applications", "systemTray", "keyboard", "updates", "gmail"]
     var source = Array.isArray(value) ? value : []
     var result = []
     for (var i = 0; i < source.length; ++i) {

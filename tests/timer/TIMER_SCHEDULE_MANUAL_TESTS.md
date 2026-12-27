@@ -87,3 +87,10 @@ they do not replace a live Qt/Wayland check.
 
 Note: scheduled events execute while Quickshell is running. No separate
 systemd user service is installed by this feature.
+
+## Calendar integration
+
+Calendar and the Timer schedule editor must operate on the same one-time
+schedule records. See `../calendar/CALENDAR_TIMER_INTEGRATION_MANUAL_TESTS.md`
+for the paired Calendar/Settings creation, edit, pause/resume, delete, multiple
+same-date events, and ordinary-note coexistence checks.

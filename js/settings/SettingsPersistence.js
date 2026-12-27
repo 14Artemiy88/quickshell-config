@@ -4,7 +4,7 @@
 
 var STORAGE_FORMAT = "profile-overrides-v1"
 var PROFILE_STORAGE_FORMAT = "sparse-v1"
-var SETTINGS_SCHEMA_VERSION = 8
+var SETTINGS_SCHEMA_VERSION = 9
 
 function normalizeDashboardColumnsMode(value) {
     var mode = String(value === undefined || value === null ? "" : value)
@@ -605,6 +605,11 @@ function snapshotObject(owner, config) {
             calendarNoteMarkerIconY: config.calendarNoteMarkerIconY,
             calendarNoteMarkerIconEnabled: config.calendarNoteMarkerIconEnabled,
             calendarNoteFrameColor: config.calendarNoteFrameColor,
+            calendarMarkDayIcon: config.calendarMarkDayIcon,
+            calendarMarkDayIconSize: config.calendarMarkDayIconSize,
+            calendarMarkDayIconColor: config.calendarMarkDayIconColor,
+            calendarMarkDayIconX: config.calendarMarkDayIconX,
+            calendarMarkDayIconY: config.calendarMarkDayIconY,
             weatherFont: config.weatherFont,
             weatherPlaceholderMessageFont: config.weatherPlaceholderMessageFont, weatherPlaceholderMessageFontSize: config.weatherPlaceholderMessageFontSize,
             weatherPlaceholderMessageColor: config.weatherPlaceholderMessageColor, weatherPlaceholderMessageX: config.weatherPlaceholderMessageX, weatherPlaceholderMessageY: config.weatherPlaceholderMessageY,

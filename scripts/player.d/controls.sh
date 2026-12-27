@@ -10,6 +10,7 @@ declare -A PLAYER_COMMANDS=(
     ["org.telegram.desktop"]="player_run_bounded playerctl -p \"%s\" play-pause"
     ["plasma-browser-integration"]="player_run_bounded playerctl -p %s play-pause"
     ["spotify"]="player_run_bounded playerctl -p %s play-pause"
+    ["playerctl"]="player_run_bounded playerctl play-pause"
     ['deadbeef']="player_run_bounded deadbeef --toggle-pause"
 )
 
@@ -75,6 +76,8 @@ pause() {
 next() {
     if [[ "$1" == "mopidy" ]]; then
         mopidy_next
+    elif [[ "$1" == "playerctl" ]]; then
+        player_run_bounded playerctl next
     else
         player_run_bounded playerctl -p "$1" next
     fi
@@ -85,6 +88,8 @@ next() {
 prev() {
     if [[ "$1" == "mopidy" ]]; then
         mopidy_prev
+    elif [[ "$1" == "playerctl" ]]; then
+        player_run_bounded playerctl previous
     else
         player_run_bounded playerctl -p "$1" prev
     fi
@@ -158,7 +163,11 @@ position() {
     # playerctl -l: он может вернуть несколько alias-вариантов одного сервиса.
     if [[ -n "$player_name" ]] && command -v playerctl >/dev/null 2>&1; then
         local length_us target_seconds current_seconds delta_seconds seek_value seek_status
-        length_us=$(player_run_bounded playerctl -p "$player_name" metadata mpris:length 2>/dev/null || true)
+        if [[ "$player_name" == "playerctl" ]]; then
+            length_us=$(player_run_bounded playerctl metadata mpris:length 2>/dev/null || true)
+        else
+            length_us=$(player_run_bounded playerctl -p "$player_name" metadata mpris:length 2>/dev/null || true)
+        fi
         if [[ ! "$length_us" =~ ^[0-9]+$ ]] || (( length_us <= 0 )); then
             # The MPRIS backend stores mpris:length in root.player.duration
             # in microseconds. Preserve that unit rather than multiplying by
@@ -174,10 +183,16 @@ position() {
 
         # A bare playerctl position argument sets an absolute position in
         # seconds; +/- suffixes are reserved for relative seeks.
-        if player_run_bounded playerctl -p "$player_name" position "$target_seconds" >/dev/null 2>&1; then
+        if [[ "$player_name" == "playerctl" ]]; then
+            player_run_bounded playerctl position "$target_seconds" >/dev/null 2>&1
+            seek_status=$?
+        else
+            player_run_bounded playerctl -p "$player_name" position "$target_seconds" >/dev/null 2>&1
+            seek_status=$?
+        fi
+        if (( seek_status == 0 )); then
             exit 0
         else
-            seek_status=$?
             # A timeout means the backend is not responding. Do not stack
             # another position query and relative seek behind a dead command.
             # Keep the legacy fallback only for a quick, explicit rejection.
@@ -188,7 +203,11 @@ position() {
 
         # Fallback for players that reject absolute position commands but
         # implement MPRIS Seek: calculate a relative offset from fresh position.
-        current_seconds=$(player_run_bounded playerctl -p "$player_name" position 2>/dev/null || true)
+        if [[ "$player_name" == "playerctl" ]]; then
+            current_seconds=$(player_run_bounded playerctl position 2>/dev/null || true)
+        else
+            current_seconds=$(player_run_bounded playerctl -p "$player_name" position 2>/dev/null || true)
+        fi
         if [[ "$current_seconds" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
             delta_seconds=$(awk -v target="$target_seconds" -v current="$current_seconds" 'BEGIN { printf "%.3f", target - current }')
             if ! awk -v d="$delta_seconds" 'BEGIN { exit !(d > -0.005 && d < 0.005) }'; then
@@ -197,7 +216,11 @@ position() {
                 else
                     seek_value="${delta_seconds}+"
                 fi
-                player_run_bounded playerctl -p "$player_name" position "$seek_value" >/dev/null 2>&1 || true
+                if [[ "$player_name" == "playerctl" ]]; then
+                    player_run_bounded playerctl position "$seek_value" >/dev/null 2>&1 || true
+                else
+                    player_run_bounded playerctl -p "$player_name" position "$seek_value" >/dev/null 2>&1 || true
+                fi
             fi
         fi
         exit 0

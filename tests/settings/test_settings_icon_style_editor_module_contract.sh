@@ -36,7 +36,7 @@ for file in "${consumers[@]}"; do
         qsw_assert_contains "$file" 'fontVariantValueWriter: function(variant, fontFamily)' 'Bar writes a per-layout font through the shared variant primitive'
         qsw_assert_all_brace_blocks_contain "$file" 'SettingsIconStyleEditor {' 'targetObject:' 'Bar editors have an explicit style target'
         qsw_assert_all_brace_blocks_contain "$file" 'SettingsIconStyleEditor {' 'settingsObject:' 'Bar editors have an explicit persistence owner'
-        qsw_assert_count "$file" 'SettingsIconStyleEditor {' 2 'Bar has one dynamic keyboard editor and one Gmail editor'
+        qsw_assert_count "$file" 'SettingsIconStyleEditor {' 3 'Bar has dynamic keyboard, Updates, and Gmail icon editors'
     elif [[ "${file##*/}" == "SettingsWindowSection.qml" ]]; then
         # The help marker is shown/hidden by the global comments toggle, so it
         # deliberately has no second per-icon enabled checkbox.
@@ -44,6 +44,15 @@ for file in "${consumers[@]}"; do
             qsw_assert_all_brace_blocks_contain "$file" 'SettingsIconStyleEditor {' "$property:" "Help-marker editor exposes $property"
         done
         qsw_assert_not_contains "$file" 'enabledProperty:' 'Help-marker visibility remains controlled by the global comments preference'
+    elif [[ "${file##*/}" == "SettingsCalendarSection.qml" ]]; then
+        # The date-mark icon is the actual action affordance; hiding its glyph
+        # would leave an invisible button, so only that editor intentionally
+        # omits the per-icon enabled checkbox. The other three calendar glyphs
+        # retain their existing independent visibility controls.
+        for property in iconProperty sizeProperty colorProperty offsetXProperty offsetYProperty; do
+            qsw_assert_all_brace_blocks_contain "$file" 'SettingsIconStyleEditor {' "$property:" "Calendar editors expose $property"
+        done
+        qsw_assert_count "$file" 'enabledProperty:' 3 'only the three optional Calendar glyph roles expose a per-icon enabled checkbox'
     else
         for property in iconProperty sizeProperty colorProperty offsetXProperty offsetYProperty enabledProperty; do
             qsw_assert_all_brace_blocks_contain "$file" 'SettingsIconStyleEditor {' "$property:" "${file##*/} editors expose $property"

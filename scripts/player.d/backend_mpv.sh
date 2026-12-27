@@ -11,7 +11,7 @@ get_mpv_player_metadata() {
     local mpv_data title position duration path remaining timeleft field
     local -a mpv_fields=()
 
-    mpv_data=$(player_run_bounded socat - "$mpvsocket" <<< $'{"command": ["get_property_string", "media-title"], "request_id": 1}\n{"command": ["get_property", "time-pos"], "request_id": 2}\n{"command": ["get_property", "duration"], "request_id": 3}\n{"command": ["get_property", "path"], "request_id": 4}')
+    mpv_data=$(player_run_bounded socat - "$mpvsocket" <<< $'{"command": ["get_property_string", "media-title"], "request_id": 1}\n{"command": ["get_property", "time-pos"], "request_id": 2}\n{"command": ["get_property", "duration"], "request_id": 3}\n{"command": ["get_property", "path"], "request_id": 4}\n{"command": ["get_property", "pause"], "request_id": 5}')
 
     # mpv returns four independent JSON documents. Extract them in one jq
     # process, emitting NUL-delimited fields so whitespace/newlines in titles
@@ -44,18 +44,20 @@ get_mpv_player_metadata() {
             field(2),
             field(3),
             field(4),
+            field(5),
             (number(2) as $position | number(3) as $duration |
                 if $position != null and $duration != null and $duration > 0 then
                     ([($duration - $position), 0] | max | round_even | tostring)
                 else "" end)
         ][] + "\u0000"
     ' <<< "$mpv_data")
-    [[ ${#mpv_fields[@]} -eq 5 ]] || return
+    [[ ${#mpv_fields[@]} -eq 6 ]] || return
     title="${mpv_fields[0]}"
     position="${mpv_fields[1]}"
     duration="${mpv_fields[2]}"
     path="${mpv_fields[3]}"
-    remaining="${mpv_fields[4]}"
+    local paused="${mpv_fields[4]}"
+    remaining="${mpv_fields[5]}"
 
     # A live mpv process/socket can exist while the IPC response is incomplete
     # (startup, track transition, or a transient IPC failure). Do not emit a
@@ -106,12 +108,19 @@ get_mpv_player_metadata() {
     image_path=$(get_mpv_snapshot "$path" "$position" false 60) || image_path=""
     [[ -s "$image_path" ]] || image_path="$DEFAULT_IMG"
 
+    local status_icon=""
+    case "${paused,,}" in
+        true|1|yes) status_icon="${icons[paused]}" ;;
+        false|0|no) status_icon="${icons[playing]}" ;;
+    esac
+
 
     get_json \
         --first_line "$title" \
         --timeleft "$timeleft" \
         --pos_ms "${position%%.*}" \
         --dur_ms "${duration%%.*}" \
+        --status "$status_icon" \
         --image "$image_path" \
         --artist "$DEFAULT_TEXT" \
         --player "mpv"

@@ -353,7 +353,7 @@ settingsSearchSubTabIndex: 1
 settingsSearchSubTabIndex: 2
         width: parent.width
         showFrame: true
-        changeKeys: ({ keys: ["calendarNoteFrameColor", "calendarNoteMarkerPosition", "calendarNoteMarkerStyle", "calendarNoteMarkerIcon", "calendarNoteMarkerIconSize", "calendarNoteMarkerIconColor", "calendarNoteMarkerIconX", "calendarNoteMarkerIconY", "calendarNoteMarkerIconEnabled"] })
+        changeKeys: ({ keys: ["calendarNoteFrameColor", "calendarNoteMarkerPosition", "calendarNoteMarkerStyle", "calendarNoteMarkerIcon", "calendarNoteMarkerIconSize", "calendarNoteMarkerIconColor", "calendarNoteMarkerIconX", "calendarNoteMarkerIconY", "calendarNoteMarkerIconEnabled", "calendarMarkDayIcon", "calendarMarkDayIconSize", "calendarMarkDayIconColor", "calendarMarkDayIconX", "calendarMarkDayIconY"] })
         padding: 8
         contentSpacing: 6
 
@@ -519,6 +519,35 @@ settingsSearchSubTabIndex: 2
             spacing: 8
             Text { width: 210; height: 30; text: "Цвет обводки активной даты с событием"; color: Config.text; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(11); verticalAlignment: Text.AlignVCenter }
             Text { height: 30; text: "Цвет событий"; color: Config.calendarWeekendColor; font.family: Config.settingsFontFamily; font.pixelSize: Config.settingsUiSize(11); verticalAlignment: Text.AlignVCenter }
+        }
+
+        SettingsIconStyleEditor {
+            width: parent.width
+            sectionLabel: "Кнопка отметки дня"
+            iconProperty: "calendarMarkDayIcon"
+            sizeProperty: "calendarMarkDayIconSize"
+            colorProperty: "calendarMarkDayIconColor"
+            offsetXProperty: "calendarMarkDayIconX"
+            offsetYProperty: "calendarMarkDayIconY"
+            targetObject: Config
+            settingsObject: root.settings
+            labelWidth: 150
+            iconWidth: 56
+            sizeWidth: 48
+            colorWidth: 104
+            offsetWidth: 42
+            columnSpacing: 4
+            sizeMinimum: 6
+            sizeMaximum: 48
+            offsetMinimum: -20
+            offsetMaximum: 20
+            iconFallback: "★"
+            colorFallback: Config.text
+            colorAllowAlpha: false
+            colorAllowTransparent: false
+            colorSearchLabel: "Цвет иконки отметки дня"
+            searchPrefix: "calendar-mark-day-icon"
+            searchKeywords: "calendar календарь отметить день пометка значок иконка звезда"
         }
     }
 

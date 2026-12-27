@@ -11,8 +11,8 @@ VISIBILITY="$ROOT/js/settings/SettingsResetVisibility.js"
 RESETS="$ROOT/js/settings/SettingsResets.js"
 CONTROLLER="$ROOT/components/settings/SettingsProfileController.qml"
 [[ -x "$RUNNER" && -s "$SUITE" && -s "$REGISTRY" && -s "$RESETS" ]] || fail 'scope registry QML suite or production registry is missing'
-[[ "$(grep -c 'Test\.runCase(' "$SUITE" || true)" -eq 16 ]] || fail 'scope registry suite must contain sixteen cases'
-grep -Fq 'Test.finish("settings-save-reset-scope-registry", 16)' "$SUITE" || fail 'scope registry suite result count is not finalized'
+[[ "$(grep -c 'Test\.runCase(' "$SUITE" || true)" -eq 17 ]] || fail 'scope registry suite must contain seventeen cases'
+grep -Fq 'Test.finish("settings-save-reset-scope-registry", 17)' "$SUITE" || fail 'scope registry suite result count is not finalized'
 grep -Fq 'return ScopeRegistry.pathMatches(owner, scope, argument, path)' "$PROFILES" || fail 'scoped profile Save bypasses the canonical registry'
 grep -Fq 'return ScopeRegistry.hasChanges(root, scope, argument)' "$VISIBILITY" || fail 'Reset visibility bypasses the canonical registry'
 grep -Fq '.import "SettingsScopeRegistry.js" as ScopeRegistry' "$RESETS" || fail 'Reset operations do not import the canonical registry'
@@ -42,4 +42,4 @@ else
     [[ "$status" -eq 77 ]] || { printf 'Unexpected QML runtime resolution failure (%s): %s\n' "$status" "$binary" >&2; exit "$status"; }
     printf 'SKIP: scope registry QML suite not executed: %s\n' "$binary"
 fi
-printf 'Settings Save/Reset scope registry suite: sixteen parity/operation cases registered and guarded: OK\n'
+printf 'Settings Save/Reset scope registry suite: seventeen parity/operation cases registered and guarded: OK\n'

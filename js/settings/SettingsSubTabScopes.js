@@ -8,6 +8,17 @@ function changeSpec(pageId, sub) {
                 null,
                 { keys: ["moduleBottomOrder"] }
             ],
+            "bar": [
+                { nested: { barSettings: ["orientation", "widgetOrder"] } },
+                { nested: { barSettings: ["showApplications", "showMinimized", "currentDesktopOnly", "groupApplications", "showWindowCount", "showActiveIndicator"] } },
+                { nested: { barSettings: ["showKeyboardLayout", "keyboardIcons", "keyboardIconFonts", "keyboardIconSize", "keyboardIconColor", "keyboardIconX", "keyboardIconY"] } },
+                { nested: { barSettings: ["showUpdates", "updatesIcon", "updatesIconEnabled", "updatesIconSize", "updatesIconColor", "updatesIconX", "updatesIconY"] } },
+                { keys: ["gmailCountFont"], nested: {
+                    barSettings: ["showGmail", "gmailIcon", "gmailIconEnabled", "gmailIconSize", "gmailIconColor", "gmailIconX", "gmailIconY", "gmailCountFont", "gmailCountFontSize", "gmailCountTextColor", "gmailCountTextX", "gmailCountTextY"],
+                    textStyleOutlineSettings: ["gmailCountFont"]
+                } },
+                { nested: { barSettings: ["showSystemTray", "systemTrayMenuFont", "systemTrayMenuFontSize", "systemTrayMenuHorizontalPadding", "systemTrayMenuVerticalPadding", "systemTrayMenuOffset"] } }
+            ],
             "hotkeys": [
                 { nested: { hotkeyBindings: ["shell.toggleLauncher", "launcher.tab.1", "launcher.tab.2", "launcher.tab.3", "launcher.tab.4", "launcher.tab.5", "launcher.tab.6", "launcher.tab.7", "launcher.tab.8", "launcher.tab.9", "launcher.tab.0", "launcher.showApps", "launcher.emoji.toggleFavorite", "launcher.nix.openAddCommand"] } },
                 { nested: { hotkeyBindings: ["shell.openSettings", "settings.exitMoveMode", "settings.close", "settings.search.next", "settings.search.previous"] } },
@@ -79,6 +90,7 @@ function changeSpec(pageId, sub) {
                 { keys: ["calendarAlwaysVisible", "calendarNextIcon", "calendarNextSize", "calendarNextColor", "calendarNextX", "calendarNextY", "calendarNextEnabled", "calendarPreviousIcon", "calendarPreviousSize", "calendarPreviousColor", "calendarPreviousX", "calendarPreviousY", "calendarPreviousEnabled", "calendarTitleColor", "calendarTitleFont", "calendarTitleFontSize", "calendarTitleX", "calendarTitleY", "calendarDayColor", "calendarDayFont", "calendarDayFontSize", "calendarDayX", "calendarDayY", "calendarWeekdayColor", "calendarWeekdayFont", "calendarWeekdayFontSize", "calendarWeekdayX", "calendarWeekdayY"] },
                 { keys: ["calendarAdjacentDaysColor", "calendarPastDaysColor", "calendarPastDaysColorEnabled", "calendarWeekendColor", "calendarNoteFrameColor"], nested: { colors: ["calendarBackground"] } },
                 { prefixes: ["calendarNote"], keys: ["calendarNoteMarkerPosition", "calendarNoteMarkerStyle", "calendarNoteMarkerIcon", "calendarNoteMarkerIconSize", "calendarNoteMarkerIconColor", "calendarNoteMarkerIconX", "calendarNoteMarkerIconY", "calendarNoteMarkerIconEnabled", "calendarNoteFrameColor"] },
+                { prefixes: ["calendarMarkDayIcon"], keys: ["calendarMarkDayIcon", "calendarMarkDayIconSize", "calendarMarkDayIconColor", "calendarMarkDayIconX", "calendarMarkDayIconY"] },
                 { prefixes: ["animationCalendar"] }
             ],
             "settingsWindow": [

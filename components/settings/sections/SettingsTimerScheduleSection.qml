@@ -16,6 +16,7 @@ Column {
     property string statusText: ""
     property bool statusError: false
     property bool actionPending: false
+    property bool reloadPending: false
     property bool validationAttempted: false
     property int eventTypeIndex: 0
     property string editingEventId: ""
@@ -25,8 +26,12 @@ Column {
     width: parent ? parent.width : 0
 
     function refreshSchedule() {
-        if (!listProcess.running)
-            listProcess.running = true
+        if (listProcess.running) {
+            root.reloadPending = true
+            return false
+        }
+        listProcess.running = true
+        return true
     }
 
     function setWeekday(index, checked) {
@@ -321,6 +326,21 @@ Column {
     }
 
     Component.onCompleted: root.refreshSchedule()
+    onVisibleChanged: {
+        if (root.visible)
+            root.refreshSchedule()
+    }
+
+    // Calendar edits the same timer-schedule.json records through the shared
+    // TimerSchedule service. Refresh this settings view when either surface
+    // changes the schedule so the two entry points never drift apart.
+    Connections {
+        target: TimerSchedule
+        function onScheduleChanged() {
+            if (root.visible)
+                root.refreshSchedule()
+        }
+    }
 
     Timer {
         interval: 30000
@@ -345,6 +365,11 @@ Column {
             }
         }
         onExited: function(exitCode) {
+            if (root.reloadPending) {
+                root.reloadPending = false
+                root.refreshSchedule()
+                return
+            }
             if (exitCode !== 0) {
                 root.statusText = "Ошибка чтения расписания (код " + exitCode + ")."
                 root.statusError = true
@@ -368,6 +393,7 @@ Column {
                 root.statusText = wasEditing ? "Изменения сохранены." : "Расписание обновлено."
                 root.statusError = false
                 root.refreshSchedule()
+                TimerSchedule.refresh()
                 if (operation.indexOf("add-") === 0) {
                     messageField.text = ""
                 }

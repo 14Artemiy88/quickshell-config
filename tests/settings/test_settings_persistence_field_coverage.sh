@@ -26,7 +26,7 @@ grep -RhoE 'Config\.[A-Za-z_][A-Za-z_0-9]*[[:space:]]*=' "$SETTINGS_DIR" --inclu
     done
   fi
   if grep -Fq 'mopidyTextStyleRoles' "$TMP/apply.js"; then
-    for role in mopidyAlbum mopidyTrack mopidyArtist mopidyDuration mopidyStatus mopidyVolumePercent; do
+    for role in mopidyAlbum mopidyTrack mopidyArtist mopidyDuration mopidyStatus mopidyVolumePercent mopidyDropAdd mopidyDropReplace; do
       for suffix in Color X Y; do printf '%s%s\n' "$role" "$suffix"; done
     done
   fi
@@ -59,6 +59,13 @@ grep -RhoE 'Config\.[A-Za-z_][A-Za-z_0-9]*[[:space:]]*=' "$SETTINGS_DIR" --inclu
   if grep -Fq 'var moduleMouseActions' "$TMP/apply.js"; then
     for module in cava volume weather clock player mopidyQueue mopidyAlbum mopidyPlaylistItem mopidyBrowseItem mopidyPlaylist mopidySearchResult mopidyVolume mopidyUnavailable; do
       for button in Left Middle Right; do printf '%sMouse%sAction\n' "$module" "$button"; done
+    done
+  fi
+  if grep -Fq 'var powerWindowIconRoles' "$TMP/apply.js"; then
+    for role in Lock Suspend Hibernate Reboot Poweroff; do
+      prefix="powerWindow${role}Icon"
+      for suffix in Size Color X Y Enabled; do printf '%s%s\n' "$prefix" "$suffix"; done
+      printf '%s\n' "$prefix"
     done
   fi
   if grep -Fq 'var compactModePrefixes' "$TMP/apply.js"; then

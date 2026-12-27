@@ -402,7 +402,7 @@ function resetModuleImplementation(owner, config, moduleName) {
             "clockWeekdayOffsetX", "clockWeekdayOffsetY"
         ])
     } else if (moduleName === "calendar") {
-        applyConfigKeysFromProfile(owner, config, profile, ["animationCalendarVisibilityStyle", "animationCalendarVisibilityProfile", "animationCalendarSlideDuration", "animationCalendarFadeDuration", "animationCalendarMorphDuration", "animationCalendarMorphProfile", "calendarNoteMarkerStyle", "calendarNoteMarkerPosition", "calendarNoteMarkerIcon", "calendarNoteMarkerIconSize", "calendarNoteMarkerIconColor", "calendarNoteMarkerIconX", "calendarNoteMarkerIconY", "calendarNoteMarkerIconEnabled", "calendarNoteFrameColor", "calendarAdjacentDaysColor", "calendarWeekendColor", "calendarPastDaysColorEnabled", "calendarPastDaysColor"])
+    applyConfigKeysFromProfile(owner, config, profile, ["animationCalendarVisibilityStyle", "animationCalendarVisibilityProfile", "animationCalendarSlideDuration", "animationCalendarFadeDuration", "animationCalendarMorphDuration", "animationCalendarMorphProfile", "calendarNoteMarkerStyle", "calendarNoteMarkerPosition", "calendarNoteMarkerIcon", "calendarNoteMarkerIconSize", "calendarNoteMarkerIconColor", "calendarNoteMarkerIconX", "calendarNoteMarkerIconY", "calendarNoteMarkerIconEnabled", "calendarNoteFrameColor", "calendarMarkDayIcon", "calendarMarkDayIconSize", "calendarMarkDayIconColor", "calendarMarkDayIconX", "calendarMarkDayIconY", "calendarAdjacentDaysColor", "calendarWeekendColor", "calendarPastDaysColorEnabled", "calendarPastDaysColor"])
     } else if (moduleName === "cpu") {
         applyConfigKeysFromProfile(owner, config, profile, [
             "cpuUpdateInterval", "cpuBarThickness", "cpuBarWidth", "cpuRowHeight", "cpuRowSpacing",
@@ -904,7 +904,7 @@ function resetWeatherSettingsImplementation(owner, config) {
 
 function resetCalendarSettingsImplementation(owner, config) {
     var profile = activeProfileData(owner); if (!profile) return
-    applyConfigKeysFromProfile(owner, config, profile, ["calendarPreviousIcon", "calendarNextIcon", "calendarPreviousSize", "calendarNextSize", "calendarPreviousColor", "calendarNextColor", "calendarPreviousX", "calendarNextX", "calendarPreviousY", "calendarNextY", "calendarPreviousEnabled", "calendarNextEnabled", "calendarTitleFontSize", "calendarTitleX", "calendarTitleY", "calendarTitleFont", "calendarTitleColor", "calendarWeekdayFontSize", "calendarWeekdayX", "calendarWeekdayY", "calendarWeekdayFont", "calendarWeekdayColor", "calendarDayFontSize", "calendarDayX", "calendarDayY", "calendarDayFont", "calendarDayColor", "calendarAlwaysVisible", "calendarNoteMarkerStyle", "calendarNoteMarkerPosition", "calendarNoteMarkerIcon", "calendarNoteMarkerIconSize", "calendarNoteMarkerIconColor", "calendarNoteMarkerIconX", "calendarNoteMarkerIconY", "calendarNoteMarkerIconEnabled", "calendarNoteFrameColor", "calendarAdjacentDaysColor", "calendarWeekendColor", "calendarPastDaysColorEnabled", "calendarPastDaysColor", "animationCalendarVisibilityStyle", "animationCalendarVisibilityProfile", "animationCalendarSlideDuration", "animationCalendarFadeDuration", "animationCalendarMorphDuration", "animationCalendarMorphProfile"]); owner.save()
+    applyConfigKeysFromProfile(owner, config, profile, ["calendarPreviousIcon", "calendarNextIcon", "calendarPreviousSize", "calendarNextSize", "calendarPreviousColor", "calendarNextColor", "calendarPreviousX", "calendarNextX", "calendarPreviousY", "calendarNextY", "calendarPreviousEnabled", "calendarNextEnabled", "calendarTitleFontSize", "calendarTitleX", "calendarTitleY", "calendarTitleFont", "calendarTitleColor", "calendarWeekdayFontSize", "calendarWeekdayX", "calendarWeekdayY", "calendarWeekdayFont", "calendarWeekdayColor", "calendarDayFontSize", "calendarDayX", "calendarDayY", "calendarDayFont", "calendarDayColor", "calendarAlwaysVisible", "calendarNoteMarkerStyle", "calendarNoteMarkerPosition", "calendarNoteMarkerIcon", "calendarNoteMarkerIconSize", "calendarNoteMarkerIconColor", "calendarNoteMarkerIconX", "calendarNoteMarkerIconY", "calendarNoteMarkerIconEnabled", "calendarNoteFrameColor", "calendarMarkDayIcon", "calendarMarkDayIconSize", "calendarMarkDayIconColor", "calendarMarkDayIconX", "calendarMarkDayIconY", "calendarAdjacentDaysColor", "calendarWeekendColor", "calendarPastDaysColorEnabled", "calendarPastDaysColor", "animationCalendarVisibilityStyle", "animationCalendarVisibilityProfile", "animationCalendarSlideDuration", "animationCalendarFadeDuration", "animationCalendarMorphDuration", "animationCalendarMorphProfile"]); owner.save()
 }
 
 function resetCavaSettingsImplementation(owner, config) {
@@ -1208,9 +1208,9 @@ function resetAllSettingsImplementation(owner, themes, colorNames) {
 // Public Reset entry points establish the same path-ownership scope used by
 // Save availability and persistence. The implementation-specific migration
 // handling remains in each operation, but it cannot apply out-of-scope fields.
-function resetBarSettings(owner) {
+function resetBarSettings(owner, config) {
     return withResetScope(owner, "bar", null, function() {
-        return resetBarSettingsImplementation(owner)
+        return resetBarSettingsImplementation(owner, config)
     })
 }
 
@@ -1244,13 +1244,16 @@ function resetModules(owner, config) {
     })
 }
 
-function resetBarSettingsImplementation(owner) {
+function resetBarSettingsImplementation(owner, config) {
     var profile = activeProfileData(owner)
     if (!profile) return false
     if (resetScopeAllows(owner, ["barSettings"])) {
         var source = profile.barSettings !== undefined ? profile.barSettings : owner.defaultBarSettings
         owner.barSettings = BarSettings.normalize(source)
     }
+    // Gmail's count outline shares the count font role and belongs to the same
+    // Bar page profile scope; preserve every unrelated text outline role.
+    applyScopedTextStyleOutlineMap(owner, config, profile.textStyleOutlineSettings || ({}))
     owner.save()
     return true
 }

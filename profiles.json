@@ -666,8 +666,21 @@
     },
     "hide_NW": {
         "barSettings": {
+            "widgetOrder": [
+                "keyboard",
+                "updates",
+                "gmail",
+                "systemTray",
+                "applications"
+            ],
             "orientation": "vertical",
             "showApplications": false,
+            "systemTrayMenuFont": "Ubuntu",
+            "systemTrayMenuFontSize": 13,
+            "systemTrayMenuHorizontalPadding": 13,
+            "systemTrayMenuVerticalPadding": 5,
+            "systemTrayMenuOffset": 43,
+            "currentDesktopOnly": true,
             "updatesIcon": "󰁠",
             "updatesIconSize": 18,
             "updatesIconColor": "#ffffff",
@@ -675,12 +688,14 @@
                 "ru": "🇷🇺",
                 "us": "🇺🇸"
             },
-            "keyboardIconSize": 17,
+            "keyboardIconSize": 22,
             "keyboardIconY": 2,
             "gmailIcon": "󰊫",
             "gmailIconSize": 17,
             "gmailCountFont": "LED",
             "gmailCountFontSize": 14,
+            "gmailCountTextColor": "#ffffff",
+            "gmailCountTextX": -7,
             "gmailCountTextY": 1
         },
         "settingsFontSize": 13,
@@ -704,6 +719,11 @@
                 "enabled": true,
                 "color": "#000000",
                 "width": 1
+            },
+            "gmailCountFont": {
+                "enabled": true,
+                "color": "#000000",
+                "width": 3
             }
         },
         "settingsSearchVisible": false,
@@ -780,6 +800,12 @@
             "shell.togglePowerWindow": "Alt+P"
         },
         "powerWindowBackdropEnabled": false,
+        "powerWindowEnabledActions": [
+            "lock",
+            "poweroff",
+            "reboot",
+            "suspend"
+        ],
         "powerWindowLockIconX": -85,
         "powerWindowLockIconY": 35,
         "powerWindowSuspendIconX": -85,
@@ -884,11 +910,11 @@
             true,
             false,
             false,
+            false,
+            false,
+            false,
+            false,
             true,
-            false,
-            false,
-            false,
-            false,
             false
         ],
         "launcherProjects": [
@@ -1435,22 +1461,6 @@
             "launcher": "HDMI-A-2",
             "bar": "HDMI-A-3"
         },
-        "moduleBottomOrder": [
-            "calendar",
-            "time",
-            "cpu",
-            "cpuGraph",
-            "topAppsCpu",
-            "topAppsRam",
-            "networkStat",
-            "weatherNow",
-            "weatherHourly",
-            "weatherDaily",
-            "timer",
-            "volumes",
-            "player",
-            "cava"
-        ],
         "geometry": {
             "time": [
                 5,
@@ -1519,8 +1529,8 @@
                 253
             ],
             "volumes": [
-                331,
-                72,
+                377,
+                6,
                 275,
                 152
             ],
@@ -1574,9 +1584,9 @@
             ],
             "bar": [
                 326,
-                202,
+                6,
                 0,
-                26
+                19
             ]
         },
         "settingsGeometry": [

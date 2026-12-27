@@ -282,8 +282,11 @@ Item {
         onTriggered: root.refreshKeyboard()
     }
 
+    // Package updates are checked against the local provider state, so a
+    // two-minute cadence keeps post-install indicator changes responsive
+    // without polling package managers excessively.
     Timer {
-        interval: 600000
+        interval: 120000
         repeat: true
         running: Settings.loaded && Settings.bar && root.optionEnabled("showUpdates")
         onTriggered: root.refreshUpdates()

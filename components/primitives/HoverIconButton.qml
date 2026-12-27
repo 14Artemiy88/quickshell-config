@@ -68,8 +68,7 @@ Item {
                 : (root.hovered && root.hoverMode === "text" ? root.hoverColor : root.baseColor)
             font.family: root.iconFontFamily
             font.pixelSize: Config.uiFontSize(root.iconSize)
-            y: root.iconY
-            transform: Translate { x: root.iconX }
+            transform: Translate { x: root.iconX; y: root.iconY }
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
