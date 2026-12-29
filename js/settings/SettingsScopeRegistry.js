@@ -37,7 +37,7 @@ function textStyleRoleMatchesScope(owner, scope, argument, roleId) {
     if (key === "network") return startsWithAny(role, ["network"])
     if (key === "calendar") return startsWithAny(role, ["calendar"])
     if (key === "mopidy") return startsWithAny(role, ["mopidy"])
-    if (key === "bar") return role === "gmailCountFont"
+    if (key === "bar" || key === "barGmail") return role === "gmailCountFont"
     return false
 }
 
@@ -104,6 +104,17 @@ function profileSavePathMatches(owner, scope, argument, path) {
     }
     if (scope === "all") return true
     if (scope === "bar") return root === "barSettings"
+    var barPageKeys = {
+        barGeneral: ["orientation", "widgetOrder"],
+        barApplications: ["showApplications", "showMinimized", "currentDesktopOnly", "groupApplications", "applicationIconSize", "showWindowCount", "showActiveIndicator"],
+        barKeyboard: ["showKeyboardLayout", "keyboardIcons", "keyboardIconFonts", "keyboardIconSize", "keyboardIconColor", "keyboardIconX", "keyboardIconY"],
+        barUpdates: ["showUpdates", "updatesIcon", "updatesIconEnabled", "updatesIconSize", "updatesIconColor", "updatesIconX", "updatesIconY"],
+        barGmail: ["showGmail", "gmailIcon", "gmailIconEnabled", "gmailIconSize", "gmailIconColor", "gmailIconX", "gmailIconY", "gmailCountFont", "gmailCountFontSize", "gmailCountTextColor", "gmailCountTextX", "gmailCountTextY"],
+        barTray: ["showSystemTray", "systemTrayMenuFont", "systemTrayMenuFontSize", "systemTrayMenuHorizontalPadding", "systemTrayMenuVerticalPadding", "systemTrayMenuOffset"],
+        barWidgets: ["showCustomWidgets", "customWidgets"]
+    }
+    if (Object.prototype.hasOwnProperty.call(barPageKeys, scope))
+        return root === "barSettings" && (path.length === 1 || barPageKeys[scope].indexOf(child) >= 0)
     if (scope === "themes") return root === "activeTheme" || root === "colors"
     if (scope === "colors") {
         if (root !== "colors") return false

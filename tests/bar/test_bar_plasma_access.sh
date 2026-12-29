@@ -42,7 +42,7 @@ qsw_assert_contains "$TMP/status.out" 'installed:' 'permission status reports an
 
 # Other desktops are unaffected by the optional Plasma backend.
 OTHER_DATA="$TMP/other-data"
-XDG_DATA_HOME="$OTHER_DATA" XDG_CURRENT_DESKTOP=niri "$HELPER" install
+XDG_DATA_HOME="$OTHER_DATA" XDG_CURRENT_DESKTOP=niri XDG_SESSION_DESKTOP=niri KDE_FULL_SESSION=false "$HELPER" install
 [[ ! -e "$OTHER_DATA/applications/org.quickshell.widgets.desktop" ]] || {
     echo 'non-KDE session unexpectedly installed the Plasma permission entry' >&2; exit 1;
 }

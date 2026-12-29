@@ -34,7 +34,7 @@ qsw_assert_contains "$ROOT/js/settings/SettingsPersistence.js" 'owner.pendingWri
     'in-flight UI save requests are coalesced'
 qsw_assert_contains "$ROOT/scripts/settings" 'json_file_matches "$PROFILES" "$incoming_profiles"' \
     'unchanged profile catalogs are not republished on ordinary settings saves'
-qsw_assert_contains "$ROOT/scripts/settings" '(.weatherToken | type) == "string" and .weatherToken == $token' \
+qsw_assert_contains "$ROOT/scripts/settings" '(($current[0].weatherToken // "") == .)' \
     'unchanged machine-local secrets are not rewritten on ordinary settings saves'
 qsw_assert_contains "$ROOT/scripts/settings" 'if json_file_matches "$CFG" "$json"; then' \
     'semantically unchanged settings snapshots skip disk commits'

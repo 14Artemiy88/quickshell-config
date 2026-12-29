@@ -102,7 +102,7 @@ ShellRoot {
             Test.check(source.indexOf('host.currentPageId === "cava" && host.currentPageSubTabIndex === 0') >= 0,
                        "main controls are scoped to first subtab")
             Test.check(source.indexOf('host.currentPageId === "cava" && host.currentPageSubTabIndex === 1') >= 0,
-                       "bar controls are scoped to second subtab")
+                       "CAVA bar controls are scoped to second subtab")
             Test.check(source.indexOf('changeKeys: ({ keys: ["cavaFramerate", "cavaHideWhenSilent", "cavaHideZeroBars", "cavaMode"] })') >= 0,
                        "main frame dirty keys match controls")
             Test.check(source.indexOf('changeKeys: ({ keys: ["cavaBars", "cavaBarWidthRatio", "cavaRowSpacing", "cavaBarColor", "cavaBarOutlineColor", "cavaBarOutlineWidth"] })') >= 0,
@@ -123,27 +123,32 @@ ShellRoot {
         })
 
 
-        Test.runCase("Bar settings are separated into focused subtabs and Gmail count supports outline", function() {
-            Test.deepSame(SettingsPageRegistry.subtabsForPageId("bar"),
-                          ["Общие", "Приложения", "Раскладка", "Обновления", "Gmail", "Лоток"],
-                          "Bar page exposes General, Applications, Keyboard, Updates and Gmail subtabs")
+        Test.runCase("Bar settings are separated into navigation pages and Gmail count supports outline", function() {
+            Test.same(SettingsPageRegistry.subtabsForPageId("bar").length, 0,
+                      "Bar General has no horizontal subtabs")
             var general = SettingsSubTabScopes.changeSpec("bar", 0)
-            var applications = SettingsSubTabScopes.changeSpec("bar", 1)
-            var keyboard = SettingsSubTabScopes.changeSpec("bar", 2)
-            var updates = SettingsSubTabScopes.changeSpec("bar", 3)
-            var gmail = SettingsSubTabScopes.changeSpec("bar", 4)
+            var applications = SettingsSubTabScopes.changeSpec("barApplications", 0)
+            var keyboard = SettingsSubTabScopes.changeSpec("barKeyboard", 0)
+            var updates = SettingsSubTabScopes.changeSpec("barUpdates", 0)
+            var gmail = SettingsSubTabScopes.changeSpec("barGmail", 0)
+            var tray = SettingsSubTabScopes.changeSpec("barTray", 0)
+            var widgets = SettingsSubTabScopes.changeSpec("barWidgets", 0)
             Test.deepSame(general.nested.barSettings, ["orientation", "widgetOrder"],
-                          "General subtab owns orientation and widget order")
+                          "General page owns orientation and widget order")
             Test.check(applications.nested.barSettings.indexOf("showApplications") >= 0
                        && applications.nested.barSettings.indexOf("currentDesktopOnly") >= 0,
-                       "Applications subtab owns its visibility and task list settings")
+                       "Applications page owns its visibility and task list settings")
             Test.check(keyboard.nested.barSettings.indexOf("showKeyboardLayout") >= 0,
-                       "Keyboard subtab owns its visibility toggle")
+                       "Keyboard page owns its visibility toggle")
             Test.check(updates.nested.barSettings.indexOf("showUpdates") >= 0,
-                       "Updates subtab owns its visibility toggle")
+                       "Updates page owns its visibility toggle")
             Test.check(gmail.nested.barSettings.indexOf("showGmail") >= 0
                        && gmail.nested.textStyleOutlineSettings.indexOf("gmailCountFont") >= 0,
-                       "Gmail subtab owns its visibility and count outline settings")
+                       "Gmail page owns its visibility and count outline settings")
+            Test.check(tray.nested.barSettings.indexOf("showSystemTray") >= 0,
+                       "System Tray page owns its visibility and menu settings")
+            Test.check(widgets.nested.barSettings.indexOf("customWidgets") >= 0,
+                       "Custom Widgets page owns its definitions")
             var settingsQml = barSource.text()
             var renderQml = barRendererSource.text()
             Test.check(settingsQml.indexOf('showOutlineSettings: true') >= 0,

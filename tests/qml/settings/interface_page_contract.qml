@@ -105,13 +105,14 @@ ShellRoot {
             Test.same(ApplyCore.normalizeSettingsLastActivePageId("weather"), "weather",
                       "valid persisted page IDs remain unchanged")
             Test.same(ApplyCore.normalizeSettingsLastActivePageId("bar"), "bar",
-                      "the new standalone Bar page is a valid persisted active page")
+                      "Bar General remains a valid persisted active page")
             Test.check(ApplyCore.SETTINGS_TAB_IDS.indexOf("bar") >= 0,
                        "Bar is included in the fallback page-ID registry")
             Test.same(ApplyCore.DEFAULT_SETTINGS_TAB_LABELS.bar, "Bar",
                       "Bar keeps its label in the fallback settings metadata")
-            Test.check(order.pagesByGroup.bar.indexOf("bar") >= 0,
-                       "the defensive navigation fallback includes the standalone Bar page")
+            Test.deepSame(order.pagesByGroup.bar,
+                          ["bar", "barApplications", "barKeyboard", "barUpdates", "barGmail", "barTray", "barWidgets"],
+                          "the defensive navigation fallback includes every Bar child page")
             Test.check(order.groupOrder.indexOf("bar") === order.groupOrder.indexOf("launcher") + 1,
                        "fallback navigation places Bar beside Launcher")
             var v2268Navigation = ApplyCore.fallbackNavigationOrder({

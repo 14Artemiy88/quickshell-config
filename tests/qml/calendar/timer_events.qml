@@ -20,8 +20,8 @@ ShellRoot {
             var events = CalendarTimerEvents.onceEventsForDate(sample, "2027-01-14")
             Test.same(events.length, 3, "only the three one-time timers on the selected date are shown")
             Test.same(events[0].id, "a", "events are sorted by local clock time")
-            Test.same(events[1].id, "b", "the later one-time event follows the earlier event")
-            Test.same(events[2].id, "done", "completed timers remain visible as date history")
+            Test.same(events[1].id, "done", "the completed noon event remains in chronological date history")
+            Test.same(events[2].id, "b", "the later evening event follows the completed noon event")
             Test.same(CalendarTimerEvents.onceEventsForDate(sample, "2027-01-15").length, 1,
                       "a different date receives only its own events")
             Test.same(CalendarTimerEvents.onceEventsForDate(sample, "").length, 0,

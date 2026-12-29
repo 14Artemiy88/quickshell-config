@@ -20,7 +20,8 @@ qsw_assert_contains "$PLASMA_BACKEND" 'roleDecoration: Qt.DecorationRole' 'KDE b
 qsw_assert_contains "$PLASMA_BACKEND" 'taskData(index, roleDecoration)' 'KDE backend reads the native icon for each top-level task'
 qsw_assert_contains "$PLASMA_BACKEND" 'taskData(childIndex, roleDecoration)' 'grouped tasks can take the resolved icon from a real child window'
 qsw_assert_contains "$PLASMA_BACKEND" 'taskIcon: taskIcon' 'KDE backend transports each task DecorationRole icon into the shared Bar model'
-qsw_assert_contains "$MODEL" 'taskIcon: row.taskIcon' 'the shared Bar model preserves opaque KDE QIcon values without converting or dropping them'
+qsw_assert_contains "$MODEL" 'if (row.taskIcon !== null && row.taskIcon !== undefined) app.taskIcon = row.taskIcon' 'the shared grouped Bar model preserves opaque KDE QIcon values without creating an undefined role'
+qsw_assert_contains "$MODEL" 'if (row.taskIcon !== null && row.taskIcon !== undefined) individual.taskIcon = row.taskIcon' 'the ungrouped Bar model preserves opaque KDE QIcon values without creating an undefined role'
 qsw_assert_contains "$BAR" 'source: active ? "bar/PlasmaTaskIcon.qml" : ""' 'the QIcon renderer is loaded only in KDE Plasma sessions'
 qsw_assert_contains "$PLASMA_ICON" 'import org.kde.kirigami.primitives as Kirigami' 'the KDE-only icon renderer imports the Plasma 6 Kirigami icon API lazily'
 qsw_assert_contains "$PLASMA_ICON" 'Kirigami.Icon {' "KDE's Qt 6 icon item receives the native QIcon from TaskManager"

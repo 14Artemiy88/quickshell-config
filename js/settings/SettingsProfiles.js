@@ -338,7 +338,7 @@ function fallbackNavigationOrder(source) {
         modules: ["modules", "time", "timers", "player", "mopidy", "weather", "cava", "cpuRam", "network", "volume", "osd", "calendar"],
         dashboard: ["dashboard"],
         launcher: ["launcher", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications"],
-        bar: ["bar"],
+        bar: ["bar", "barApplications", "barKeyboard", "barUpdates", "barGmail", "barTray", "barWidgets"],
         notifications: ["notifications", "notificationsDnd"],
         general: ["general", "hotkeys", "powerWindow"]
     }
@@ -373,21 +373,32 @@ function fallbackNavigationOrder(source) {
     for (var dg = 0; dg < groupOrder.length; ++dg)
         if (!seenGroups[groupOrder[dg]]) result.groupOrder.push(groupOrder[dg])
     var savedPages = input.pagesByGroup && typeof input.pagesByGroup === "object" && !Array.isArray(input.pagesByGroup) ? input.pagesByGroup : {}
-    var barAssignedOutsideDefaultGroup = standaloneCandidateSet.bar === true
-    for (var savedPageGroupId in savedPages) {
-        if (savedPageGroupId === "bar" || !Object.prototype.hasOwnProperty.call(savedPages, savedPageGroupId)) continue
-        var savedPageGroupItems = Array.isArray(savedPages[savedPageGroupId]) ? savedPages[savedPageGroupId] : []
-        if (savedPageGroupItems.indexOf("bar") >= 0) { barAssignedOutsideDefaultGroup = true; break }
+    var barPageIds = defaults.bar
+    var savedBarItems = Array.isArray(savedPages.bar) ? savedPages.bar : []
+    var barHasDefaultMembers = false
+    for (var barPageIndex = 0; barPageIndex < barPageIds.length; ++barPageIndex) {
+        var barPageId = barPageIds[barPageIndex]
+        if (savedBarItems.indexOf(barPageId) >= 0) { barHasDefaultMembers = true; break }
+        var assignedElsewhere = standaloneCandidateSet[barPageId] === true
+        for (var savedPageGroupId in savedPages) {
+            if (savedPageGroupId === "bar" || !Object.prototype.hasOwnProperty.call(savedPages, savedPageGroupId)) continue
+            var savedPageGroupItems = Array.isArray(savedPages[savedPageGroupId]) ? savedPages[savedPageGroupId] : []
+            if (savedPageGroupItems.indexOf(barPageId) >= 0) { assignedElsewhere = true; break }
+        }
+        if (!assignedElsewhere) { barHasDefaultMembers = true; break }
     }
     if (savedGroups.indexOf("bar") < 0) {
         var missingBarIndex = result.groupOrder.indexOf("bar")
         if (missingBarIndex >= 0) {
             result.groupOrder.splice(missingBarIndex, 1)
-            if (!barAssignedOutsideDefaultGroup) {
+            if (barHasDefaultMembers) {
                 var launcherGroupIndex = result.groupOrder.indexOf("launcher")
                 result.groupOrder.splice(launcherGroupIndex >= 0 ? launcherGroupIndex + 1 : result.groupOrder.length, 0, "bar")
             }
         }
+    } else if (!barHasDefaultMembers) {
+        var emptyBarGroupIndex = result.groupOrder.indexOf("bar")
+        if (emptyBarGroupIndex >= 0) result.groupOrder.splice(emptyBarGroupIndex, 1)
     }
     var validPages = {}
     for (var validGroupIndex = 0; validGroupIndex < groupOrder.length; ++validGroupIndex) {
@@ -1178,6 +1189,21 @@ function expandRootReplacementPaths(owner, scope, argument, path, current, outpu
         var names = scope === "settingsWindow" ? ["settingsBackground", "settingsBorder"] : (Array.isArray(argument) ? argument : [])
         for (var c = 0; c < names.length; ++c)
             if (currentMap && Object.prototype.hasOwnProperty.call(currentMap, names[c])) output.push(["colors", names[c]])
+        return
+    }
+    if (root === "barSettings" && scope !== "bar") {
+        var barBaseProfile = expandedProfileByName(owner, owner && owner.activeProfile ? owner.activeProfile : "") || profileBase(owner)
+        var barBaseMap = barBaseProfile && barBaseProfile.barSettings ? barBaseProfile.barSettings : ({})
+        var barCurrentMap = currentMap && typeof currentMap === "object" ? currentMap : ({})
+        var barCandidates = Object.keys(barCurrentMap)
+        var barPreviousKeys = Object.keys(barBaseMap)
+        for (var barPreviousIndex = 0; barPreviousIndex < barPreviousKeys.length; ++barPreviousIndex)
+            if (barCandidates.indexOf(barPreviousKeys[barPreviousIndex]) < 0) barCandidates.push(barPreviousKeys[barPreviousIndex])
+        for (var barCandidateIndex = 0; barCandidateIndex < barCandidates.length; ++barCandidateIndex) {
+            var barCandidateKey = barCandidates[barCandidateIndex]
+            if (profileSavePathMatches(owner, scope, argument, [root, barCandidateKey]))
+                output.push([root, barCandidateKey])
+        }
         return
     }
     if (root === "textStyleOutlineSettings") {

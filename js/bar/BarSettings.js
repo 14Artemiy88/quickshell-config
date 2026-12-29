@@ -3,7 +3,9 @@
 // Persisted user-facing options for the compact informational Bar.
 // Internal timers, retry delays and protocol details intentionally stay fixed.
 var DEFAULTS = ({
-    widgetOrder: ["applications", "systemTray", "keyboard", "updates", "gmail"],
+    widgetOrder: ["applications", "separator-1", "systemTray", "separator-2", "keyboard", "updates", "gmail", "custom"],
+    showCustomWidgets: true,
+    customWidgets: [],
     orientation: "horizontal",
     showApplications: true,
     showSystemTray: true,
@@ -47,7 +49,7 @@ var DEFAULTS = ({
 })
 
 var BOOLEAN_KEYS = [
-    "showApplications", "showSystemTray", "showMinimized", "currentDesktopOnly", "groupApplications", "showWindowCount",
+    "showApplications", "showSystemTray", "showCustomWidgets", "showMinimized", "currentDesktopOnly", "groupApplications", "showWindowCount",
     "showActiveIndicator", "showKeyboardLayout", "showUpdates", "updatesIconEnabled", "showGmail", "gmailIconEnabled"
 ]
 var NUMBER_RULES = ({
@@ -99,16 +101,36 @@ function normalizeKeyboardIconFonts(value) {
     return normalizeLayoutMap(value, 128)
 }
 
-function normalizeWidgetOrder(value) {
-    var valid = ["applications", "systemTray", "keyboard", "updates", "gmail"]
-    var source = Array.isArray(value) ? value : []
+function normalizeWidgetOrder(value, source) {
+    var valid = ["applications", "systemTray", "keyboard", "updates", "gmail", "custom"]
+    var input = Array.isArray(value) ? value : []
     var result = []
-    for (var i = 0; i < source.length; ++i) {
-        var id = String(source[i] === undefined || source[i] === null ? "" : source[i])
-        if (valid.indexOf(id) >= 0 && result.indexOf(id) < 0) result.push(id)
+    for (var i = 0; i < input.length; ++i) {
+        var id = String(input[i] === undefined || input[i] === null ? "" : input[i])
+        if ((valid.indexOf(id) >= 0 || /^separator-[1-9][0-9]{0,3}$/.test(id)) && result.indexOf(id) < 0)
+            result.push(id)
     }
     for (var j = 0; j < valid.length; ++j) {
         if (result.indexOf(valid[j]) < 0) result.push(valid[j])
+    }
+    // Migrate the previous per-block switches into standalone separator items.
+    // Preserve an already migrated order and never create duplicate separators.
+    var legacy = source && typeof source === "object" ? source : ({})
+    var legacySeparators = [
+        { key: "separatorApplications", widget: "applications", id: "separator-1", defaultEnabled: true },
+        { key: "separatorSystemTray", widget: "systemTray", id: "separator-2", defaultEnabled: true },
+        { key: "separatorKeyboard", widget: "keyboard", id: "separator-3", defaultEnabled: false },
+        { key: "separatorUpdates", widget: "updates", id: "separator-4", defaultEnabled: false },
+        { key: "separatorGmail", widget: "gmail", id: "separator-5", defaultEnabled: false },
+        { key: "separatorCustom", widget: "custom", id: "separator-6", defaultEnabled: false }
+    ]
+    for (var li = 0; li < legacySeparators.length; ++li) {
+        var legacyItem = legacySeparators[li]
+        var legacyEnabled = legacy[legacyItem.key] === true
+            || (legacyItem.defaultEnabled && legacy.widgetOrder === undefined && legacy[legacyItem.key] === undefined)
+        if (!legacyEnabled || result.indexOf(legacyItem.id) >= 0) continue
+        var widgetIndex = result.indexOf(legacyItem.widget)
+        result.splice(widgetIndex >= 0 ? widgetIndex + 1 : result.length, 0, legacyItem.id)
     }
     return result
 }
@@ -116,7 +138,7 @@ function normalizeWidgetOrder(value) {
 function normalize(value) {
     var source = value && typeof value === "object" && !Array.isArray(value) ? value : ({})
     var result = defaults()
-    result.widgetOrder = normalizeWidgetOrder(source.widgetOrder)
+    result.widgetOrder = normalizeWidgetOrder(source.widgetOrder, source)
     result.orientation = String(source.orientation || "horizontal").trim().toLowerCase() === "vertical"
         ? "vertical" : "horizontal"
     BOOLEAN_KEYS.forEach(function(key) {
@@ -135,6 +157,48 @@ function normalize(value) {
             .replace(/[\r\n\t]/g, " ").trim().slice(0, STRING_LIMITS[key])
     })
     if (source.keyboardIcons !== undefined) result.keyboardIcons = normalizeKeyboardIcons(source.keyboardIcons)
+    if (Array.isArray(source.customWidgets)) {
+        var seenIds = {}
+        result.customWidgets = source.customWidgets.slice(0, 8).map(function(item, index) {
+            if (!item || typeof item !== "object" || Array.isArray(item)) return null
+            var id = String(item.id || ("widget-" + (index + 1))).trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24)
+            if (!id || seenIds[id]) return null
+            seenIds[id] = true
+            var args = Array.isArray(item.arguments) ? item.arguments.slice(0, 24).map(function(arg) {
+                return String(arg === undefined || arg === null ? "" : arg).slice(0, 512)
+            }) : []
+            var interval = Number(item.refreshInterval)
+            var timeout = Number(item.timeoutMs)
+            var outputLimit = Number(item.maxOutputBytes)
+            function normalizeAction(value) {
+                if (Array.isArray(value)) return value.slice(0, 25).map(function(part) { return String(part || "").slice(0, 512) })
+                if (!value || typeof value !== "object") return []
+                var actionCommand = String(value.command || "").trim().slice(0, 512)
+                if (!actionCommand) return []
+                var actionArgs = Array.isArray(value.arguments) ? value.arguments.slice(0, 24).map(function(part) {
+                    return String(part || "").slice(0, 512)
+                }) : []
+                return [actionCommand].concat(actionArgs)
+            }
+            return {
+                id: id,
+                name: String(item.name || id).replace(/[\r\n\t]/g, " ").trim().slice(0, 40),
+                enabled: item.enabled !== false,
+                command: String(item.command || "").trim().slice(0, 512),
+                arguments: args,
+                icon: String(item.icon || "").replace(/[\r\n\t]/g, " ").slice(0, 16),
+                label: String(item.label || item.text || "").replace(/[\r\n\t]/g, " ").trim().slice(0, 64),
+                color: String(item.color || "").replace(/[\r\n\t]/g, " ").slice(0, 32),
+                tooltip: String(item.tooltip || "").replace(/[\r\n]/g, " ").slice(0, 256),
+                leftAction: normalizeAction(item.leftAction),
+                middleAction: normalizeAction(item.middleAction),
+                rightAction: normalizeAction(item.rightAction),
+                refreshInterval: Math.max(5, Math.min(3600, Number.isFinite(interval) ? Math.round(interval) : 30)),
+                timeoutMs: Math.max(500, Math.min(15000, Number.isFinite(timeout) ? Math.round(timeout) : 3000)),
+                maxOutputBytes: Math.max(256, Math.min(8192, Number.isFinite(outputLimit) ? Math.round(outputLimit) : 2048))
+            }
+        }).filter(function(item) { return item && item.command })
+    }
     if (source.keyboardIconFonts !== undefined) result.keyboardIconFonts = normalizeKeyboardIconFonts(source.keyboardIconFonts)
     return result
 }
@@ -188,8 +252,20 @@ function keyboardGlyphFont(current, layoutKey) {
 
 function isDefaultValue(key, value) {
     var name = String(key || "")
-    if (name === "widgetOrder") return normalizeWidgetOrder(value).join("\u001f") === DEFAULTS.widgetOrder.join("\u001f")
+    if (name === "widgetOrder") {
+        var normalizedOrder = normalizeWidgetOrder(value, { widgetOrder: value })
+        // The pre-separator default order was persisted by older releases.
+        // Treat that exact legacy sequence as the default so sparse profiles
+        // inherit the new canonical order with its standalone separators.
+        var legacyDefaultOrder = ["applications", "systemTray", "keyboard", "updates", "gmail"]
+        var legacyOrderMatches = Array.isArray(value) && value.length === legacyDefaultOrder.length
+        for (var i = 0; legacyOrderMatches && i < legacyDefaultOrder.length; ++i)
+            legacyOrderMatches = String(value[i]) === legacyDefaultOrder[i]
+        return normalizedOrder.join("\u001f") === DEFAULTS.widgetOrder.join("\u001f")
+            || legacyOrderMatches
+    }
     if (name === "keyboardIcons") return Object.keys(normalizeKeyboardIcons(value)).length === 0
+    if (name === "customWidgets") return JSON.stringify(normalize({ customWidgets: value }).customWidgets) === "[]"
     if (name === "keyboardIconFonts") return Object.keys(normalizeKeyboardIconFonts(value)).length === 0
     if (!Object.prototype.hasOwnProperty.call(DEFAULTS, name)) return true
     var normalized = normalize((function() { var source = {}; source[name] = value; return source })())[name]

@@ -6,6 +6,7 @@ import "../../../components/settings/groups" as SettingsGroups
 import "../lib/TestAssertions.js" as Test
 
 ShellRoot {
+    id: root
     property int resetSaveCount: 0
     property var resetProfileValues: ({
         testIcon: "profile-glyph",

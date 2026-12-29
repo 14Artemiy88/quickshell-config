@@ -76,4 +76,4 @@ else
     [[ "$status" -eq 77 ]] || { printf 'Unexpected QML runtime resolution failure (%s): %s\n' "$status" "$binary" >&2; exit 1; }
     printf 'SKIP: Settings navigation QML suites not executed: %s\n' "$binary"
 fi
-printf 'Settings navigation order QML suites: 32 cases, Bar standalone routing and v2268 migration, standalone drag-handle enablement, mixed folder/tab persistence and Modules Order subtab routing guarded: OK\n'
+printf 'Settings navigation order QML suites: 32 cases, Bar folder routing and v2268 migration, standalone drag-handle enablement, mixed folder/tab persistence and Modules Order subtab routing guarded: OK\n'

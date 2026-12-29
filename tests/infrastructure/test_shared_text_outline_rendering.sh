@@ -15,6 +15,7 @@ qsw_assert_contains "$styled" 'property alias font: fillText.font' 'shared rende
 qsw_assert_contains "$editor" 'Config.textStyleOutlineSettings = next' 'text editor writes shared role settings'
 qsw_assert_contains "$ROOT/components/mopidy/Mopidy.qml" 'Primitives.StyledText {' 'Mopidy empty/unavailable status is rendered by the shared text primitive'
 qsw_assert_contains "$ROOT/components/mopidy/Mopidy.qml" 'styleId: "mopidyStatusFont"' 'Mopidy empty/unavailable status uses its shared text-style role'
+qsw_assert_contains "$ROOT/components/bar/SystemTrayMenu.qml" 'styleId: "systemTrayMenuFont"' 'System Tray DBusMenu labels use their configurable shared text-style role'
 qsw_assert_contains "$ROOT/components/launcher/Launcher.qml" 'styleId: "launcherSearchFont"' 'Launcher search field has a shared text outline overlay'
 qsw_assert_contains "$ROOT/components/notifications/Notifications.qml" 'styleId: "notificationsSummaryFont"' 'notification summary TextEdit has a shared outline overlay'
 qsw_assert_contains "$ROOT/components/notifications/Notifications.qml" 'styleId: "notificationsBodyFont"' 'notification body TextEdit has a shared outline overlay'

@@ -40,7 +40,7 @@ grep -Fq 'host.profileController.loadProfile(profileCombo.currentText)' "$GENERA
 grep -Fq 'host.profileController.deleteProfile(deletingName)' "$GENERAL"
 ! grep -Eq 'profileCombo|profileNameField|profileController|activeProfile' "$WINDOW"
 grep -Fq 'saveScope: "modules"' "$MODULES"
-grep -Fq '{ id: "bar", saveScope: "bar", subTabs: ["Общие", "Приложения", "Раскладка", "Обновления", "Gmail", "Лоток"] }' "$REGISTRY"
+grep -Fq '{ id: "bar", saveScope: "barGeneral", subTabs: [] }' "$REGISTRY"
 grep -Fq 'changeKeys: ({ nested: { barSettings: ["orientation"] } })' "$BAR"
 grep -Fq 'changeKeys: ({ nested: { barSettings: ["showMinimized", "currentDesktopOnly", "applicationIconSize", "groupApplications", "showWindowCount", "showActiveIndicator"] } })' "$BAR"
 ! grep -Fq 'changeKeys: ({ keys: ["barSettings"] })' "$BAR"

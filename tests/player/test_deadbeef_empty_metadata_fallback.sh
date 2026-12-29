@@ -27,7 +27,15 @@ if [[ "${DB_STOPPED:-0}" == "1" ]]; then
 fi
 printf '%s|%s||||||||\n' "${DB_PLAYING:-0}" "${DB_PAUSED:-0}"
 STUB
-chmod +x "$TMP_DIR/bin/pgrep" "$TMP_DIR/bin/deadbeef"
+# The player script deliberately falls back to playerctl's global MPRIS
+# selection after probing the configured backends. Keep this unit test isolated
+# from an unrelated live desktop player (for example a browser tab) so it only
+# exercises the DeaDBeeF backend fixtures defined above.
+cat > "$TMP_DIR/bin/playerctl" <<'STUB'
+#!/bin/bash
+exit 1
+STUB
+chmod +x "$TMP_DIR/bin/pgrep" "$TMP_DIR/bin/deadbeef" "$TMP_DIR/bin/playerctl"
 
 for state in playing paused; do
     if [[ "$state" == "playing" ]]; then

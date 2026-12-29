@@ -6,6 +6,7 @@ RUNNER="$ROOT/tests/lib/run_quickshell_qml_test.sh"
 SUITE="$ROOT/tests/qml/bar/running_apps.qml"
 MODEL="$ROOT/js/bar/BarModel.js"
 BAR_OPTIONS="$ROOT/js/bar/BarSettings.js"
+CUSTOM_OUTPUT="$ROOT/js/bar/CustomBarOutput.js"
 BAR="$ROOT/components/Bar.qml"
 STATUS="$ROOT/services/BarStatus.qml"
 PLASMA_BACKEND="$ROOT/components/bar/PlasmaTasksBackend.qml"
@@ -14,12 +15,13 @@ PLASMA_ACCESS="$ROOT/scripts/bar_plasma_access"
 INSTALLER="$ROOT/install.sh"
 CHECK="$ROOT/CHECK.sh"
 
-[[ -x "$RUNNER" && -s "$SUITE" && -s "$MODEL" && -s "$BAR" && -s "$STATUS" && -s "$PLASMA_BACKEND" && -s "$PLASMA_ICON" && -x "$PLASMA_ACCESS" ]] || { echo 'Bar QML suite or production sources are missing' >&2; exit 1; }
-[[ "$(grep -c 'Test\.runCase(' "$SUITE" || true)" -eq 67 ]] || { echo 'Bar running-apps QML suite must contain sixty-seven cases' >&2; exit 1; }
-grep -Fq 'Test.finish("bar-running-apps", 67)' "$SUITE" || { echo 'Bar running-apps QML suite result count is not finalized' >&2; exit 1; }
+[[ -x "$RUNNER" && -s "$SUITE" && -s "$MODEL" && -s "$BAR_OPTIONS" && -s "$CUSTOM_OUTPUT" && -s "$BAR" && -s "$STATUS" && -s "$PLASMA_BACKEND" && -s "$PLASMA_ICON" && -x "$PLASMA_ACCESS" ]] || { echo 'Bar QML suite or production sources are missing' >&2; exit 1; }
+[[ "$(grep -c 'Test\.runCase(' "$SUITE" || true)" -eq 74 ]] || { echo 'Bar running-apps QML suite must contain seventy-four cases' >&2; exit 1; }
+grep -Fq 'Test.finish("bar-running-apps", 74)' "$SUITE" || { echo 'Bar running-apps QML suite result count is not finalized' >&2; exit 1; }
 qsw_assert_contains "$MODEL" 'toplevel.appId' 'Bar derives running applications from Wayland toplevel app IDs'
 qsw_assert_contains "$MODEL" 'toplevel.screens' 'Bar filters running application groups by monitor'
 qsw_assert_contains "$MODEL" 'toplevel.parent' 'the non-Plasma fallback associates modal dialogs with their root application'
+qsw_assert_contains "$CUSTOM_OUTPUT" 'function appendChunk(current, chunk, currentBytes, maxBytes)' 'custom widget output accumulation checks a UTF-8 byte budget before appending each chunk'
 qsw_assert_contains "$MODEL" 'function runningApplicationsFromPlasmaGroups(groups, groupApplications)' 'Plasma TaskManager groups map to the shared Bar app model with configurable grouping'
 qsw_assert_contains "$MODEL" 'function plasmaApplicationId(appId, launcherUrl, appName)' 'Plasma app identity has launcher-URL and name fallbacks'
 qsw_assert_contains "$MODEL" 'function plasmaDesktopEntryCandidates(appId, launcherUrl)' 'Plasma icon lookup uses exact desktop-entry identities instead of fuzzy guesses'
@@ -63,10 +65,10 @@ qsw_assert_contains "$BAR" 'root.widgetX("applications")' 'the application strip
 qsw_assert_contains "$BAR" 'root.widgetX("keyboard")' 'keyboard layout follows the configured horizontal widget order'
 qsw_assert_contains "$BAR" 'root.widgetX("updates")' 'updates follows the configured horizontal widget order'
 qsw_assert_contains "$BAR" 'root.widgetX("gmail")' 'Gmail follows the configured horizontal widget order'
-qsw_assert_contains "$BAR" 'widgetDividerX: 10 * capsuleInsetProgress + widgetLayout.divider.x' 'the app/status divider follows the app boundary after reordering'
+qsw_assert_contains "$BAR" 'root.widgetLayout.dividerPositions[modelData]' 'standalone separators follow their independently configured order positions'
 qsw_assert_contains "$BAR_OPTIONS" 'currentDesktopOnly: false' 'legacy Bar profiles keep showing applications from every virtual desktop by default'
 qsw_assert_contains "$BAR_OPTIONS" '"currentDesktopOnly"' 'current-desktop filtering participates in boolean profile normalization'
-qsw_assert_contains "$BAR_OPTIONS" 'function normalizeWidgetOrder(value)' 'Bar profile order is normalized against the four supported widget IDs'
+qsw_assert_contains "$BAR_OPTIONS" 'function normalizeWidgetOrder(value, source)' 'Bar profile order is normalized against the four supported widget IDs'
 qsw_assert_contains "$MODEL" 'function fitRunningApplications(applications, maxSlots)' 'application groups are fitted to a bounded icon strip'
 qsw_assert_contains "$MODEL" 'activeOnly.overflowCount = source.length - 1' 'the active application is retained when only one slot is available'
 qsw_assert_contains "$MODEL" 'function gmailDisplayText(status)' 'Gmail presentation distinguishes an unknown count from zero'
@@ -97,7 +99,7 @@ qsw_assert_contains "$BAR" 'id: gmailContent' 'Gmail icon and unread count remai
 qsw_assert_contains "$BAR" 'interactive: true' 'only the Gmail slot exposes pointer input'
 qsw_assert_contains "$BAR" 'Qt.openUrlExternally("https://mail.google.com/")' 'Gmail opens in the desktop default browser'
 qsw_assert_contains "$BAR" 'id: layoutDragArea' 'Bar only adds a pointer-capturing drag area during Smart Editing'
-qsw_assert_count "$BAR" 'onClicked:' 3 'running app icons, system tray and Gmail expose their own click actions'
+qsw_assert_count "$BAR" 'onClicked:' 4 'running app icons, system tray and Gmail expose their own click actions'
 qsw_assert_contains "$BAR" 'onClicked: root.activateApplication(appIndicator.modelData)' 'clicking a running app icon requests its window activation'
 qsw_assert_contains "$BAR" 'Accessible.role: Accessible.Button' 'running application delegates expose button semantics'
 qsw_assert_contains "$BAR" 'BarModel.toplevelForApplication(' 'non-Plasma compositors resolve a real Toplevel to activate'
@@ -152,4 +154,4 @@ else
     [[ "$status" -eq 77 ]] || { printf 'Unexpected Quickshell runtime resolution failure (%s): %s\n' "$status" "$binary" >&2; exit 1; }
     printf 'SKIP: Bar running-apps QML suite not executed: %s\n' "$binary"
 fi
-printf 'Bar running-apps QML suite: sixty-seven production-model and display-style runtime cases registered and guarded: OK\n'
+printf 'Bar running-apps QML suite: seventy-four production-model and display-style runtime cases registered and guarded: OK\n'

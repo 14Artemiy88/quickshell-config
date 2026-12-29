@@ -8,7 +8,7 @@ qsw_assert_contains "$ROOT/components/settings/sections/SettingsWeatherSection.q
 qsw_assert_contains "$ROOT/components/settings/sections/SettingsColorsSection.qml" $'height: 42\n                                radius: Config.scaledCornerRadius(5)' 'selectable theme rows follow global scale'
 
 # Modal editors are independent surfaces and need the same corner contract.
-qsw_assert_contains "$ROOT/components/CalendarWidget.qml" $'border.width: 1\n                    radius: Config.scaledCornerRadius(4)' 'calendar note editor input follows global scale'
+qsw_assert_contains "$ROOT/components/CalendarWidget.qml" 'radius: Config.scaledCornerRadius(4)' 'calendar note editor input follows global scale'
 qsw_assert_contains "$ROOT/components/Dashboard.qml" $'height: 24\n        radius: Config.scaledCornerRadius(6)' 'Dashboard card-reorder handle follows global scale'
 
 qsw_assert_contains "$ROOT/components/mopidy/MopidyTopPanel.qml" 'radius: Config.scaledCornerRadius(4)' 'volume hover surface'

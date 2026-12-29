@@ -38,13 +38,15 @@ ShellRoot {
             order.pagesByGroup.appearance = ["themes", "interface", "settingsWindow"]
             order.pagesByGroup.launcher = ["launcher", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications"]
             var groups = SettingsPageRegistry.navigationGroupsForOrder(order, {})
-            Test.deepSame(groups.map(function(group) { return group.id; }), order.groupOrder, "sidebar group order follows the saved frame order")
+            var normalizedGroups = ["general", "launcher", "bar", "appearance", "dashboard", "notifications", "modules"]
+            Test.deepSame(groups.map(function(group) { return group.id; }), normalizedGroups,
+                          "legacy frame order restores the Bar folder beside Launcher without disturbing saved groups")
             Test.same(SettingsPageRegistry.navigationGroupIdForTabIdInOrder(order, "time"), "modules", "current membership resolves by saved order")
             order.pagesByGroup.appearance.unshift("time")
             order.pagesByGroup.modules = order.pagesByGroup.modules.filter(function(id) { return id !== "time" })
             Test.same(SettingsPageRegistry.navigationGroupIdForTabIdInOrder(order, "time"), "appearance", "cross-folder move updates authoritative group lookup")
             var moved = SettingsPageRegistry.navigationGroupsForOrder(order, {})
-            Test.same(moved[2].items[0].id, "time", "sidebar page model reflects the moved item")
+            Test.same(moved[3].items[0].id, "time", "sidebar page model reflects the moved item after the restored Bar folder")
         })
 
         Test.runCase("pages can leave folders and rejoin a folder without changing their route IDs", function() {

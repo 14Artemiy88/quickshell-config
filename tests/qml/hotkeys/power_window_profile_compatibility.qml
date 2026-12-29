@@ -149,9 +149,9 @@ ShellRoot {
             Test.deepSame(expandedProfile.powerWindowEnabledActions,
                           ["lock", "suspend", "reboot", "poweroff", "hibernate"],
                           "schema-v8 profiles receive the newly supported action once")
-            Test.deepSame(migrated.profileOverrides.powerWindowEnabledActions,
+            Test.deepSame(migrated.powerWindowEnabledActions,
                           ["lock", "suspend", "reboot", "poweroff", "hibernate"],
-                          "schema-v8 overrides migrate independently")
+                          "schema-v8 root overrides migrate into the effective settings snapshot")
             Test.same(owner.profileMigrationPending, true,
                       "the migration schedules a canonical schema-v9 writeback")
 

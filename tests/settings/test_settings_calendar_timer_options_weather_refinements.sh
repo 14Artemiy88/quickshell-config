@@ -19,7 +19,7 @@ qsw_assert_contains "$page_heading" 'root.host.profileController.saveScope(root.
 qsw_assert_contains "$page_heading" 'root.host.profileController.saveAll()'
 qsw_assert_before "$page_heading" 'tooltip: "Сохранить всё в активный профиль"' 'tooltip: root.resetTooltip' 'Save All is adjacent to reset and precedes it'
 qsw_assert_contains "$modules" 'saveScope: "modules"'
-qsw_assert_contains "$registry" '{ id: "bar", saveScope: "bar", subTabs: ["Общие", "Приложения", "Раскладка", "Обновления", "Gmail", "Лоток"] }'
+qsw_assert_contains "$registry" '{ id: "bar", saveScope: "barGeneral", subTabs: [] }'
 qsw_assert_contains "$page_heading" 'onClicked: root.host.profileController.saveAll()'
 qsw_assert_contains "$modules" 'onClicked: host.profileController.saveScope("moduleRow", moduleRow.moduleName)'
 qsw_assert_contains "$modules" 'showResetButton: true'

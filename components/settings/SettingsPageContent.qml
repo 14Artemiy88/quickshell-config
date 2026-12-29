@@ -58,7 +58,7 @@ Item {
 
             SettingsBarSection {
                 id: barSectionSettingsSection
-                objectName: "settings-search-page:bar"
+                objectName: "settings-search-page:" + (root.host && ["bar", "barApplications", "barKeyboard", "barUpdates", "barGmail", "barTray", "barWidgets"].indexOf(root.host.currentPageId) >= 0 ? root.host.currentPageId : "bar")
                 host: root.host
                 settings: root.settings
             }

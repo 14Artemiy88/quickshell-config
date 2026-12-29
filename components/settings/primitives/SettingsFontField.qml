@@ -76,9 +76,17 @@ Item {
 
     function syncFromValue() {
         if (!root.initialized) return
-        // The editor value is profile-backed. Always replace stale local text
-        // after Reset/profile changes, including while the field has focus.
-        var next = root.normalizedFamily(root.value)
+        // Dynamic Config lookups can refresh their outward value binding after
+        // the Reset/profile revision signal in the same event turn. Prefer the
+        // target property itself when available so the editor never restores a
+        // stale draft or commit baseline from the previous profile.
+        var sourceValue = root.value
+        if (root.targetObject && root.targetProperty !== "") {
+            var targetValue = root.targetObject[root.targetProperty]
+            if (targetValue !== undefined && targetValue !== null)
+                sourceValue = targetValue
+        }
+        var next = root.normalizedFamily(sourceValue)
         root.draftValue = next
         root.lastCommittedValue = next
         field.text = next

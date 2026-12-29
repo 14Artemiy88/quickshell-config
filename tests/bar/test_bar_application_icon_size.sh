@@ -21,7 +21,7 @@ qsw_assert_count "$BAR" 'width: root.applicationIconSize' 2 'both Plasma QIcon a
 qsw_assert_contains "$BAR" 'root.applicationTileWidth' 'application list geometry follows the selected icon size'
 qsw_assert_contains "$SECTION" 'label: "Размер иконок"' 'Applications subtab exposes the app icon size setting'
 qsw_assert_contains "$SECTION" 'settingsSearchId: "bar-application-icon-size"' 'app icon size is searchable'
-qsw_assert_contains "$SECTION" 'settingsSearchSubTabIndex: 1' 'app icon size search stays scoped to the Applications subtab'
+qsw_assert_contains "$SECTION" 'settingsSearchSubTabIndex: 0' 'app icon size search stays scoped to the Applications page'
 qsw_assert_contains "$SECTION" 'targetProperty: "applicationIconSize"' 'app icon size uses the profile-backed settings proxy'
 qsw_assert_contains "$SECTION" 'applicationIconSize' 'app icon size participates in the Applications dirty scope'
 qsw_assert_contains "$SUITE" 'application icon size is profile-backed, bounded, and changes app capacity' 'QML suite covers normalization and horizontal/vertical slot capacity'

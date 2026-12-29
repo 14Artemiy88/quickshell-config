@@ -1214,6 +1214,15 @@ function resetBarSettings(owner, config) {
     })
 }
 
+function resetBarSettingsPage(owner, config, pageScope) {
+    var scope = String(pageScope || "")
+    var allowed = ["barGeneral", "barApplications", "barKeyboard", "barUpdates", "barGmail", "barTray", "barWidgets"]
+    if (allowed.indexOf(scope) < 0) return false
+    return withResetScope(owner, scope, null, function() {
+        return resetBarSettingsImplementation(owner, config)
+    })
+}
+
 function resetColorsFromProfile(owner, config, names, themes, colorNames) {
     return withResetScope(owner, "colors", names, function() {
         return resetColorsFromProfileImplementation(owner, config, names, themes, colorNames)
@@ -1247,12 +1256,22 @@ function resetModules(owner, config) {
 function resetBarSettingsImplementation(owner, config) {
     var profile = activeProfileData(owner)
     if (!profile) return false
-    if (resetScopeAllows(owner, ["barSettings"])) {
-        var source = profile.barSettings !== undefined ? profile.barSettings : owner.defaultBarSettings
-        owner.barSettings = BarSettings.normalize(source)
+    var source = BarSettings.normalize(profile.barSettings !== undefined ? profile.barSettings : owner.defaultBarSettings)
+    var activeBarResetScope = resetScopeContext(owner)
+    if (!activeBarResetScope || activeBarResetScope.scope === "bar") {
+        owner.barSettings = source
+    } else {
+        var current = BarSettings.normalize(owner.barSettings)
+        var next = Object.assign({}, current)
+        for (var key in source) {
+            if (Object.prototype.hasOwnProperty.call(source, key)
+                    && resetScopeAllows(owner, ["barSettings", key]))
+                next[key] = cloneResetScopeValue(source[key])
+        }
+        owner.barSettings = BarSettings.normalize(next)
     }
-    // Gmail's count outline shares the count font role and belongs to the same
-    // Bar page profile scope; preserve every unrelated text outline role.
+    // Gmail's count outline shares the Gmail page scope; other outline roles
+    // remain untouched when a different Bar page is reset.
     applyScopedTextStyleOutlineMap(owner, config, profile.textStyleOutlineSettings || ({}))
     owner.save()
     return true

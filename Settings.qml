@@ -487,6 +487,7 @@ QtObject {
 
     function resetModules() { SettingsResets.resetModules(root, Config); root.markTextStyleReset() }
     function resetBarSettings() { SettingsResets.resetBarSettings(root, Config); root.markTextStyleReset() }
+    function resetBarSettingsPage(pageScope) { SettingsResets.resetBarSettingsPage(root, Config, pageScope); root.markTextStyleReset() }
 
     function resetColors(names) { SettingsResets.resetColors(root, Config, names, SettingsThemes, colorNames); root.markTextStyleReset() }
 

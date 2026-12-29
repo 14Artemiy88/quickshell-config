@@ -121,18 +121,16 @@
     }
   },
   "settingsPersistenceFormat": "profile-overrides-v1",
-  "profileOverrides": {
-    "calendarMarkDayIconY": -2
-  },
+  "profileOverrides": {},
   "settingsSchemaVersion": 9,
   "settingsNavigationCollapsedGroups": {
-    "appearance": false,
+    "appearance": true,
     "modules": false,
     "dashboard": false,
     "launcher": true,
-    "bar": false,
+    "bar": true,
     "notifications": true,
     "general": true
   },
-  "settingsLastActivePageId": "calendar"
+  "settingsLastActivePageId": "weather"
 }

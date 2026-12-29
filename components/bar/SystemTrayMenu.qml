@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import ".."
 import "../.." // Import the root Config singleton in this component scope.
+import "../primitives" as Primitives
 import "../../js/bar/BarModel.js" as BarModel
 
 // Custom DBusMenu renderer. Menu contents/actions remain owned by the SNI
@@ -23,7 +24,8 @@ Item {
     property var menuPath: []
     property bool replacingMenu: false
     readonly property string effectiveMenuFont: menuFont.trim().length > 0 ? menuFont : Config.font
-    readonly property int effectiveMenuFontSize: Math.max(8, Math.min(24, Number(menuFontSize) || 12))
+    readonly property int effectiveMenuFontSize: Config.uiFontSize(
+        Math.max(8, Math.min(24, Number(menuFontSize) || 12)))
     readonly property int effectiveMenuHorizontalPadding: Math.max(0, Math.min(24, Number(menuHorizontalPadding) || 0))
     readonly property int effectiveMenuVerticalPadding: Math.max(0, Math.min(20, Number(menuVerticalPadding) || 0))
     readonly property int menuEntryContentHeight: BarModel.systemTrayMenuEntryContentHeight(effectiveMenuFontSize)
@@ -34,6 +36,7 @@ Item {
 
     function openFor(handle, item) {
         if (!handle || !item) return
+        var trayItem = item.modelData
         // A repeated click on the same tray icon toggles its menu closed.
         // A different icon still replaces the currently open menu in place.
         if (root.menuHandle !== null && root.anchorItem === item) {
@@ -101,48 +104,92 @@ Item {
         root.closeMenu()
     }
 
-    function menuHasLeadingColumn(children) {
-        var values = children && children.values ? children.values : []
-        for (var i = 0; i < values.length; ++i) {
-            var entry = values[i]
+    // The documented ObjectModel.values list may not reflect the same update
+    // instant as Repeater's live delegates. Geometry should follow the rows
+    // that are actually rendered, with ObjectModel.values as a fallback.
+    function menuEntryCount(children, repeater) {
+        // Prefer the live delegate count: it tracks the same rows that are
+        // actually rendered, even if ObjectModel.values is temporarily stale
+        // while the DBusMenu tree is populated asynchronously.
+        if (repeater && typeof repeater.count === "number") return repeater.count
+        if (!children) return 0
+        if (children.values && typeof children.values.length === "number")
+            return children.values.length
+        return 0
+    }
+
+    function menuEntryAt(children, index, repeater) {
+        if (repeater && typeof repeater.itemAt === "function") {
+            var delegate = repeater.itemAt(index)
+            if (delegate && delegate.menuEntry !== undefined) return delegate.menuEntry
+        }
+        if (!children) return null
+        if (children.values && typeof children.values.length === "number")
+            return children.values[index] || null
+        return null
+    }
+
+    function menuEntryHasLeadingIcon(entry) {
+        return !!entry
+            && entry.buttonType === QsMenuButtonType.None
+            && String(entry.icon || "").length > 0
+    }
+
+    function menuEntryHasCheckIndicator(entry) {
+        return !!entry
+            && entry.buttonType !== undefined
+            && entry.buttonType !== QsMenuButtonType.None
+    }
+
+    function menuHasLeadingColumn(children, repeater) {
+        var count = root.menuEntryCount(children, repeater)
+        for (var i = 0; i < count; ++i) {
+            var entry = root.menuEntryAt(children, i, repeater)
             if (!entry || entry.isSeparator === true) continue
-            if (String(entry.icon || "").length > 0
-                    || (entry.buttonType !== undefined && entry.buttonType !== QsMenuButtonType.None))
+            if (BarModel.systemTrayMenuHasLeadingColumn(
+                    root.menuEntryHasLeadingIcon(entry),
+                    root.menuEntryHasCheckIndicator(entry),
+                    root.effectiveMenuHorizontalPadding,
+                    root.effectiveMenuFontSize))
                 return true
         }
         return false
     }
 
-    function menuHasSubmenuColumn(children) {
-        var values = children && children.values ? children.values : []
-        for (var i = 0; i < values.length; ++i) {
-            if (values[i] && values[i].hasChildren === true) return true
+    function menuHasSubmenuColumn(children, repeater) {
+        var count = root.menuEntryCount(children, repeater)
+        for (var i = 0; i < count; ++i) {
+            var entry = root.menuEntryAt(children, i, repeater)
+            if (entry && entry.hasChildren === true) return true
         }
         return false
     }
 
-    function menuWidth(children) {
-        var values = children && children.values ? children.values : []
+    function menuWidth(children, revision, repeater) {
+        var count = root.menuEntryCount(children, repeater)
         var longest = 0
-        for (var i = 0; i < values.length; ++i) {
-            if (values[i] && values[i].isSeparator !== true)
-                longest = Math.max(longest, String(values[i].text || "").length)
+        for (var i = 0; i < count; ++i) {
+            var entry = root.menuEntryAt(children, i, repeater)
+            if (entry && entry.isSeparator !== true)
+                longest = Math.max(longest, String(entry.text || "").length)
         }
         return BarModel.systemTrayMenuWidth(longest, root.effectiveMenuFontSize,
-            root.menuHasLeadingColumn(children), root.menuHasSubmenuColumn(children),
+            root.menuHasLeadingColumn(children, repeater), root.menuHasSubmenuColumn(children, repeater),
             root.effectiveMenuHorizontalPadding)
     }
 
-    function menuHeight(children) {
-        var values = children && children.values ? children.values : []
+    function menuHeight(children, revision, repeater) {
+        var count = root.menuEntryCount(children, repeater)
         var total = 14
-        for (var i = 0; i < values.length; ++i)
-            total += values[i] && values[i].isSeparator === true ? 9 : root.menuEntryHeight
+        for (var i = 0; i < count; ++i) {
+            var entry = root.menuEntryAt(children, i, repeater)
+            total += entry && entry.isSeparator === true ? 9 : root.menuEntryHeight
+        }
         return total
     }
 
-    function menuContentHeight(children) {
-        return Math.max(0, root.menuHeight(children) - 14)
+    function menuContentHeight(children, revision, repeater) {
+        return Math.max(0, root.menuHeight(children, revision, repeater) - 14)
     }
 
     readonly property int rootAnchorEdges: verticalOrientation
@@ -184,16 +231,21 @@ Item {
             property var ancestorPath: []
             property bool isRootMenu: false
             property bool isOpen: false
+            // QsMenuOpener may populate its ObjectModel after the popup opens.
+            // These mutations invalidate the sizing bindings below.
+            property int menuModelRevision: 0
+            onMenuHandleChanged: menuModelRevision += 1
+
             width: 0
             height: 0
 
             PopupWindow {
                 id: popupWindow
-                implicitWidth: root.menuWidth(menuOpener.children)
+                implicitWidth: root.menuWidth(menuOpener.children, surface.menuModelRevision, menuRepeater)
                 // Keep popup sizing tied to the live DBusMenu model. Repeater
                 // delegates are created directly below, while the model may
                 // still be populating during the first frame after opening.
-                implicitHeight: Math.min(root.menuHeight(menuOpener.children), availableHeight)
+                implicitHeight: Math.min(root.menuHeight(menuOpener.children, surface.menuModelRevision, menuRepeater), availableHeight)
                 readonly property var menuChildren: menuOpener.children
                 visible: surface.isOpen
                 color: "transparent"
@@ -223,6 +275,12 @@ Item {
                     menu: surface.menuHandle
                 }
 
+                Connections {
+                    target: menuOpener.children
+                    function onObjectInsertedPost(object, index) { surface.menuModelRevision += 1 }
+                    function onObjectRemovedPost(object, index) { surface.menuModelRevision += 1 }
+                }
+
                 Rectangle {
                     anchors.fill: parent
                     color: Config.settingsBackground
@@ -235,21 +293,31 @@ Item {
                 Flickable {
                     id: menuScroll
                     anchors.fill: parent
-                    anchors.margins: 3
+                    // Keep the compact vertical frame inset, but do not add
+                    // another horizontal inset on top of the configured row
+                    // padding. The configured value is measured from the
+                    // popup's inner left/right edges.
+                    anchors.leftMargin: 0
+                    anchors.rightMargin: 0
+                    anchors.topMargin: 3
+                    anchors.bottomMargin: 3
                     clip: true
                     contentWidth: menuColumn.width
-                    contentHeight: root.menuContentHeight(menuOpener.children)
+                    contentHeight: root.menuContentHeight(menuOpener.children, surface.menuModelRevision, menuRepeater)
                     boundsBehavior: Flickable.StopAtBounds
                     flickableDirection: Flickable.VerticalFlick
 
                     Column {
                         id: menuColumn
                         width: menuScroll.width
-                        height: root.menuContentHeight(menuOpener.children)
+                        height: root.menuContentHeight(menuOpener.children, surface.menuModelRevision, menuRepeater)
                         spacing: 0
 
                         Repeater {
+                            id: menuRepeater
                             model: menuOpener.children
+                            onItemAdded: function(index, item) { surface.menuModelRevision += 1 }
+                            onItemRemoved: function(index, item) { surface.menuModelRevision += 1 }
                             delegate: Item {
                                 id: entryRoot
                                 required property var modelData
@@ -267,8 +335,8 @@ Item {
                                 readonly property bool separator: menuEntry && menuEntry.isSeparator === true
                                 readonly property bool hasChildren: menuEntry && menuEntry.hasChildren === true
                                 readonly property bool entryEnabled: menuEntry && menuEntry.enabled !== false
-                                readonly property bool showLeadingColumn: root.menuHasLeadingColumn(menuWindow ? menuWindow.menuChildren : null)
-                                readonly property bool showSubmenuColumn: root.menuHasSubmenuColumn(menuWindow ? menuWindow.menuChildren : null)
+                                readonly property bool showLeadingColumn: root.menuHasLeadingColumn(menuWindow ? menuWindow.menuChildren : null, menuRepeater)
+                                readonly property bool showSubmenuColumn: root.menuHasSubmenuColumn(menuWindow ? menuWindow.menuChildren : null, menuRepeater)
 
                                 Rectangle {
                                     anchors.left: parent.left
@@ -290,15 +358,52 @@ Item {
                                     height: root.menuEntryContentHeight
                                     visible: !entryRoot.separator
 
+                                    Item {
+                                        id: menuCheckIndicator
+                                        x: entryRoot.showLeadingColumn ? 0 : -root.effectiveMenuHorizontalPadding
+                                        width: entryRoot.showLeadingColumn ? 16 : root.effectiveMenuHorizontalPadding
+                                        height: parent.height
+                                        visible: root.menuEntryHasCheckIndicator(entryRoot.menuEntry)
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            visible: entryRoot.menuEntry
+                                                && entryRoot.menuEntry.buttonType === QsMenuButtonType.CheckBox
+                                            text: entryRoot.menuEntry && entryRoot.menuEntry.checkState === Qt.Checked
+                                                ? "✓" : (entryRoot.menuEntry && entryRoot.menuEntry.checkState === Qt.PartiallyChecked ? "−" : "")
+                                            color: Config.accent
+                                            font.family: root.effectiveMenuFont
+                                            font.pixelSize: Math.min(root.effectiveMenuFontSize, Math.max(8, menuCheckIndicator.width))
+                                            font.bold: true
+                                        }
+
+                                        Rectangle {
+                                            anchors.centerIn: parent
+                                            width: Math.min(9, parent.width)
+                                            height: Math.min(9, parent.width)
+                                            radius: width / 2
+                                            visible: entryRoot.menuEntry
+                                                && entryRoot.menuEntry.buttonType === QsMenuButtonType.RadioButton
+                                            color: entryRoot.menuEntry && entryRoot.menuEntry.checkState === Qt.Checked
+                                                ? Config.accent : "transparent"
+                                            border.width: parent.width >= 9 ? 1 : 0
+                                            border.color: Config.accent
+                                        }
+                                    }
+
                                     Row {
                                         anchors.fill: parent
-                                        spacing: 5
+                                        // Add gaps only beside columns that are actually present.
+                                        // A hidden leading column must not leave Row.spacing before
+                                        // the label: that was the unexplained ~20px left inset.
+                                        spacing: 0
 
                                         Item {
                                             width: entryRoot.showLeadingColumn ? 16 : 0
                                             height: parent.height
 
                                             Image {
+                                                id: leadingIcon
                                                 anchors.centerIn: parent
                                                 width: 16
                                                 height: 16
@@ -312,39 +417,24 @@ Item {
                                                 smooth: true
                                             }
 
-                                            Text {
-                                                anchors.centerIn: parent
-                                                visible: entryRoot.menuEntry
-                                                    && entryRoot.menuEntry.buttonType === QsMenuButtonType.CheckBox
-                                                text: entryRoot.menuEntry && entryRoot.menuEntry.checkState === Qt.Checked
-                                                    ? "✓" : (entryRoot.menuEntry && entryRoot.menuEntry.checkState === Qt.PartiallyChecked ? "−" : "")
-                                                color: Config.accent
-                                                font.family: root.effectiveMenuFont
-                                                font.pixelSize: root.effectiveMenuFontSize
-                                                font.bold: true
-                                            }
-
-                                            Rectangle {
-                                                anchors.centerIn: parent
-                                                width: 9
-                                                height: 9
-                                                radius: width / 2
-                                                visible: entryRoot.menuEntry
-                                                    && entryRoot.menuEntry.buttonType === QsMenuButtonType.RadioButton
-                                                color: entryRoot.menuEntry && entryRoot.menuEntry.checkState === Qt.Checked
-                                                    ? Config.accent : "transparent"
-                                                border.width: 1
-                                                border.color: Config.accent
-                                            }
                                         }
 
-                                        Text {
-                                            width: Math.max(30, parent.width
-                                                - (entryRoot.showLeadingColumn ? 16 : 0)
-                                                - (entryRoot.showSubmenuColumn ? 12 : 0)
-                                                - 10)
+                                        Item {
+                                            width: entryRoot.showLeadingColumn ? 5 : 0
                                             height: parent.height
+                                        }
+
+                                        Primitives.StyledText {
+                                            width: Math.max(30, parent.width
+                                                - (entryRoot.showLeadingColumn ? 21 : 0)
+                                                - (entryRoot.showSubmenuColumn ? 17 : 0))
+                                            height: parent.height
+                                            styleId: "systemTrayMenuFont"
                                             verticalAlignment: Text.AlignVCenter
+                                            // DBusMenu labels are untrusted presentation text, not rich text.
+                                            // Keep markup-looking labels literal and prevent them from
+                                            // changing the menu's visual structure.
+                                            textFormat: Text.PlainText
                                             text: String(entryRoot.menuEntry ? entryRoot.menuEntry.text || "" : "")
                                             color: !entryRoot.entryEnabled ? Config.textDisabled
                                                 : (entryRoot.hovered ? Config.accent : Config.text)
@@ -352,6 +442,11 @@ Item {
                                             font.pixelSize: root.effectiveMenuFontSize
                                             elide: Text.ElideRight
                                             maximumLineCount: 1
+                                        }
+
+                                        Item {
+                                            width: entryRoot.showSubmenuColumn ? 5 : 0
+                                            height: parent.height
                                         }
 
                                         Text {

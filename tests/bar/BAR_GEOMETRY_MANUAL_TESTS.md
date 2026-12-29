@@ -5,7 +5,8 @@
 4. Show or hide an indicator and confirm automatic thickness grows/shrinks with the same visibility animation instead of jumping to its final size.
 5. Hide all Bar widgets and confirm the content-driven thickness collapses; restore a widget and confirm the capsule grows again.
 6. Set an explicit non-zero height and confirm the fixed thickness is restored.
-7. Switch to vertical orientation and confirm Height/Thickness `0` continues to mean content-driven minimum width.
+7. Switch to vertical orientation and confirm Width/Thickness `0` continues to mean content-driven width.
+8. Set an explicit vertical Width/Thickness such as `35` or `40`; confirm the capsule follows that exact width even when the natural content-plus-inset width is around 47px. Confirm the centered content remains visible at widths that can contain its widest item, then set `0` and confirm automatic content sizing returns.
 
 
 ## Application icon size
@@ -50,6 +51,7 @@ The first implementation uses the Quickshell StatusNotifierItem/AppIndicator hos
 5. Change horizontal padding from 0 to 24; label insets, divider insets and content-based menu width must change together.
 6. Open a tray menu immediately after a fresh Quickshell start: all menu entries must be visible in the first frame, without changing settings. Repeat with nested menus. Change vertical padding from 0 to 20; label/icon content must move within each row, leaving equal top and bottom gaps. Verify first, middle, and last rows. Popup and scroll heights must track the DBusMenu model without a blank first-open window.
 7. Confirm menu width follows its labels and only reserves leading icon/check and submenu-arrow columns when needed.
-8. Hover rows: text/submenu chevron should switch to the theme accent without a filled row background, matching the shell's text-only hover treatment.
-9. Set a positive menu offset: horizontal Bar moves the popup on Y, vertical Bar on X, always away from the panel.
-10. Check top, bottom, left and right panel edges so PopupAdjustment keeps the menu on-screen.
+8. Use a tray application whose DBusMenu label contains markup-like characters (for example, `<b>Label</b>`); confirm the characters are displayed literally and do not alter font weight, layout, or menu structure.
+9. Hover rows: text/submenu chevron should switch to the theme accent without a filled row background, matching the shell's text-only hover treatment.
+10. Set a positive menu offset: horizontal Bar moves the popup on Y, vertical Bar on X, always away from the panel.
+11. Check top, bottom, left and right panel edges so PopupAdjustment keeps the menu on-screen.

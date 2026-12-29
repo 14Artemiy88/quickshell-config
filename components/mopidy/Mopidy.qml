@@ -2449,16 +2449,18 @@ Primitives.ModuleFrame {
                         border.width: root.externalDropTarget === "add" ? 2 : 1
                         border.color: root.externalDropTarget === "add" ? Config.accent : Config.baseColor
 
-                        Text {
+                        Primitives.StyledText {
                             width: Math.max(0, parent.width - 12)
                             height: Math.max(0, parent.height - 12)
                             x: (parent.width - width) / 2 + Config.mopidyDropAddX
                             y: (parent.height - height) / 2 + Config.mopidyDropAddY
+                            styleId: "mopidyDropAddFont"
                             text: Config.mopidyDropAddText
                             color: String(Config.mopidyDropAddColor || "").trim().length > 0 ? Config.mopidyDropAddColor : Config.text
                             font.family: Config.mopidyDropAddFont || Config.settingsFontFamily
                             font.pixelSize: Config.uiFontSize(Config.mopidyDropAddFontSize)
                             font.bold: root.externalDropTarget === "add"
+                            textFormat: Text.PlainText
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
                             elide: Text.ElideRight
@@ -2476,16 +2478,18 @@ Primitives.ModuleFrame {
                         border.width: root.externalDropTarget === "replace" ? 2 : 1
                         border.color: root.externalDropTarget === "replace" ? Config.accent : Config.baseColor
 
-                        Text {
+                        Primitives.StyledText {
                             width: Math.max(0, parent.width - 12)
                             height: Math.max(0, parent.height - 12)
                             x: (parent.width - width) / 2 + Config.mopidyDropReplaceX
                             y: (parent.height - height) / 2 + Config.mopidyDropReplaceY
+                            styleId: "mopidyDropReplaceFont"
                             text: Config.mopidyDropReplaceText
                             color: String(Config.mopidyDropReplaceColor || "").trim().length > 0 ? Config.mopidyDropReplaceColor : Config.text
                             font.family: Config.mopidyDropReplaceFont || Config.settingsFontFamily
                             font.pixelSize: Config.uiFontSize(Config.mopidyDropReplaceFontSize)
                             font.bold: root.externalDropTarget === "replace"
+                            textFormat: Text.PlainText
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
                             elide: Text.ElideRight

@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Io
 import QtQml
 import "../lib/TestAssertions.js" as Test
 import "../../../components/settings/primitives" as SettingsPrimitives
@@ -100,25 +101,35 @@ ShellRoot {
         })
 
 
-        Test.runCase("font field draft follows profile Reset without stale focus binding", function() {
-            fontDraftProbe.commit("Edited Font")
-            Test.same(styleTarget.fontFamily, "Edited Font", "font input commits the edited family")
-            Test.same(fontDraftProbe.draftValue, "Edited Font", "commit updates the visible draft")
-            styleTarget.fontFamily = "Profile Restored"
-            settingsState.textStyleResetRevision++
-            Test.same(fontDraftProbe.draftValue, "Profile Restored", "profile Reset replaces the visible draft")
-            Test.same(fontDraftProbe.lastCommittedValue, "Profile Restored", "profile Reset replaces the commit baseline")
+        // QML bindings and change handlers are delivered after the current
+        // Component.onCompleted JavaScript turn. Defer the Reset assertion to
+        // the next turn so this test verifies the visible result after the
+        // revision notification has actually propagated, rather than racing it.
+        Qt.callLater(function() {
+            Test.runCase("font field draft follows profile Reset without stale focus binding", function() {
+                fontDraftProbe.commit("Edited Font")
+                Test.same(styleTarget.fontFamily, "Edited Font", "font input commits the edited family")
+                Test.same(fontDraftProbe.draftValue, "Edited Font", "commit updates the visible draft")
+                styleTarget.fontFamily = "Profile Restored"
+                settingsState.textStyleResetRevision++
 
-            var source = fontFieldSource.text()
-            Test.includesText(source, 'property string draftValue: ""', "visible font text has one draft owner")
-            Test.includesText(source, "root.draftValue = next", "external Reset/profile values replace the draft")
-            Test.includesText(source, "field.text = next", "external values update the visible input")
-            Test.includesText(source, "onTextEdited: root.draftValue = text", "user edits update the same draft")
-            Test.includesText(source, "root.draftValue = family", "commit updates the draft before writing Config")
-            Test.check(source.indexOf("Binding {") < 0, "focus does not toggle a second text binding")
-            Test.check(source.indexOf("onActiveFocusChanged:") < 0, "focus gain cannot reapply stale cached text")
+                Qt.callLater(function() {
+                    Test.same(fontDraftProbe.draftValue, "Profile Restored", "profile Reset replaces the visible draft")
+                    Test.same(fontDraftProbe.lastCommittedValue, "Profile Restored", "profile Reset replaces the commit baseline")
+
+                    var source = fontFieldSource.text()
+                    Test.includesText(source, 'property string draftValue: ""', "visible font text has one draft owner")
+                    Test.includesText(source, "var targetValue = root.targetObject[root.targetProperty]",
+                                      "external Reset reads the current target property instead of a potentially stale value binding")
+                    Test.includesText(source, "root.draftValue = next", "external Reset/profile values replace the draft")
+                    Test.includesText(source, "field.text = next", "external values update the visible input")
+                    Test.includesText(source, "onTextEdited: root.draftValue = text", "user edits update the same draft")
+                    Test.includesText(source, "root.draftValue = family", "commit updates the draft before writing Config")
+                    Test.check(source.indexOf("Binding {") < 0, "focus does not toggle a second text binding")
+                    Test.check(source.indexOf("onActiveFocusChanged:") < 0, "focus gain cannot reapply stale cached text")
+                    Test.finish("settings-text-style-global-refresh", 4)
+                })
+            })
         })
-
-        Test.finish("settings-text-style-global-refresh", 4)
     }
 }

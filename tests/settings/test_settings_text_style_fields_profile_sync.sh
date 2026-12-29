@@ -35,6 +35,7 @@ qsw_assert_contains "$NUMBER" 'field.userEdited = false' 'number reset clears st
 qsw_assert_contains "$COLOR" 'onTextEdited: userEdited = true' 'color input distinguishes actual user edits'
 qsw_assert_contains "$COLOR" 'if (!userEdited)' 'color field never commits text after focus alone'
 qsw_assert_contains "$COLOR" 'field.userEdited = false' 'color reset clears stale edit state'
+qsw_assert_contains "$FONT" 'var targetValue = root.targetObject[root.targetProperty]' 'font field reads the authoritative target property on external reset'
 qsw_assert_contains "$FONT" 'root.lastCommittedValue = next' 'font field updates its committed baseline on external reset'
 qsw_assert_contains "$FONT" 'onTextEdited: root.draftValue = text' 'font field keeps edits in its single visible draft value'
 qsw_assert_not_contains "$FONT" 'Binding {' 'font field does not swap text bindings during focus changes'

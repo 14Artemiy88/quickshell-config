@@ -9,7 +9,7 @@ var NAVIGATION_GROUPS = [
     { id: "modules", label: "Модули", symbol: "▦", description: "Настройки и поведение встроенных модулей." },
     { id: "dashboard", label: "Dashboard", symbol: "▣", description: "Состав, порядок и размеры карточек панели." },
     { id: "launcher", label: "Лаунчер", symbol: "⌕", description: "Поиск, вкладки, действия и оформление лаунчера." },
-    { id: "bar", label: "Bar", symbol: "▤", description: "Индикаторы состояния системы и список запущенных приложений." },
+    { id: "bar", label: "Bar", symbol: "▤", description: "Расположение, приложения, индикаторы, системный лоток и пользовательские виджеты." },
     { id: "notifications", label: "Уведомления", symbol: "◉", description: "Уведомления, история и режим Не беспокоить." },
     { id: "general", label: "Общие", symbol: "⚙", description: "Общие параметры, профили, хранение данных, горячие клавиши и питание." }
 ]
@@ -34,7 +34,13 @@ var TAB_DEFINITIONS = [
     { id: "osd", defaultLabel: "OSD", groupId: "modules", description: "Экранные индикаторы громкости, плеера и режима Не беспокоить.", keywords: ["osd", "экранный индикатор", "всплывающий индикатор", "громкость", "mute", "медиа", "плеер", "dnd", "не беспокоить"] },
     { id: "calendar", defaultLabel: "Календарь", groupId: "modules", description: "Разметка календаря, цвета, заметки и метки событий.", keywords: ["даты", "события", "календарные заметки", "расписание", "планировщик", "напоминания"] },
     { id: "launcher", defaultLabel: "Общее", groupId: "launcher", description: "Общее поведение лаунчера, навигация, оформление и поиск.", keywords: ["запуск приложений", "меню приложений", "панель запуска", "запускалка", "поиск приложений"] },
-    { id: "bar", defaultLabel: "Bar", groupId: "bar", description: "Индикаторы состояния системы, раскладка клавиатуры, обновления, Gmail, системный лоток и список запущенных приложений.", keywords: ["информационная панель", "индикаторы", "системный лоток", "system tray", "status notifier", "appindicator", "фоновые приложения", "запущенные приложения", "свернутые окна", "свёрнутые окна", "раскладка клавиатуры", "язык ввода", "gmail", "непрочитанные письма", "обновления", "taskbar", "панель задач"] },
+    { id: "bar", defaultLabel: "Общие", groupId: "bar", description: "Расположение панели и порядок элементов.", keywords: ["информационная панель", "ориентация bar", "порядок виджетов", "расположение элементов", "горизонтальная панель", "вертикальная панель"] },
+    { id: "barApplications", defaultLabel: "Приложения", groupId: "bar", description: "Список запущенных приложений и поведение окон.", keywords: ["запущенные приложения", "свернутые окна", "свёрнутые окна", "taskbar", "панель задач", "группировка приложений"] },
+    { id: "barKeyboard", defaultLabel: "Раскладка", groupId: "bar", description: "Индикатор и оформление раскладки клавиатуры.", keywords: ["раскладка клавиатуры", "язык ввода", "иконки языков", "шрифт раскладки"] },
+    { id: "barUpdates", defaultLabel: "Обновления", groupId: "bar", description: "Индикатор обновлений системы.", keywords: ["обновления", "пакеты", "индикатор обновлений"] },
+    { id: "barGmail", defaultLabel: "Gmail", groupId: "bar", description: "Индикатор непрочитанных писем Gmail.", keywords: ["gmail", "почта", "непрочитанные письма", "счётчик писем"] },
+    { id: "barTray", defaultLabel: "Системный лоток", groupId: "bar", description: "Системный лоток и оформление его меню.", keywords: ["системный лоток", "system tray", "status notifier", "appindicator"] },
+    { id: "barWidgets", defaultLabel: "Пользовательские виджеты", groupId: "bar", description: "Пользовательские скрипты и JSON-виджеты Bar.", keywords: ["custom widgets", "пользовательские скрипты", "виджеты bar", "json виджеты"] },
     { id: "launcherSearch", defaultLabel: "Поиск", groupId: "launcher", description: "Источники поиска лаунчера, приложения, действия и схемы.", keywords: ["поиск приложений", "поиск команд", "поиск файлов", "поиск в интернете", "калькулятор", "веб поиск", "nix search"] },
     { id: "launcherTabs", defaultLabel: "Вкладки", groupId: "launcher", description: "Состав, порядок и оформление вкладок лаунчера.", keywords: ["вкладки лаунчера", "разделы лаунчера", "категории лаунчера", "табы"] },
     { id: "launcherProjects", defaultLabel: "Проекты", groupId: "launcher", description: "Проекты и связанные с ними элементы лаунчера.", keywords: ["рабочие проекты", "проекты лаунчера", "наборы проектов"] },
@@ -50,7 +56,13 @@ var TAB_DEFINITIONS = [
 var OTHER_PAGE_DEFINITIONS = [
     { id: "time", saveScope: "clock", subTabs: [] },
     { id: "dashboard", saveScope: "dashboard", subTabs: [] },
-    { id: "bar", saveScope: "bar", subTabs: ["Общие", "Приложения", "Раскладка", "Обновления", "Gmail", "Лоток"] },
+    { id: "bar", saveScope: "barGeneral", subTabs: [] },
+    { id: "barApplications", saveScope: "barApplications", subTabs: [] },
+    { id: "barKeyboard", saveScope: "barKeyboard", subTabs: [] },
+    { id: "barUpdates", saveScope: "barUpdates", subTabs: [] },
+    { id: "barGmail", saveScope: "barGmail", subTabs: [] },
+    { id: "barTray", saveScope: "barTray", subTabs: [] },
+    { id: "barWidgets", saveScope: "barWidgets", subTabs: [] },
     { id: "general", saveScope: "", subTabs: ["Профили", "Хранилища"] },
     { id: "hotkeys", saveScope: "hotkeys", subTabs: ["Лаунчер", "Окно настроек", "Dashboard", "Окно питания"] },
     { id: "powerWindow", saveScope: "powerWindow", subTabs: [] },
@@ -96,6 +108,10 @@ function navigationItemsForOrder(order, labels) {
         var configuredLabel = labelMap[pageId]
         var label = configuredLabel === undefined || configuredLabel === null
             ? "" : String(configuredLabel).trim()
+        // Older profiles stored the default Bar page label as "Bar". It is
+        // now a folder whose first child is General; treat that legacy default
+        // as unset while preserving any genuinely customized label.
+        if (pageId === "bar" && label === "Bar") label = ""
         result.push({
             id: pageId,
             label: label || metadata.defaultLabel,
@@ -272,31 +288,50 @@ function normalizeNavigationOrder(source) {
 
     var savedPages = input.pagesByGroup && typeof input.pagesByGroup === "object" && !Array.isArray(input.pagesByGroup)
         ? input.pagesByGroup : {}
-    var barAssignedOutsideDefaultGroup = candidateStandaloneSet.bar === true
-    for (var savedPageGroupId in savedPages) {
-        if (savedPageGroupId === "bar" || !Object.prototype.hasOwnProperty.call(savedPages, savedPageGroupId))
-            continue
-        var savedPageGroupItems = Array.isArray(savedPages[savedPageGroupId]) ? savedPages[savedPageGroupId] : []
-        if (savedPageGroupItems.indexOf("bar") >= 0) {
-            barAssignedOutsideDefaultGroup = true
+    // Bar is now a folder containing several stable child pages. Keep the
+    // folder while at least one child remains there or a newly introduced child
+    // is absent from an older snapshot and will be restored to its default slot.
+    // Only remove the folder when every Bar page was explicitly moved elsewhere.
+    var barPageIds = ["bar", "barApplications", "barKeyboard", "barUpdates", "barGmail", "barTray", "barWidgets"]
+    var savedBarItems = Array.isArray(savedPages.bar) ? savedPages.bar : []
+    var barHasDefaultMembers = false
+    for (var barPageIndex = 0; barPageIndex < barPageIds.length; ++barPageIndex) {
+        var barPageId = barPageIds[barPageIndex]
+        if (savedBarItems.indexOf(barPageId) >= 0) {
+            barHasDefaultMembers = true
+            break
+        }
+        var assignedElsewhere = candidateStandaloneSet[barPageId] === true
+        for (var savedPageGroupId in savedPages) {
+            if (savedPageGroupId === "bar" || !Object.prototype.hasOwnProperty.call(savedPages, savedPageGroupId))
+                continue
+            var savedPageGroupItems = Array.isArray(savedPages[savedPageGroupId]) ? savedPages[savedPageGroupId] : []
+            if (savedPageGroupItems.indexOf(barPageId) >= 0) {
+                assignedElsewhere = true
+                break
+            }
+        }
+        if (!assignedElsewhere) {
+            barHasDefaultMembers = true
             break
         }
     }
 
-    // v2268 stored Bar preferences inside Modules, so older user-customized
-    // navigation snapshots have no Bar top-level group yet. Preserve every
-    // existing group position, but insert the newly promoted page beside the
-    // Launcher rather than appending it after General. A user-customized Bar
-    // membership (another folder or a standalone slot) always wins.
+    // v2268 stored Bar preferences inside Modules. Preserve the user's existing
+    // group order, inserting the Bar folder beside Launcher when it is missing.
+    // A folder is omitted only when all seven child pages were explicitly moved.
     if (savedGroupOrder.indexOf("bar") < 0) {
         var missingBarIndex = result.groupOrder.indexOf("bar")
         if (missingBarIndex >= 0) {
             result.groupOrder.splice(missingBarIndex, 1)
-            if (!barAssignedOutsideDefaultGroup) {
+            if (barHasDefaultMembers) {
                 var launcherGroupIndex = result.groupOrder.indexOf("launcher")
                 result.groupOrder.splice(launcherGroupIndex >= 0 ? launcherGroupIndex + 1 : result.groupOrder.length, 0, "bar")
             }
         }
+    } else if (!barHasDefaultMembers) {
+        var emptyBarGroupIndex = result.groupOrder.indexOf("bar")
+        if (emptyBarGroupIndex >= 0) result.groupOrder.splice(emptyBarGroupIndex, 1)
     }
     var seenPages = {}
     for (var pageGroupIndex = 0; pageGroupIndex < defaults.groupOrder.length; ++pageGroupIndex) {
@@ -594,13 +629,13 @@ var SUBTAB_KEYWORDS = {
         ["включение и отключение модулей", "видимость виджетов", "настройки встроенных модулей"],
         ["порядок наложения", "слои bottom", "z-order", "порядок сверху вниз", "перетаскивание модулей", "какой виджет поверх другого"]
     ],
-    bar: [
-        ["ориентация панели", "горизонтальная панель", "вертикальная панель", "порядок виджетов", "расположение элементов bar"],
-        ["запущенные приложения", "окна приложений", "свёрнутые окна", "текущий рабочий стол", "группировка приложений", "активное окно"],
-        ["раскладка клавиатуры", "язык ввода", "обозначения раскладок", "иконки языков", "шрифт раскладки"],
-        ["индикатор обновлений", "значок обновлений", "доступные пакеты", "оформление обновлений"],
-        ["почта gmail", "непрочитанные сообщения", "значок gmail", "счётчик писем", "шрифт числа", "обводка числа gmail"]
-    ],
+    bar: [],
+    barApplications: [],
+    barKeyboard: [],
+    barUpdates: [],
+    barGmail: [],
+    barTray: [],
+    barWidgets: [],
     hotkeys: [
         ["показать или скрыть лаунчер", "открыть лаунчер", "переключение вкладок лаунчера", "избранное эмодзи", "команда nix", "добавить пакет"],
         ["открыть настройки", "закрыть окно настроек", "поиск настроек", "следующее совпадение", "перемещение окна настроек"],

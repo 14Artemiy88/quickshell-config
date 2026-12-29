@@ -36,7 +36,7 @@ var defaultConfig = ({
             modules: ["modules", "time", "timers", "player", "mopidy", "weather", "cava", "cpuRam", "network", "volume", "calendar"],
             dashboard: ["dashboard"],
             launcher: ["launcher", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications"],
-            bar: ["bar"],
+            bar: ["bar", "barApplications", "barKeyboard", "barUpdates", "barGmail", "barTray", "barWidgets"],
             notifications: ["notifications", "notificationsDnd"],
             general: ["general", "hotkeys", "powerWindow"]
         }),
@@ -46,7 +46,7 @@ var defaultConfig = ({
         modules: "Модули", time: "Часы", dashboard: "Dashboard", themes: "Темы", interface: "Интерфейс", general: "Общие", hotkeys: "Горячие клавиши", powerWindow: "Окно питания", timers: "Таймеры",
         player: "Плеер", mopidy: "Mopidy", weather: "Погода", cava: "CAVA",
         cpuRam: "CPU/RAM", network: "Сеть", volume: "Громкость", osd: "OSD", calendar: "Календарь",
-        launcher: "Общее", launcherSearch: "Поиск", launcherTabs: "Вкладки", launcherProjects: "Проекты", launcherActions: "Действия", launcherAnimation: "Анимация", launcherApplications: "Приложения", bar: "Bar", notifications: "Уведомления", notificationsDnd: "Не беспокоить", settingsWindow: "Окно настроек"
+        launcher: "Общее", launcherSearch: "Поиск", launcherTabs: "Вкладки", launcherProjects: "Проекты", launcherActions: "Действия", launcherAnimation: "Анимация", launcherApplications: "Приложения", bar: "Общие", notifications: "Уведомления", notificationsDnd: "Не беспокоить", settingsWindow: "Окно настроек"
     }),
     settingsNavigationCollapsedGroups: ({ appearance: false, modules: false, dashboard: false, launcher: false, bar: false, notifications: false, general: false }),
     hotkeyBindings: ({}),

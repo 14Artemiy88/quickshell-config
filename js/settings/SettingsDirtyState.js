@@ -1,6 +1,6 @@
 .pragma library
 
-// Sidebar dirty-state routing uses the same narrow selectors as visible subtabs.
+// Sidebar dirty-state routing uses the same narrow selectors as page sections.
 // Kept outside the QML controller so runtime parity tests exercise production logic.
 function settingsTabHasChanges(root, settings, id) {
         if (!root.host || !root.host.profileController.hasActiveProfile)
@@ -18,8 +18,14 @@ function settingsTabHasChanges(root, settings, id) {
             return false
         }
 
+        var barPageIds = ["bar", "barApplications", "barKeyboard", "barUpdates", "barGmail", "barTray", "barWidgets"]
+        if (barPageIds.indexOf(pageId) >= 0) {
+            var barSpec = root.settingsSubTabChangeSpec(pageId, 0)
+            return barSpec !== null && settings.hasResetChanges("keys", barSpec)
+        }
+
         var scopes = {
-            modules: "modules", dashboard: "dashboard", bar: "bar", themes: "themes", interface: "general", hotkeys: "hotkeys", powerWindow: "powerWindow",
+            modules: "modules", dashboard: "dashboard", themes: "themes", interface: "general", hotkeys: "hotkeys", powerWindow: "powerWindow",
             timers: "timer", player: "player", mopidy: "mopidy",
             weather: "weather", cava: "cava", cpuRam: "cpu",
             network: "network", volume: "volume", osd: "osd", calendar: "calendar",

@@ -212,7 +212,8 @@ function runningApplicationsFromPlasmaGroups(groups, groupApplications) {
         if (groupApplications === false) {
             // GroupDisabled emits one window per row. Keep separate entries even
             // when AppId matches so the UI can represent every running window.
-            var individual = { appId: appId, appName: String(row.appName || "").trim(), count: 1, active: active, taskIcon: row.taskIcon }
+            var individual = { appId: appId, appName: String(row.appName || "").trim(), count: 1, active: active }
+            if (row.taskIcon !== null && row.taskIcon !== undefined) individual.taskIcon = row.taskIcon
             if (row.taskTitle) individual.taskTitle = String(row.taskTitle)
             if (launcherUrl) individual.launcherUrl = launcherUrl
             if (Number.isInteger(Number(row.taskRow)) && Number(row.taskRow) >= 0) individual.taskRow = Number(row.taskRow)
@@ -227,7 +228,8 @@ function runningApplicationsFromPlasmaGroups(groups, groupApplications) {
             }
         }
         if (index < 0) {
-            var app = { appId: appId, appName: String(row.appName || "").trim(), count: count, active: active, taskIcon: row.taskIcon }
+            var app = { appId: appId, appName: String(row.appName || "").trim(), count: count, active: active }
+            if (row.taskIcon !== null && row.taskIcon !== undefined) app.taskIcon = row.taskIcon
             if (row.taskTitle) app.taskTitle = String(row.taskTitle)
             if (launcherUrl) app.launcherUrl = launcherUrl
             if (Number.isInteger(Number(row.taskRow)) && Number(row.taskRow) >= 0) app.taskRow = Number(row.taskRow)
@@ -340,13 +342,79 @@ function capsulePreferredWidth(applicationWidth, applicationProgress, indicatorP
 // item's width already includes its visibility animation progress; inter-item
 // gaps use the product of their neighbours' progress so spacing appears and
 // disappears with the widgets instead of snapping.
-function barWidgetLayout(order, widths, progress) {
-    var ids = ["applications", "systemTray", "keyboard", "updates", "gmail"]
+function legacyBarWidgetLayout(order, widths, progress) {
+    var ids = ["applications", "systemTray", "keyboard", "updates", "gmail", "custom"]
     var requested = Array.isArray(order) ? order : []
     var normalized = []
     for (var oi = 0; oi < requested.length; ++oi) {
         var id = String(requested[oi] || "")
         if (ids.indexOf(id) >= 0 && normalized.indexOf(id) < 0) normalized.push(id)
+    }
+    for (var di = 0; di < ids.length; ++di) if (normalized.indexOf(ids[di]) < 0) normalized.push(ids[di])
+    var sourceWidths = widths && typeof widths === "object" ? widths : ({})
+    var sourceProgress = progress && typeof progress === "object" ? progress : ({})
+    var positions = {}, itemWidths = {}, itemProgress = {}, visibleIds = [], gaps = [], cursor = 0
+    function normalizedProgress(value) {
+        var number = Number(value)
+        if (!Number.isFinite(number)) number = 0
+        return Math.max(0, Math.min(1, number))
+    }
+    for (var vi = 0; vi < normalized.length; ++vi) {
+        var currentId = normalized[vi], width = Number(sourceWidths[currentId])
+        if (!Number.isFinite(width) || width < 0) width = 0
+        itemWidths[currentId] = width
+        itemProgress[currentId] = normalizedProgress(sourceProgress[currentId])
+        positions[currentId] = 0
+        if (itemProgress[currentId] > 0.001) visibleIds.push(currentId)
+    }
+    var appIndex = visibleIds.indexOf("applications"), appGap = -1
+    if (appIndex >= 0 && appIndex < visibleIds.length - 1) appGap = appIndex
+    else if (appIndex > 0) appGap = appIndex - 1
+    var trayIndex = visibleIds.indexOf("systemTray"), trayGap = -1
+    if (trayIndex >= 0 && visibleIds.length > 1) {
+        var after = trayIndex < visibleIds.length - 1 ? trayIndex : -1
+        var before = trayIndex > 0 ? trayIndex - 1 : -1
+        trayGap = after >= 0 ? after : before
+        if (trayGap === appGap) trayGap = after >= 0 && before >= 0 ? before : -1
+    }
+    for (var i = 0; i < visibleIds.length; ++i) {
+        var item = visibleIds[i]
+        if (i > 0) {
+            var previous = visibleIds[i - 1]
+            var gp = itemProgress[previous] * itemProgress[item]
+            var isDivider = i - 1 === appGap || i - 1 === trayGap
+            var gw = (isDivider ? 21 : 13) * gp
+            gaps.push({ from: previous, to: item, start: cursor, width: gw, progress: gp, baseWidth: isDivider ? 21 : 13 })
+            cursor += gw
+        }
+        positions[item] = cursor
+        cursor += itemWidths[item]
+    }
+    var maxProgress = 0
+    for (var pi = 0; pi < normalized.length; ++pi) maxProgress = Math.max(maxProgress, itemProgress[normalized[pi]])
+    function dividerAt(index) {
+        if (index < 0) return { visible: false, x: 0, progress: 0 }
+        var gap = gaps[index]
+        if (!gap || gap.progress <= 0) return { visible: false, x: 0, progress: 0 }
+        return { visible: true, x: gap.start + 10 * gap.progress, progress: gap.progress }
+    }
+    var divider = dividerAt(appGap), systemTrayDivider = dividerAt(trayGap)
+    var dividerPositions = {}, dividerProgress = {}
+    if (divider.visible) { dividerPositions.applications = divider.x; dividerProgress.applications = divider.progress }
+    if (systemTrayDivider.visible) { dividerPositions.systemTray = systemTrayDivider.x; dividerProgress.systemTray = systemTrayDivider.progress }
+    return { order: normalized, visibleOrder: visibleIds, positions: positions, widths: itemWidths, progress: itemProgress,
+        gaps: gaps, divider: divider, systemTrayDivider: systemTrayDivider, dividerPositions: dividerPositions,
+        dividerProgress: dividerProgress, totalWidth: cursor, insetProgress: maxProgress }
+}
+
+function barWidgetLayout(order, widths, progress) {
+    var ids = ["applications", "systemTray", "keyboard", "updates", "gmail", "custom"]
+    var requested = Array.isArray(order) ? order : []
+    var normalized = []
+    for (var oi = 0; oi < requested.length; ++oi) {
+        var id = String(requested[oi] || "")
+        if ((ids.indexOf(id) >= 0 || /^separator-[1-9][0-9]{0,3}$/.test(id)) && normalized.indexOf(id) < 0)
+            normalized.push(id)
     }
     for (var di = 0; di < ids.length; ++di) {
         if (normalized.indexOf(ids[di]) < 0) normalized.push(ids[di])
@@ -354,104 +422,65 @@ function barWidgetLayout(order, widths, progress) {
 
     var sourceWidths = widths && typeof widths === "object" ? widths : ({})
     var sourceProgress = progress && typeof progress === "object" ? progress : ({})
-    var positions = {}
-    var itemWidths = {}
-    var itemProgress = {}
-    var visibleIds = []
-    var gaps = []
+    var positions = {}, dividerPositions = {}, itemWidths = {}, itemProgress = {}, visibleIds = [], gaps = []
     var cursor = 0
     function normalizedProgress(value) {
         var number = Number(value)
         if (!Number.isFinite(number)) number = 0
         return Math.max(0, Math.min(1, number))
     }
-
+    function isSeparator(id) { return /^separator-[1-9][0-9]{0,3}$/.test(String(id)) }
     for (var vi = 0; vi < normalized.length; ++vi) {
-        var id = normalized[vi]
-        var width = Number(sourceWidths[id])
+        var currentId = normalized[vi]
+        var isDivider = isSeparator(currentId)
+        var width = isDivider ? 15 : Number(sourceWidths[currentId])
         if (!Number.isFinite(width) || width < 0) width = 0
-        itemWidths[id] = width
-        itemProgress[id] = normalizedProgress(sourceProgress[id])
-        positions[id] = 0
-        if (itemProgress[id] > 0.001) visibleIds.push(id)
+        itemWidths[currentId] = width
+        itemProgress[currentId] = isDivider ? 1 : normalizedProgress(sourceProgress[currentId])
+        positions[currentId] = 0
     }
-
-    // The app divider belongs between the app group and its nearest visible
-    // status neighbour. Hidden groups collapse out of the sequence completely,
-    // so they cannot leave two widgets touching without a separator or gap.
-    var applicationsIndex = visibleIds.indexOf("applications")
-    var dividerGapIndex = -1
-    if (applicationsIndex >= 0 && applicationsIndex < visibleIds.length - 1)
-        dividerGapIndex = applicationsIndex
-    else if (applicationsIndex > 0)
-        dividerGapIndex = applicationsIndex - 1
-
-    // System Tray is a separate functional group from status indicators. Give
-    // it the same visual separator as the application strip, preferring the
-    // boundary after the tray and using the preceding boundary only when the
-    // tray is the last item. If only Applications and Tray are visible, their
-    // shared boundary is rendered once rather than double separators.
-    var systemTrayIndex = visibleIds.indexOf("systemTray")
-    var systemTrayDividerGapIndex = -1
-    if (systemTrayIndex >= 0 && visibleIds.length > 1) {
-        var trayAfterGap = systemTrayIndex < visibleIds.length - 1 ? systemTrayIndex : -1
-        var trayBeforeGap = systemTrayIndex > 0 ? systemTrayIndex - 1 : -1
-        var trayCandidateGap = trayAfterGap >= 0 ? trayAfterGap : trayBeforeGap
-        if (trayCandidateGap === dividerGapIndex) {
-            if (trayAfterGap >= 0 && trayBeforeGap >= 0)
-                trayCandidateGap = trayBeforeGap
-            else
-                trayCandidateGap = -1
+    // A standalone separator is visible only while there is visible content on both sides.
+    for (var si = 0; si < normalized.length; ++si) {
+        var separatorId = normalized[si]
+        if (!isSeparator(separatorId)) {
+            if (itemProgress[separatorId] > 0.001) visibleIds.push(separatorId)
+            continue
         }
-        systemTrayDividerGapIndex = trayCandidateGap
+        var beforeProgress = 0, afterProgress = 0
+        for (var bi = si - 1; bi >= 0; --bi) {
+            if (!isSeparator(normalized[bi]) && itemProgress[normalized[bi]] > 0.001) { beforeProgress = itemProgress[normalized[bi]]; break }
+        }
+        for (var ai = si + 1; ai < normalized.length; ++ai) {
+            if (!isSeparator(normalized[ai]) && itemProgress[normalized[ai]] > 0.001) { afterProgress = itemProgress[normalized[ai]]; break }
+        }
+        itemProgress[separatorId] = Math.min(beforeProgress, afterProgress)
+        if (itemProgress[separatorId] > 0.001) visibleIds.push(separatorId)
     }
-
     for (var i = 0; i < visibleIds.length; ++i) {
         var current = visibleIds[i]
-        if (i > 0) {
-            var previous = visibleIds[i - 1]
-            var gapProgress = itemProgress[previous] * itemProgress[current]
-            var isDividerGap = i - 1 === dividerGapIndex || i - 1 === systemTrayDividerGapIndex
-            var gapBaseWidth = isDividerGap ? 21 : 13
-            var gapWidth = gapBaseWidth * gapProgress
-            gaps.push({ from: previous, to: current, start: cursor, width: gapWidth,
-                progress: gapProgress, baseWidth: gapBaseWidth })
+        positions[current] = cursor
+        if (isSeparator(current)) {
+            dividerPositions[current] = cursor + 7 * itemProgress[current]
+            cursor += itemWidths[current] * itemProgress[current]
+            continue
+        }
+        cursor += itemWidths[current]
+        if (i < visibleIds.length - 1) {
+            var next = visibleIds[i + 1]
+            if (isSeparator(next) || isSeparator(current)) continue
+            var gapProgress = itemProgress[current] * itemProgress[next]
+            var gapWidth = 13 * gapProgress
+            gaps.push({ from: current, to: next, start: cursor, width: gapWidth, progress: gapProgress, baseWidth: 13, separator: false })
             cursor += gapWidth
         }
-        positions[current] = cursor
-        cursor += itemWidths[current]
     }
-
     var maximumProgress = 0
     for (var pi = 0; pi < normalized.length; ++pi)
         maximumProgress = Math.max(maximumProgress, itemProgress[normalized[pi]])
-
-    function dividerForGap(gapIndex) {
-        if (gapIndex < 0) return { visible: false, x: 0, progress: 0 }
-        var selectedGap = gaps[gapIndex]
-        if (!selectedGap || selectedGap.progress <= 0)
-            return { visible: false, x: 0, progress: 0 }
-        return {
-            visible: true,
-            x: selectedGap.start + 10 * selectedGap.progress,
-            progress: selectedGap.progress
-        }
-    }
-
-    var divider = dividerForGap(dividerGapIndex)
-    var systemTrayDivider = dividerForGap(systemTrayDividerGapIndex)
-
     return {
-        order: normalized,
-        visibleOrder: visibleIds,
-        positions: positions,
-        widths: itemWidths,
-        progress: itemProgress,
-        gaps: gaps,
-        divider: divider,
-        systemTrayDivider: systemTrayDivider,
-        totalWidth: cursor,
-        insetProgress: maximumProgress
+        order: normalized, visibleOrder: visibleIds, positions: positions, widths: itemWidths, progress: itemProgress,
+        gaps: gaps, divider: { visible: false, x: 0, progress: 0 }, systemTrayDivider: { visible: false, x: 0, progress: 0 },
+        dividerPositions: dividerPositions, dividerProgress: itemProgress, totalWidth: cursor, insetProgress: maximumProgress
     }
 }
 
@@ -461,7 +490,7 @@ function barWidgetLayout(order, widths, progress) {
 function applicationSlotsForBarWidgetOrder(screenWidth, statusWidths, order, progress, applicationIconSize) {
     var width = Number(screenWidth)
     if (!Number.isFinite(width) || width <= 0) return 0
-    var widths = Object.assign({ applications: 0, systemTray: 0, keyboard: 0, updates: 0, gmail: 0 },
+    var widths = Object.assign({ applications: 0, systemTray: 0, keyboard: 0, updates: 0, gmail: 0, custom: 0 },
         statusWidths && typeof statusWidths === "object" ? statusWidths : ({}))
     var layout = barWidgetLayout(order, widths, progress)
     var capsuleMaximum = Math.max(0, width - 334)
@@ -479,7 +508,7 @@ function applicationSlotsForBarWidgetOrder(screenWidth, statusWidths, order, pro
 function applicationSlotsForVerticalBarWidgetOrder(maximumLength, statusHeights, order, progress, applicationIconSize) {
     var length = Number(maximumLength)
     if (!Number.isFinite(length) || length <= 0) return 0
-    var heights = Object.assign({ applications: 0, systemTray: 0, keyboard: 0, updates: 0, gmail: 0 },
+    var heights = Object.assign({ applications: 0, systemTray: 0, keyboard: 0, updates: 0, gmail: 0, custom: 0 },
         statusHeights && typeof statusHeights === "object" ? statusHeights : ({}))
     var layout = barWidgetLayout(order, heights, progress)
     var reserved = layout.totalWidth + 20 * layout.insetProgress
@@ -496,7 +525,7 @@ function applicationSlotsForVerticalBarWidgetOrder(maximumLength, statusHeights,
 function barWidgetCrossSize(widths, progress) {
     var sourceWidths = widths && typeof widths === "object" ? widths : ({})
     var sourceProgress = progress && typeof progress === "object" ? progress : ({})
-    var ids = ["applications", "systemTray", "keyboard", "updates", "gmail"]
+    var ids = ["applications", "systemTray", "keyboard", "updates", "gmail", "custom"]
     var result = 0
     for (var i = 0; i < ids.length; ++i) {
         var width = Number(sourceWidths[ids[i]])
@@ -507,6 +536,19 @@ function barWidgetCrossSize(widths, progress) {
         result = Math.max(result, width * amount)
     }
     return result
+}
+
+// A non-zero vertical thickness is an explicit size, not merely a minimum.
+// Zero keeps the content-sized behavior, including the animated capsule inset.
+function barWidgetConfiguredCrossSize(configuredThickness, automaticThickness, maximumThickness) {
+    var configured = Number(configuredThickness)
+    var automatic = Number(automaticThickness)
+    var maximum = Number(maximumThickness)
+    if (!Number.isFinite(maximum) || maximum < 1) maximum = 1
+    var thickness = Number.isFinite(configured) && configured > 0
+        ? configured
+        : (Number.isFinite(automatic) && automatic > 0 ? automatic : 1)
+    return Math.max(1, Math.min(maximum, thickness))
 }
 
 // Fit the grouped application list into the space left after status indicators.
@@ -566,17 +608,40 @@ function fitRunningApplications(applications, maxSlots) {
 // ContextMenu while its primary Activate request is a no-op. Prefer that
 // existing native menu on left click only for Steam; normal SNI items retain
 // their own primary activation (for example, microphone mute toggles).
+// Check/radio markers can live inside the configured left padding when it is
+// wide enough. Only reserve the extra icon column when a real icon is shown,
+// or when the padding is too narrow to host the marker without overlap.
+function systemTrayMenuCheckIndicatorWidth(fontSize) {
+    var size = Number(fontSize)
+    if (!isFinite(size)) size = 12
+    size = Math.max(8, Math.min(24, size))
+    return Math.min(16, Math.max(9, Math.ceil(size * 0.9)))
+}
+
+function systemTrayMenuCheckFitsPadding(horizontalPadding, fontSize) {
+    var padding = Number(horizontalPadding)
+    if (!isFinite(padding)) padding = 5
+    padding = Math.max(0, Math.min(24, Math.round(padding)))
+    return padding >= systemTrayMenuCheckIndicatorWidth(fontSize)
+}
+
+function systemTrayMenuHasLeadingColumn(hasRenderableIcon, hasCheckIndicator, horizontalPadding, fontSize) {
+    if (hasRenderableIcon === true) return true
+    if (hasCheckIndicator !== true) return false
+    return !systemTrayMenuCheckFitsPadding(horizontalPadding, fontSize)
+}
+
 function systemTrayMenuWidth(labelLength, fontSize, hasLeadingColumn, hasSubmenuColumn, horizontalPadding) {
     var length = Math.max(0, Number(labelLength) || 0)
     var size = Math.max(8, Math.min(24, Number(fontSize) || 12))
     var sidePadding = Number(horizontalPadding)
     if (!isFinite(sidePadding)) sidePadding = 5
     sidePadding = Math.max(0, Math.min(24, Math.round(sidePadding)))
-    // Match SystemTrayMenu's row geometry: 3px popup/Flickable inset,
-    // configurable side padding and only the columns needed by this menu.
-    var fixedWidth = 6 + sidePadding * 2 + 10
-        + (hasLeadingColumn === true ? 16 : 0)
-        + (hasSubmenuColumn === true ? 12 : 0)
+    // Reserve only gaps next to columns that are present. Text-only menus
+    // have no empty leading-column spacer before their first label.
+    var fixedWidth = sidePadding * 2
+        + (hasLeadingColumn === true ? 21 : 0) // 16px icon/check column + 5px gap
+        + (hasSubmenuColumn === true ? 17 : 0) // 5px gap + 12px submenu arrow column
     var estimatedLabelWidth = length * size * 0.56
     return Math.max(124, Math.min(420, Math.ceil(fixedWidth + estimatedLabelWidth)))
 }
@@ -604,6 +669,13 @@ function systemTrayMenuAnchorOffset(offset, orientation, barOnRight, barOnBottom
     if (String(orientation || "horizontal").toLowerCase() === "vertical")
         return { x: barOnRight ? -amount : amount, y: 0 }
     return { x: 0, y: barOnBottom ? -amount : amount }
+}
+
+// Some StatusNotifierItem implementations expose a usable DBusMenu handle
+// even when their hasMenu flag is false. Prefer the actual handle when opening
+// the custom renderer; keep hasMenu semantics unchanged for primary activation.
+function systemTrayHasMenuHandle(item) {
+    return !!(item && item.menu !== null && item.menu !== undefined)
 }
 
 function systemTrayUsesMenuOnPrimary(item) {

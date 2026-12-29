@@ -443,8 +443,9 @@ ShellRoot {
             Test.same(migratedNavigation.groupOrder.join(","),
                 "general,appearance,modules,dashboard,launcher,bar,notifications",
                 "profile fallback migrates v2268 navigation beside Launcher without reordering existing groups")
-            Test.deepSame(migratedNavigation.pagesByGroup.bar, ["bar"],
-                "profile fallback adds a first-class Bar settings page")
+            Test.deepSame(migratedNavigation.pagesByGroup.bar,
+                ["bar", "barApplications", "barKeyboard", "barUpdates", "barGmail", "barTray", "barWidgets"],
+                "profile fallback adds the Bar overview and all dedicated settings pages")
 
             Test.same(Profiles.profileSavePathMatches(owner, "moduleRow", "bar", ["modules", "bar"]), true,
                 "Bar row Save includes modules.bar")
@@ -574,7 +575,7 @@ ShellRoot {
                 Profiles.expandRootReplacementPaths(owner, "modules", null, [mapRoots[x]], snapshot, expanded)
                 for (var y = 0; y < Metadata.moduleOverviewNames.length; ++y) {
                     var visibleName = Metadata.moduleOverviewNames[y]
-                    var expected = mapRoots[x] === "modules" ? visibleName !== "launcher" : visibleName !== "bar"
+                    var expected = mapRoots[x] === "modules" ? visibleName !== "launcher" : true
                     Test.same(expanded.some(function(path) { return path[1] === visibleName }), expected,
                         "root " + mapRoots[x] + " replacement expands visible row " + visibleName + " according to storage")
                 }
@@ -596,7 +597,7 @@ ShellRoot {
                 for (var j = 0; j < mapRoots.length; ++j) {
                     var root = mapRoots[j]
                     var path = [root, row]
-                    var expected = root === "modules" ? row !== "launcher" : row !== "bar"
+                    var expected = root === "modules" ? row !== "launcher" : true
                     Test.same(Profiles.profileSavePathMatches(owner, "moduleRow", row, path), expected,
                         row + " row Save includes its " + root + " overview value")
                     var otherRow = row === "cava" ? "player" : "cava"

@@ -3,6 +3,7 @@ import QtQml
 import "../lib/TestAssertions.js" as Test
 import "../../../js/bar/BarModel.js" as BarModel
 import "../../../js/bar/BarSettings.js" as BarSettings
+import "../../../js/bar/CustomBarOutput.js" as CustomBarOutput
 
 ShellRoot {
     Component.onCompleted: {
@@ -95,10 +96,18 @@ ShellRoot {
                 { appId: "org.kde.konsole", isWindow: true, childCount: 1, active: false }
             ])
             Test.same(result.length, 2, "each TaskManager application group becomes one Bar entry")
-            Test.deepSame(result[0], { appId: "org.mozilla.firefox", count: 2, active: true },
-                          "group parent contributes its child-window count and aggregated active state")
-            Test.deepSame(result[1], { appId: "org.kde.konsole", count: 1, active: false },
-                          "a standalone window remains one application entry")
+            Test.same(result[0].appId, "org.mozilla.firefox", "group parent keeps the Firefox application identity")
+            Test.same(result[0].appName, "", "group parent keeps an empty readable-name fallback")
+            Test.same(result[0].count, 2, "group parent contributes its child-window count")
+            Test.same(result[0].active, true, "group parent contributes its aggregated active state")
+            Test.check(!Object.prototype.hasOwnProperty.call(result[0], "taskIcon"),
+                       "missing task icon is omitted instead of creating an undefined model role")
+            Test.same(result[1].appId, "org.kde.konsole", "standalone window keeps its application identity")
+            Test.same(result[1].appName, "", "standalone window keeps an empty readable-name fallback")
+            Test.same(result[1].count, 1, "a standalone window remains one application entry")
+            Test.same(result[1].active, false, "standalone window keeps its active state")
+            Test.check(!Object.prototype.hasOwnProperty.call(result[1], "taskIcon"),
+                       "standalone window omits its unavailable task icon")
         })
 
         Test.runCase("Plasma startup and launcher rows are excluded from running applications", function() {
@@ -574,16 +583,16 @@ ShellRoot {
         })
 
         Test.runCase("vertical Bar keeps the configured widget sequence as a top-to-bottom axis", function() {
-            var layout = BarModel.barWidgetLayout(["applications", "keyboard", "updates", "gmail"],
+            var layout = BarModel.barWidgetLayout(["applications", "separator-1", "keyboard", "updates", "gmail"],
                 { applications: 0, keyboard: 22, updates: 22, gmail: 22 },
                 { applications: 1, keyboard: 1, updates: 1, gmail: 1 })
-            Test.deepSame(layout.visibleOrder, ["applications", "keyboard", "updates", "gmail"],
-                          "the saved order is reused as the vertical stack order")
+            Test.deepSame(layout.visibleOrder, ["applications", "separator-1", "keyboard", "updates", "gmail"],
+                          "the saved order, including its standalone divider, is reused as the vertical stack order")
             Test.same(layout.positions.applications, 0, "the first vertical widget begins at the top axis origin")
-            Test.same(layout.positions.keyboard, 21, "the app divider gap remains between the first two items")
-            Test.same(layout.positions.updates, 56, "later status widgets follow in vertical order")
-            Test.same(layout.positions.gmail, 91, "Gmail follows the preceding status widgets")
-            Test.same(layout.totalWidth, 113, "the complete vertical stack length includes gaps and all widget heights")
+            Test.same(layout.positions.keyboard, 15, "the standalone app divider occupies its own compact slot")
+            Test.same(layout.positions.updates, 50, "later status widgets follow in vertical order")
+            Test.same(layout.positions.gmail, 85, "Gmail follows the preceding status widgets")
+            Test.same(layout.totalWidth, 107, "the complete vertical stack length includes divider and widget heights")
         })
 
         Test.runCase("vertical Bar app capacity reserves indicator heights and divider spacing", function() {
@@ -607,6 +616,17 @@ ShellRoot {
                 "the full vertical capsule accommodates its widest indicator")
         })
 
+        Test.runCase("vertical Bar explicit thickness is exact while zero remains content-sized", function() {
+            Test.same(BarModel.barWidgetConfiguredCrossSize(35, 47, 300), 35,
+                "an explicit thickness below the natural content width is respected")
+            Test.same(BarModel.barWidgetConfiguredCrossSize(42, 47, 300), 42,
+                "changing the explicit thickness changes the resolved capsule width")
+            Test.same(BarModel.barWidgetConfiguredCrossSize(0, 47, 300), 47,
+                "zero selects automatic thickness based on the content and inset")
+            Test.same(BarModel.barWidgetConfiguredCrossSize(80, 47, 60), 60,
+                "explicit thickness remains bounded by the available screen width")
+        })
+
         Test.runCase("zero Bar height selects content-sized thickness", function() {
             var heights = { applications: 28, keyboard: 22, updates: 18, gmail: 24 }
             Test.same(BarModel.barWidgetCrossSize(heights,
@@ -622,18 +642,21 @@ ShellRoot {
 
         Test.runCase("Bar widget order defaults to the established left-to-right arrangement", function() {
             var options = BarSettings.normalize({})
-            Test.deepSame(options.widgetOrder, ["applications", "systemTray", "keyboard", "updates", "gmail"],
-                          "default Bar order places the system tray after running applications")
+            Test.deepSame(options.widgetOrder,
+                ["applications", "separator-1", "systemTray", "separator-2", "keyboard", "updates", "gmail", "custom"],
+                "default Bar order includes explicit separators, the tray, status indicators and custom widgets")
         })
 
         Test.runCase("Bar widget order removes invalid and duplicate IDs while retaining every widget", function() {
             var options = BarSettings.normalize({ widgetOrder: ["gmail", "unknown", "applications", "gmail"] })
-            Test.deepSame(options.widgetOrder, ["gmail", "applications", "systemTray", "keyboard", "updates"],
-                          "profile normalization retains existing order and appends the new tray widget once")
+            Test.deepSame(options.widgetOrder, ["gmail", "applications", "systemTray", "keyboard", "updates", "custom"],
+                          "profile normalization retains the selected order and appends every missing widget once")
             Test.same(BarSettings.isDefaultValue("widgetOrder", ["applications", "systemTray", "keyboard", "updates", "gmail"]), true,
                       "the new default order is omitted from sparse profile storage")
             Test.same(BarSettings.isDefaultValue("widgetOrder", options.widgetOrder), false,
                       "a custom order is retained in the active profile")
+            Test.same(BarSettings.isDefaultValue("widgetOrder", ["applications", "systemTray", "keyboard", "updates", "gmail", "custom"]), false,
+                      "removing the default separators is retained as a non-default profile choice")
             var stored = BarSettings.withValue({}, "widgetOrder", options.widgetOrder)
             Test.deepSame(stored.widgetOrder, options.widgetOrder,
                           "the general Bar profile setter persists the custom widget order")
@@ -644,54 +667,73 @@ ShellRoot {
                 { applications: 100, keyboard: 20, updates: 30, gmail: 40 },
                 { applications: 1, keyboard: 1, updates: 1, gmail: 1 })
             Test.same(layout.positions.applications, 0, "the app strip starts the default arrangement")
-            Test.same(layout.positions.keyboard, 121, "keyboard follows the app strip and its divider gap")
-            Test.same(layout.positions.updates, 154, "updates follow keyboard with a status-widget gap")
-            Test.same(layout.positions.gmail, 197, "Gmail follows updates with a status-widget gap")
-            Test.same(layout.totalWidth, 237, "total width includes all three animated inter-widget gaps")
-            Test.same(layout.divider.x, 110, "the app divider remains centered in the apps-to-status gap")
+            Test.same(layout.positions.keyboard, 113, "keyboard follows the app strip with the ordinary inter-widget gap")
+            Test.same(layout.positions.updates, 146, "updates follow keyboard with a status-widget gap")
+            Test.same(layout.positions.gmail, 189, "Gmail follows updates with a status-widget gap")
+            Test.same(layout.totalWidth, 229, "total width includes all animated inter-widget gaps")
+            Test.same(layout.dividerPositions["separator-1"], undefined, "no standalone divider is invented when the order does not contain one")
+        })
+
+        Test.runCase("Bar separators are independent ordered entities and migrate legacy settings", function() {
+            var migrated = BarSettings.normalize({ separatorApplications: true, separatorSystemTray: true,
+                separatorKeyboard: true, separatorUpdates: true, separatorGmail: true, separatorCustom: true,
+                widgetOrder: ["applications", "systemTray", "keyboard", "updates", "gmail", "custom"] })
+            Test.deepSame(migrated.widgetOrder, ["applications", "separator-1", "systemTray", "separator-2",
+                "keyboard", "separator-3", "updates", "separator-4", "gmail", "separator-5", "custom", "separator-6"],
+                "all six legacy per-block separators migrate into the order without duplication")
+            var custom = BarSettings.normalize({ widgetOrder: ["gmail", "separator-7", "applications", "separator-8", "systemTray"] })
+            Test.deepSame(custom.widgetOrder, ["gmail", "separator-7", "applications", "separator-8", "systemTray", "keyboard", "updates", "custom"],
+                          "custom separators keep their independently chosen positions")
+            var layout = BarModel.barWidgetLayout(["applications", "separator-1", "systemTray", "separator-2", "keyboard", "updates"],
+                { applications: 30, systemTray: 20, keyboard: 12, updates: 14 },
+                { applications: 1, systemTray: 1, keyboard: 1, updates: 1 })
+            Test.same(layout.widths["separator-1"], 15, "standalone separators reserve a compact symmetric slot")
+            Test.same(layout.dividerPositions["separator-1"], 37, "first standalone separator is centered with seven-pixel spacing on each side")
+            Test.same(layout.dividerPositions["separator-2"], 72, "second standalone separator is centered with seven-pixel spacing on each side")
+            Test.same(layout.positions.keyboard, 80, "keyboard follows the second separator")
+            Test.same(layout.totalWidth, 119, "separator entities reserve their own geometry in the shared layout")
         })
 
         Test.runCase("Bar layout moves the app divider before the app strip when apps are last", function() {
-            var layout = BarModel.barWidgetLayout(["gmail", "updates", "keyboard", "applications"],
+            var layout = BarModel.barWidgetLayout(["gmail", "updates", "keyboard", "separator-1", "applications"],
                 { applications: 100, keyboard: 20, updates: 30, gmail: 40 },
                 { applications: 1, keyboard: 1, updates: 1, gmail: 1 })
             Test.same(layout.positions.gmail, 0, "Gmail can be the leftmost widget")
             Test.same(layout.positions.updates, 53, "updates follow Gmail in the selected order")
             Test.same(layout.positions.keyboard, 96, "keyboard follows updates in the selected order")
-            Test.same(layout.positions.applications, 137, "the app strip can be the rightmost widget")
-            Test.same(layout.divider.x, 126, "the divider moves to the preceding app boundary")
+            Test.same(layout.positions.applications, 131, "the app strip can be the rightmost widget")
+            Test.same(layout.dividerPositions["separator-1"], 123, "the separator moves to the preceding app boundary")
         })
 
         Test.runCase("Bar divider moves to the visible side when the next reordered widget is hidden", function() {
-            var layout = BarModel.barWidgetLayout(["keyboard", "applications", "updates", "gmail"],
+            var layout = BarModel.barWidgetLayout(["keyboard", "applications", "separator-1", "updates", "gmail"],
                 { applications: 100, keyboard: 20, updates: 0, gmail: 40 },
                 { applications: 1, keyboard: 1, updates: 0, gmail: 1 })
-            Test.same(layout.divider.visible, true, "the app group keeps a divider against a visible neighbour")
-            Test.deepSame(layout.visibleOrder, ["keyboard", "applications", "gmail"],
-                          "a hidden updates widget collapses out and the next visible status group follows the app strip")
-            Test.same(layout.divider.x, 143, "the divider stays after the app strip beside the next visible widget")
+            Test.check(layout.dividerPositions["separator-1"] !== undefined, "the app group keeps its standalone separator beside a visible neighbour")
+            Test.deepSame(layout.visibleOrder, ["keyboard", "applications", "separator-1", "gmail"],
+                          "a hidden updates widget collapses out while the standalone separator remains between visible groups")
+            Test.same(layout.dividerPositions["separator-1"], 140, "the separator stays after the app strip beside the next visible widget")
             Test.same(layout.gaps[0].width, 13, "the preceding status group keeps its ordinary gap")
-            Test.same(layout.gaps[1].width, 21, "the active app boundary keeps the full divider gap")
         })
 
         Test.runCase("Bar widget gaps follow neighbouring visibility progress", function() {
             var layout = BarModel.barWidgetLayout(["applications", "keyboard", "updates", "gmail"],
                 { applications: 100, keyboard: 10, updates: 0, gmail: 40 },
                 { applications: 1, keyboard: 0.5, updates: 0, gmail: 1 })
-            Test.same(layout.gaps[0].width, 10.5, "the app-to-keyboard gap follows both widgets' progress")
+            Test.same(layout.gaps[0].width, 6.5, "the app-to-keyboard gap follows both widgets' progress")
             Test.same(layout.gaps.length, 2, "the hidden updates widget collapses out of the visual sequence")
             Test.same(layout.gaps[1].width, 6.5, "the remaining keyboard-to-Gmail gap follows both visible neighbours")
-            Test.same(layout.totalWidth, 167, "the ordered row shrinks with the animated widgets and retained neighbours")
+            Test.same(layout.totalWidth, 163, "the ordered row shrinks with the animated widgets and retained neighbours")
         })
 
         Test.runCase("Bar app capacity reserves the status widgets in any configured order", function() {
             var widths = { keyboard: 20, updates: 30, gmail: 40 }
             var progress = { applications: 1, keyboard: 1, updates: 1, gmail: 1 }
             Test.same(BarModel.applicationSlotsForBarWidgetOrder(1366, widths,
-                ["applications", "keyboard", "updates", "gmail"], progress), 25,
-                "the default arrangement reserves the full status cluster and app divider")
+                ["applications", "keyboard", "updates", "gmail"], progress), 26,
+                "the default arrangement reserves the full status cluster and ordinary inter-widget gaps")
             Test.same(BarModel.applicationSlotsForBarWidgetOrder(1366, widths,
-                ["gmail", "updates", "keyboard", "applications"], progress), 25,
+                ["gmail", "updates", "keyboard", "applications"], progress), 26,
                 "reordering does not change the space reserved for visible widgets")
         })
 
@@ -756,6 +798,21 @@ ShellRoot {
             Test.same(left.x, 12, "left vertical Bar moves the popup rightward on X")
         })
 
+        Test.runCase("tray check markers use configured side padding before reserving a leading column", function() {
+            Test.same(BarModel.systemTrayMenuCheckIndicatorWidth(13), 12,
+                      "a 13px menu font needs a 12px check marker area")
+            Test.same(BarModel.systemTrayMenuHasLeadingColumn(false, true, 13, 13), false,
+                      "a checkable microphone row uses its 13px configured padding instead of adding a 21px gutter")
+            Test.same(BarModel.systemTrayMenuHasLeadingColumn(false, true, 5, 13), true,
+                      "a narrow padding still reserves a proper indicator column")
+            Test.same(BarModel.systemTrayMenuHasLeadingColumn(true, false, 13, 13), true,
+                      "a real visible icon keeps its leading column")
+            Test.same(BarModel.systemTrayMenuHasLeadingColumn(false, false, 13, 13), false,
+                      "plain text rows do not reserve an empty leading column")
+            Test.same(BarModel.systemTrayMenuCheckFitsPadding(13, 24), false,
+                      "large check markers reserve a column when the selected padding is too narrow")
+        })
+
         Test.runCase("themed tray menu uses compact content-based width", function() {
             var shortMenu = BarModel.systemTrayMenuWidth(5, 12, false, false)
             var textOnly = BarModel.systemTrayMenuWidth(18, 12, false, false)
@@ -764,7 +821,15 @@ ShellRoot {
             var capped = BarModel.systemTrayMenuWidth(90, 24, true, true)
             var compactSides = BarModel.systemTrayMenuWidth(30, 12, false, false, 0)
             var wideSides = BarModel.systemTrayMenuWidth(30, 12, false, false, 12)
+            var leadingOnly = BarModel.systemTrayMenuWidth(30, 12, true, false, 0)
+            var submenuOnly = BarModel.systemTrayMenuWidth(30, 12, false, true, 0)
             Test.same(shortMenu, 124, "short menus use a compact 124px minimum width")
+            Test.same(compactSides, 202,
+                      "text-only menus do not reserve hidden leading/submenu columns or their gaps")
+            Test.same(leadingOnly, 223,
+                      "a visible leading column reserves only its 16px slot and 5px label gap")
+            Test.same(submenuOnly, 219,
+                      "a visible submenu column reserves only its 12px slot and 5px label gap")
             Test.check(textOnly < withIconsAndSubmenus,
                        "leading icon/check and submenu columns are reserved only when needed")
             Test.check(withIconsAndSubmenus > textOnly,
@@ -774,6 +839,23 @@ ShellRoot {
             Test.check(wideSides > compactSides,
                        "menu width accounts for the configured horizontal padding")
             Test.same(capped, 420, "very long menu labels remain capped to a usable maximum")
+        })
+
+        Test.runCase("tray right-click uses an exposed menu handle even when hasMenu is false", function() {
+            var microphoneWithHandle = {
+                id: "org.kde.plasma.volume", title: "Microphone",
+                hasMenu: false, menu: {}
+            }
+            var microphoneWithoutHandle = {
+                id: "org.kde.plasma.volume", title: "Microphone",
+                hasMenu: false, menu: null
+            }
+            Test.same(BarModel.systemTrayHasMenuHandle(microphoneWithHandle), true,
+                      "an exposed DBusMenu handle is sufficient for the custom right-click renderer")
+            Test.same(BarModel.systemTrayHasMenuHandle(microphoneWithoutHandle), false,
+                      "items without a DBusMenu handle do not attempt custom menu rendering")
+            Test.same(BarModel.systemTrayUsesMenuOnPrimary(microphoneWithHandle), false,
+                      "the microphone left-click mute action remains independent of right-click menu availability")
         })
 
         Test.runCase("Steam primary click opens its themed menu while normal tray items activate", function() {
@@ -800,11 +882,11 @@ ShellRoot {
             var widths = { applications: 100, systemTray: 74, keyboard: 20, updates: 30, gmail: 40 }
             var progress = { applications: 1, systemTray: 1, keyboard: 1, updates: 1, gmail: 1 }
             var layout = BarModel.barWidgetLayout(order, widths, progress)
-            Test.same(layout.positions.systemTray, 121,
-                      "the tray follows the application group and its divider gap")
-            Test.same(layout.positions.keyboard, 208,
+            Test.same(layout.positions.systemTray, 113,
+                      "the tray follows the application group with the ordinary inter-widget gap")
+            Test.same(layout.positions.keyboard, 200,
                       "keyboard follows the complete tray group")
-            Test.same(layout.totalWidth, 324,
+            Test.same(layout.totalWidth, 316,
                       "the ordered Bar includes tray width and all inter-widget gaps")
             Test.check(BarModel.applicationSlotsForBarWidgetOrder(1366,
                 { systemTray: 74, keyboard: 20, updates: 30, gmail: 40 }, order, progress) <
@@ -817,47 +899,74 @@ ShellRoot {
         })
 
         Test.runCase("system tray can be reordered without losing the application divider", function() {
-            var layout = BarModel.barWidgetLayout(["gmail", "systemTray", "applications", "keyboard", "updates"],
+            var layout = BarModel.barWidgetLayout(["gmail", "systemTray", "applications", "separator-7", "keyboard", "updates"],
                 { applications: 100, systemTray: 48, keyboard: 20, updates: 30, gmail: 40 },
                 { applications: 1, systemTray: 1, keyboard: 1, updates: 1, gmail: 1 })
             Test.same(layout.positions.systemTray, 53,
                       "the tray can move independently within the saved widget order")
-            Test.same(layout.divider.x, 224,
-                      "the application divider moves to the boundary beside the app group")
+            Test.same(layout.dividerPositions["separator-7"], 221,
+                      "the standalone separator is centered in its 15px slot immediately after the app group")
         })
 
         Test.runCase("system tray has its own separator from status indicators", function() {
             var layout = BarModel.barWidgetLayout(
-                ["applications", "systemTray", "keyboard", "updates", "gmail"],
+                ["applications", "separator-1", "systemTray", "separator-2", "keyboard", "updates", "gmail"],
                 { applications: 100, systemTray: 48, keyboard: 20, updates: 30, gmail: 40 },
                 { applications: 1, systemTray: 1, keyboard: 1, updates: 1, gmail: 1 })
-            Test.same(layout.divider.visible, true,
-                      "the application group keeps its separator before the tray")
-            Test.same(layout.systemTrayDivider.visible, true,
-                      "the tray gets a second separator before status indicators")
-            Test.same(layout.gaps[0].baseWidth, 21,
-                      "the applications-to-tray gap uses the separator spacing")
-            Test.same(layout.gaps[1].baseWidth, 21,
-                      "the tray-to-status gap uses the same separator spacing")
-            Test.same(layout.systemTrayDivider.x, 179,
-                      "the tray separator is centered in the gap after the tray")
+            Test.check(layout.dividerPositions["separator-1"] !== undefined,
+                      "the application separator is an independent ordered item before the tray")
+            Test.check(layout.dividerPositions["separator-2"] !== undefined,
+                      "the tray gets a second independent separator before status indicators")
+            Test.same(layout.dividerPositions["separator-2"], 170,
+                      "the tray separator is centered after the tray")
 
             var onlyTwoGroups = BarModel.barWidgetLayout(
-                ["applications", "systemTray"], { applications: 100, systemTray: 48 },
+                ["applications", "separator-1", "systemTray"], { applications: 100, systemTray: 48 },
                 { applications: 1, systemTray: 1 })
-            Test.same(onlyTwoGroups.divider.visible, true,
+            Test.check(onlyTwoGroups.dividerPositions["separator-1"] !== undefined,
                       "the shared application/tray boundary remains visible")
-            Test.same(onlyTwoGroups.systemTrayDivider.visible, false,
-                      "a shared boundary is not drawn twice")
+            Test.same(Object.keys(onlyTwoGroups.dividerPositions).length, 1,
+                      "a shared boundary is drawn only once")
 
             var trayHidden = BarModel.barWidgetLayout(
-                ["applications", "systemTray", "keyboard"],
+                ["applications", "separator-1", "systemTray", "separator-2", "keyboard"],
                 { applications: 100, systemTray: 48, keyboard: 20 },
                 { applications: 1, systemTray: 0, keyboard: 1 })
-            Test.same(trayHidden.systemTrayDivider.visible, false,
-                      "the tray separator disappears when the tray is hidden")
+            Test.same(trayHidden.visibleOrder.indexOf("separator-2"), 2,
+                      "the tray separator relocates to the boundary between the remaining visible groups")
         })
 
-        Test.finish("bar-running-apps", 67)
+        Test.runCase("custom widget output limits count UTF-8 bytes", function() {
+            Test.same(CustomBarOutput.utf8ByteLength("plain ASCII"), 11,
+                      "ASCII output consumes one byte per character")
+            Test.same(CustomBarOutput.utf8ByteLength("é"), 2,
+                      "two-byte UTF-8 characters are counted by encoded size")
+            Test.same(CustomBarOutput.utf8ByteLength("😀"), 4,
+                      "supplementary Unicode characters consume four UTF-8 bytes")
+        })
+
+        Test.runCase("custom widget output accepts chunks up to the exact byte limit", function() {
+            var first = CustomBarOutput.appendChunk("", "Aé", 0, 7)
+            Test.same(first.accepted, true, "the first UTF-8 chunk fits the byte budget")
+            Test.same(first.bytes, 3, "the cumulative byte count includes multibyte content")
+            var second = CustomBarOutput.appendChunk(first.text, "😀", first.bytes, 7)
+            Test.same(second.accepted, true, "a chunk that reaches the exact limit is accepted")
+            Test.same(second.bytes, 7, "the accepted output never exceeds the configured budget")
+            Test.same(second.text, "Aé😀", "accepted chunks preserve their original JSON text")
+        })
+
+        Test.runCase("custom widget output rejects oversized and invalid Unicode chunks before appending", function() {
+            var first = CustomBarOutput.appendChunk("", "abc", 0, 4)
+            var oversized = CustomBarOutput.appendChunk(first.text, "é", first.bytes, 4)
+            Test.same(oversized.accepted, false, "a chunk that would cross the byte limit is rejected")
+            Test.same(oversized.error, "output_limit", "oversized output reports the output-limit failure")
+            Test.same(oversized.text, "abc", "rejected data is never appended to the retained buffer")
+            Test.same(oversized.bytes, 3, "rejected data does not increase the retained byte count")
+            var invalid = CustomBarOutput.appendChunk("", "\uD800", 0, 256)
+            Test.same(invalid.accepted, false, "invalid Unicode is rejected without buffering")
+            Test.same(invalid.error, "invalid_unicode", "invalid Unicode preserves the existing error classification")
+        })
+
+        Test.finish("bar-running-apps", 74)
     }
 }

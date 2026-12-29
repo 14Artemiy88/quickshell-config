@@ -33,7 +33,7 @@ ShellRoot {
             var pages = Registry.pageMetadataCatalog()
             var groups = Registry.navigationGroupDefinitions()
             var rows = Registry.navigationItemsForOrder(pages.map(function(page) { return page.id }), ({}))
-            Test.same(pages.length, 29, "the page catalog retains 29 stable pages")
+            Test.same(pages.length, 35, "the page catalog retains 35 stable pages")
             Test.same(groups.length, 7, "seven navigation groups remain canonical")
             Test.same(rows.length, pages.length, "navigation emits one row per stable page")
             var seen = ({})

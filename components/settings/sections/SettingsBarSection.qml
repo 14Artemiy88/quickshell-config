@@ -7,8 +7,8 @@ import "../groups"
 import "../../primitives"
 import "../../../js/bar/BarSettings.js" as BarSettings
 
-// Dedicated top-level settings page for the informational Bar.
-// Each provider's options are shown only while its indicator is enabled.
+// Shared renderer for the Bar folder pages. Each provider's options are
+// shown only while its indicator is enabled.
 Column {
     id: root
 
@@ -30,20 +30,43 @@ Column {
         })
     })
 
-    visible: host && host.currentPageId === "bar"
+    readonly property int activeSectionIndex: {
+        var pageId = String(host ? host.currentPageId : "")
+        var pageIndexes = { bar: 0, barApplications: 1, barKeyboard: 2, barUpdates: 3,
+            barGmail: 4, barTray: 5, barWidgets: 6 }
+        return pageIndexes[pageId] === undefined ? -1 : pageIndexes[pageId]
+    }
+    visible: host && root.activeSectionIndex >= 0
     width: parent ? parent.width : 0
     spacing: 10
+
+
+    property string customWidgetsDraft: "[]"
+    property string customWidgetsError: ""
+
+    function syncCustomWidgetsDraft() {
+        root.customWidgetsDraft = JSON.stringify(root.barOptions.customWidgets || [], null, 2)
+        root.customWidgetsError = ""
+    }
+
+    Connections {
+        target: root.settings
+        function onBarSettingsChanged() { root.syncCustomWidgetsDraft() }
+        function onProfilesRevisionChanged() { root.syncCustomWidgetsDraft() }
+    }
+
+    Component.onCompleted: root.syncCustomWidgetsDraft()
 
     function setKeyboardGlyph(layoutKey, glyph) {
         if (!root.settings) return
         var next = BarSettings.withKeyboardIcon(root.settings.barSettings, layoutKey, glyph)
-        root.settings.setBarSetting("keyboardIcons", next.keyboardIcons, false)
+        root.settings.setBarSetting("keyboardIcons", next.keyboardIcons, true)
     }
 
     function setKeyboardGlyphFont(layoutKey, fontFamily) {
         if (!root.settings) return
         var next = BarSettings.withKeyboardIconFont(root.settings.barSettings, layoutKey, fontFamily)
-        root.settings.setBarSetting("keyboardIconFonts", next.keyboardIconFonts, false)
+        root.settings.setBarSetting("keyboardIconFonts", next.keyboardIconFonts, true)
     }
 
     // Reusable primitive editors work with ordinary named properties. This
@@ -90,7 +113,7 @@ Column {
 
         function write(name, value) {
             if (syncing || !root.settings || typeof root.settings.setBarSetting !== "function") return
-            root.settings.setBarSetting(name, value, false)
+            root.settings.setBarSetting(name, value, true)
         }
 
         function syncFromSettings() {
@@ -170,7 +193,7 @@ Column {
     }
 
     SettingsGroup {
-        visible: root.host && root.host.currentPageSubTabIndex === 0
+        visible: root.host && root.activeSectionIndex === 0
         settingsSearchSubTabIndex: 0
         width: parent.width
         showFrame: true
@@ -193,8 +216,8 @@ Column {
                 settingsSearchLabel: "Ориентация Bar"
                 settingsSearchKeywords: "bar горизонтальная вертикальная расположение direction orientation"
                 onItemChosen: function(index) {
-                    if (index === 0) root.settings.setBarSetting("orientation", "horizontal", false)
-                    else if (index === 1) root.settings.setBarSetting("orientation", "vertical", false)
+                    if (index === 0) root.settings.setBarSetting("orientation", "horizontal", true)
+                    else if (index === 1) root.settings.setBarSetting("orientation", "vertical", true)
                 }
             }
         }
@@ -202,14 +225,14 @@ Column {
         SettingsDescription {
             width: parent.width
             text: root.barOptions.orientation === "vertical"
-                ? "Виджеты располагаются сверху вниз, список приложений становится вертикальным. В разделе Модули Width задаёт максимальную длину панели, Height — минимальную толщину: панель может расшириться под самый широкий виджет."
+                ? "Виджеты располагаются сверху вниз, список приложений становится вертикальным. В разделе Модули Length задаёт максимальную длину панели, Width — её точную толщину; 0 включает автоматическую толщину по самому широкому виджету."
                 : "Виджеты располагаются слева направо, список приложений отображается в одну строку. Width задаёт максимальную длину панели, Height — её толщину."
         }
     }
 
     SettingsGroup {
         id: barWidgetOrderGroup
-        visible: root.host && root.host.currentPageSubTabIndex === 0
+        visible: root.host && root.activeSectionIndex === 0
         settingsSearchSubTabIndex: 0
         width: parent.width
         showFrame: true
@@ -226,6 +249,7 @@ Column {
         }
 
         SettingsSortOrder {
+            id: barWidgetOrderList
             width: parent.width
             dropIndicatorHost: barWidgetOrderGroup
             items: [
@@ -233,22 +257,45 @@ Column {
                 { id: "systemTray", label: "Системный лоток" },
                 { id: "keyboard", label: "Раскладка клавиатуры" },
                 { id: "updates", label: "Доступные обновления" },
-                { id: "gmail", label: "Gmail" }
-            ]
+                { id: "gmail", label: "Gmail" },
+                { id: "custom", label: "Пользовательские виджеты" }
+            ].concat((root.barOptions.widgetOrder || []).filter(function(id) { return String(id).indexOf("separator-") === 0 }).map(function(id, index) {
+                return { id: id, label: "Разделитель " + (index + 1) }
+            }))
             orderIds: root.barOptions.widgetOrder
+            removeHandler: function(separatorId) {
+                var next = (root.barOptions.widgetOrder || []).filter(function(id) { return String(id) !== separatorId })
+                root.settings.setBarSetting("widgetOrder", next, true)
+            }
             settingsSearchId: "bar-widget-order"
             settingsSearchLabel: "Порядок виджетов Bar"
             settingsSearchKeywords: "bar панель порядок слева направо перетаскивание приложения клавиатура обновления gmail"
             onReordered: function(nextOrderIds) {
                 if (root.settings && typeof root.settings.setBarSetting === "function")
-                    root.settings.setBarSetting("widgetOrder", nextOrderIds.slice(0), false)
+                    root.settings.setBarSetting("widgetOrder", nextOrderIds.slice(0), true)
+            }
+        }
+
+        SettingsButton {
+            width: 190
+            height: 28
+            text: "Добавить разделитель"
+            onClicked: {
+                var next = (root.barOptions.widgetOrder || []).slice(0)
+                var used = {}
+                next.forEach(function(id) { used[String(id)] = true })
+                var number = 1
+                while (used["separator-" + number]) number++
+                next.push("separator-" + number)
+                root.settings.setBarSetting("widgetOrder", next, true)
             }
         }
     }
 
+
     SettingsGroup {
-        visible: root.host && root.host.currentPageSubTabIndex === 1
-        settingsSearchSubTabIndex: 1
+        visible: root.host && root.activeSectionIndex === 1
+        settingsSearchSubTabIndex: 0
         width: parent.width
         showFrame: true
         heading: "Отображение приложений"
@@ -269,8 +316,8 @@ Column {
     }
 
     SettingsGroup {
-        visible: root.host && root.host.currentPageSubTabIndex === 2
-        settingsSearchSubTabIndex: 2
+        visible: root.host && root.activeSectionIndex === 2
+        settingsSearchSubTabIndex: 0
         width: parent.width
         showFrame: true
         heading: "Отображение раскладки"
@@ -291,8 +338,8 @@ Column {
     }
 
     SettingsGroup {
-        visible: root.host && root.host.currentPageSubTabIndex === 3
-        settingsSearchSubTabIndex: 3
+        visible: root.host && root.activeSectionIndex === 3
+        settingsSearchSubTabIndex: 0
         width: parent.width
         showFrame: true
         heading: "Отображение обновлений"
@@ -313,8 +360,8 @@ Column {
     }
 
     SettingsGroup {
-        visible: root.host && root.host.currentPageSubTabIndex === 4
-        settingsSearchSubTabIndex: 4
+        visible: root.host && root.activeSectionIndex === 4
+        settingsSearchSubTabIndex: 0
         width: parent.width
         showFrame: true
         heading: "Отображение Gmail"
@@ -339,7 +386,7 @@ Column {
         width: parent.width
         clip: true
         opacity: normalizedProgress
-        visible: root.host && root.host.currentPageSubTabIndex === 1
+        visible: root.host && root.activeSectionIndex === 1
             && (root.barOptions.showApplications !== false || normalizedProgress > 0.001)
         fromGeometry: Qt.rect(0, 0, parent.width, 0)
         toGeometry: Qt.rect(0, 0, parent.width, barApplicationsSettingsGroup.implicitHeight)
@@ -349,7 +396,7 @@ Column {
 
         SettingsGroup {
             id: barApplicationsSettingsGroup
-            settingsSearchSubTabIndex: 1
+            settingsSearchSubTabIndex: 0
             width: parent.width
             showFrame: true
             heading: "Список приложений"
@@ -401,7 +448,7 @@ Column {
             SettingsRow {
                 width: parent.width
                 height: 30
-                settingsSearchSubTabIndex: 1
+                settingsSearchSubTabIndex: 0
                 label: "Размер иконок"
                 labelWidth: 180
                 spacing: 8
@@ -460,7 +507,7 @@ Column {
         width: parent.width
         clip: true
         opacity: normalizedProgress
-        visible: root.host && root.host.currentPageSubTabIndex === 2
+        visible: root.host && root.activeSectionIndex === 2
             && (root.barOptions.showKeyboardLayout !== false || normalizedProgress > 0.001)
         fromGeometry: Qt.rect(0, 0, parent.width, 0)
         toGeometry: Qt.rect(0, 0, parent.width, barKeyboardSettingsGroup.implicitHeight)
@@ -470,7 +517,7 @@ Column {
 
         SettingsGroup {
             id: barKeyboardSettingsGroup
-            settingsSearchSubTabIndex: 2
+            settingsSearchSubTabIndex: 0
             width: parent.width
             showFrame: true
             heading: "Раскладка клавиатуры"
@@ -537,7 +584,7 @@ Column {
         width: parent.width
         clip: true
         opacity: normalizedProgress
-        visible: root.host && root.host.currentPageSubTabIndex === 3
+        visible: root.host && root.activeSectionIndex === 3
             && (root.barOptions.showUpdates !== false || normalizedProgress > 0.001)
         fromGeometry: Qt.rect(0, 0, parent.width, 0)
         toGeometry: Qt.rect(0, 0, parent.width, barUpdatesSettingsGroup.implicitHeight)
@@ -547,7 +594,7 @@ Column {
 
         SettingsGroup {
             id: barUpdatesSettingsGroup
-            settingsSearchSubTabIndex: 3
+            settingsSearchSubTabIndex: 0
             width: parent.width
             showFrame: true
             heading: "Доступные обновления"
@@ -591,7 +638,7 @@ Column {
         width: parent.width
         clip: true
         opacity: normalizedProgress
-        visible: root.host && root.host.currentPageSubTabIndex === 4
+        visible: root.host && root.activeSectionIndex === 4
             && (root.barOptions.showGmail !== false || normalizedProgress > 0.001)
         fromGeometry: Qt.rect(0, 0, parent.width, 0)
         toGeometry: Qt.rect(0, 0, parent.width, barGmailSettingsGroup.implicitHeight)
@@ -601,7 +648,7 @@ Column {
 
         SettingsGroup {
             id: barGmailSettingsGroup
-            settingsSearchSubTabIndex: 4
+            settingsSearchSubTabIndex: 0
             width: parent.width
             showFrame: true
             heading: "Gmail"
@@ -677,8 +724,8 @@ Column {
     }
 
     SettingsGroup {
-        visible: root.host && root.host.currentPageSubTabIndex === 5
-        settingsSearchSubTabIndex: 5
+        visible: root.host && root.activeSectionIndex === 5
+        settingsSearchSubTabIndex: 0
         width: parent.width
         showFrame: true
         heading: "Системный лоток"
@@ -707,7 +754,7 @@ Column {
             width: parent.width
             clip: true
             opacity: normalizedProgress
-            visible: root.host && root.host.currentPageSubTabIndex === 5
+            visible: root.host && root.activeSectionIndex === 5
                 && (root.barOptions.showSystemTray !== false || normalizedProgress > 0.001)
             fromGeometry: Qt.rect(0, 0, parent.width, 0)
             toGeometry: Qt.rect(0, 0, parent.width, barSystemTraySettingsColumn.implicitHeight)
@@ -860,6 +907,123 @@ Column {
                     }
                 }
             }
+        }
+    }
+
+
+    SettingsGroup {
+        visible: root.host && root.activeSectionIndex === 6
+        settingsSearchSubTabIndex: 0
+        width: parent.width
+        showFrame: true
+        heading: "Пользовательские виджеты"
+        padding: 12
+        contentSpacing: 7
+        changeKeys: ({ nested: { barSettings: ["showCustomWidgets", "customWidgets"] } })
+
+        SettingsCheckBox {
+            width: parent.width
+            height: 28
+            text: "Показывать пользовательские виджеты"
+            checked: settings.barSettings.showCustomWidgets !== false
+            settingsSearchId: "bar-custom-widgets-enabled"
+            settingsSearchLabel: "Пользовательские виджеты Bar"
+            settingsSearchKeywords: "custom widgets пользовательские скрипты bar"
+            onToggled: settings.setBarSetting("showCustomWidgets", checked)
+        }
+
+        SettingsDescription {
+            width: parent.width
+            text: "Скрипт — источник динамических данных: он запускается напрямую, без shell expansion, и выводит один JSON-объект с text (или value). Иконка, подпись, цвет, подсказка и действия задаются здесь, в настройках. Команда должна существовать и быть исполняемой; обычные текстовые файлы не запускаются. В leftAction/middleAction/rightAction указываются массивы [команда, аргументы…]. Сборщик общий для всех мониторов и выполняет скрипты последовательно; при ошибке сохраняется последнее корректное значение. Интервал — 5–3600 секунд, timeout — 0.5–15 секунд, вывод ограничен 8 КБ. Разрешено до 8 виджетов."
+        }
+
+        ScrollView {
+            id: customWidgetsScroll
+            width: parent.width
+            height: Math.max(240, root.Window.window
+                ? root.Window.window.height - mapToItem(root.Window.window.contentItem, 0, 0).y - 125
+                : 420)
+            clip: true
+            ScrollBar.vertical: SettingsScrollBar { }
+            background: Rectangle {
+                color: "transparent"
+                border.width: 1
+                border.color: Config.settingsBorder
+                radius: 4
+            }
+
+            TextArea {
+                id: customWidgetsEditor
+                width: customWidgetsScroll.availableWidth
+                height: Math.max(customWidgetsScroll.availableHeight,
+                    contentHeight + topPadding + bottomPadding + 8)
+                text: root.customWidgetsDraft
+                color: Config.text
+                selectionColor: Config.baseColor
+                selectedTextColor: Config.text
+                font.family: "monospace"
+                font.pixelSize: Config.settingsUiSize(9)
+                wrapMode: TextArea.NoWrap
+                selectByMouse: true
+                background: Rectangle { color: "transparent" }
+                onTextChanged: if (activeFocus) root.customWidgetsDraft = text
+            }
+        }
+
+        Text {
+            width: parent.width
+            visible: root.customWidgetsError.length > 0
+            text: root.customWidgetsError
+            color: Config.tempWarm
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
+            wrapMode: Text.WordWrap
+        }
+
+        Text {
+            width: parent.width
+            visible: String(CustomBarWidgets.lastError || "").length > 0
+            text: "Ошибка запуска: " + String(CustomBarWidgets.lastError || "")
+            color: Config.tempWarm
+            font.family: Config.settingsFontFamily
+            font.pixelSize: Config.settingsUiSize(9)
+            wrapMode: Text.WordWrap
+        }
+
+        Row {
+            width: parent.width
+            height: 30
+            spacing: 6
+            SettingsButton {
+                width: 130
+                height: 28
+                text: "Применить JSON"
+                onClicked: {
+                    try {
+                        var parsed = JSON.parse(customWidgetsEditor.text)
+                        if (!Array.isArray(parsed)) throw new Error("Ожидается JSON-массив")
+                        if (parsed.length > 8) throw new Error("Допускается не более 8 виджетов")
+                        var normalized = BarSettings.normalize({ customWidgets: parsed }).customWidgets
+                        if (normalized.length !== parsed.length) throw new Error("Проверь id и command каждого виджета")
+                        root.settings.setBarSetting("customWidgets", normalized, true)
+                        root.customWidgetsError = ""
+                        root.syncCustomWidgetsDraft()
+                    } catch (error) {
+                        root.customWidgetsError = "JSON не применён: " + String(error.message || error)
+                    }
+                }
+            }
+            SettingsButton {
+                width: 92
+                height: 28
+                text: "Сбросить"
+                onClicked: root.syncCustomWidgetsDraft()
+            }
+        }
+
+        SettingsDescription {
+            width: parent.width
+            text: "Пример: [{\"id\":\"cpu\",\"name\":\"CPU\",\"command\":\"/home/user/.local/bin/bar-cpu\",\"arguments\":[],\"icon\":\"󰍛\",\"label\":\"CPU\",\"color\":\"#ffffff\",\"tooltip\":\"Загрузка процессора\",\"refreshInterval\":5,\"timeoutMs\":3000}]. Скрипт выводит только динамические данные, например {\"text\":\"17%\"}; аргументы передаются отдельными элементами массива."
         }
     }
 

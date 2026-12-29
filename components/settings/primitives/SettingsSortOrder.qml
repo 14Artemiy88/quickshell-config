@@ -12,6 +12,7 @@ Item {
     // Optional synchronous commit callback. Index arguments mirror DragReorderHandle's
     // native contract and avoid relying on cross-component array signal conversion.
     property var moveHandler: null
+    property var removeHandler: null
     property bool interactionEnabled: true
     // Use the containing SettingsGroup as the drag overlay host, matching the
     // other settings reorder lists. This keeps delegate geometry in the same
@@ -130,7 +131,7 @@ Item {
                 }
 
                 Text {
-                    width: Math.max(0, orderRow.width - 22 - 26 - 12)
+                    width: Math.max(0, orderRow.width - 22 - 26 - (String(orderRow.modelData.id || "").indexOf("separator-") === 0 ? 42 : 12))
                     height: 30
                     text: String(orderRow.modelData.label || orderRow.modelData.id || "")
                     color: Config.text
@@ -138,6 +139,18 @@ Item {
                     font.pixelSize: Config.settingsUiSize(11)
                     verticalAlignment: Text.AlignVCenter
                     elide: Text.ElideRight
+                }
+
+                SettingsButton {
+                    width: 24
+                    height: 26
+                    visible: String(orderRow.modelData.id || "").indexOf("separator-") === 0
+                    text: "×"
+                    tooltip: "Удалить разделитель"
+                    onClicked: {
+                        if (typeof root.removeHandler === "function")
+                            root.removeHandler(String(orderRow.modelData.id))
+                    }
                 }
 
                 Primitives.DragReorderHandle {

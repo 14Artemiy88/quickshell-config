@@ -18,6 +18,7 @@ mapfile -t popup_files < <(
 expected=(
     "components/Dashboard.qml"
     "components/settings/primitives/SettingsComboBox.qml"
+    "components/settings/primitives/SettingsInfoPopup.qml"
     "components/settings/sections/SettingsTimerScheduleSection.qml"
 )
 if [[ "${popup_files[*]}" != "${expected[*]}" ]]; then
@@ -30,6 +31,7 @@ fi
 DASHBOARD="$ROOT/components/Dashboard.qml"
 COMBO="$ROOT/components/settings/primitives/SettingsComboBox.qml"
 SCHEDULE="$ROOT/components/settings/sections/SettingsTimerScheduleSection.qml"
+INFO_POPUP="$ROOT/components/settings/primitives/SettingsInfoPopup.qml"
 WINDOW="$ROOT/components/WidgetWindow.qml"
 BOTTOM_WIDGET="$ROOT/components/BottomWidget.qml"
 LAUNCHER="$ROOT/components/launcher/Launcher.qml"
@@ -57,6 +59,12 @@ grep -Fq 'height: Math.round(330 * root.popupUiScale)' "$SCHEDULE"
 grep -Fq 'padding: Math.round(10 * root.popupUiScale)' "$SCHEDULE"
 grep -Fq 'Math.round(32 * root.popupUiScale)' "$SCHEDULE"
 grep -Fq 'Math.round(Config.settingsUiSize(10) * root.popupUiScale)' "$SCHEDULE"
+
+# The shared pinned help popup is detached from the transformed Settings host.
+# Its width, padding, typography and anchoring therefore scale explicitly.
+grep -Fq 'Config.settingsUiSize(' "$INFO_POPUP"
+grep -Fq 'anchorItem.mapToItem(hostItem, anchorItem.width / 2, 0)' "$INFO_POPUP"
+grep -Fq 'textFormat: Text.PlainText' "$INFO_POPUP"
 
 # Shared surfaces and windowed overlays follow their respective module scale.
 grep -Fq 'scale: root.surfaceScale' "$WINDOW"

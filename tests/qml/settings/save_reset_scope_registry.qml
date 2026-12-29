@@ -22,6 +22,9 @@ ShellRoot {
     }
 
     function verifyParity(owner, scope, argument, expected, label) {
+        // Real Settings owners refresh this cached path list when resetOverrides
+        // changes. Keep the fixture in sync so Save observes the same delta.
+        owner.resetOverridePaths = Profiles.changedPathsFromDelta(owner.resetOverrides || {})
         var registryResult = ScopeRegistry.hasChanges(owner, scope, argument)
         var saveResult = Profiles.hasSaveChanges(owner, scope, argument)
         var resetResult = ResetVisibility.hasResetChanges(

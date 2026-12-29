@@ -1,6 +1,6 @@
 .pragma library
 
-// Exact sparse-key selectors for every visible Settings subtab.
+// Exact sparse-key selectors for visible Settings subtabs and standalone page sections.
 // The shared helper keeps the production selectors directly testable in QML.
 function changeSpec(pageId, sub) {
         var specs = {
@@ -9,15 +9,28 @@ function changeSpec(pageId, sub) {
                 { keys: ["moduleBottomOrder"] }
             ],
             "bar": [
-                { nested: { barSettings: ["orientation", "widgetOrder"] } },
-                { nested: { barSettings: ["showApplications", "showMinimized", "currentDesktopOnly", "groupApplications", "showWindowCount", "showActiveIndicator"] } },
-                { nested: { barSettings: ["showKeyboardLayout", "keyboardIcons", "keyboardIconFonts", "keyboardIconSize", "keyboardIconColor", "keyboardIconX", "keyboardIconY"] } },
-                { nested: { barSettings: ["showUpdates", "updatesIcon", "updatesIconEnabled", "updatesIconSize", "updatesIconColor", "updatesIconX", "updatesIconY"] } },
+                { nested: { barSettings: ["orientation", "widgetOrder"] } }
+            ],
+            "barApplications": [
+                { nested: { barSettings: ["showApplications", "showMinimized", "currentDesktopOnly", "groupApplications", "applicationIconSize", "showWindowCount", "showActiveIndicator"] } }
+            ],
+            "barKeyboard": [
+                { nested: { barSettings: ["showKeyboardLayout", "keyboardIcons", "keyboardIconFonts", "keyboardIconSize", "keyboardIconColor", "keyboardIconX", "keyboardIconY"] } }
+            ],
+            "barUpdates": [
+                { nested: { barSettings: ["showUpdates", "updatesIcon", "updatesIconEnabled", "updatesIconSize", "updatesIconColor", "updatesIconX", "updatesIconY"] } }
+            ],
+            "barGmail": [
                 { keys: ["gmailCountFont"], nested: {
                     barSettings: ["showGmail", "gmailIcon", "gmailIconEnabled", "gmailIconSize", "gmailIconColor", "gmailIconX", "gmailIconY", "gmailCountFont", "gmailCountFontSize", "gmailCountTextColor", "gmailCountTextX", "gmailCountTextY"],
                     textStyleOutlineSettings: ["gmailCountFont"]
-                } },
+                } }
+            ],
+            "barTray": [
                 { nested: { barSettings: ["showSystemTray", "systemTrayMenuFont", "systemTrayMenuFontSize", "systemTrayMenuHorizontalPadding", "systemTrayMenuVerticalPadding", "systemTrayMenuOffset"] } }
+            ],
+            "barWidgets": [
+                { nested: { barSettings: ["showCustomWidgets", "customWidgets"] } }
             ],
             "hotkeys": [
                 { nested: { hotkeyBindings: ["shell.toggleLauncher", "launcher.tab.1", "launcher.tab.2", "launcher.tab.3", "launcher.tab.4", "launcher.tab.5", "launcher.tab.6", "launcher.tab.7", "launcher.tab.8", "launcher.tab.9", "launcher.tab.0", "launcher.showApps", "launcher.emoji.toggleFavorite", "launcher.nix.openAddCommand"] } },

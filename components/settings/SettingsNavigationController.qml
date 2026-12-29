@@ -29,6 +29,7 @@ Item {
     function settingsTabLabelForId(id) {
         var labels = Config.settingsTabLabels || ({})
         var label = labels[id] === undefined || labels[id] === null ? "" : String(labels[id]).trim()
+        if (String(id) === "bar" && label === "Bar") label = ""
         return label || root.defaultSettingsTabLabel(id)
     }
 
@@ -112,7 +113,13 @@ Item {
         case "themes": settings.resetThemesSettings(); break
         case "time": settings.resetClockSettings(); break
         case "dashboard": settings.resetDashboardSettings(); break
-        case "bar": settings.resetBarSettings(); break
+        case "bar": settings.resetBarSettingsPage("barGeneral"); break
+        case "barApplications": settings.resetBarSettingsPage("barApplications"); break
+        case "barKeyboard": settings.resetBarSettingsPage("barKeyboard"); break
+        case "barUpdates": settings.resetBarSettingsPage("barUpdates"); break
+        case "barGmail": settings.resetBarSettingsPage("barGmail"); break
+        case "barTray": settings.resetBarSettingsPage("barTray"); break
+        case "barWidgets": settings.resetBarSettingsPage("barWidgets"); break
         case "interface": settings.resetGeneralSettings(); break
         case "hotkeys": settings.resetHotkeysSettings(); break
         case "powerWindow": settings.resetPowerWindowSettings(); break

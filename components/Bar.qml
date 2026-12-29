@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import Quickshell
 import Quickshell.Wayland
 import ".."
@@ -84,12 +85,21 @@ PanelWindow {
     readonly property bool gmailIndicatorTargetVisible: barOptions.showGmail !== false
         && BarModel.gmailIndicatorVisible(BarStatus.gmail)
     readonly property var widgetOrder: barOptions.widgetOrder
+
+    readonly property var customWidgetDefinitions: (CustomBarWidgets.widgets || []).filter(function(item) {
+        if (!item || !item.enabled) return false
+        var result = CustomBarWidgets.results[item.id] || ({})
+        return String(item.icon || "").length > 0 || String(item.label || "").length > 0
+            || String(result.text || "").length > 0
+    })
+    readonly property bool customWidgetsTargetVisible: barOptions.showCustomWidgets !== false && customWidgetDefinitions.length > 0
     readonly property var targetWidgetProgress: ({
         applications: applicationSnapshot.length > 0 || applicationListTargetVisible ? 1 : 0,
         systemTray: systemTrayTargetVisible ? 1 : systemTraySlot.normalizedProgress,
         keyboard: keyboardIndicatorTargetVisible ? 1 : keyboardIndicatorSlot.normalizedProgress,
         updates: updatesIndicatorTargetVisible ? 1 : updatesIndicatorSlot.normalizedProgress,
-        gmail: gmailIndicatorTargetVisible ? 1 : gmailIndicatorTarget.normalizedProgress
+        gmail: gmailIndicatorTargetVisible ? 1 : gmailIndicatorTarget.normalizedProgress,
+        custom: customWidgetsTargetVisible ? 1 : customWidgetSlot.normalizedProgress
     })
     // Current, animated visibility progress is used for content-sized height.
     // The target progress above intentionally reserves capacity early and would
@@ -99,7 +109,8 @@ PanelWindow {
         systemTray: systemTraySlot.normalizedProgress,
         keyboard: keyboardIndicatorSlot.normalizedProgress,
         updates: updatesIndicatorSlot.normalizedProgress,
-        gmail: gmailIndicatorTarget.normalizedProgress
+        gmail: gmailIndicatorTarget.normalizedProgress,
+        custom: customWidgetSlot.normalizedProgress
     })
     readonly property var targetStatusSizes: ({
         systemTray: verticalOrientation
@@ -113,7 +124,8 @@ PanelWindow {
             : (updatesIndicatorTargetVisible ? updatesIndicatorSlot.contentWidth : updatesIndicatorSlot.width),
         gmail: verticalOrientation
             ? (gmailIndicatorTargetVisible ? gmailIndicatorTarget.contentHeight : gmailIndicatorTarget.height)
-            : (gmailIndicatorTargetVisible ? gmailIndicatorTarget.contentWidth : gmailIndicatorTarget.width)
+            : (gmailIndicatorTargetVisible ? gmailIndicatorTarget.contentWidth : gmailIndicatorTarget.width),
+        custom: verticalOrientation ? customWidgetSlot.contentHeight : customWidgetSlot.contentWidth
     })
     // App slot dimensions grow with the profile-backed icon size; the default
     // 21px icon retains the established 27x28 slot and 7px inter-slot gap.
@@ -127,27 +139,30 @@ PanelWindow {
     readonly property real indicatorVisibilityProgress: Math.max(
         systemTraySlot.normalizedProgress,
         Math.max(keyboardIndicatorSlot.normalizedProgress,
-            Math.max(updatesIndicatorSlot.normalizedProgress, gmailIndicatorTarget.normalizedProgress)))
+            Math.max(updatesIndicatorSlot.normalizedProgress, Math.max(gmailIndicatorTarget.normalizedProgress, customWidgetSlot.normalizedProgress))))
     readonly property real capsuleInsetProgress: widgetLayout.insetProgress
     readonly property var widgetLayout: BarModel.barWidgetLayout(widgetOrder, ({
         applications: verticalOrientation ? appsVisibilitySlot.height : appsVisibilitySlot.width,
         systemTray: verticalOrientation ? systemTraySlot.height : systemTraySlot.width,
         keyboard: verticalOrientation ? keyboardIndicatorSlot.height : keyboardIndicatorSlot.width,
         updates: verticalOrientation ? updatesIndicatorSlot.height : updatesIndicatorSlot.width,
-        gmail: verticalOrientation ? gmailIndicatorTarget.height : gmailIndicatorTarget.width
+        gmail: verticalOrientation ? gmailIndicatorTarget.height : gmailIndicatorTarget.width,
+        custom: verticalOrientation ? customWidgetSlot.height : customWidgetSlot.width
     }), ({
         applications: appVisibilityProgress,
         systemTray: systemTraySlot.normalizedProgress,
         keyboard: keyboardIndicatorSlot.normalizedProgress,
         updates: updatesIndicatorSlot.normalizedProgress,
-        gmail: gmailIndicatorTarget.normalizedProgress
+        gmail: gmailIndicatorTarget.normalizedProgress,
+        custom: customWidgetSlot.normalizedProgress
     }))
     readonly property real verticalPreferredCrossWidth: BarModel.barWidgetCrossSize(({
         applications: appsVisibilitySlot.contentWidth,
         systemTray: systemTraySlot.contentWidth,
         keyboard: keyboardIndicatorSlot.contentWidth,
         updates: updatesIndicatorSlot.contentWidth,
-        gmail: gmailIndicatorTarget.contentWidth
+        gmail: gmailIndicatorTarget.contentWidth,
+        custom: customWidgetSlot.contentWidth
     }), widgetVisibilityProgress) + 20 * capsuleInsetProgress
     readonly property real capsulePreferredWidth: verticalOrientation
         ? verticalPreferredCrossWidth : widgetLayout.totalWidth + 20 * capsuleInsetProgress
@@ -156,13 +171,14 @@ PanelWindow {
         systemTray: systemTraySlot.contentHeight,
         keyboard: keyboardIndicatorSlot.contentHeight,
         updates: updatesIndicatorSlot.contentHeight,
-        gmail: gmailIndicatorTarget.contentHeight
-    }), targetWidgetProgress) + 20 * capsuleInsetProgress
+        gmail: gmailIndicatorTarget.contentHeight,
+        custom: customWidgetSlot.contentHeight
+    }), widgetVisibilityProgress) + 20 * capsuleInsetProgress
     readonly property real capsulePreferredHeight: verticalOrientation
         ? widgetLayout.totalWidth + 20 * capsuleInsetProgress
         : (configuredCapsuleHeight === 0 ? automaticCapsuleHeight : configuredCapsuleHeight)
     readonly property real capsuleWidth: verticalOrientation
-        ? Math.min(maximumCapsuleWidth, Math.max(configuredCapsuleHeight, capsulePreferredWidth))
+        ? BarModel.barWidgetConfiguredCrossSize(configuredCapsuleHeight, capsulePreferredWidth, maximumCapsuleWidth)
         : Math.min(maximumCapsuleWidth, capsulePreferredWidth)
     readonly property real capsuleHeight: verticalOrientation
         ? Math.min(maximumCapsuleLength, capsulePreferredHeight) : capsulePreferredHeight
@@ -178,13 +194,6 @@ PanelWindow {
         var wanted = isFinite(configured) && configured > -10000 ? configured : 4
         return Math.max(0, Math.min(Math.max(0, screenHeight - capsuleHeight), wanted))
     }
-    readonly property real widgetDividerX: 10 * capsuleInsetProgress + widgetLayout.divider.x
-    readonly property real widgetDividerY: 10 * capsuleInsetProgress + widgetLayout.divider.x
-    readonly property real widgetDividerProgress: widgetLayout.divider.progress
-    readonly property real systemTrayDividerX: 10 * capsuleInsetProgress + widgetLayout.systemTrayDivider.x
-    readonly property real systemTrayDividerY: 10 * capsuleInsetProgress + widgetLayout.systemTrayDivider.x
-    readonly property real systemTrayDividerProgress: widgetLayout.systemTrayDivider.progress
-
     function widgetX(widgetId) {
         var position = Number(root.widgetLayout.positions[String(widgetId)])
         return 10 * root.capsuleInsetProgress + (Number.isFinite(position) ? position : 0)
@@ -193,6 +202,41 @@ PanelWindow {
     function widgetY(widgetId) {
         var position = Number(root.widgetLayout.positions[String(widgetId)])
         return 10 * root.capsuleInsetProgress + (Number.isFinite(position) ? position : 0)
+    }
+
+    function systemTrayIconSource(item) {
+        if (!item) return ""
+        var source = String(item.icon || "")
+        var pathMarker = source.indexOf("?path=")
+        if (pathMarker < 0) return source
+
+        // Quickshell 0.3.1's icon provider treats IconThemePath as a flat
+        // directory. Chromium supplies an appdir-style hicolor tree, which
+        // KDE's tray loader can resolve but Quickshell's provider cannot.
+        // Resolve a theme icon by the SNI icon name or item identity instead
+        // of showing Quickshell's black/magenta missing-icon texture.
+        var iconUrl = source.slice(0, pathMarker)
+        var iconName = iconUrl.slice(iconUrl.lastIndexOf("/") + 1)
+        var candidates = [
+            iconName,
+            String(item.id || ""),
+            String(item.tooltipTitle || ""),
+            String(item.title || "")
+        ]
+
+        for (var i = 0; i < candidates.length; i++) {
+            var candidate = String(candidates[i] || "").trim()
+            if (!candidate) continue
+            if (Quickshell.hasThemeIcon(candidate)) return String(Quickshell.iconPath(candidate, true))
+            var normalized = candidate.toLowerCase().replace(/[^a-z0-9.+_-]+/g, "-")
+            if (normalized !== candidate && Quickshell.hasThemeIcon(normalized)) {
+                return String(Quickshell.iconPath(normalized, true))
+            }
+        }
+
+        return Quickshell.hasThemeIcon("application-x-executable")
+            ? String(Quickshell.iconPath("application-x-executable", true))
+            : ""
     }
 
     function activateApplication(application) {
@@ -404,6 +448,7 @@ PanelWindow {
         Region { item: root.layoutEditMode ? capsule : (root.applicationListTargetVisible ? appsVisibilitySlot : null) }
         Region { item: root.layoutEditMode ? null : (root.systemTrayTargetVisible ? systemTraySlot : null) }
         Region { item: root.layoutEditMode ? null : gmailIndicatorTarget.inputRegion }
+        Region { item: root.layoutEditMode ? null : (root.customWidgetsTargetVisible ? customWidgetSlot : null) }
     }
 
     Rectangle {
@@ -508,7 +553,7 @@ PanelWindow {
                                 visible: appIndicator.overflowOnly
                                 text: "+" + String(appIndicator.modelData.count || 0)
                                 color: Config.text
-                                font.pixelSize: 10
+                                font.pixelSize: Config.uiFontSize(10)
                                 font.bold: true
                             }
 
@@ -519,7 +564,7 @@ PanelWindow {
                                     && (!root.plasmaSession || plasmaAppIcon.status !== Loader.Ready || !plasmaAppIcon.item.valid)
                                 text: String(appIndicator.modelData.appId || "?").charAt(0).toUpperCase()
                                 color: Config.text
-                                font.pixelSize: Math.max(10, Math.round(root.applicationIconSize * 0.62))
+                                font.pixelSize: Config.uiFontSize(Math.max(10, Math.round(root.applicationIconSize * 0.62)))
                                 font.bold: true
                             }
 
@@ -553,7 +598,7 @@ PanelWindow {
                                         anchors.centerIn: parent
                                         text: String(appIndicator.modelData.count)
                                         color: Config.text
-                                        font.pixelSize: 8
+                                        font.pixelSize: Config.uiFontSize(8)
                                         font.bold: true
                                     }
                                 }
@@ -574,7 +619,7 @@ PanelWindow {
                                         anchors.centerIn: parent
                                         text: "+" + String(appIndicator.modelData.overflowCount)
                                         color: Config.text
-                                        font.pixelSize: 7
+                                        font.pixelSize: Config.uiFontSize(7)
                                         font.bold: true
                                     }
                                 }
@@ -598,30 +643,23 @@ PanelWindow {
             }
         }
 
-        Rectangle {
-            id: indicatorDivider
-            x: root.verticalOrientation ? (parent.width - 18) / 2 : root.widgetDividerX
-            y: root.verticalOrientation ? root.widgetDividerY : (parent.height - 18) / 2
-            width: root.verticalOrientation ? 18 * root.widgetDividerProgress
-                : (root.widgetDividerProgress > 0.001 ? 1 : 0)
-            height: root.verticalOrientation ? (root.widgetDividerProgress > 0.001 ? 1 : 0) : 18
-            radius: 1
-            color: Config.textMuted
-            opacity: 0.45 * root.widgetDividerProgress
-            visible: root.widgetDividerProgress > 0.001
-        }
-
-        Rectangle {
-            id: systemTrayDivider
-            x: root.verticalOrientation ? (parent.width - 18) / 2 : root.systemTrayDividerX
-            y: root.verticalOrientation ? root.systemTrayDividerY : (parent.height - 18) / 2
-            width: root.verticalOrientation ? 18 * root.systemTrayDividerProgress
-                : (root.systemTrayDividerProgress > 0.001 ? 1 : 0)
-            height: root.verticalOrientation ? (root.systemTrayDividerProgress > 0.001 ? 1 : 0) : 18
-            radius: 1
-            color: Config.textMuted
-            opacity: 0.45 * root.systemTrayDividerProgress
-            visible: root.systemTrayDividerProgress > 0.001
+        Repeater {
+            model: root.widgetLayout.visibleOrder.filter(function(widgetId) {
+                return String(widgetId).indexOf("separator-") === 0
+            })
+            delegate: Rectangle {
+                required property string modelData
+                readonly property real dividerProgress: Number(root.widgetLayout.dividerProgress[modelData]) || 0
+                readonly property real dividerPosition: Number(root.widgetLayout.dividerPositions[modelData]) || 0
+                x: root.verticalOrientation ? (parent.width - 18) / 2 : 10 * root.capsuleInsetProgress + dividerPosition
+                y: root.verticalOrientation ? 10 * root.capsuleInsetProgress + dividerPosition : (parent.height - 18) / 2
+                width: root.verticalOrientation ? 18 * dividerProgress : (dividerProgress > 0.001 ? 1 : 0)
+                height: root.verticalOrientation ? (dividerProgress > 0.001 ? 1 : 0) : 18
+                radius: 1
+                color: Config.textMuted
+                opacity: 0.45 * dividerProgress
+                visible: dividerProgress > 0.001
+            }
         }
 
         Item {
@@ -662,7 +700,7 @@ PanelWindow {
                                     anchors.centerIn: parent
                                     width: root.systemTrayIconSize
                                     height: root.systemTrayIconSize
-                                    source: String(systemTrayDelegate.modelData.icon || "")
+                                    source: root.systemTrayIconSource(systemTrayDelegate.modelData)
                                     sourceSize.width: width
                                     sourceSize.height: height
                                     fillMode: Image.PreserveAspectFit
@@ -680,7 +718,13 @@ PanelWindow {
 
                                     function displayThemedMenu() {
                                         var trayItem = systemTrayDelegate.modelData
-                                        if (!trayItem || trayItem.hasMenu !== true || !trayItem.menu) return
+                                        if (!trayItem) return
+                                        if (!BarModel.systemTrayHasMenuHandle(trayItem)) {
+                                            console.warn("Bar: tray item has no exposed DBusMenu handle for themed right-click: "
+                                                + String(trayItem.id || trayItem.title || "unknown")
+                                                + " (hasMenu=" + String(trayItem.hasMenu) + ")")
+                                            return
+                                        }
                                         try {
                                             systemTrayMenu.openFor(trayItem.menu, systemTrayDelegate)
                                         } catch (error) {
@@ -752,7 +796,7 @@ PanelWindow {
                         text: BarModel.keyboardIndicatorGlyph(root.barOptions, BarStatus)
                         color: String(root.barOptions.keyboardIconColor || "").trim() || Config.text
                         font.family: BarModel.keyboardIndicatorFont(root.barOptions, BarStatus) || Config.font
-                        font.pixelSize: Math.max(6, Math.min(32, Number(root.barOptions.keyboardIconSize) || 12))
+                        font.pixelSize: Config.uiFontSize(Math.max(6, Math.min(32, Number(root.barOptions.keyboardIconSize) || 12)))
                         font.bold: true
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -787,7 +831,7 @@ PanelWindow {
                             text: String(root.barOptions.updatesIcon || "↑")
                             color: String(root.barOptions.updatesIconColor || "").trim() || Config.accent
                             font.family: Config.font
-                            font.pixelSize: Math.max(6, Math.min(32, Number(root.barOptions.updatesIconSize) || 15))
+                            font.pixelSize: Config.uiFontSize(Math.max(6, Math.min(32, Number(root.barOptions.updatesIconSize) || 15)))
                             font.bold: true
                             verticalAlignment: Text.AlignVCenter
                         }
@@ -843,7 +887,7 @@ PanelWindow {
                                 color: String(root.barOptions.gmailIconColor || "").trim()
                                     || (BarModel.gmailNeedsAttention(BarStatus.gmail) ? Config.tempWarm : Config.text)
                                 font.family: Config.font
-                                font.pixelSize: Math.max(6, Math.min(32, Number(root.barOptions.gmailIconSize) || 13))
+                                font.pixelSize: Config.uiFontSize(Math.max(6, Math.min(32, Number(root.barOptions.gmailIconSize) || 13)))
                                 verticalAlignment: Text.AlignVCenter
                             }
                         }
@@ -867,9 +911,161 @@ PanelWindow {
                             color: String(root.barOptions.gmailCountTextColor || "").trim()
                                 || (BarModel.gmailNeedsAttention(BarStatus.gmail) ? Config.tempWarm : Config.text)
                             font.family: String(root.barOptions.gmailCountFont || "").trim() || Config.font
-                            font.pixelSize: Math.max(6, Math.min(48, Number(root.barOptions.gmailCountFontSize) || 11))
+                            font.pixelSize: Config.uiFontSize(Math.max(6, Math.min(48, Number(root.barOptions.gmailCountFontSize) || 11)))
                             font.bold: true
                             verticalAlignment: Text.AlignVCenter
+                        }
+                    }
+                }
+            }
+
+            Primitives.BarVisibilitySlot {
+                id: customWidgetSlot
+                x: root.verticalOrientation ? (parent.width - width) / 2 : root.widgetX("custom")
+                y: root.verticalOrientation ? root.widgetY("custom") : (parent.height - height) / 2
+                vertical: root.verticalOrientation
+                shown: root.customWidgetsTargetVisible
+                contentWidth: customWidgetsContent.implicitWidth
+                contentHeight: customWidgetsContent.implicitHeight
+
+                Grid {
+                    id: customWidgetsContent
+                    columns: root.verticalOrientation ? 1 : Math.max(1, root.customWidgetDefinitions.length)
+                    columnSpacing: root.verticalOrientation ? 0 : 8
+                    rowSpacing: root.verticalOrientation ? 8 : 0
+                    width: implicitWidth
+                    height: implicitHeight
+                    Repeater {
+                        model: root.customWidgetDefinitions
+                        delegate: Item {
+                            id: customWidgetItem
+                            required property var modelData
+                            readonly property var result: CustomBarWidgets.results[modelData.id] || ({})
+                            readonly property string iconText: String(modelData.icon || "")
+                            readonly property string liveText: String(result.text || "")
+                            readonly property string labelText: [String(modelData.label || ""), liveText]
+                                .filter(function(part) { return part.length > 0 }).join(" ")
+                            readonly property string widgetColor: String(modelData.color || "").trim() || Config.text
+                            implicitWidth: root.verticalOrientation
+                                ? Math.max(customWidgetIcon.implicitWidth, customWidgetLabel.implicitWidth)
+                                : (iconText.length > 0 ? customWidgetIcon.implicitWidth + (labelText.length > 0 ? 4 : 0) : 0)
+                                    + customWidgetLabel.implicitWidth
+                            implicitHeight: root.verticalOrientation
+                                ? Math.max(0, customWidgetIcon.visible ? customWidgetIcon.implicitHeight : 0)
+                                    + (customWidgetIcon.visible && customWidgetLabel.implicitHeight > 0 ? 3 : 0)
+                                    + customWidgetLabel.implicitHeight
+                                : Math.max(22, customWidgetIcon.implicitHeight, customWidgetLabel.implicitHeight)
+                            width: implicitWidth
+                            height: implicitHeight
+                            Text {
+                                id: customWidgetIcon
+                                x: root.verticalOrientation ? Math.round((parent.width - width) / 2) : 0
+                                y: root.verticalOrientation ? 0 : Math.round((parent.height - height) / 2)
+                                text: customWidgetItem.iconText
+                                color: customWidgetItem.widgetColor
+                                font.family: Config.font
+                                font.pixelSize: Config.uiFontSize(14)
+                                verticalAlignment: Text.AlignVCenter
+                                visible: text.length > 0
+                            }
+                            Text {
+                                id: customWidgetLabel
+                                x: root.verticalOrientation
+                                    ? Math.round((parent.width - width) / 2)
+                                    : (customWidgetIcon.visible ? customWidgetIcon.x + customWidgetIcon.width + 4 : 0)
+                                y: root.verticalOrientation
+                                    ? (customWidgetIcon.visible ? customWidgetIcon.y + customWidgetIcon.height + 3 : 0)
+                                    : Math.round((parent.height - height) / 2)
+                                text: customWidgetItem.labelText
+                                color: customWidgetItem.widgetColor
+                                font.family: Config.font
+                                font.pixelSize: Config.uiFontSize(11)
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            opacity: result.valid === true ? 1 : 0.55
+                            Accessible.name: String(modelData.name || modelData.id) + ": " + labelText
+                            MouseArea {
+                                id: customWidgetMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                                cursorShape: containsMouse ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: function(mouse) {
+                                    if (mouse.button === Qt.LeftButton) CustomBarWidgets.runAction(customWidgetItem.modelData.leftAction)
+                                    else if (mouse.button === Qt.MiddleButton) CustomBarWidgets.runAction(customWidgetItem.modelData.middleAction)
+                                    else if (mouse.button === Qt.RightButton) CustomBarWidgets.runAction(customWidgetItem.modelData.rightAction)
+                                }
+                                onContainsMouseChanged: {
+                                    if (containsMouse) customWidgetTooltipDelay.restart()
+                                    else {
+                                        customWidgetTooltipDelay.stop()
+                                        customWidgetItem.tooltipDelayElapsed = false
+                                    }
+                                }
+                            }
+                            readonly property string tooltipText: String(customWidgetItem.modelData.tooltip || "")
+                            readonly property real tooltipMaximumWidth: Math.min(
+                                Config.settingsUiSize(320), Math.max(120, root.availableScreenWidth * 0.45))
+                            property bool tooltipDelayElapsed: false
+
+                            Timer {
+                                id: customWidgetTooltipDelay
+                                interval: 450
+                                repeat: false
+                                onTriggered: customWidgetItem.tooltipDelayElapsed = true
+                            }
+
+                            TextMetrics {
+                                id: customWidgetTooltipMetrics
+                                text: customWidgetItem.tooltipText
+                                font.family: Config.settingsFontFamily
+                                font.pixelSize: Config.settingsUiSize(9)
+                            }
+
+                            // PopupWindow owns a separate native surface. Unlike
+                            // ToolTip/Popup in the Bar's overlay, it is not clipped
+                            // to the thin PanelWindow geometry.
+                            PopupWindow {
+                                id: customWidgetTooltip
+                                visible: customWidgetItem.tooltipDelayElapsed
+                                    && customWidgetItem.tooltipText.length > 0
+                                color: "transparent"
+                                implicitWidth: Math.min(customWidgetItem.tooltipMaximumWidth,
+                                    Math.max(Config.settingsUiSize(56), customWidgetTooltipMetrics.advanceWidth))
+                                    + Config.settingsUiSize(20)
+                                implicitHeight: tooltipLabel.implicitHeight + Config.settingsUiSize(14)
+                                anchor.item: customWidgetItem
+                                anchor.edges: Edges.Top | Edges.Left
+                                anchor.gravity: Edges.Top | Edges.Left
+                                anchor.adjustment: PopupAdjustment.All
+                                anchor.rect.x: root.verticalOrientation
+                                    ? (root.barOnRight ? -width - 8 : customWidgetItem.width + 8)
+                                    : Math.round((customWidgetItem.width - width) / 2)
+                                anchor.rect.y: root.verticalOrientation
+                                    ? Math.round((customWidgetItem.height - height) / 2)
+                                    : (root.barOnBottom ? -height - 8 : customWidgetItem.height + 8)
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    color: Config.settingsBackground
+                                    border.color: Config.settingsBorder
+                                    border.width: Math.max(1, Config.frameBorderWidth)
+                                    radius: Config.scaledCornerRadius(6)
+                                }
+
+                                Text {
+                                    id: tooltipLabel
+                                    x: Config.settingsUiSize(10)
+                                    y: Config.settingsUiSize(7)
+                                    width: customWidgetTooltip.implicitWidth - Config.settingsUiSize(20)
+                                    text: customWidgetItem.tooltipText
+                                    color: Config.text
+                                    font.family: Config.settingsFontFamily
+                                    font.pixelSize: Config.settingsUiSize(9)
+                                    wrapMode: Text.WordWrap
+                                    textFormat: Text.PlainText
+                                }
+                            }
                         }
                     }
                 }

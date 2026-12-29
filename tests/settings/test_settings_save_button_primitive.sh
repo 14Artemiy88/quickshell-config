@@ -46,7 +46,7 @@ qsw_assert_contains "$HEADING" 'onClicked: root.host.profileController.saveAll()
 qsw_assert_contains "$HEADING" 'onClicked: root.host.profileController.saveScope(root.resolvedSaveScope)' 'scoped save action is wired'
 qsw_assert_contains "$HEADING" 'root.host.profileController.canSaveScope(root.resolvedSaveScope)' 'save availability is scope-aware'
 qsw_assert_contains "$MODULES" 'saveScope: "modules"' 'Modules keeps its independent save scope'
-qsw_assert_contains "$REGISTRY" '{ id: "bar", saveScope: "bar", subTabs: ["Общие", "Приложения", "Раскладка", "Обновления", "Gmail", "Лоток"] }' 'standalone Bar page owns Bar detail settings'
+qsw_assert_contains "$REGISTRY" '{ id: "bar", saveScope: "barGeneral", subTabs: [] }' 'Bar General page owns Bar detail settings'
 qsw_assert_contains "$BAR" 'changeKeys: ({ nested: { barSettings: ["orientation"] } })' 'Bar frame dirty state is scoped to its nested setting keys'
 qsw_assert_contains "$MODULES" 'host.profileController.canSaveScope("moduleRow", moduleRow.moduleName)' 'module rows query their scoped save state'
 qsw_assert_contains "$MODULES" 'host.profileController.canSaveScope("moduleRow", "launcher")' 'Launcher save state is scoped'

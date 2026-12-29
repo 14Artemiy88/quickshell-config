@@ -3,8 +3,8 @@
 .import "SettingsSchema.js" as Schema
 .import "SettingsDefaults.js" as SettingsDefaults
 .import "../power/PowerWindowActions.js" as PowerWindowActions
-var SETTINGS_TAB_IDS = ["modules", "time", "dashboard", "themes", "interface", "general", "hotkeys", "powerWindow", "timers", "player", "mopidy", "weather", "cava", "cpuRam", "network", "volume", "osd", "calendar", "launcher", "bar", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications", "notifications", "notificationsDnd", "settingsWindow"]
-var DEFAULT_SETTINGS_TAB_LABELS = ({modules:"Модули", time:"Часы", dashboard:"Dashboard", themes:"Темы", interface:"Интерфейс", general:"Общие", hotkeys:"Горячие клавиши", powerWindow:"Окно питания", timers:"Таймеры", player:"Плеер", mopidy:"Mopidy", weather:"Погода", cava:"CAVA", cpuRam:"CPU/RAM", network:"Сеть", volume:"Громкость", osd:"OSD", calendar:"Календарь", launcher:"Общее", bar:"Bar", launcherSearch:"Поиск", launcherTabs:"Вкладки", launcherProjects:"Проекты", launcherActions:"Действия", launcherAnimation:"Анимация", launcherApplications:"Приложения", notifications:"Уведомления", notificationsDnd:"Не беспокоить", settingsWindow:"Окно настроек"})
+var SETTINGS_TAB_IDS = ["modules", "time", "dashboard", "themes", "interface", "general", "hotkeys", "powerWindow", "timers", "player", "mopidy", "weather", "cava", "cpuRam", "network", "volume", "osd", "calendar", "launcher", "bar", "barApplications", "barKeyboard", "barUpdates", "barGmail", "barTray", "barWidgets", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications", "notifications", "notificationsDnd", "settingsWindow"]
+var DEFAULT_SETTINGS_TAB_LABELS = ({modules:"Модули", time:"Часы", dashboard:"Dashboard", themes:"Темы", interface:"Интерфейс", general:"Общие", hotkeys:"Горячие клавиши", powerWindow:"Окно питания", timers:"Таймеры", player:"Плеер", mopidy:"Mopidy", weather:"Погода", cava:"CAVA", cpuRam:"CPU/RAM", network:"Сеть", volume:"Громкость", osd:"OSD", calendar:"Календарь", launcher:"Общее", bar:"Общие", barApplications:"Приложения", barKeyboard:"Раскладка", barUpdates:"Обновления", barGmail:"Gmail", barTray:"Системный лоток", barWidgets:"Пользовательские виджеты", launcherSearch:"Поиск", launcherTabs:"Вкладки", launcherProjects:"Проекты", launcherActions:"Действия", launcherAnimation:"Анимация", launcherApplications:"Приложения", notifications:"Уведомления", notificationsDnd:"Не беспокоить", settingsWindow:"Окно настроек"})
 
 function normalizeSettingsLastActivePageId(value) {
     var pageId = typeof value === "string" ? value.trim() : ""
@@ -18,7 +18,7 @@ function fallbackNavigationOrder(source) {
         modules: ["modules", "time", "timers", "player", "mopidy", "weather", "cava", "cpuRam", "network", "volume", "osd", "calendar"],
         dashboard: ["dashboard"],
         launcher: ["launcher", "launcherSearch", "launcherTabs", "launcherProjects", "launcherActions", "launcherAnimation", "launcherApplications"],
-        bar: ["bar"],
+        bar: ["bar", "barApplications", "barKeyboard", "barUpdates", "barGmail", "barTray", "barWidgets"],
         notifications: ["notifications", "notificationsDnd"],
         general: ["general", "hotkeys", "powerWindow"]
     }
@@ -47,21 +47,32 @@ function fallbackNavigationOrder(source) {
     for (var dg = 0; dg < groupOrder.length; ++dg)
         if (!seenGroups[groupOrder[dg]]) result.groupOrder.push(groupOrder[dg])
     var savedPages = input.pagesByGroup && typeof input.pagesByGroup === "object" && !Array.isArray(input.pagesByGroup) ? input.pagesByGroup : {}
-    var barAssignedOutsideDefaultGroup = standaloneCandidateSet.bar === true
-    for (var savedPageGroupId in savedPages) {
-        if (savedPageGroupId === "bar" || !Object.prototype.hasOwnProperty.call(savedPages, savedPageGroupId)) continue
-        var savedPageGroupItems = Array.isArray(savedPages[savedPageGroupId]) ? savedPages[savedPageGroupId] : []
-        if (savedPageGroupItems.indexOf("bar") >= 0) { barAssignedOutsideDefaultGroup = true; break }
+    var barPageIds = defaults.bar
+    var savedBarItems = Array.isArray(savedPages.bar) ? savedPages.bar : []
+    var barHasDefaultMembers = false
+    for (var barPageIndex = 0; barPageIndex < barPageIds.length; ++barPageIndex) {
+        var barPageId = barPageIds[barPageIndex]
+        if (savedBarItems.indexOf(barPageId) >= 0) { barHasDefaultMembers = true; break }
+        var assignedElsewhere = standaloneCandidateSet[barPageId] === true
+        for (var savedPageGroupId in savedPages) {
+            if (savedPageGroupId === "bar" || !Object.prototype.hasOwnProperty.call(savedPages, savedPageGroupId)) continue
+            var savedPageGroupItems = Array.isArray(savedPages[savedPageGroupId]) ? savedPages[savedPageGroupId] : []
+            if (savedPageGroupItems.indexOf(barPageId) >= 0) { assignedElsewhere = true; break }
+        }
+        if (!assignedElsewhere) { barHasDefaultMembers = true; break }
     }
     if (savedGroups.indexOf("bar") < 0) {
         var missingBarIndex = result.groupOrder.indexOf("bar")
         if (missingBarIndex >= 0) {
             result.groupOrder.splice(missingBarIndex, 1)
-            if (!barAssignedOutsideDefaultGroup) {
+            if (barHasDefaultMembers) {
                 var launcherGroupIndex = result.groupOrder.indexOf("launcher")
                 result.groupOrder.splice(launcherGroupIndex >= 0 ? launcherGroupIndex + 1 : result.groupOrder.length, 0, "bar")
             }
         }
+    } else if (!barHasDefaultMembers) {
+        var emptyBarGroupIndex = result.groupOrder.indexOf("bar")
+        if (emptyBarGroupIndex >= 0) result.groupOrder.splice(emptyBarGroupIndex, 1)
     }
     var validPages = {}
     for (var validIndex = 0; validIndex < SETTINGS_TAB_IDS.length; ++validIndex)

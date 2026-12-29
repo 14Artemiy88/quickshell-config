@@ -39,7 +39,7 @@ ShellRoot {
             var subtabCount = 0
             for (var i = 0; i < metadata.length; ++i) subtabCount += metadata[i].subTabs.length
             Test.same(groups.length, 7, "seven navigation groups are registered")
-            Test.same(metadata.length, 29, "all 29 pages appear in unified catalog")
+            Test.same(metadata.length, 35, "all 35 pages appear in unified catalog")
             Test.same(routes.length, 27, "27 pages have route definitions")
             Test.check(subtabCount >= 73, "all registered subtabs remain present")
             Test.same(Registry.pageMetadataForId("missing"), null, "unknown page has no metadata")

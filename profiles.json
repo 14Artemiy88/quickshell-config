@@ -670,8 +670,35 @@
                 "keyboard",
                 "updates",
                 "gmail",
+                "separator-5",
                 "systemTray",
-                "applications"
+                "applications",
+                "separator-1",
+                "custom"
+            ],
+            "showCustomWidgets": false,
+            "customWidgets": [
+                {
+                    "id": "cpu-load",
+                    "name": "CPU",
+                    "enabled": true,
+                    "command": "/media/artemiy/3fe68576-1a13-42fc-94c3-a6e34f218cf4/Dotfiles/.config/qs/bar-cpu",
+                    "arguments": [],
+                    "icon": "󰻠",
+                    "label": "",
+                    "color": "#00cccc",
+                    "tooltip": "Загрузка процессора",
+                    "leftAction": [
+                        "/usr/bin/notify-send",
+                        "CPU widget",
+                        "Левый клик работает"
+                    ],
+                    "middleAction": [],
+                    "rightAction": [],
+                    "refreshInterval": 5,
+                    "timeoutMs": 3000,
+                    "maxOutputBytes": 2048
+                }
             ],
             "orientation": "vertical",
             "showApplications": false,
@@ -789,6 +816,12 @@
             "volume": " Громкость",
             "calendar": " Календарь",
             "launcher": "󰌧 Лаунчер",
+            "barApplications": "Приложения",
+            "barKeyboard": "Раскладка",
+            "barUpdates": "Обновления",
+            "barGmail": "Gmail",
+            "barTray": "Системный лоток",
+            "barWidgets": "Пользовательские виджеты",
             "notifications": "󰍥 Уведомления",
             "notificationsDnd": "История",
             "settingsWindow": "󰒓 Окно настроек"
@@ -1338,6 +1371,7 @@
         "calendarPastDaysColorEnabled": true,
         "calendarPastDaysColor": "#aaaaaa",
         "calendarNoteMarkerStyle": "line",
+        "calendarMarkDayIconY": -2,
         "weatherIconColor": "#dddddd",
         "weatherIconSize": 58,
         "weatherArrowSize": 30,
@@ -1379,7 +1413,7 @@
         "weatherWindUnitY": 10,
         "weatherPressureValueWidth": 173,
         "weatherPressureUnitX": 101,
-        "weatherPressureUnitY": 10,
+        "weatherPressureUnitY": 8,
         "weatherHourlyDayY": 0,
         "weatherHourlyIconY": 23,
         "weatherHourlyTempY": 59,
@@ -1586,7 +1620,7 @@
                 326,
                 6,
                 0,
-                19
+                40
             ]
         },
         "settingsGeometry": [

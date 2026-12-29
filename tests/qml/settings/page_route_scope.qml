@@ -25,7 +25,7 @@ ShellRoot {
 
         Test.runCase("stable route catalog owns all shared pages and Save/Reset scopes", function() {
             Test.same(groups.length, 7, "seven navigation groups remain canonical")
-            Test.same(tabs.length, 29, "all 29 stable page IDs remain registered")
+            Test.same(tabs.length, 35, "all 35 stable page IDs remain registered")
             var ids = tabs.map(function(page) { return page.id })
             Test.same(new Set(ids).size, tabs.length, "page IDs remain unique")
             Test.same(routes.length, 27, "27 pages use shared page host and route metadata")
